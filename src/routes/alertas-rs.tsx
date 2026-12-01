@@ -516,8 +516,8 @@ function AlertasRsPage() {
         </h2>
         <div className="mt-3 space-y-3 text-sm leading-relaxed text-ink-soft">
           <p>
-            Eventos extremos recentes no Rio Grande do Sul — como a tempestade severa na madrugada
-            de 20 de novembro — mostraram que avisos amplos demais ou atrasados muitas vezes não dão
+            Eventos extremos recentes no Rio Grande do Sul, como a tempestade severa na madrugada
+            de 20 de novembro, mostraram que avisos amplos demais ou atrasados muitas vezes não dão
             tempo hábil para que as pessoas se protejam e coloquem seus animais em segurança.
           </p>
           <p>

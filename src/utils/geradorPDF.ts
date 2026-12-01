@@ -32,8 +32,8 @@ export const gerarPDFPaginado = async (
 
     for (let i = 0; i < paginas.length; i += 1) {
       const pagina = paginas[i];
-      const larguraReal = pagina.offsetWidth || 794;
-      const alturaReal = pagina.offsetHeight || Math.round(larguraReal * (297 / 210));
+      const larguraReal = Math.round(pagina.getBoundingClientRect().width) || 794;
+      const alturaReal = Math.round(larguraReal * (297 / 210));
 
       const dataUrl = await toPng(pagina, {
         quality: 1,
@@ -43,10 +43,12 @@ export const gerarPDFPaginado = async (
         width: larguraReal,
         height: alturaReal,
         style: {
-          transform: "scale(1)",
-          transformOrigin: "top left",
+          width: `${larguraReal}px`,
+          height: `${alturaReal}px`,
+          margin: "0",
           borderRadius: "0px",
           boxShadow: "none",
+          border: "none",
         },
       });
 

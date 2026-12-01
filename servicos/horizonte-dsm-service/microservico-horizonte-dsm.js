@@ -710,30 +710,167 @@ function montarParedes(dados, body = {}) {
 
 // /horizonte: uma fachada (formato anterior), várias fachadas (azimutesFachada) ou 360° (sem azimute).
 // Em qualquer azimute, o texto "frente" usa o pontoAcesso para achar a fachada voltada para a rua.
-const FAIXAS_MAPA = [[0.5,[30,60,120]],[3,[60,150,80]],[6,[220,200,60]],[10,[235,140,40]],[15,[220,60,50]],[1e9,[170,40,170]]];
-const corFaixa = (h) => (FAIXAS_MAPA.find((f) => h < f[0]) || FAIXAS_MAPA[FAIXAS_MAPA.length - 1])[1];
-
-function gerarImagemMapa(amostrar, base, R = 60, STEP = 0.5) {
+// Fallback elegante em relevo arquitetônico (hillshade) caso a Google não entregue rgbUrl
+function gerarHillshadePng(amostrar, R = 60, STEP = 0.25) {
   const N = Math.round((2 * R) / STEP);
   const png = new PNG({ width: N, height: N });
+  const lx = -0.62, ly = 0.62, lz = 0.48; // iluminação arquitetônica noroeste
+
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
-      const p = amostrar(-R + (c + 0.5) * STEP, R - (r + 0.5) * STEP);
-      let cor = [60, 60, 60];
+      const xm = -R + (c + 0.5) * STEP;
+      const ym = R - (r + 0.5) * STEP;
+      const p = amostrar(xm, ym);
+      let cr = 232, cg = 238, cb = 234;
+
       if (p) {
-        cor = corFaixa(p.elev - base);
-        if (p.tel) cor = cor.map((v) => Math.min(255, v + 80));
+        const px1 = amostrar(xm + STEP, ym)?.elev ?? p.elev;
+        const px0 = amostrar(xm - STEP, ym)?.elev ?? p.elev;
+        const py1 = amostrar(xm, ym + STEP)?.elev ?? p.elev;
+        const py0 = amostrar(xm, ym - STEP)?.elev ?? p.elev;
+        const dzdx = (px1 - px0) / (2 * STEP);
+        const dzdy = (py1 - py0) / (2 * STEP);
+        const norm = Math.hypot(dzdx, dzdy, 1);
+        const shade = Math.max(0.28, Math.min(1.08, (-dzdx * lx - dzdy * ly + lz) / norm + 0.45));
+
+        const baseCor = p.tel ? [246, 248, 247] : [214, 224, 218];
+        cr = Math.round(Math.min(255, baseCor[0] * shade));
+        cg = Math.round(Math.min(255, baseCor[1] * shade));
+        cb = Math.round(Math.min(255, baseCor[2] * shade));
       }
+
       const i = (r * N + c) * 4;
-      png.data[i] = cor[0]; png.data[i + 1] = cor[1]; png.data[i + 2] = cor[2]; png.data[i + 3] = 255;
+      png.data[i] = cr;
+      png.data[i + 1] = cg;
+      png.data[i + 2] = cb;
+      png.data[i + 3] = 255;
     }
   }
-  return "data:image/png;base64," + PNG.sync.write(png).toString("base64");
+  return {
+    dataUrl: "data:image/png;base64," + PNG.sync.write(png).toString("base64"),
+    tipo: "hillshade",
+  };
+}
+
+function gerarImagemMapa(amostrar, _base, R = 60, STEP = 0.25, amostrarRgb = null) {
+  if (!amostrarRgb) return gerarHillshadePng(amostrar, R, STEP);
+
+  const N = Math.round((2 * R) / STEP);
+  const png = new PNG({ width: N, height: N });
+
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const xm = -R + (c + 0.5) * STEP;
+      const ym = R - (r + 0.5) * STEP;
+      const rgb = amostrarRgb(xm, ym);
+      let cr = 235, cg = 240, cb = 237;
+
+      if (rgb) {
+        // Suaviza levemente a saturação (14%) para que vetores técnicos fiquem legíveis sobre a foto aérea
+        const lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+        cr = Math.round(rgb[0] * 0.86 + lum * 0.14);
+        cg = Math.round(rgb[1] * 0.86 + lum * 0.14);
+        cb = Math.round(rgb[2] * 0.86 + lum * 0.14);
+      }
+
+      const i = (r * N + c) * 4;
+      png.data[i] = cr;
+      png.data[i + 1] = cg;
+      png.data[i + 2] = cb;
+      png.data[i + 3] = 255;
+    }
+  }
+  return {
+    dataUrl: "data:image/png;base64," + PNG.sync.write(png).toString("base64"),
+    tipo: "rgb",
+  };
+}
+
+function gerarModelo3D(amostrar, base = 0, R = 60, STEP = 0.75) {
+  const N = Math.round((2 * R) / STEP) + 1;
+  const elev = new Int16Array(N * N);
+
+  for (let r = 0; r < N; r++) {
+    const ym = R - r * STEP;
+    for (let c = 0; c < N; c++) {
+      const xm = -R + c * STEP;
+      const p = amostrar(xm, ym);
+      if (!p || !Number.isFinite(p.elev)) {
+        elev[r * N + c] = -32768;
+      } else {
+        const rel = Math.max(-20, Math.min(200, p.elev - base));
+        elev[r * N + c] = Math.round(rel * 10); // decímetros (precisão 0,1 m)
+      }
+    }
+  }
+
+  return {
+    largura: N,
+    altura: N,
+    raioMetros: R,
+    passoMetros: STEP,
+    baseElevacaoMetros: Math.round(base * 10) / 10,
+    elevacoesB64: Buffer.from(elev.buffer).toString("base64"),
+  };
+}
+
+// Grade leve para renderizar o DSM como malha 3D no cliente.
+// A imagem aérea continua separada e é aplicada como textura sobre a geometria.
+function gerarModelo3DCompleto(amostrar, { raioMetros = 70, resolucaoMetros = 0.75, baseElevacao = null, origem = null } = {}) {
+  const passoSolicitado = Math.max(0.5, Math.min(1, Number(resolucaoMetros) || 0.75));
+  const lado = Math.round((raioMetros * 2) / passoSolicitado) + 1;
+  const passo = (raioMetros * 2) / (lado - 1);
+  const raioReal = raioMetros;
+  const amostrasSolo = [];
+
+  if (!Number.isFinite(baseElevacao)) {
+    for (let y = -10; y <= 10; y += 1) {
+      for (let x = -10; x <= 10; x += 1) {
+        const p = amostrar(x, y);
+        if (p && !p.tel && Number.isFinite(p.elev)) amostrasSolo.push(p.elev);
+      }
+    }
+  }
+  amostrasSolo.sort((a, b) => a - b);
+  const base = Number.isFinite(baseElevacao)
+    ? baseElevacao
+    : amostrasSolo.length
+      ? amostrasSolo[Math.floor(amostrasSolo.length / 2)]
+      : amostrar(0, 0)?.elev ?? 0;
+
+  const elevacoesDecimetros = [];
+  const mascaraEdificios = [];
+  for (let row = 0; row < lado; row++) {
+    const y = raioReal - row * passo;
+    for (let col = 0; col < lado; col++) {
+      const x = -raioReal + col * passo;
+      const p = amostrar(x, y);
+      if (!p || !Number.isFinite(p.elev)) {
+        elevacoesDecimetros.push(-32768); // nodata
+        mascaraEdificios.push(0);
+        continue;
+      }
+      elevacoesDecimetros.push(Math.max(-32767, Math.min(32767, Math.round((p.elev - base) * 10))));
+      mascaraEdificios.push(p.tel ? 1 : 0);
+    }
+  }
+
+  return {
+    largura: lado,
+    altura: lado,
+    passoMetros: passo,
+    raioMetros: raioReal,
+    baseElevacaoMetros: Math.round(base * 10) / 10,
+    origem: origem || { x: 0, y: 0 },
+    elevacoesDecimetros,
+    mascaraEdificios,
+  };
 }
 
 function montarResposta(body, dados) {
   const { alturaJanela = 1.5, azimuteFachada, azimutesFachada, snapFachada = true, debug = false, toleranciaPinoM = 3 } = body;
   const { amostrar, resolucaoMetros, imageryDate } = dados;
+  const raioCena = Math.min(70, Math.max(10, (Number(body.radiusMeters) || 100) / Math.SQRT2 - 1));
   const base = { disponivel: true, tecnologia: "Mask-Aware Ray-Casting v3 (Vector-X)", imageryDate, resolucaoMetros };
   const gerais = avisosGeraisDe(dados);
 
@@ -781,12 +918,40 @@ function montarResposta(body, dados) {
     ...r.meta,
     avisos: [...r.avisos, ...gerais],
     perfil: r.perfil,
-    ...(body.incluirMapa ? { mapa: {
-      imagem: gerarImagemMapa(amostrar, r.meta.cotaBaseMetros ?? 0),
-      imagemAno: imageryDate?.year ?? null,
-      raioMetros: 60,
-      observador: r.observador, origem: r.origem, poligonoXY: r.poligonoXY,
-    } } : {}),
+    ...(body.incluirMapa
+      ? (() => {
+          const baseSolo = r.meta.cotaBaseMetros ?? 0;
+          const mapaGerado = gerarImagemMapa(
+            amostrar,
+            baseSolo,
+            60,
+            0.2,
+            dados.amostrarRgb || null,
+          );
+          return {
+            mapa: {
+              imagem: mapaGerado.dataUrl,
+              tipo: mapaGerado.tipo,
+              imagemAno: imageryDate?.year ?? null,
+              raioMetros: 60,
+              observador: r.observador,
+              origem: r.origem,
+              poligonoXY: r.poligonoXY,
+              modelo3D: gerarModelo3D(amostrar, baseSolo, 60, 0.75),
+            },
+          };
+        })()
+      : {}),
+    ...(body.incluirModelo3D
+      ? {
+          modelo3D: gerarModelo3DCompleto(amostrar, {
+            raioMetros: raioCena,
+            resolucaoMetros: resolucaoMetros * 3,
+            baseElevacao: r.meta.cotaBaseMetros,
+            origem: r.origem,
+          }),
+        }
+      : {}),
   };
 }
 
@@ -982,6 +1147,69 @@ async function carregarAmostrador(dsmUrl, maskUrl, lat, lng) {
   return { amostrar, pinoAproximado: pino.aproximado, resolucaoMetros: resX };
 }
 
+async function lerTiffRgb(url) {
+  const resp = await fetch(`${url}&key=${API_KEY}`, { signal: AbortSignal.timeout(60000) });
+  if (!resp.ok) throw new Error(`Download do RGB GeoTIFF falhou (HTTP ${resp.status}).`);
+  const tiff = await GeoTIFF.fromArrayBuffer(await resp.arrayBuffer());
+  const image = await tiff.getImage();
+  const rasters = await image.readRasters();
+  if (!rasters || rasters.length < 3) throw new Error("RGB GeoTIFF com menos de 3 bandas.");
+  return { image, r: rasters[0], g: rasters[1], b: rasters[2] };
+}
+
+async function carregarAmostradorRgb(rgbUrl, lat, lng) {
+  const rgb = await lerTiffRgb(rgbUrl);
+  const W = rgb.image.getWidth();
+  const H = rgb.image.getHeight();
+  const bbox = rgb.image.getBoundingBox();
+  const [minX, , , maxY] = bbox;
+  const resX = (bbox[2] - bbox[0]) / W;
+  const resY = (bbox[3] - bbox[1]) / H;
+  const pino = projetarParaCrsDoTiff(rgb.image, lat, lng, bbox);
+
+  return (xm, ym) => {
+    const fx = (pino.x + xm - minX) / resX - 0.5;
+    const fy = (maxY - (pino.y + ym)) / resY - 0.5;
+    if (fx < -0.5 || fx > W - 0.5 || fy < -0.5 || fy > H - 0.5) return null;
+
+    const c0 = Math.floor(fx);
+    const r0 = Math.floor(fy);
+    if (c0 < 0 || c0 >= W - 1 || r0 < 0 || r0 >= H - 1) {
+      const cc = Math.min(W - 1, Math.max(0, Math.round(fx)));
+      const rr = Math.min(H - 1, Math.max(0, Math.round(fy)));
+      const idx = rr * W + cc;
+      return [rgb.r[idx], rgb.g[idx], rgb.b[idx]];
+    }
+
+    const tx = fx - c0;
+    const ty = fy - r0;
+    const w00 = (1 - tx) * (1 - ty);
+    const w10 = tx * (1 - ty);
+    const w01 = (1 - tx) * ty;
+    const w11 = tx * ty;
+    const i00 = r0 * W + c0;
+    const i10 = i00 + 1;
+    const i01 = i00 + W;
+    const i11 = i01 + 1;
+
+    return [
+      Math.round(rgb.r[i00] * w00 + rgb.r[i10] * w10 + rgb.r[i01] * w01 + rgb.r[i11] * w11),
+      Math.round(rgb.g[i00] * w00 + rgb.g[i10] * w10 + rgb.g[i01] * w01 + rgb.g[i11] * w11),
+      Math.round(rgb.b[i00] * w00 + rgb.b[i10] * w10 + rgb.b[i01] * w01 + rgb.b[i11] * w11),
+    ];
+  };
+}
+
+async function garantirRgb(dados, lat, lng) {
+  if (dados.amostrarRgb || !dados.rgbUrl) return;
+  try {
+    dados.amostrarRgb = await carregarAmostradorRgb(dados.rgbUrl, lat, lng);
+  } catch (err) {
+    console.warn("[horizonte] RGB indisponível, usando hillshade:", err.message);
+    dados.amostrarRgb = null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 4. Cache simples (evita baixar 2 TIFFs a cada chamada do n8n para o mesmo ponto)
 //    As URLs da Google expiram, então o TTL é curto.
@@ -997,7 +1225,7 @@ async function obterDados(lat, lng, radiusMeters, pixelSizeMeters) {
 
   const urls = await buscarUrls(lat, lng, radiusMeters, pixelSizeMeters);
   const base = await carregarAmostrador(urls.dsmUrl, urls.maskUrl, lat, lng);
-  const dados = { ...base, imageryDate: urls.imageryDate };
+  const dados = { ...base, imageryDate: urls.imageryDate, rgbUrl: urls.rgbUrl || null, amostrarRgb: null };
 
   if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value);
   CACHE.set(chave, { expira: Date.now() + CACHE_TTL_MS, dados });
@@ -1018,7 +1246,7 @@ function validarPonto(body, res) {
   return { lat, lng, radiusMeters, pixelSizeMeters };
 }
 
-// Body: { lat, lng, alturaJanela?, azimuteFachada? | azimutesFachada?, snapFachada?, boundingBoxPredio?, radiusMeters?, pixelSizeMeters? }
+// Body: { lat, lng, alturaJanela?, azimuteFachada? | azimutesFachada?, snapFachada?, boundingBoxPredio?, radiusMeters?, pixelSizeMeters?, incluirMapa?, incluirModelo3D? }
 //   boundingBoxPredio = o campo `boundingBox` ({sw,ne}) do buildings:findClosest: separa o prédio de vizinhos encostados.
 //   alturaJanela = altura do olho/janela ACIMA DO SOLO (metros). Padrão 1.5.
 //   azimutesFachada = [180, 0]  ou  [{ azimute: 180, alturaJanela: 4 }, { azimute: 0, alturaJanela: 1.5 }]
@@ -1036,6 +1264,7 @@ app.post("/horizonte", async (req, res) => {
     }
 
     const dados = await obterDados(ponto.lat, ponto.lng, ponto.radiusMeters, ponto.pixelSizeMeters);
+    if (req.body.incluirMapa) await garantirRgb(dados, ponto.lat, ponto.lng);
     const resposta = montarResposta(req.body, dados);
     if (req.body.debug) console.log("[horizonte debug]", JSON.stringify(resposta)); // cole esta linha para análise
     res.json(resposta);

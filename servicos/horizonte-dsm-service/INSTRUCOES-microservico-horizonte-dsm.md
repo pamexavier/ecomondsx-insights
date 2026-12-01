@@ -48,7 +48,7 @@ Testar com um endereço real (troque lat/lng por um endereço de verdade):
 ```bash
 curl -X POST http://localhost:3000/horizonte \
   -H "Content-Type: application/json" \
-  -d '{"lat": -29.886, "lng": -50.269, "alturaJanela": 3, "azimuteFachada": 270}'
+  -d '{"lat": -29.886, "lng": -50.269, "alturaJanela": 3, "azimuteFachada": 270, "incluirMapa": true, "incluirModelo3D": true}'
 ```
 
 Se voltar `"disponivel": true` com uma lista `perfil`, funcionou. Se vier
@@ -79,6 +79,8 @@ inválida, sem cobertura da Solar API pro endereço, etc).
        "lat": "={{ $json.lat }}",
        "lng": "={{ $json.lng }}",
        "alturaJanela": "={{ $json.alturaApartamento }}",
+       "incluirMapa": true,
+       "incluirModelo3D": true,
        "azimuteFachada": "={{ ({norte:0,nordeste:45,leste:90,sudeste:135,sul:180,sudoeste:225,oeste:270,noroeste:315})[$json.fachada.toLowerCase()] }}"
      }
      ```
@@ -86,14 +88,38 @@ inválida, sem cobertura da Solar API pro endereço, etc).
    campos anteriores + o novo `horizontePerfil`:
    ```js
    const anterior = $('3 - Organizar Dados').item.json;
-   const horizonte = $input.item.json;
+   const h = $input.item.json || {};
+   const avisos = Array.isArray(h.avisos) ? h.avisos : [];
+   const CODIGOS_FACHADA = ['FACHADA_NAO_LOCALIZADA','PINO_FORA_DO_POLIGONO','POLIGONO_SEM_TELHADO','POLIGONO_SEM_DADO','POLIGONO_INVALIDO','SOLO_NAO_ESTIMADO'];
+   const falhaFachada = h.disponivel === false && CODIGOS_FACHADA.includes(h.codigoErro);
    return {
      ...anterior,
-     horizontePerfil: horizonte.disponivel ? horizonte.perfil : null,
+     horizonteSemDsm: h.codigoErro === 'SEM_DSM',
+     horizontePerfil: h.disponivel ? h.perfil : null,
+     horizonteImageryDate: h.disponivel ? h.imageryDate : null,
+     horizonteAvisoImageryAntiga: avisos.find(a => a.startsWith('Imagem de satélite')) ?? null,
+     horizonteAvisoDirecoesSemDado: avisos.find(a => a.includes('apontam para dentro')) ?? null,
+     horizonteAvisos: avisos,
+     azimuteFachadaUsado: h.azimuteFachadaUsado ?? anterior.azimuteFachadaInformado ?? null,
+     alturaJanelaUsada: h.alturaJanelaUsada ?? null,
+     cotaOlhoMetros: h.cotaOlhoMetros ?? null,
+     horizonteMapa: h.disponivel ? (h.mapa ?? null) : null,
+     horizonteModelo3D: h.disponivel ? (h.modelo3D ?? null) : null,
+     horizonteConfiabilidade: falhaFachada
+       ? { analiseConfiavel: false, motivo: h.codigoErro, mensagem: h.erro }
+       : null,
+     horizonteConfiavel: !falhaFachada,
+     horizonteErro: h.disponivel ? null : (h.erro || 'microservico indisponivel'),
    };
    ```
 3. Ligar esse node Code na entrada do "6 - Calculo Solar" (no lugar da
    ligação direta que existia antes com "3 - Organizar Dados").
+
+No node que prepara a resposta final, preserve `horizonteModelo3D` dentro de
+`sombreamento_real.modelo3D` e `horizonteMapa` dentro de `sombreamento_real.mapa`.
+O simulador usa esses campos para desenhar o relevo 3D com a imagem aérea alinhada.
+O modelo aumenta a resposta em algumas centenas de KB; por isso só é gerado quando
+`incluirModelo3D` é enviado como `true`.
 
 O node 6 já está preparado pra usar `horizontePerfil` automaticamente
 quando ele existir — não precisa mexer em mais nada lá.

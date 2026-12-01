@@ -22,6 +22,7 @@ import { Route as SobreRouteImport } from './routes/sobre'
 import { Route as WellnessRouteImport } from './routes/wellness'
 import { Route as WellnessAnaliseSolarRouteImport } from './routes/wellness-analise-solar'
 import { Route as ApiAlertasRsRouteImport } from './routes/api.alertas-rs'
+import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
 import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
 
 const IndexRoute = IndexRouteImport.update({
@@ -89,6 +90,11 @@ const ApiAlertasRsRoute = ApiAlertasRsRouteImport.update({
   path: '/api/alertas-rs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSyncAlertasRoute = ApiSyncAlertasRouteImport.update({
+  id: '/api/sync-alertas',
+  path: '/api/sync-alertas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTendenciasRoute = ApiTendenciasRouteImport.update({
   id: '/api/tendencias',
   path: '/api/tendencias',
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/wellness': typeof WellnessRoute
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
+  '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
 }
 export interface FileRoutesByTo {
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/wellness': typeof WellnessRoute
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
+  '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
 }
 export interface FileRoutesById {
@@ -142,6 +150,7 @@ export interface FileRoutesById {
   '/wellness': typeof WellnessRoute
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
+  '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
 }
 export interface FileRouteTypes {
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
+    | '/api/sync-alertas'
     | '/api/tendencias'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
+    | '/api/sync-alertas'
     | '/api/tendencias'
   id:
     | '__root__'
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
+    | '/api/sync-alertas'
     | '/api/tendencias'
   fileRoutesById: FileRoutesById
 }
@@ -209,6 +221,7 @@ export interface RootRouteChildren {
   WellnessRoute: typeof WellnessRoute
   WellnessAnaliseSolarRoute: typeof WellnessAnaliseSolarRoute
   ApiAlertasRsRoute: typeof ApiAlertasRsRoute
+  ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
   ApiTendenciasRoute: typeof ApiTendenciasRoute
 }
 
@@ -305,6 +318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAlertasRsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sync-alertas': {
+      id: '/api/sync-alertas'
+      path: '/api/sync-alertas'
+      fullPath: '/api/sync-alertas'
+      preLoaderRoute: typeof ApiSyncAlertasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tendencias': {
       id: '/api/tendencias'
       path: '/api/tendencias'
@@ -329,6 +349,7 @@ const rootRouteChildren: RootRouteChildren = {
   WellnessRoute: WellnessRoute,
   WellnessAnaliseSolarRoute: WellnessAnaliseSolarRoute,
   ApiAlertasRsRoute: ApiAlertasRsRoute,
+  ApiSyncAlertasRoute: ApiSyncAlertasRoute,
   ApiTendenciasRoute: ApiTendenciasRoute,
 }
 export const routeTree = rootRouteImport

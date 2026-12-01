@@ -13,7 +13,7 @@ export function InstitutionalLayout({ children }: { children: ReactNode }) {
 
       <header
         data-local-nav
-        className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md"
+        className="sticky top-0 z-40 hidden border-b border-border bg-background/80 backdrop-blur-md lg:block"
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 sm:py-4">
           <Link

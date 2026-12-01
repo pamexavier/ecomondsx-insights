@@ -1598,6 +1598,9 @@ function MapaEntorno({
   if (!mapa?.imagem || !mapa?.observador) return null;
   const R: number = mapa.raioMetros ?? 60;
   const obs = mapa.observador;
+  const ehRgb = mapa.tipo === "rgb";
+  const ehHillshade = mapa.tipo === "hillshade";
+  const ehLegadoDsm = !ehRgb && !ehHillshade;
 
   const pontosBrutos = (perfil || []).filter(
     (p) => p?.ponto && typeof p.anguloObstrucaoGraus === "number",
@@ -1607,251 +1610,506 @@ function MapaEntorno({
     azimuteFachada,
     calculoSolar,
   );
-
   const poli: number[][] = mapa.poligonoXY || [];
 
-  const xs = [
-    obs.x,
-    ...poli.map((q) => q[0]),
-    ...pontosBrutos.map((p) => p.ponto?.x).filter(Boolean),
-  ];
-  const ys = [
-    obs.y,
-    ...poli.map((q) => q[1]),
-    ...pontosBrutos.map((p) => p.ponto?.y).filter(Boolean),
-  ];
-  const padding = 12;
-  const x0 = Math.max(-R, Math.min(...xs) - padding);
-  const x1 = Math.min(R, Math.max(...xs) + padding);
-  const yMax = Math.min(R, Math.max(...ys) + padding);
-  const yMin = Math.max(-R, Math.min(...ys) - padding);
+  // Enquadra o prédio + obstáculos frontais relevantes em proporção 16:9 sem sobras brancas
+  const pontosFoco = pontosBrutos.filter((p) => {
+    const naFrente =
+      azimuteFachada === null || diffAngular(p.azimute, azimuteFachada) <= 90;
+    return (
+      p === principal ||
+      (naFrente &&
+        obstaculoGeraSombraReal(p, calculoSolar) &&
+        (p.distanciaObstaculoMetros ?? 999) <= 52)
+    );
+  });
 
-  const svgX = x0;
-  const svgY = -yMax;
-  const svgWidth = x1 - x0;
-  const svgHeight = yMax - yMin;
+  const xsFoco = [
+    obs.x - 20,
+    obs.x + 20,
+    ...poli.map((q) => q[0]),
+    ...pontosFoco.map((p) => p.ponto.x),
+  ];
+  const ysSvgFoco = [
+    -obs.y - 16,
+    -obs.y + 16,
+    ...poli.map((q) => -q[1]),
+    ...pontosFoco.map((p) => -p.ponto.y),
+  ];
+
+  // Empurra levemente o enquadramento para a frente da fachada analisada
+  if (azimuteFachada !== null) {
+    const radAz = (azimuteFachada * Math.PI) / 180;
+    xsFoco.push(obs.x + Math.sin(radAz) * 28);
+    ysSvgFoco.push(-obs.y - Math.cos(radAz) * 28);
+  }
+
+  const padding = 8;
+  const minX = Math.min(...xsFoco) - padding;
+  const maxX = Math.max(...xsFoco) + padding;
+  const minY = Math.min(...ysSvgFoco) - padding;
+  const maxY = Math.max(...ysSvgFoco) + padding;
+
+  const TARGET_RATIO = 16 / 9;
+  let w = Math.max(52, maxX - minX);
+  let h = Math.max(52 / TARGET_RATIO, maxY - minY);
+
+  if (w / h < TARGET_RATIO) w = h * TARGET_RATIO;
+  else h = w / TARGET_RATIO;
+
+  if (w > 2 * R) {
+    w = 2 * R;
+    h = w / TARGET_RATIO;
+  }
+  if (h > 2 * R) {
+    h = 2 * R;
+    w = h * TARGET_RATIO;
+  }
+
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const svgX = Math.max(-R, Math.min(R - w, cx - w / 2));
+  const svgY = Math.max(-R, Math.min(R - h, cy - h / 2));
+
+  const u = w / 100; // unidade tipográfica proporcional à largura real do mapa
+  const raioCone = Math.min(R, Math.max(36, w * 0.48));
+  const aneis = [20, 40].filter((d) => d < raioCone + 4);
+  const escalaM = w >= 75 ? 20 : 10;
 
   const conePath = () => {
     if (azimuteFachada === null) return "";
     const a1 = ((azimuteFachada - 90) * Math.PI) / 180;
     const a2 = ((azimuteFachada + 90) * Math.PI) / 180;
-    return `M${obs.x},${-obs.y} L${obs.x + R * Math.sin(a1)},${
-      -obs.y - R * Math.cos(a1)
-    } A${R},${R} 0 0,1 ${obs.x + R * Math.sin(a2)},${
-      -obs.y - R * Math.cos(a2)
+    return `M${obs.x},${-obs.y} L${obs.x + raioCone * Math.sin(a1)},${
+      -obs.y - raioCone * Math.cos(a1)
+    } A${raioCone},${raioCone} 0 0,1 ${obs.x + raioCone * Math.sin(a2)},${
+      -obs.y - raioCone * Math.cos(a2)
     } Z`;
   };
 
-  const aneis = [20, 40, 60].filter((d) => d < R);
-  const tam = Math.max(svgWidth, svgHeight);
-  const fonte = tam / 70;
+  // Posição segura do callout do obstáculo principal (nunca corta nas bordas)
+  const callout = (() => {
+    if (!principal?.ponto) return null;
+    const px = principal.ponto.x;
+    const py = -principal.ponto.y;
+    const boxW = u * 21.5;
+    const boxH = u * 6.2;
+    const paraEsquerda = px > svgX + w * 0.62;
+    const paraBaixo = py < svgY + h * 0.25;
+    const bx = Math.max(
+      svgX + u * 2,
+      Math.min(
+        svgX + w - boxW - u * 2,
+        paraEsquerda ? px - boxW - u * 3.2 : px + u * 3.2,
+      ),
+    );
+    const by = Math.max(
+      svgY + u * 2,
+      Math.min(
+        svgY + h - boxH - u * 2,
+        paraBaixo ? py + u * 2.2 : py - boxH - u * 2.0,
+      ),
+    );
+    const anchorX = paraEsquerda ? bx + boxW : bx;
+    const anchorY = by + boxH / 2;
+    return { px, py, bx, by, boxW, boxH, anchorX, anchorY };
+  })();
+
+  const gradId = `cone-grad-${Math.round(Math.abs(obs.x * 10 + obs.y * 10))}`;
+  const clipId = `map-clip-${Math.round(Math.abs(obs.x * 10 + obs.y * 10))}`;
 
   return (
     <div className="mt-2">
-      <div className="overflow-hidden rounded-xl border border-[#DCE4DF] bg-[#F7FAF8]">
+      <div className="overflow-hidden rounded-xl border border-[#DCE4DF] bg-[#0F172A] shadow-xs">
         <svg
-          viewBox={`${svgX} ${svgY} ${svgWidth} ${svgHeight}`}
-          className="mx-auto block h-auto max-h-[250px] w-full"
+          viewBox={`${svgX} ${svgY} ${w} ${h}`}
+          preserveAspectRatio="xMidYMid slice"
+          className="block w-full aspect-[16/9]"
           role="img"
-          aria-label="Mapa do entorno com obstáculos solares"
+          aria-label="Mapa aéreo do entorno com obstáculos solares"
         >
-          <image
-            href={mapa.imagem}
-            x={-R}
-            y={-R}
-            width={2 * R}
-            height={2 * R}
-            style={{ imageRendering: "pixelated" }}
-          />
-          <rect
-            x={-R}
-            y={-R}
-            width={2 * R}
-            height={2 * R}
-            fill="#ffffff"
-            fillOpacity="0.55"
-          />
+          <defs>
+            <clipPath id={clipId}>
+              <rect x={svgX} y={svgY} width={w} height={h} />
+            </clipPath>
+            <radialGradient
+              id={gradId}
+              gradientUnits="userSpaceOnUse"
+              cx={obs.x}
+              cy={-obs.y}
+              r={raioCone}
+            >
+              <stop offset="0%" stopColor="#10B981" stopOpacity="0.34" />
+              <stop offset="70%" stopColor="#10B981" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#10B981" stopOpacity="0.03" />
+            </radialGradient>
+          </defs>
 
-          {azimuteFachada !== null && (
-            <path
-              d={conePath()}
-              fill="#3A7D5E"
-              fillOpacity="0.12"
-              stroke="#3A7D5E"
-              strokeWidth={fonte * 0.12}
-              strokeDasharray={`${fonte * 0.5} ${fonte * 0.4}`}
+          <g clipPath={`url(#${clipId})`}>
+            {/* Foto aérea real (RGB) ou relevo hillshade */}
+            <image
+              href={mapa.imagem}
+              x={-R}
+              y={-R}
+              width={2 * R}
+              height={2 * R}
+              style={
+                ehLegadoDsm
+                  ? { filter: "grayscale(65%) brightness(1.06) contrast(0.92)" }
+                  : undefined
+              }
             />
-          )}
 
-          {aneis.map((d) => (
-            <g key={d}>
-              <circle
-                cx={obs.x}
-                cy={-obs.y}
-                r={d}
-                fill="none"
-                stroke="#334155"
-                strokeOpacity="0.45"
-                strokeWidth={fonte * 0.08}
-                strokeDasharray={`${fonte * 0.3} ${fonte * 0.3}`}
+            {/* Véu sutil só no modo legado DSM; foto aérea RGB fica limpa e nítida */}
+            {ehLegadoDsm && (
+              <rect
+                x={-R}
+                y={-R}
+                width={2 * R}
+                height={2 * R}
+                fill="#F8FAF9"
+                fillOpacity="0.32"
               />
-              <text
-                x={obs.x + 0.8}
-                y={-obs.y - d - 0.6}
-                fontSize={fonte * 0.9}
-                fill="#1f2937"
-                stroke="#fff"
-                strokeWidth={fonte * 0.22}
-                paintOrder="stroke"
-              >
-                {d} m
-              </text>
-            </g>
-          ))}
+            )}
 
-          {poli.length > 2 && (
-            <polygon
-              points={poli.map((q) => `${q[0]},${-q[1]}`).join(" ")}
-              fill="#fbbf24"
-              fillOpacity="0.35"
-              stroke="#d97706"
-              strokeWidth={fonte * 0.18}
-            />
-          )}
-
-          {pontosBrutos.map((p) => {
-            const naFrente =
-              azimuteFachada === null ||
-              diffAngular(p.azimute, azimuteFachada) <= 90;
-            const geraSombra =
-              naFrente && obstaculoGeraSombraReal(p, calculoSolar);
-            const ehPrincipal = p === principal;
-            return (
-              <line
-                key={p.azimute}
-                x1={obs.x}
-                y1={-obs.y}
-                x2={p.ponto.x}
-                y2={-p.ponto.y}
-                stroke={
-                  ehPrincipal ? "#e11d48" : geraSombra ? "#0891b2" : "#64748b"
-                }
-                strokeWidth={
-                  fonte * (ehPrincipal ? 0.28 : geraSombra ? 0.16 : 0.07)
-                }
-                opacity={ehPrincipal ? 1 : geraSombra ? 0.9 : 0.35}
-                strokeDasharray={
-                  !naFrente ? `${fonte * 0.2} ${fonte * 0.4}` : undefined
-                }
+            {/* Cone do campo de visão da fachada (180°) */}
+            {azimuteFachada !== null && (
+              <path
+                d={conePath()}
+                fill={`url(#${gradId})`}
+                stroke="#10B981"
+                strokeOpacity="0.85"
+                strokeWidth={u * 0.24}
+                strokeDasharray={`${u * 1.1} ${u * 0.7}`}
               />
-            );
-          })}
+            )}
 
-          {pontosBrutos
-            .filter(
-              (p) =>
-                p.anguloObstrucaoGraus >= 5 &&
-                (azimuteFachada === null ||
-                  diffAngular(p.azimute, azimuteFachada) <= 90),
-            )
-            .map((p) => {
-              const ehPrincipal = p === principal;
-              const geraSombra = obstaculoGeraSombraReal(p, calculoSolar);
-              return (
+            {/* Anéis de distância discretos */}
+            {aneis.map((d) => (
+              <g key={d}>
                 <circle
-                  key={`c${p.azimute}`}
-                  cx={p.ponto.x}
-                  cy={-p.ponto.y}
-                  r={fonte * (ehPrincipal ? 0.55 : geraSombra ? 0.38 : 0.25)}
-                  fill={
-                    ehPrincipal
-                      ? "#e11d48"
-                      : geraSombra
-                        ? "#0891b2"
-                        : "#64748b"
-                  }
-                  stroke="#fff"
-                  strokeWidth={fonte * 0.12}
+                  cx={obs.x}
+                  cy={-obs.y}
+                  r={d}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeOpacity="0.65"
+                  strokeWidth={u * 0.22}
+                  strokeDasharray={`${u * 0.75} ${u * 0.75}`}
                 />
+                <circle
+                  cx={obs.x}
+                  cy={-obs.y}
+                  r={d}
+                  fill="none"
+                  stroke="#0F172A"
+                  strokeOpacity="0.45"
+                  strokeWidth={u * 0.11}
+                  strokeDasharray={`${u * 0.75} ${u * 0.75}`}
+                />
+                <g transform={`translate(${obs.x}, ${-obs.y - d})`}>
+                  <rect
+                    x={-u * 3.1}
+                    y={-u * 1.4}
+                    width={u * 6.2}
+                    height={u * 2.5}
+                    rx={u * 1.2}
+                    fill="#0F172A"
+                    fillOpacity="0.72"
+                  />
+                  <text
+                    x={0}
+                    y={u * 0.45}
+                    textAnchor="middle"
+                    fontSize={u * 1.65}
+                    fontWeight="700"
+                    fill="#FFFFFF"
+                  >
+                    {d} m
+                  </text>
+                </g>
+              </g>
+            ))}
+
+            {/* Contorno do imóvel analisado */}
+            {poli.length > 2 && (
+              <g>
+                <polygon
+                  points={poli.map((q) => `${q[0]},${-q[1]}`).join(" ")}
+                  fill="#F59E0B"
+                  fillOpacity="0.24"
+                  stroke="#FFFFFF"
+                  strokeWidth={u * 0.65}
+                  strokeLinejoin="round"
+                />
+                <polygon
+                  points={poli.map((q) => `${q[0]},${-q[1]}`).join(" ")}
+                  fill="none"
+                  stroke="#D97706"
+                  strokeWidth={u * 0.34}
+                  strokeLinejoin="round"
+                />
+              </g>
+            )}
+
+            {/* Raios que interceptam o sol (e o obstáculo principal) */}
+            {pontosBrutos.map((p) => {
+              const naFrente =
+                azimuteFachada === null ||
+                diffAngular(p.azimute, azimuteFachada) <= 90;
+              if (!naFrente) return null;
+              const geraSombra = obstaculoGeraSombraReal(p, calculoSolar);
+              const ehPrincipal = p === principal;
+              if (!geraSombra && !ehPrincipal) return null;
+
+              return (
+                <g key={p.azimute}>
+                  <line
+                    x1={obs.x}
+                    y1={-obs.y}
+                    x2={p.ponto.x}
+                    y2={-p.ponto.y}
+                    stroke="#FFFFFF"
+                    strokeOpacity={ehPrincipal ? 0.9 : 0.6}
+                    strokeWidth={u * (ehPrincipal ? 0.78 : 0.48)}
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1={obs.x}
+                    y1={-obs.y}
+                    x2={p.ponto.x}
+                    y2={-p.ponto.y}
+                    stroke={ehPrincipal ? "#E11D48" : "#06B6D4"}
+                    strokeWidth={u * (ehPrincipal ? 0.44 : 0.26)}
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx={p.ponto.x}
+                    cy={-p.ponto.y}
+                    r={u * (ehPrincipal ? 1.15 : 0.72)}
+                    fill={ehPrincipal ? "#E11D48" : "#06B6D4"}
+                    stroke="#FFFFFF"
+                    strokeWidth={u * 0.32}
+                  />
+                </g>
               );
             })}
 
-          {principal && (
-            <text
-              x={principal.ponto.x + fonte * 0.9}
-              y={-principal.ponto.y - fonte * 0.7}
-              fontSize={fonte * 1.15}
-              fontWeight="bold"
-              fill="#9f1239"
-              stroke="#fff"
-              strokeWidth={fonte * 0.3}
-              paintOrder="stroke"
+            {/* Marcador direcional da fachada (aponta para onde a janela olha) */}
+            <g
+              transform={`translate(${obs.x}, ${-obs.y}) rotate(${
+                azimuteFachada ?? 0
+              })`}
             >
-              {`${formatarNumero(
-                principal.anguloObstrucaoGraus,
-                1,
-              )}° a ${formatarNumero(principal.distanciaObstaculoMetros, 0)} m`}
-            </text>
-          )}
+              <circle
+                cx={0}
+                cy={0}
+                r={u * 1.95}
+                fill="#FFFFFF"
+                fillOpacity="0.95"
+              />
+              <circle cx={0} cy={0} r={u * 1.5} fill="#255841" />
+              <polygon
+                points={`0,${-u * 1.05} ${u * 0.78},${u * 0.65} 0,${u * 0.25} ${
+                  -u * 0.78
+                },${u * 0.65}`}
+                fill="#FFFFFF"
+              />
+            </g>
 
-          <polygon
-            points={`${obs.x},${-obs.y - fonte * 0.9} ${
-              obs.x - fonte * 0.7
-            },${-obs.y + fonte * 0.5} ${obs.x + fonte * 0.7},${
-              -obs.y + fonte * 0.5
-            }`}
-            fill="#3A7D5E"
-            stroke="#fff"
-            strokeWidth={fonte * 0.15}
-          />
+            {/* Callout técnico estilo HUD para o principal obstáculo */}
+            {callout && principal && (
+              <g>
+                <line
+                  x1={callout.px}
+                  y1={callout.py}
+                  x2={callout.anchorX}
+                  y2={callout.anchorY}
+                  stroke="#FFFFFF"
+                  strokeWidth={u * 0.4}
+                />
+                <line
+                  x1={callout.px}
+                  y1={callout.py}
+                  x2={callout.anchorX}
+                  y2={callout.anchorY}
+                  stroke="#E11D48"
+                  strokeWidth={u * 0.2}
+                />
+                <rect
+                  x={callout.bx}
+                  y={callout.by}
+                  width={callout.boxW}
+                  height={callout.boxH}
+                  rx={u * 1.1}
+                  fill="#0F172A"
+                  fillOpacity="0.9"
+                  stroke="#FB7185"
+                  strokeWidth={u * 0.22}
+                />
+                <text
+                  x={callout.bx + u * 1.4}
+                  y={callout.by + u * 2.55}
+                  fontSize={u * 1.55}
+                  fontWeight="800"
+                  fill="#FDA4AF"
+                  letterSpacing={u * 0.12}
+                >
+                  PRINCIPAL OBSTÁCULO
+                </text>
+                <text
+                  x={callout.bx + u * 1.4}
+                  y={callout.by + u * 4.9}
+                  fontSize={u * 2.0}
+                  fontWeight="800"
+                  fill="#FFFFFF"
+                >
+                  {`${formatarNumero(
+                    principal.anguloObstrucaoGraus,
+                    1,
+                  )}° · a ${formatarNumero(
+                    principal.distanciaObstaculoMetros,
+                    0,
+                  )} m`}
+                </text>
+              </g>
+            )}
 
-          <g
-            transform={`translate(${svgX + fonte * 2.2}, ${
-              svgY + fonte * 3.2
-            })`}
-          >
-            <polygon
-              points={`0,${-fonte * 1.6} ${fonte * 0.6},${
-                fonte * 0.4
-              } 0,${fonte * 0.05} ${-fonte * 0.6},${fonte * 0.4}`}
-              fill="#1f2937"
-            />
-            <text
-              x={0}
-              y={fonte * 1.6}
-              fontSize={fonte * 1.1}
-              textAnchor="middle"
-              fontWeight="bold"
-              fill="#1f2937"
-              stroke="#fff"
-              strokeWidth={fonte * 0.25}
-              paintOrder="stroke"
+            {/* Bússola minimalista (topo esquerdo) */}
+            <g transform={`translate(${svgX + u * 4.2}, ${svgY + u * 4.5})`}>
+              <circle
+                cx={0}
+                cy={0}
+                r={u * 2.8}
+                fill="#0F172A"
+                fillOpacity="0.78"
+                stroke="#FFFFFF"
+                strokeOpacity="0.35"
+                strokeWidth={u * 0.16}
+              />
+              <polygon
+                points={`0,${-u * 1.75} ${u * 0.65},${u * 0.25} 0,${-u * 0.1} ${
+                  -u * 0.65
+                },${u * 0.25}`}
+                fill="#FFFFFF"
+              />
+              <text
+                x={0}
+                y={u * 1.85}
+                textAnchor="middle"
+                fontSize={u * 1.45}
+                fontWeight="800"
+                fill="#FFFFFF"
+              >
+                N
+              </text>
+            </g>
+
+            {/* Selo de fonte aérea (topo direito) */}
+            <g
+              transform={`translate(${svgX + w - u * 19.5}, ${
+                svgY + u * 2.1
+              })`}
             >
-              N
-            </text>
+              <rect
+                x={0}
+                y={0}
+                width={u * 17.6}
+                height={u * 3.4}
+                rx={u * 1.7}
+                fill="#0F172A"
+                fillOpacity="0.74"
+              />
+              <text
+                x={u * 8.8}
+                y={u * 2.25}
+                textAnchor="middle"
+                fontSize={u * 1.5}
+                fontWeight="700"
+                fill="#E2E8F0"
+              >
+                {ehRgb
+                  ? `ORTOFOTO ${mapa.imagemAno || "DSM"}`
+                  : ehHillshade
+                    ? `RELEVO DSM ${mapa.imagemAno || ""}`
+                    : `DSM ${mapa.imagemAno || "SATÉLITE"}`}
+              </text>
+            </g>
+
+            {/* Barra de escala gráfica (rodapé esquerdo) */}
+            <g
+              transform={`translate(${svgX + u * 2.2}, ${
+                svgY + h - u * 4.8
+              })`}
+            >
+              <rect
+                x={0}
+                y={0}
+                width={escalaM + u * 3.6}
+                height={u * 3.2}
+                rx={u * 0.8}
+                fill="#0F172A"
+                fillOpacity="0.76"
+              />
+              <line
+                x1={u * 1.8}
+                y1={u * 2.2}
+                x2={u * 1.8 + escalaM}
+                y2={u * 2.2}
+                stroke="#FFFFFF"
+                strokeWidth={u * 0.28}
+              />
+              <line
+                x1={u * 1.8}
+                y1={u * 1.4}
+                x2={u * 1.8}
+                y2={u * 2.35}
+                stroke="#FFFFFF"
+                strokeWidth={u * 0.22}
+              />
+              <line
+                x1={u * 1.8 + escalaM}
+                y1={u * 1.4}
+                x2={u * 1.8 + escalaM}
+                y2={u * 2.35}
+                stroke="#FFFFFF"
+                strokeWidth={u * 0.22}
+              />
+              <text
+                x={u * 1.8 + escalaM / 2}
+                y={u * 1.5}
+                textAnchor="middle"
+                fontSize={u * 1.4}
+                fontWeight="700"
+                fill="#FFFFFF"
+              >
+                {escalaM} m
+              </text>
+            </g>
           </g>
         </svg>
       </div>
 
-      <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[8.5px] text-[#52605B]">
+      {/* Legenda técnica alinhada */}
+      <ul className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1.5 text-[8.5px] font-medium text-[#52605B]">
         <li className="flex items-center gap-1.5">
-          <i className="inline-block h-2 w-3 border border-amber-600 bg-amber-300/60" />
-          Edifício
+          <i className="inline-block h-2.5 w-3 rounded-[2px] border border-amber-600 bg-amber-400/35" />
+          Imóvel analisado
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="inline-block size-0 border-x-[4px] border-b-[7px] border-x-transparent border-b-[#255841]" />
-          Fachada analisada
+          <span className="inline-block size-2.5 rounded-full bg-[#255841] ring-1 ring-[#255841]/30" />
+          Fachada e direção
         </li>
         <li className="flex items-center gap-1.5">
-          <i className="inline-block h-2 w-3 border border-dashed border-[#255841] bg-[#255841]/15" />
-          Campo de visão
+          <i className="inline-block h-2.5 w-3 rounded-[2px] border border-dashed border-emerald-600 bg-emerald-500/20" />
+          Campo de visão (180°)
         </li>
         <li className="flex items-center gap-1.5">
-          <i className="inline-block h-0.5 w-4 bg-cyan-600" />
+          <i className="inline-block h-0.5 w-4 rounded-full bg-cyan-500" />
           Intercepta o sol
         </li>
         <li className="flex items-center gap-1.5">
-          <i className="inline-block h-0.5 w-4 bg-rose-600" />
+          <i className="inline-block h-0.5 w-4 rounded-full bg-rose-600" />
           Principal obstáculo
         </li>
       </ul>
@@ -2825,6 +3083,7 @@ function SimuladorSolarExecutivo({
               uma bússola comum.
             </p>
           </div>
+
         </div>
       </div>
     </div>
