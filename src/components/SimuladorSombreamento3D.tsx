@@ -796,7 +796,7 @@ function criarRaioSolar(
   const pts = new THREE.Points(
     geo,
     new THREE.PointsMaterial({
-      color: bloqueado ? "#FB7185" : "#FFF3B0",
+      color: corThree,
       size: 4,
       sizeAttenuation: false,
       transparent: true,
@@ -832,6 +832,565 @@ function criarRaioSolar(
   return { group: g, animar };
 }
 
+function caixaOrientada(pts: { x: number; z: number }[]) {
+  let melhor: {
+    area: number;
+    cx: number;
+    cz: number;
+    cu: number;
+    cv: number;
+    ux: number;
+    uz: number;
+    vx: number;
+    vz: number;
+  } | null = null;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (len < 0.01) continue;
+    const ux = (b.x - a.x) / len;
+    const uz = (b.z - a.z) / len;
+    const vx = -uz;
+    const vz = ux;
+    let minU = Infinity,
+      maxU = -Infinity,
+      minV = Infinity,
+      maxV = -Infinity;
+    pts.forEach((p) => {
+      const u = p.x * ux + p.z * uz;
+      const v = p.x * vx + p.z * vz;
+      minU = Math.min(minU, u);
+      maxU = Math.max(maxU, u);
+      minV = Math.min(minV, v);
+      maxV = Math.max(maxV, v);
+    });
+    const area = (maxU - minU) * (maxV - minV);
+    if (!melhor || area < melhor.area) {
+      const mu = (minU + maxU) / 2;
+      const mv = (minV + maxV) / 2;
+      melhor = {
+        area,
+        cx: ux * mu + vx * mv,
+        cz: uz * mu + vz * mv,
+        cu: maxU - minU,
+        cv: maxV - minV,
+        ux,
+        uz,
+        vx,
+        vz,
+      };
+    }
+  }
+  if (!melhor) return null;
+  const longoEmU = melhor.cu >= melhor.cv;
+  return {
+    cx: melhor.cx,
+    cz: melhor.cz,
+    L: Math.max(melhor.cu, melhor.cv),
+    W: Math.min(melhor.cu, melhor.cv),
+    dirX: longoEmU ? melhor.ux : melhor.vx,
+    dirZ: longoEmU ? melhor.uz : melhor.vz,
+  };
+}
+
+/** Imóvel analisado: paredes no polígono real + telhado de duas águas. */
+function criarCasaImovel(poligonoXY: number[][], alturaParede: number) {
+  const g = new THREE.Group();
+
+  const shape = new THREE.Shape();
+  shape.moveTo(Number(poligonoXY[0][0]), Number(poligonoXY[0][1]));
+  for (let i = 1; i < poligonoXY.length; i++) {
+    shape.lineTo(Number(poligonoXY[i][0]), Number(poligonoXY[i][1]));
+  }
+  shape.closePath();
+
+  const geoParede = new THREE.ExtrudeGeometry(shape, {
+    depth: alturaParede,
+    bevelEnabled: false,
+  });
+  geoParede.rotateX(-Math.PI / 2);
+  const paredes = new THREE.Mesh(
+    geoParede,
+    new THREE.MeshStandardMaterial({ color: "#F4EBDC", roughness: 0.92 }),
+  );
+  paredes.castShadow = true;
+  paredes.receiveShadow = true;
+  g.add(paredes);
+
+  const pts = poligonoXY.map(([x, y]) => ({ x: Number(x), z: -Number(y) }));
+  const caixa = caixaOrientada(pts);
+  let alturaTelhado = 0;
+
+  if (caixa) {
+    const { cx, cz, L, W, dirX, dirZ } = caixa;
+    const beiral = 0.45;
+    alturaTelhado = Math.min(2.4, Math.max(1.2, W * 0.28));
+
+    const tri = new THREE.Shape();
+    tri.moveTo(-W / 2 - beiral, 0);
+    tri.lineTo(W / 2 + beiral, 0);
+    tri.lineTo(0, alturaTelhado);
+    tri.closePath();
+    const geoTel = new THREE.ExtrudeGeometry(tri, {
+      depth: L + beiral * 2,
+      bevelEnabled: false,
+    });
+    geoTel.translate(0, 0, -(L + beiral * 2) / 2);
+
+    const telhado = new THREE.Mesh(
+      geoTel,
+      new THREE.MeshStandardMaterial({
+        color: "#B5543A",
+        roughness: 0.85,
+        flatShading: true,
+        side: THREE.DoubleSide,
+      }),
+    );
+    telhado.position.set(cx, alturaParede, cz);
+    telhado.rotation.y = Math.atan2(dirX, dirZ);
+    telhado.castShadow = true;
+    telhado.receiveShadow = true;
+    g.add(telhado);
+  }
+
+  return { group: g, alturaTotal: alturaParede + alturaTelhado };
+}
+
+/** Piso claro do lote, para o imóvel se destacar do entorno. */
+function criarLote(poligonoXY: number[][]) {
+  const shape = new THREE.Shape();
+  shape.moveTo(Number(poligonoXY[0][0]), Number(poligonoXY[0][1]));
+  for (let i = 1; i < poligonoXY.length; i++) {
+    shape.lineTo(Number(poligonoXY[i][0]), Number(poligonoXY[i][1]));
+  }
+  shape.closePath();
+  const geo = new THREE.ShapeGeometry(shape);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({ color: "#EADFC8", roughness: 1 }),
+  );
+  m.position.y = 0.05;
+  m.receiveShadow = true;
+  return m;
+}
+
+type PerfilHorizonteItem = {
+  referenciaNaoEncontrada?: boolean;
+  azimute?: number;
+  ponto?: { x?: number; y?: number };
+  distanciaObstaculoMetros?: number;
+  alturaObstaculoAcimaDoSoloMetros?: number;
+  anguloObstrucaoGraus?: number;
+  tipo?: string;
+  classe?: string;
+  categoria?: string;
+};
+
+type AmostraSolar = {
+  hora: number;
+  azimute: number;
+  elevacao: number;
+  obstruidoReal?: boolean;
+  status?: string;
+};
+
+type TipoObstaculo = "edificacao" | "vegetacao" | "indefinido";
+
+type ObstaculoClassificado = {
+  origem: PerfilHorizonteItem;
+  tipo: TipoObstaculo;
+  x: number;
+  y: number;
+  altura: number;
+  largura: number;
+  profundidade: number;
+  raioCopa: number;
+};
+
+const ROTULO_TIPO: Record<TipoObstaculo, string> = {
+  edificacao: "Edificação",
+  vegetacao: "Vegetação",
+  indefinido: "Obstáculo",
+};
+
+const COR_TIPO: Record<TipoObstaculo, string> = {
+  edificacao: "#BE123C",
+  vegetacao: "#15803D",
+  indefinido: "#EA580C",
+};
+
+const LEGENDA_MAQUETE = [
+  { rotulo: "Imóvel", cor: "#F59E0B" },
+  { rotulo: "Edificação", cor: COR_TIPO.edificacao },
+  { rotulo: "Vegetação", cor: COR_TIPO.vegetacao },
+  { rotulo: "Obstáculo", cor: COR_TIPO.indefinido },
+];
+
+function regiaoConectada(
+  inicio: number,
+  aceita: (i: number) => boolean,
+  cols: number,
+  rows: number,
+  max = 6000,
+) {
+  if (
+    !Number.isInteger(inicio) ||
+    inicio < 0 ||
+    inicio >= cols * rows ||
+    cols < 1 ||
+    rows < 1 ||
+    !aceita(inicio)
+  ) {
+    return [];
+  }
+
+  const visto = new Set<number>([inicio]);
+  const pilha = [inicio];
+  const out: number[] = [];
+  const vizinhos: ReadonlyArray<readonly [number, number]> = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+
+  while (pilha.length > 0 && out.length < max) {
+    const i = pilha.pop()!;
+    out.push(i);
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    for (const [dr, dc] of vizinhos) {
+      const rr = r + dr;
+      const cc = c + dc;
+      if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) continue;
+      const j = rr * cols + cc;
+      if (visto.has(j) || !aceita(j)) continue;
+      visto.add(j);
+      pilha.push(j);
+    }
+  }
+  return out;
+}
+
+function classificarObstaculoDSM(
+  obs: PerfilHorizonteItem,
+  ctx: {
+    elev: Int16Array | null;
+    mascara: Uint8Array | null;
+    cols: number;
+    rows: number;
+    raio: number;
+    passo: number;
+    janela: THREE.Vector3;
+    alturaJanela: number;
+  },
+): ObstaculoClassificado | null {
+  const { elev, mascara, cols, rows, raio, passo, janela, alturaJanela } = ctx;
+  const NODATA = -32768;
+  const az = Number(obs?.azimute);
+  const dist = Number(obs?.distanciaObstaculoMetros);
+  if (!Number.isFinite(az) || !Number.isFinite(dist) || dist <= 0) return null;
+
+  let x = Number(obs?.ponto?.x);
+  let y = Number(obs?.ponto?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    const d = dirAz(az);
+    x = janela.x + d.x * dist;
+    y = -(janela.z + d.z * dist);
+  }
+
+  const altBruta = obs?.alturaObstaculoAcimaDoSoloMetros;
+  const ang = Number(obs?.anguloObstrucaoGraus) || 0;
+  let altura =
+    altBruta !== null &&
+    altBruta !== undefined &&
+    Number.isFinite(Number(altBruta))
+      ? Number(altBruta)
+      : alturaJanela + Math.tan(rad(ang)) * dist;
+  altura = Math.max(1, Math.min(45, altura));
+
+  let tipo: TipoObstaculo = "indefinido";
+  let largura = 6;
+  let profundidade = 6;
+  let raioCopa = Math.min(6, Math.max(2, altura * 0.3));
+  let cx = x;
+  let cy = y;
+
+  const dica = [obs?.tipo, obs?.classe, obs?.categoria]
+    .find((valor) => typeof valor === "string" && valor.trim())
+    ?.toLowerCase() ?? "";
+  const tipoInformado = dica.length > 0;
+  if (/veg|arvor|árvor|tree/.test(dica)) tipo = "vegetacao";
+  else if (/edif|build|pred/.test(dica)) tipo = "edificacao";
+
+  const mascaraValida =
+    elev &&
+    mascara &&
+    mascara.length === elev.length &&
+    elev.length === cols * rows
+      ? mascara
+      : null;
+
+  if (elev && elev.length === cols * rows && cols > 1 && rows > 1) {
+    const c0 = Math.round((x + raio) / passo);
+    const r0 = Math.round((raio - y) / passo);
+    const janelaBusca = Math.max(1, Math.round(2.5 / passo));
+    let validos = 0;
+    let emMascara = 0;
+    let topoVeg = -1;
+    let topoVegH = -Infinity;
+    let topoEdif = -1;
+    let topoEdifH = -Infinity;
+    const amostrasSolo: number[] = [];
+    let rugosidadeTotal = 0;
+    let paresRugosidade = 0;
+
+    for (let dr = -janelaBusca; dr <= janelaBusca; dr++) {
+      for (let dc = -janelaBusca; dc <= janelaBusca; dc++) {
+        const r = r0 + dr;
+        const c = c0 + dc;
+        if (r < 0 || r >= rows - 1 || c < 0 || c >= cols - 1) continue;
+        const i = r * cols + c;
+        const v = elev[i];
+        if (v === NODATA) continue;
+        validos++;
+
+        const ehEdificio = !!mascaraValida?.[i];
+        const distanciaLocal = Math.hypot(dc * passo, dr * passo);
+        if (
+          !ehEdificio &&
+          distanciaLocal >= Math.max(1.5, passo) &&
+          distanciaLocal <= 2.5
+        ) {
+          amostrasSolo.push(v);
+        }
+        if (ehEdificio) {
+          emMascara++;
+          if (v > topoEdifH) {
+            topoEdifH = v;
+            topoEdif = i;
+          }
+        } else if (v > topoVegH) {
+          topoVegH = v;
+          topoVeg = i;
+        }
+
+        if (elev[i + 1] !== NODATA) {
+          rugosidadeTotal += Math.abs(elev[i + 1] - v) / 10;
+          paresRugosidade++;
+        }
+        if (elev[i + cols] !== NODATA) {
+          rugosidadeTotal += Math.abs(elev[i + cols] - v) / 10;
+          paresRugosidade++;
+        }
+      }
+    }
+
+    const alturaAcimaDoSolo = (topo: number) => {
+      if (amostrasSolo.length < 3) return null;
+      const ordenadas = [...amostrasSolo].sort((a, b) => a - b);
+      const solo = ordenadas[Math.floor((ordenadas.length - 1) * 0.25)];
+      const medida = (topo - solo) / 10;
+      return medida > 1 ? medida : null;
+    };
+
+    if (validos > 0 && !tipoInformado && tipo === "indefinido") {
+      if (mascaraValida) {
+        tipo = emMascara / validos >= 0.4 ? "edificacao" : "vegetacao";
+      } else {
+        const rugosidade = paresRugosidade
+          ? rugosidadeTotal / paresRugosidade
+          : 0;
+        if (rugosidade >= 0.35 && altura <= 25) tipo = "vegetacao";
+      }
+    }
+
+    const celulaParaXY = (i: number) => ({
+      x: -raio + (i % cols) * passo,
+      y: raio - Math.floor(i / cols) * passo,
+    });
+
+    if (tipo === "edificacao" && mascaraValida && topoEdif >= 0) {
+      const p0 = celulaParaXY(topoEdif);
+      const regiao = regiaoConectada(
+        topoEdif,
+        (i) => {
+          if (!mascaraValida[i] || elev[i] === NODATA) return false;
+          const p = celulaParaXY(i);
+          return Math.hypot(p.x - p0.x, p.y - p0.y) <= 25;
+        },
+        cols,
+        rows,
+      );
+      let minC = Infinity;
+      let maxC = -Infinity;
+      let minR = Infinity;
+      let maxR = -Infinity;
+      regiao.forEach((i) => {
+        const c = i % cols;
+        const r = Math.floor(i / cols);
+        minC = Math.min(minC, c);
+        maxC = Math.max(maxC, c);
+        minR = Math.min(minR, r);
+        maxR = Math.max(maxR, r);
+      });
+
+      if (regiao.length > 0) {
+        largura = Math.max(4, Math.min(40, (maxC - minC + 1) * passo));
+        profundidade = Math.max(4, Math.min(40, (maxR - minR + 1) * passo));
+        cx = -raio + ((minC + maxC) / 2) * passo;
+        cy = raio - ((minR + maxR) / 2) * passo;
+        const alturaDsm = alturaAcimaDoSolo(topoEdifH);
+        if (alturaDsm !== null) altura = Math.min(45, alturaDsm);
+      }
+    } else if (tipo === "vegetacao" && topoVeg >= 0) {
+      const limiar = topoVegH * 0.55;
+      const p0 = celulaParaXY(topoVeg);
+      const regiao = regiaoConectada(
+        topoVeg,
+        (i) => {
+          if (elev[i] === NODATA || elev[i] < limiar) return false;
+          if (mascaraValida?.[i]) return false;
+          const p = celulaParaXY(i);
+          return Math.hypot(p.x - p0.x, p.y - p0.y) <= 9;
+        },
+        cols,
+        rows,
+        2500,
+      );
+
+      if (regiao.length >= 3) {
+        let sx = 0;
+        let sy = 0;
+        regiao.forEach((i) => {
+          const p = celulaParaXY(i);
+          sx += p.x;
+          sy += p.y;
+        });
+        cx = sx / regiao.length;
+        cy = sy / regiao.length;
+        raioCopa = Math.max(
+          1.5,
+          Math.min(8, Math.sqrt((regiao.length * passo * passo) / Math.PI)),
+        );
+      }
+      const alturaDsm = alturaAcimaDoSolo(topoVegH);
+      if (alturaDsm !== null) altura = Math.min(35, alturaDsm);
+    }
+  }
+
+  return {
+    origem: obs,
+    tipo,
+    x: cx,
+    y: cy,
+    altura,
+    largura,
+    profundidade,
+    raioCopa,
+  };
+}
+
+/** Árvore com copa dimensionada pela região de elevação do DSM. */
+function criarArvoreDSM(altura: number, raioCopa: number, semente: number) {
+  const rng = mulberry32(semente);
+  const g = new THREE.Group();
+  const hTronco = Math.max(1.2, altura * 0.32);
+  const rTronco = Math.max(0.15, Math.min(0.45, raioCopa * 0.1));
+
+  const tronco = new THREE.Mesh(
+    new THREE.CylinderGeometry(rTronco * 0.75, rTronco, hTronco, 8),
+    new THREE.MeshStandardMaterial({ color: "#6F5136", roughness: 1 }),
+  );
+  tronco.position.y = hTronco / 2;
+  tronco.castShadow = true;
+  g.add(tronco);
+
+  const verde = VERDES[Math.floor(rng() * VERDES.length)];
+  const materialCopa = new THREE.MeshStandardMaterial({
+    color: verde,
+    roughness: 0.95,
+    flatShading: true,
+  });
+  const meiaCopa = Math.max(0.8, (altura - hTronco) / 2);
+  const centroY = hTronco + meiaCopa * 0.95;
+
+  const principal = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), materialCopa);
+  principal.scale.set(raioCopa, meiaCopa, raioCopa);
+  principal.position.y = centroY;
+  principal.castShadow = true;
+  principal.receiveShadow = true;
+  g.add(principal);
+
+  for (let i = 0; i < 4; i++) {
+    const ang = rng() * Math.PI * 2;
+    const escala = 0.45 + rng() * 0.25;
+    const copa = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), materialCopa);
+    copa.scale.set(raioCopa * 0.55, meiaCopa * 0.55, raioCopa * 0.55);
+    copa.position.set(
+      Math.cos(ang) * raioCopa * escala,
+      centroY + (rng() - 0.4) * meiaCopa * 0.6,
+      Math.sin(ang) * raioCopa * escala,
+    );
+    copa.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+    copa.castShadow = true;
+    g.add(copa);
+  }
+  return g;
+}
+
+/** Volume translúcido quando o tipo do obstáculo não pôde ser identificado. */
+function criarGabarito(w: number, h: number, d: number, cor: string) {
+  const g = new THREE.Group();
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const caixa = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({
+      color: cor,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.8,
+    }),
+  );
+  caixa.position.y = h / 2;
+  caixa.castShadow = true;
+  const borda = new THREE.LineSegments(
+    new THREE.EdgesGeometry(geo),
+    new THREE.LineBasicMaterial({ color: cor }),
+  );
+  borda.position.y = h / 2;
+  g.add(caixa, borda);
+  return g;
+}
+
+function rotuloObstaculo(txt: string, cor: string) {
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 72;
+  const ctx = c.getContext("2d");
+  if (!ctx) return new THREE.Group();
+  ctx.fillStyle = "rgba(15,23,42,0.85)";
+  ctx.beginPath();
+  ctx.roundRect(4, 8, 312, 52, 14);
+  ctx.fill();
+  ctx.fillStyle = cor;
+  ctx.fillRect(4, 8, 8, 52);
+  ctx.font = "bold 26px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText(txt, 166, 35);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }),
+  );
+  sprite.scale.set(10, 2.3, 1);
+  return sprite;
+}
+
 /* ────────────────────────────────────────────────────────────────────────
    GRÁFICO SEMICIRCULAR DE OBSTRUÇÃO DO HORIZONTE (SVG PURO)
 ──────────────────────────────────────────────────────────────────────── */
@@ -842,13 +1401,15 @@ function GraficoHorizonteSemicircular({
   alturaBaseM,
   pontoSolAtual,
   principal,
+  tipoPrincipal,
 }: {
-  perfil: any[];
+  perfil?: PerfilHorizonteItem[] | null;
   azReal: number;
   alturaJanelaM: number;
   alturaBaseM: number;
-  pontoSolAtual: any;
-  principal: any;
+  pontoSolAtual: AmostraSolar | null;
+  principal: PerfilHorizonteItem | null;
+  tipoPrincipal?: TipoObstaculo | null;
 }) {
   const cx = 140;
   const cy = 122;
@@ -920,6 +1481,7 @@ function GraficoHorizonteSemicircular({
           <span className="rounded-md bg-[#0F172A] px-2 py-0.5 text-[9px] font-mono font-bold text-rose-300">
             Máx. {formatarNumero(principal.anguloObstrucaoGraus, 1)}° ·{" "}
             {formatarNumero(principal.distanciaObstaculoMetros, 0)}m
+            {tipoPrincipal ? ` · ${ROTULO_TIPO[tipoPrincipal]}` : ""}
           </span>
         )}
       </div>
@@ -1010,7 +1572,6 @@ export default function SimuladorSombreamento3D({
   azimuteFachadaUsado,
   alturaJanela,
   horizonte,
-  avisoImageryAntiga,
 }: any) {
   const [estacao, setEstacao] = useState<
     "Verao" | "Outono" | "Inverno" | "Primavera"
@@ -1019,7 +1580,7 @@ export default function SimuladorSombreamento3D({
   const [reproduzindo, setReproduzindo] = useState(false);
   const [mostrarRaios, setMostrarRaios] = useState(false);
   const [mostrarEntorno, setMostrarEntorno] = useState(true);
-  const [modoVisual, setModoVisual] = useState<"satelite" | "maquete">("maquete");
+  const [modoVisual, setModoVisual] = useState<"dsm" | "maquete">("maquete");
   const [vistaAtiva, setVistaAtiva] = useState<
     "perspectiva" | "planta" | "janela"
   >("perspectiva");
@@ -1118,6 +1679,10 @@ export default function SimuladorSombreamento3D({
     raioMapa,
     passoMalha,
   ]);
+  const alturaImovelEstimada = !(alturaImovelM && alturaImovelM >= 2.6);
+  const alturaParedeCasa = alturaImovelEstimada
+    ? 2.8
+    : Math.max(2.7, (alturaImovelM as number) * 0.85);
 
   const centroPredio = useMemo(() => {
     if (poligonoXY.length >= 3) {
@@ -1192,10 +1757,12 @@ export default function SimuladorSombreamento3D({
   }, [amostrasEstacao, horaSlider]);
 
   const obstaculos3D = useMemo(() => {
-    const lista = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
+    const lista: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
+      ? perfilHorizonte
+      : [];
     const candidatos = lista
       .filter(
-        (p: any) =>
+        (p) =>
           !p?.referenciaNaoEncontrada &&
           typeof p?.anguloObstrucaoGraus === "number" &&
           Number(p.anguloObstrucaoGraus) >= 3 &&
@@ -1203,17 +1770,17 @@ export default function SimuladorSombreamento3D({
           diffAngular(Number(p.azimute), azReal) <= 95,
       )
       .sort(
-        (a: any, b: any) =>
+        (a, b) =>
           Number(b.anguloObstrucaoGraus) - Number(a.anguloObstrucaoGraus),
       );
 
-    const agrupados: any[] = [];
-    candidatos.forEach((p: any) => {
+    const agrupados: PerfilHorizonteItem[] = [];
+    candidatos.forEach((p) => {
       if (agrupados.length >= 4) return;
       const px = Number(p?.ponto?.x);
       const py = Number(p?.ponto?.y);
       const temPonto = Number.isFinite(px) && Number.isFinite(py);
-      const repetido = agrupados.some((q: any) => {
+      const repetido = agrupados.some((q) => {
         if (temPonto && Number.isFinite(q?.ponto?.x) && Number.isFinite(q?.ponto?.y)) {
           return Math.hypot(px - q.ponto.x, py - q.ponto.y) < 10;
         }
@@ -1226,14 +1793,47 @@ export default function SimuladorSombreamento3D({
 
   const obstaculoPrincipal = obstaculos3D[0] ?? null;
 
+  const obstaculosClassificados = useMemo(
+    () =>
+      obstaculos3D
+        .map((obstaculo) =>
+          classificarObstaculoDSM(obstaculo, {
+            elev: elevacoes,
+            mascara: mascaraEdificios,
+            cols: colsMalha,
+            rows: rowsMalha,
+            raio: raioMapa,
+            passo: passoMalha,
+            janela: janelaPonto,
+            alturaJanela: alturaJanelaSim,
+          }),
+        )
+        .filter(
+          (obstaculo): obstaculo is ObstaculoClassificado =>
+            obstaculo !== null,
+        ),
+    [
+      obstaculos3D,
+      elevacoes,
+      mascaraEdificios,
+      colsMalha,
+      rowsMalha,
+      raioMapa,
+      passoMalha,
+      janelaPonto,
+      alturaJanelaSim,
+    ],
+  );
+  const tipoPrincipal = obstaculosClassificados[0]?.tipo ?? null;
+
   const resumoDSM = useMemo(() => {
     const pontos = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
     const frontais = pontos.filter(
-      (p: any) =>
+      (p) =>
         typeof p?.anguloObstrucaoGraus === "number" &&
         diffAngular(Number(p.azimute), azReal) <= 90,
     );
-    const obstruidos = frontais.filter((p: any) => {
+    const obstruidos = frontais.filter((p) => {
       const dist = Number(p.distanciaObstaculoMetros) || 0;
       const altSolo = Number(p.alturaObstaculoAcimaDoSoloMetros);
       if (dist > 0 && Number.isFinite(altSolo)) {
@@ -1261,11 +1861,11 @@ export default function SimuladorSombreamento3D({
     const naFrente = diffAngular(azSol, azReal) < 88 && elSol > 0;
     if (!naFrente) return "sem";
 
-    const setorProximo = (Array.isArray(perfilHorizonte)
+    const perfil: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
       ? perfilHorizonte
       : []
-    ).find(
-      (p: any) =>
+    const setorProximo = perfil.find(
+      (p) =>
         typeof p?.azimute === "number" &&
         diffAngular(p.azimute, azSol) <= 10 &&
         typeof p?.anguloObstrucaoGraus === "number",
@@ -1298,6 +1898,20 @@ export default function SimuladorSombreamento3D({
     alturaBaseInicial,
   ]);
 
+  const obstaculoDirecional = useMemo(() => {
+    if (!pontoAtual) return null;
+    return (
+      obstaculosClassificados.find(
+        (obstaculo) =>
+          diffAngular(
+            Number(obstaculo.origem.azimute),
+            Number(pontoAtual.azimute),
+          ) <= 10,
+      ) ?? null
+    );
+  }, [obstaculosClassificados, pontoAtual]);
+  const tipoBloqueador = obstaculoDirecional?.tipo ?? tipoPrincipal;
+
   // ───────────── Vistas de câmera ─────────────
   const irPara = useCallback(
     (tipo: "perspectiva" | "planta" | "janela") => {
@@ -1314,9 +1928,9 @@ export default function SimuladorSombreamento3D({
       } else {
         const dd = dirAz(azReal + 28);
         t.camera.position.set(
-          centroPredio.x + dd.x * 52,
-          44,
-          centroPredio.z + dd.z * 52,
+          centroPredio.x + dd.x * 38,
+          26,
+          centroPredio.z + dd.z * 38,
         );
         t.controls.target.set(centroPredio.x, 2.5, centroPredio.z);
       }
@@ -1459,15 +2073,8 @@ export default function SimuladorSombreamento3D({
 
     const raioCorte = raioMapa * 0.96;
 
-    const construirMaquete = (tex?: THREE.Texture) => {
-      if (!three.current) {
-        tex?.dispose();
-        return;
-      }
-      if (tex) {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 8;
-      }
+    const construirMaquete = () => {
+      if (!three.current) return;
 
       let minH = 0;
 
@@ -1501,101 +2108,65 @@ export default function SimuladorSombreamento3D({
         }
 
         if (poligonoXY.length >= 3) {
-          const shape = new THREE.Shape();
-          shape.moveTo(Number(poligonoXY[0][0]), Number(poligonoXY[0][1]));
-          for (let i = 1; i < poligonoXY.length; i++) {
-            shape.lineTo(Number(poligonoXY[i][0]), Number(poligonoXY[i][1]));
-          }
-          shape.closePath();
-
-          const altura = alturaImovelM ?? 0.15;
-          const geometriaPredio = new THREE.ExtrudeGeometry(shape, {
-            depth: altura,
-            bevelEnabled: false,
-            steps: 1,
-          });
-          geometriaPredio.rotateX(-Math.PI / 2);
-          const predio = new THREE.Mesh(geometriaPredio, [
-            new THREE.MeshStandardMaterial({
-              color: "#D9E9D8",
-              roughness: 0.9,
-            }),
-            new THREE.MeshStandardMaterial({
-              color: "#F4E7D2",
-              roughness: 0.92,
-            }),
-          ]);
-          predio.castShadow = true;
-          predio.receiveShadow = true;
-          t.grupoSolo.add(predio);
-
-          const contornoBase = poligonoXY.map(
-            ([x, y]) => new THREE.Vector3(Number(x), 0.06, -Number(y)),
-          );
-          contornoBase.push(contornoBase[0].clone());
-          const contornoTopo = poligonoXY.map(
-            ([x, y]) =>
-              new THREE.Vector3(Number(x), altura + 0.06, -Number(y)),
-          );
-          contornoTopo.push(contornoTopo[0].clone());
+          t.grupoSolo.add(criarLote(poligonoXY));
           t.grupoSolo.add(
-            new THREE.Line(
-              new THREE.BufferGeometry().setFromPoints(contornoBase),
-              new THREE.LineBasicMaterial({ color: "#708B75" }),
-            ),
-            new THREE.Line(
-              new THREE.BufferGeometry().setFromPoints(contornoTopo),
-              new THREE.LineBasicMaterial({ color: "#708B75" }),
-            ),
+            criarCasaImovel(poligonoXY, alturaParedeCasa).group,
           );
         }
 
-        // Obstáculos reais do DSM, desenhados como prédios com janelas
+        // Obstáculos reais do DSM, diferenciados por tipo e dimensões.
         const posicoesObstaculos: { x: number; z: number; r: number }[] = [];
-        obstaculos3D.forEach((obs: any) => {
-          const az = Number(obs?.azimute);
-          const distancia = Number(obs?.distanciaObstaculoMetros);
-          if (!Number.isFinite(az) || !Number.isFinite(distancia) || distancia <= 0) {
+        obstaculosClassificados.forEach((obstaculo, idx) => {
+          const z = -obstaculo.y;
+          if (
+            Math.hypot(
+              obstaculo.x - centroPredio.x,
+              z - centroPredio.z,
+            ) > raioCorte
+          ) {
             return;
           }
 
-          const alturaBruta = obs.alturaObstaculoAcimaDoSoloMetros;
-          const altInformada = Number(alturaBruta);
-          const angulo = Number(obs.anguloObstrucaoGraus) || 0;
-          const altura = Math.max(
-            1,
-            Math.min(
-              45,
-              alturaBruta !== null &&
-                alturaBruta !== undefined &&
-                Number.isFinite(altInformada)
-                ? altInformada
-                : alturaJanelaSim + Math.tan(rad(angulo)) * distancia,
+          let objeto: THREE.Object3D;
+          if (obstaculo.tipo === "vegetacao") {
+            objeto = criarArvoreDSM(
+              obstaculo.altura,
+              obstaculo.raioCopa,
+              1000 + idx,
+            );
+          } else if (obstaculo.tipo === "edificacao") {
+            objeto = criarPredio(
+              obstaculo.largura,
+              obstaculo.altura,
+              obstaculo.profundidade,
+            );
+          } else {
+            objeto = criarGabarito(
+              obstaculo.largura,
+              obstaculo.altura,
+              obstaculo.profundidade,
+              COR_TIPO.indefinido,
+            );
+          }
+          objeto.position.set(obstaculo.x, 0, z);
+          t.grupoSolo.add(objeto);
+
+          const etiqueta = rotuloObstaculo(
+            `${ROTULO_TIPO[obstaculo.tipo]} · ${formatarNumero(obstaculo.altura, 0)} m`,
+            COR_TIPO[obstaculo.tipo],
+          );
+          etiqueta.position.set(obstaculo.x, obstaculo.altura + 2.5, z);
+          t.grupoSolo.add(etiqueta);
+
+          posicoesObstaculos.push({
+            x: obstaculo.x,
+            z,
+            r: Math.max(
+              obstaculo.largura,
+              obstaculo.profundidade,
+              obstaculo.raioCopa * 2,
             ),
-          );
-          const direcao = dirAz(az);
-          const px = Number(obs?.ponto?.x);
-          const py = Number(obs?.ponto?.y);
-          const x = Number.isFinite(px)
-            ? px
-            : janelaPonto.x + direcao.x * distancia;
-          const z = Number.isFinite(py)
-            ? -py
-            : janelaPonto.z + direcao.z * distancia;
-          if (Math.hypot(x - centroPredio.x, z - centroPredio.z) > raioCorte) {
-            return;
-          }
-
-          const largura = 6;
-          const bloco = criarPredio(largura, altura, largura);
-          bloco.position.set(x, 0, z);
-          // alinha o prédio com a direção da fachada
-          bloco.rotation.y = Math.atan2(
-            -dirAz(azReal + 90).z,
-            dirAz(azReal + 90).x,
-          );
-          t.grupoSolo.add(bloco);
-          posicoesObstaculos.push({ x, z, r: largura });
+          });
         });
 
         // Entorno decorativo: casas, árvores, rua, postes
@@ -1683,8 +2254,6 @@ export default function SimuladorSombreamento3D({
           }
         }
 
-        const usarFoto = modoVisual === "satelite" && !!tex;
-
         // 1) Telhados e ruas
         if (indicesTopo.length > 0) {
           const geoTopo = new THREE.BufferGeometry();
@@ -1696,9 +2265,8 @@ export default function SimuladorSombreamento3D({
           const meshTopo = new THREE.Mesh(
             geoTopo,
             new THREE.MeshStandardMaterial({
-              map: usarFoto ? tex : null,
-              color: usarFoto ? "#FFFFFF" : "#EEF2F0",
-              roughness: usarFoto ? 0.92 : 0.85,
+              color: "#EEF2F0",
+              roughness: 0.85,
               metalness: 0.0,
             }),
           );
@@ -1720,7 +2288,7 @@ export default function SimuladorSombreamento3D({
           const meshParede = new THREE.Mesh(
             geoParede,
             new THREE.MeshStandardMaterial({
-              color: usarFoto ? "#DDE4E0" : "#D6DFDA",
+              color: "#D6DFDA",
               roughness: 0.95,
               metalness: 0.0,
               flatShading: true,
@@ -1734,8 +2302,7 @@ export default function SimuladorSombreamento3D({
         const disco = new THREE.Mesh(
           new THREE.CircleGeometry(raioCorte, 72),
           new THREE.MeshStandardMaterial({
-            map: modoVisual === "satelite" ? tex || null : null,
-            color: modoVisual === "satelite" && tex ? "#FFFFFF" : "#E6ECE9",
+            color: "#E6ECE9",
             roughness: 0.95,
           }),
         );
@@ -1777,30 +2344,9 @@ export default function SimuladorSombreamento3D({
       });
     };
 
-    if (modoVisual === "satelite" && typeof mapaHorizonte?.imagem === "string") {
-      let vivo = true;
-      const loader = new THREE.TextureLoader();
-      loader.setCrossOrigin("anonymous");
-      loader.load(
-        mapaHorizonte.imagem,
-        (tex) => {
-          if (vivo) construirMaquete(tex);
-          else tex.dispose();
-        },
-        undefined,
-        () => {
-          if (vivo) construirMaquete();
-        },
-      );
-      return () => {
-        vivo = false;
-      };
-    } else {
-      construirMaquete();
-    }
+    construirMaquete();
   }, [
     cenaPronta,
-    mapaHorizonte?.imagem,
     modoVisual,
     mostrarEntorno,
     azReal,
@@ -1808,8 +2354,8 @@ export default function SimuladorSombreamento3D({
     elevacoes,
     mascaraEdificios,
     poligonoXY,
-    alturaImovelM,
-    obstaculos3D,
+    alturaParedeCasa,
+    obstaculosClassificados,
     janelaPonto,
     centroPredio,
     alturaJanelaSim,
@@ -1840,7 +2386,11 @@ export default function SimuladorSombreamento3D({
               y,
             )
           : 0.3;
-        return new THREE.Vector3(x, h + 0.55, -y);
+        return new THREE.Vector3(
+          x,
+          modoVisual === "maquete" ? 0.12 : h + 0.55,
+          -y,
+        );
       });
       ptsContorno.push(ptsContorno[0].clone());
 
@@ -1854,27 +2404,13 @@ export default function SimuladorSombreamento3D({
 
     // Marcadores nos obstáculos + leque de raios (só com "Raios DSM" ligado)
     if (mostrarRaios) {
-      obstaculos3D.forEach((obs: any, idx: number) => {
-        const px = Number(obs?.ponto?.x);
-        const py = Number(obs?.ponto?.y);
-        if (!Number.isFinite(px) || !Number.isFinite(py)) return;
-
-        const altSolo = Number(obs.alturaObstaculoAcimaDoSoloMetros);
-        const hTopo =
-          Number.isFinite(altSolo) && altSolo > 0.5
-            ? altSolo
-            : amostrarAlturaMalha(
-                elevacoes,
-                colsMalha,
-                rowsMalha,
-                raioMapa,
-                passoMalha,
-                px,
-                py,
-              );
+      obstaculosClassificados.forEach((obstaculo, idx) => {
+        const px = obstaculo.x;
+        const py = obstaculo.y;
+        const hTopo = obstaculo.altura;
 
         const ehPrincipal = idx === 0;
-        const cor = ehPrincipal ? "#E11D48" : "#F97316";
+        const cor = COR_TIPO[obstaculo.tipo];
         const haste = new THREE.Line(
           new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(px, hTopo, -py),
@@ -1890,13 +2426,15 @@ export default function SimuladorSombreamento3D({
         g.add(haste, esfera);
       });
 
-      const perfil = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
+      const perfil: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
+        ? perfilHorizonte
+        : [];
       const pos: number[] = [];
       const cor: number[] = [];
       const rosa = new THREE.Color("#F43F5E");
       const verde = new THREE.Color("#10B981");
 
-      perfil.forEach((p: any) => {
+      perfil.forEach((p) => {
         const az = Number(p?.azimute);
         if (!Number.isFinite(az) || diffAngular(az, azReal) > 90) return;
         const dist = Number(p?.distanciaObstaculoMetros) || 0;
@@ -1951,11 +2489,12 @@ export default function SimuladorSombreamento3D({
     raioMapa,
     passoMalha,
     mostrarRaios,
-    obstaculos3D,
+    obstaculosClassificados,
     perfilHorizonte,
     azReal,
     alturaJanelaSim,
     janelaPonto,
+    modoVisual,
   ]);
 
   // ───────────── 4. Sol, Arco Sazonal, Pino da Janela, Raio Animado e Luz ─────────────
@@ -1988,6 +2527,21 @@ export default function SimuladorSombreamento3D({
       new THREE.LineBasicMaterial({ color: "#FFFFFF" }),
     );
     g.add(hasteJanela);
+
+    const dFachada = dirAz(azReal);
+    const caixilho = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 1.3, 0.15),
+      new THREE.MeshStandardMaterial({
+        color: "#7FA3B8",
+        roughness: 0.2,
+        metalness: 0.3,
+        transparent: true,
+        opacity: 0.85,
+      }),
+    );
+    caixilho.position.copy(janelaPonto);
+    caixilho.rotation.y = Math.atan2(dFachada.x, dFachada.z);
+    g.add(caixilho);
 
     if (amostrasEstacao.length > 1) {
       const pts = amostrasEstacao.map((am: any) =>
@@ -2045,7 +2599,7 @@ export default function SimuladorSombreamento3D({
         estadoHorario === "sol"
           ? "#FBBF24"
           : estadoHorario === "bloqueado"
-            ? "#E11D48"
+            ? COR_TIPO[tipoBloqueador ?? "indefinido"]
             : "#94A3B8";
       const { group: feixe, animar } = criarRaioSolar(
         p,
@@ -2070,7 +2624,16 @@ export default function SimuladorSombreamento3D({
         Math.min(1.8, Math.sin(rad(Number(pontoAtual.elevacao) || 0)) * 2.1),
       );
     }
-  }, [cenaPronta, amostrasEstacao, pontoAtual, estacao, estadoHorario, janelaPonto, centroPredio]);
+  }, [
+    cenaPronta,
+    amostrasEstacao,
+    pontoAtual,
+    estacao,
+    estadoHorario,
+    tipoBloqueador,
+    janelaPonto,
+    centroPredio,
+  ]);
 
   useEffect(() => {
     if (!cenaPronta) return;
@@ -2102,9 +2665,7 @@ export default function SimuladorSombreamento3D({
                 <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-300 block truncate">
                   {modoVisual === "maquete"
                     ? "DESENHO 3D · MEDIDAS REAIS"
-                    : temMalha3D
-                      ? "DSM 3D · Arraste para girar"
-                      : "Ortofoto 2D"}
+                    : "DSM 3D · Arraste para girar"}
                 </span>
                 <strong className="text-[11px] font-bold block truncate">
                   {nomeOrient} ({Math.round(azReal)}°) ·{" "}
@@ -2117,7 +2678,7 @@ export default function SimuladorSombreamento3D({
                   type="button"
                   onClick={() =>
                     setModoVisual((m) =>
-                      m === "satelite" ? "maquete" : "satelite",
+                      m === "dsm" ? "maquete" : "dsm",
                     )
                   }
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border shadow-xs flex items-center gap-1.5 backdrop-blur-sm ${
@@ -2125,10 +2686,10 @@ export default function SimuladorSombreamento3D({
                       ? "bg-[#255841] border-[#255841] text-white"
                       : "bg-white/92 border-white/80 text-[#18221F] hover:bg-white"
                   }`}
-                  title="Alternar entre maquete ilustrada e satélite/DSM"
+                  title="Alternar entre maquete ilustrada e terreno DSM"
                 >
                   <Layers className="size-3.5" />
-                  {modoVisual === "maquete" ? "Desenho" : "Satélite"}
+                  {modoVisual === "maquete" ? "Desenho" : "DSM"}
                 </button>
 
                 {modoVisual === "maquete" && (
@@ -2187,6 +2748,24 @@ export default function SimuladorSombreamento3D({
               </div>
             </div>
 
+            {modoVisual === "maquete" && (
+              <div
+                role="group"
+                aria-label="Legenda da maquete"
+                className="absolute left-3 top-[76px] z-10 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-white/15 bg-[#0F172A]/78 px-2.5 py-2 text-[9px] font-medium text-white shadow-sm pointer-events-none"
+              >
+                {LEGENDA_MAQUETE.map((item) => (
+                  <span key={item.rotulo} className="flex items-center gap-1.5">
+                    <i
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: item.cor }}
+                    />
+                    {item.rotulo}
+                  </span>
+                ))}
+              </div>
+            )}
+
             {/* Barra inferior de vistas + selo */}
             <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
               <div className="flex items-center gap-1.5 pointer-events-auto">
@@ -2213,15 +2792,28 @@ export default function SimuladorSombreamento3D({
                 </button>
               </div>
 
-              <div className="max-w-[54%] truncate bg-[#0F172A]/78 backdrop-blur-sm border border-white/15 rounded-lg px-2.5 py-1 text-[9px] font-mono text-slate-200">
-                {modoVisual === "maquete"
-                  ? `${alturaImovelM ? `${formatarNumero(alturaImovelM, 1)}m` : "ALT. S/D"} · ${areaImovelM2 > 0 ? `${formatarNumero(areaImovelM2, 0)}m²` : "ÁREA S/D"} · ANÉIS 10m · ENTORNO ILUSTRATIVO`
-                  : temMalha3D
-                    ? `DSM 3D (${formatarNumero(passoMalha, 2)}m) · ${
-                        mapaHorizonte?.imagemAno || "ORTOFOTO"
-                      }`
-                    : "ORTOFOTO 2D"}
-                {modoVisual === "satelite" && avisoImageryAntiga ? " · ANTIGA" : ""}
+              <div className="max-w-[58%] whitespace-normal bg-[#0F172A]/78 backdrop-blur-sm border border-white/15 rounded-lg px-2.5 py-1 text-[8px] leading-tight font-mono text-slate-200">
+                {modoVisual === "maquete" ? (
+                  <>
+                    <span>
+                      {alturaImovelEstimada
+                        ? "ALT. ESTIMADA"
+                        : `${formatarNumero(alturaImovelM as number, 1)}m`}{" "}
+                      · {" "}
+                      {areaImovelM2 > 0
+                        ? `${formatarNumero(areaImovelM2, 0)}m²`
+                        : "ÁREA S/D"} {" "}
+                      · ANÉIS 10m
+                    </span>
+                    <span className="block pt-0.5">
+                      Obstáculos: DSM · Entorno: ilustrativo
+                    </span>
+                  </>
+                ) : temMalha3D ? (
+                  `DSM 3D (${formatarNumero(passoMalha, 2)}m)`
+                ) : (
+                  "DSM indisponível · terreno ilustrativo"
+                )}
               </div>
             </div>
           </div>
@@ -2325,6 +2917,7 @@ export default function SimuladorSombreamento3D({
               alturaBaseM={alturaBaseInicial}
               pontoSolAtual={pontoAtual}
               principal={obstaculoPrincipal}
+              tipoPrincipal={tipoPrincipal}
             />
 
             <div className="rounded-xl border border-[#DCE4DF] bg-white p-3.5 space-y-2.5">
@@ -2335,9 +2928,25 @@ export default function SimuladorSombreamento3D({
                     Sol Direto na Fachada
                   </span>
                 ) : estadoHorario === "bloqueado" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 border border-rose-200 px-2.5 py-1 text-[10.5px] font-black text-rose-900">
-                    <Building2 className="size-3.5 text-rose-600" />
-                    Sombra do Entorno (DSM)
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-black ${
+                      tipoBloqueador === "vegetacao"
+                        ? "border-green-200 bg-green-100 text-green-900"
+                        : tipoBloqueador === "indefinido"
+                          ? "border-orange-200 bg-orange-100 text-orange-900"
+                          : "border-rose-200 bg-rose-100 text-rose-900"
+                    }`}
+                  >
+                    {tipoBloqueador === "vegetacao" ? (
+                      <TreePine className="size-3.5 text-green-700" />
+                    ) : tipoBloqueador === "indefinido" ? (
+                      <Cloud className="size-3.5 text-orange-700" />
+                    ) : (
+                      <Building2 className="size-3.5 text-rose-700" />
+                    )}
+                    {tipoBloqueador
+                      ? `Sombra por ${ROTULO_TIPO[tipoBloqueador]}`
+                      : "Sombra do Entorno (DSM)"}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-1 text-[10.5px] font-black text-slate-700">
@@ -2354,7 +2963,9 @@ export default function SimuladorSombreamento3D({
                       1,
                     )} m de altura.`
                   : estadoHorario === "bloqueado"
-                    ? `Às ${pontoAtual?.hora}h, o sol estaria de frente para a fachada, mas um obstáculo do entorno bloqueia a incidência nesta altura.`
+                    ? tipoBloqueador === "vegetacao"
+                      ? `Às ${pontoAtual?.hora}h, o sol estaria de frente para a fachada, mas a copa de vegetação do entorno bloqueia a incidência nesta altura. Em espécies caducifólias, esse bloqueio diminui no inverno.`
+                      : `Às ${pontoAtual?.hora}h, o sol estaria de frente para a fachada, mas ${tipoBloqueador === "edificacao" ? "uma edificação" : "um obstáculo"} do entorno bloqueia a incidência nesta altura.`
                     : `Às ${pontoAtual?.hora}h, o sol está atrás do plano da fachada (${formatarNumero(
                         pontoAtual?.azimute,
                         0,
@@ -2392,9 +3003,7 @@ export default function SimuladorSombreamento3D({
           <p className="text-[10px] text-[#7A8883] leading-snug">
             A maquete mostra o imóvel pela área e altura medidas. Casas,
             árvores e ruas do entorno são <strong>ilustrativas</strong> e não
-            alteram o cálculo; só os prédios vindos do DSM contam. Use{" "}
-            <strong>Satélite</strong> para conferir a imagem e o relevo
-            originais.
+            alteram o cálculo; só os obstáculos identificados no DSM contam.
           </p>
         </div>
       </div>

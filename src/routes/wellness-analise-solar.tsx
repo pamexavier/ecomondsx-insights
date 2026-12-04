@@ -44,6 +44,7 @@ import {
 import { gerarPDFPaginado } from "@/utils/geradorPDF";
 
 import SimuladorSombreamento3D from "@/components/SimuladorSombreamento3D";
+import { SolarAnalysisDemo } from "@/components/SolarAnalysisDemo";
 import CapaLaudo from "./CapaLaudo";
 import { ResumoEntorno } from "./ResumoEntorno";
 
@@ -1598,8 +1599,8 @@ function PaginaCartaSolar({
       id="pdf-page-3"
       className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col"
     >
-      <div className="flex-1 flex flex-col justify-evenly gap-3 py-3">
-        <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 mb-3.5 shrink-0">
+      <div className="flex-1 flex flex-col justify-start gap-3 py-3">
+        <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
               VX
@@ -1625,7 +1626,7 @@ function PaginaCartaSolar({
           </p>
         )}
 
-        <div className="bg-[#F7FAF8] border border-[#DCE4DF] rounded-xl p-4">
+        <div className="flex-1 flex flex-col bg-[#F7FAF8] border border-[#DCE4DF] rounded-xl p-4">
           <p className="text-xs text-[#18221F] leading-relaxed mb-3 font-medium">
             {resumoSolar}
           </p>
@@ -1651,11 +1652,11 @@ function PaginaCartaSolar({
               const pRotulo = anguloParaXY(cx, cy, raio * 0.86, azReal);
 
               return (
-                <div className="grid grid-cols-[1.15fr_0.85fr] gap-4 items-center">
-                  <div className="bg-white border border-[#DCE4DF] rounded-xl p-2">
+                <div className="flex-1 grid grid-cols-[1.15fr_0.85fr] gap-4 items-stretch">
+                  <div className="flex flex-col justify-center bg-white border border-[#DCE4DF] rounded-xl p-2">
                     <svg
                       viewBox="0 0 380 320"
-                      className="w-full h-auto max-h-[320px]"
+                      className="w-full h-auto max-h-[360px]"
                     >
                       <circle
                         cx={cx}
@@ -1867,7 +1868,7 @@ function PaginaCartaSolar({
                     </div>
                   </div>
 
-                  <div className="space-y-2.5">
+                  <div className="flex flex-col justify-center gap-2.5">
                     <div className="bg-white rounded-xl border border-[#DCE4DF] p-3">
                       <p className="text-[9px] font-black uppercase tracking-widest text-[#255841]">
                         COMO LER ESTE GRÁFICO
@@ -1900,19 +1901,25 @@ function PaginaCartaSolar({
                           OBSTRUÇÃO PRINCIPAL ({obstrucaoPrincipal.direcao})
                         </p>
                         <p className="text-xs text-rose-900 mt-1">
-                          Obstáculo a{" "}
+                          Obstáculo localizado a{" "}
                           {formatarNumero(
                             obstrucaoPrincipal.distanciaMetros,
                             0,
                           )}
-                          m com{" "}
-                          {formatarNumero(obstrucaoPrincipal.alturaMetros, 1)}m
-                          de altura, bloqueando o sol abaixo de{" "}
+                          m. A obstrução angular é{" "}
                           {formatarNumero(
                             obstrucaoPrincipal.anguloObstrucaoGraus,
                             1,
                           )}
                           °.
+                          {obstrucaoPrincipal.alturaMetros != null && (
+                            <>
+                              {" "}Altura sobre o terreno: {formatarNumero(
+                                obstrucaoPrincipal.alturaMetros,
+                                1,
+                              )} m.
+                            </>
+                          )}
                         </p>
                       </div>
                     )}
@@ -1924,7 +1931,7 @@ function PaginaCartaSolar({
             <p className="text-sm text-[#52605B]">Dados solares indisponíveis.</p>
           )}
 
-          <div className="mt-3 grid grid-cols-4 gap-2">
+          <div className="mt-auto pt-3 grid grid-cols-4 gap-2">
             {["Verao", "Outono", "Inverno", "Primavera"].map((estacao) => {
               const ensolaradas = horasComSol(calculoSolarAtual?.[estacao]).length;
               return (
@@ -2354,8 +2361,7 @@ export default function VectorZoneamento() {
       direcao: direcaoPrincipal,
       anguloObstrucaoGraus: p.anguloObstrucaoGraus,
       distanciaMetros: p.distanciaObstaculoMetros,
-      alturaMetros:
-        p.alturaObstaculoAcimaDoSoloMetros ?? p.alturaObstaculoMetros,
+      alturaMetros: p.alturaObstaculoAcimaDoSoloMetros ?? null,
       mascara: p.ponto?.mascara ?? null,
     };
   }, [pontoPrincipal, direcaoPrincipal]);
@@ -2369,6 +2375,11 @@ export default function VectorZoneamento() {
   }, [formAberto]);
 
   const totalPaginas = leituraSolar.pontosComDado > 0 ? 5 : 4;
+  const raioEntornoMetros = Number(sombreamentoReal?.mapa?.raioMetros ?? 60);
+  const rotuloRaioEntorno =
+    Number.isFinite(raioEntornoMetros) && raioEntornoMetros > 0
+      ? `raio de ${formatarNumero(raioEntornoMetros, 0)} m`
+      : "raio não informado";
 
   return (
     <div className="min-h-screen bg-canvas text-ink-soft font-sans selection:bg-brand-soft selection:text-ink flex flex-col md:flex-row relative">
@@ -2878,7 +2889,7 @@ export default function VectorZoneamento() {
       </aside>
 
       <main className="flex-1 w-full min-w-0 min-h-screen bg-canvas p-4 md:p-8 custom-scrollbar">
-        <div className="max-w-6xl mx-auto flex items-center justify-between mb-6">
+        <div className="mx-auto mb-6 flex w-full max-w-[1440px] items-center justify-between">
           <button
             onClick={voltar}
             className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-ink-soft hover:text-brand-strong transition-colors"
@@ -2886,44 +2897,46 @@ export default function VectorZoneamento() {
             <ArrowLeft className="size-3.5" /> Voltar
           </button>
 
-          <Button
-            onClick={() => setFormAberto(true)}
-            variant="outline"
-            className="h-9 rounded-full border-line bg-surface text-brand-strong hover:bg-brand-soft text-xs font-bold uppercase tracking-wider"
-          >
-            {dadosBioclimaticos ? (
-              <>
-                <ShieldCheck className="size-3.5 mr-2" /> Parâmetros da análise
-              </>
-            ) : (
-              <>
-                <Target className="size-3.5 mr-2" /> Analisar um endereço
-              </>
-            )}
-          </Button>
+          {dadosBioclimaticos && (
+            <Button
+              onClick={() => setFormAberto(true)}
+              variant="outline"
+              className="h-9 rounded-full border-line bg-surface text-brand-strong hover:bg-brand-soft text-xs font-bold uppercase tracking-wider"
+            >
+              <ShieldCheck className="size-3.5 mr-2" /> Parâmetros da análise
+            </Button>
+          )}
         </div>
 
         {!dadosBioclimaticos && !loading && (
-          <div className="max-w-6xl mx-auto py-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft text-xs font-medium text-brand-strong mb-4">
-              <Sparkles className="size-3" /> Motor de Engenharia Bioclimática
+          <div className="mx-auto grid w-full max-w-[1440px] items-center gap-4 sm:gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8">
+            <div className="order-2 py-4 xl:order-1 xl:py-8">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft text-xs font-medium text-brand-strong mb-4">
+                <Sparkles className="size-3" /> Motor de Engenharia
+                Bioclimática
+              </div>
+              <h1 className="max-w-5xl text-3xl md:text-5xl font-semibold text-ink tracking-tight mb-4">
+                Incidência Solar <br />
+                <span className="text-brand">
+                  Descubra como o sol chega ao imóvel.
+                </span>
+              </h1>
+              <p className="text-ink-soft max-w-2xl text-sm md:text-base leading-relaxed">
+                Avalie uma casa ou apartamento existente, confira um endereço
+                antes de comprar ou use os dados para planejar uma obra.
+              </p>
+              <Button
+                onClick={() => setFormAberto(true)}
+                className="mt-6 h-12 px-6 bg-brand-strong text-white rounded-full hover:bg-brand font-semibold"
+              >
+                <Target className="size-4 mr-2" /> Analisar um endereço
+              </Button>
             </div>
-            <h1 className="max-w-5xl text-3xl md:text-5xl font-semibold text-ink tracking-tight mb-4">
-              Incidência Solar <br />
-              <span className="text-brand">
-                Descubra como o sol chega ao imóvel.
-              </span>
-            </h1>
-            <p className="text-ink-soft max-w-2xl text-sm md:text-base leading-relaxed">
-              Avalie uma casa ou apartamento existente, confira um endereço
-              antes de comprar ou use os dados para planejar uma obra.
-            </p>
-            <Button
-              onClick={() => setFormAberto(true)}
-              className="mt-6 h-12 px-6 bg-brand-strong text-white rounded-full hover:bg-brand font-semibold"
-            >
-              <Target className="size-4 mr-2" /> Analisar um endereço
-            </Button>
+            <div className="order-1 min-w-0 xl:order-2 [&>section]:mx-0 [&>section]:my-0 [&>section]:max-w-none">
+              <SolarAnalysisDemo
+                onStartAnalysis={() => setFormAberto(true)}
+              />
+            </div>
           </div>
         )}
 
@@ -2975,7 +2988,9 @@ export default function VectorZoneamento() {
                     { id: "pdf-page-2", label: "02. Clima & Zona" },
                     { id: "pdf-page-3", label: "03. Carta Solar" },
                     { id: "pdf-page-4", label: "04. Cômodos & Materiais" },
-                    { id: "pdf-page-5", label: "05. Entorno" },
+                    ...(totalPaginas > 4
+                      ? [{ id: "pdf-page-5", label: "05. Entorno" }]
+                      : []),
                   ].map((p) => (
                     <button
                       key={p.id}
@@ -3047,8 +3062,8 @@ export default function VectorZoneamento() {
                   id="pdf-page-2"
                   className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col"
                 >
-                  <div className="flex-1 flex flex-col justify-evenly gap-3 py-3">
-                    <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 mb-3.5 shrink-0">
+                  <div className="flex-1 flex flex-col justify-start gap-3 py-3">
+                    <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 shrink-0">
                       <div className="flex items-center gap-2.5">
                         <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
                           VX
@@ -3070,7 +3085,7 @@ export default function VectorZoneamento() {
                       </span>
                     </header>
 
-                    <div className="bg-[#F7FAF8] border border-[#DCE4DF] rounded-xl p-3.5 mb-3.5">
+                    <div className="bg-[#F7FAF8] border border-[#DCE4DF] rounded-xl p-3.5">
                       <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#255841] flex items-center gap-1.5 mb-1">
                         <Thermometer className="size-3.5" /> Comportamento
                         Climático da Subzona {dadosBioclimaticos.zona}
@@ -3090,7 +3105,7 @@ export default function VectorZoneamento() {
 
                     {(dadosBioclimaticos.desafio_inverno ||
                       dadosBioclimaticos.desafio_verao) && (
-                      <div className="grid grid-cols-2 gap-2.5 mb-3.5">
+                      <div className="grid grid-cols-2 gap-2.5">
                         <div className="rounded-xl bg-sky-50/70 border border-sky-200 p-3">
                           <p className="text-[8.5px] font-black uppercase tracking-[0.14em] text-sky-900">
                             Solicitação de Inverno
@@ -3154,8 +3169,8 @@ export default function VectorZoneamento() {
                             }));
 
                       return (
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3 space-y-2">
+                        <div className="grid flex-1 grid-cols-2 gap-3">
+                          <div className="h-full rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3 space-y-2">
                             <p className="text-[8.5px] font-black uppercase tracking-wider text-[#255841]">
                               Conforto Térmico ({confortoDetalhado.length})
                             </p>
@@ -3176,7 +3191,7 @@ export default function VectorZoneamento() {
                             ))}
                           </div>
 
-                          <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3 space-y-2">
+                          <div className="h-full rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3 space-y-2">
                             <p className="text-[8.5px] font-black uppercase tracking-wider text-[#18221F]">
                               Resiliência Climática ({resilienciaDetalhada.length})
                             </p>
@@ -3201,6 +3216,11 @@ export default function VectorZoneamento() {
                         </div>
                       );
                     })()}
+                    <aside className="mt-auto rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-2.5 text-[9px] leading-relaxed text-[#52605B]">
+                      As diretrizes são referências para a subzona climática e
+                      devem ser compatibilizadas com implantação, orientação
+                      real dos vãos, ventilação, uso e requisitos do projeto.
+                    </aside>
                   </div>
 
                   <footer className="pt-2 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">
@@ -3229,7 +3249,7 @@ export default function VectorZoneamento() {
                 {/* PÁGINA 4: GUIA PRÁTICO DA FACHADA (SOL POR TURNO + CÔMODOS + MATERIAIS) */}
                 <div
                   id="pdf-page-4"
-                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-8 flex flex-col justify-between"
+                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col justify-between"
                 >
                   {(() => {
                     const azRef =
@@ -3463,6 +3483,13 @@ export default function VectorZoneamento() {
                             </span>
                           </header>
 
+                          <p className="mb-3.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-2 text-[9px] leading-relaxed text-[#52605B]">
+                            Orientações preliminares baseadas na orientação da
+                            fachada e nos dados climáticos disponíveis. Confirme
+                            dimensões, desempenho e especificações no projeto
+                            arquitetônico e em avaliação técnica do imóvel.
+                          </p>
+
                           {/* 1. TABELA DO SOL POR TURNO */}
                           <section className="mb-3.5">
                             <div className="flex items-center justify-between mb-1.5">
@@ -3557,7 +3584,7 @@ export default function VectorZoneamento() {
                           <section className="mb-3.5">
                             <div className="mb-1.5">
                               <h3 className="text-[10px] font-black uppercase tracking-[0.14em] text-[#18221F]">
-                                2. Cômodos Recomendados para a Fachada{" "}
+                                2. Cômodos Potencialmente Adequados à Fachada{" "}
                                 {orient.nome}
                               </h3>
                               <p className="text-[9px] text-[#52605B]">
@@ -3568,7 +3595,7 @@ export default function VectorZoneamento() {
                             <div className="grid grid-cols-3 gap-2.5">
                               <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
                                 <span className="inline-block rounded bg-[#255841] px-2 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-white">
-                                  ✓ Melhores Cômodos (Ideal)
+                                  ✓ Compatíveis com o perfil
                                 </span>
                                 <ul className="mt-2 space-y-1 text-[9.5px] font-bold text-[#18221F]">
                                   {vocacao.ideais.map((c, i) => (
@@ -3582,7 +3609,7 @@ export default function VectorZoneamento() {
 
                               <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
                                 <span className="inline-block rounded bg-amber-600 px-2 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-white">
-                                  ◐ Uso com Proteção Solar
+                                  ◐ Com proteção solar
                                 </span>
                                 <ul className="mt-2 space-y-1 text-[9.5px] font-bold text-[#18221F]">
                                   {vocacao.ressalva.map((c, i) => (
@@ -3596,7 +3623,7 @@ export default function VectorZoneamento() {
 
                               <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3">
                                 <span className="inline-block rounded bg-rose-700 px-2 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-white">
-                                  ✕ Evitar ou Isolar Bem
+                                  ✕ Exigem controle térmico
                                 </span>
                                 <ul className="mt-2 space-y-1 text-[9.5px] font-bold text-[#18221F]">
                                   {vocacao.evitar.map((c, i) => (
@@ -3698,8 +3725,8 @@ export default function VectorZoneamento() {
                     id="pdf-page-5"
                     className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col"
                   >
-                    <div className="flex-1 flex flex-col justify-evenly gap-3 py-3">
-                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 mb-3.5 shrink-0">
+                    <div className="flex-1 flex flex-col justify-start gap-3 py-3">
+                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 shrink-0">
                         <div className="flex items-center gap-2.5">
                           <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
                             VX
@@ -3709,7 +3736,7 @@ export default function VectorZoneamento() {
                               VECTOR-X · ANÁLISE DE OBSTRUÇÕES DO ENTORNO (DSM)
                             </p>
                             <p className="text-[10px] font-semibold text-[#18221F] mt-0.5">
-                              O que interfere no sol desta fachada · Raio 60 m
+                              O que interfere no sol desta fachada · {rotuloRaioEntorno}
                             </p>
                           </div>
                         </div>
@@ -3724,7 +3751,7 @@ export default function VectorZoneamento() {
                         azimuteFachada={azimuteFachadaAtual}
                       />
 
-                      <div className="mt-3">
+                      <div>
                         <MapaEntorno
                           mapa={sombreamentoReal?.mapa}
                           perfil={perfilHorizonteReal}
@@ -3736,7 +3763,7 @@ export default function VectorZoneamento() {
 
                     <footer className="pt-2 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">
                       <span>
-                        Mapeamento DSM por satélite · Raio de 60 m a partir da
+                        Mapeamento DSM por satélite · {rotuloRaioEntorno} a partir da
                         fachada
                       </span>
                       <span className="font-mono font-semibold">

@@ -18,7 +18,7 @@ export function seloAnchorId(seloId: string) {
 }
 
 export function irParaSelo(seloId: string) {
-  window.location.href = `/certificacoes#${seloAnchorId(seloId)}`;
+  window.location.href = `/referencias#${seloAnchorId(seloId)}`;
 }
 
 export interface TrilhaWellnessProps {
@@ -459,7 +459,7 @@ const GUIAS_CO2: GuiaPraticoItem[] = [
     subtituloCurto: "Rotinas de fresta, porta e ventilador.",
     titulo: "Como renovar o ar do quarto ou escritório sem reforma",
     resumo:
-      "Mesmo com apenas uma janela, pequenas aberturas combinadas e pausas curtas já derrubam o CO₂ pela metade.",
+      "Aberturas podem reduzir o CO₂ quando criam troca efetiva com o exterior. O resultado depende do vento, da geometria e da ocupação.",
     passos: [
       {
         titulo: "Ao dormir: fresta de 2 dedos na janela + porta encostada",
@@ -469,25 +469,25 @@ const GUIAS_CO2: GuiaPraticoItem[] = [
       {
         titulo: "No home office: pausa de 5 minutos a cada 1h30",
         detalhe:
-          "Entre reuniões, abra a janela e a porta do cômodo. Cinco minutos de fluxo renovam quase todo o volume de ar de um escritório médio.",
+          "Entre períodos de ocupação, abrir janela e porta pode acelerar a troca de ar. O tempo necessário varia com o vento, as aberturas e o volume do ambiente.",
       },
       {
         titulo: "Truque do ventilador virado para fora",
         detalhe:
-          "Em dias sem vento e cômodos com apenas uma janela, posicione um ventilador comum a ~1 m soprando para a rua por 3 minutos para puxar o ar viciado para fora.",
+          "Em cômodos com uma janela, um ventilador voltado para fora pode favorecer a exaustão se houver caminho para o ar de reposição. O desempenho depende da configuração; evite essa estratégia se houver poluentes do lado de fora.",
       },
     ],
     dicaOuro:
-      "Acordar cansado mesmo após 8 horas de sono muitas vezes não é falta de descanso — é o quarto vedado ultrapassando 2.000 ppm de CO₂ de madrugada.",
+      "Cansaço ao acordar tem muitas causas. CO₂ pode ajudar a observar a ventilação do quarto, mas não diagnostica a causa de sintomas nem a qualidade geral do ar.",
   },
   {
     id: "co2-ar-condicionado",
     categoria: "Mito comum",
     botaoCurto: "Ar-condicionado split renova o ar?",
-    subtituloCurto: "Por que sala gelada ainda dá sono.",
-    titulo: "O ar-condicionado split não traz ar novo da rua",
+    subtituloCurto: "Recirculação e renovação são coisas diferentes.",
+    titulo: "O split residencial não garante renovação de ar externo",
     resumo:
-      "O split convencional resfria e recircula sempre o mesmo ar interno — ele não injeta oxigênio nem remove o CO₂ gerado pela respiração.",
+      "A maioria dos splits residenciais recircula o ar do próprio cômodo. Sem uma estratégia separada de ventilação, o aparelho não garante renovação de ar externo.",
     passos: [
       {
         titulo: "O que passa pela tubulação da parede?",
@@ -495,9 +495,9 @@ const GUIAS_CO2: GuiaPraticoItem[] = [
           "Os tubos que ligam a unidade interna à condensadora externa conduzem gás refrigerante e água de dreno, não ar fresco externo.",
       },
       {
-        titulo: "Por que dá sonolência em sala de reunião climatizada?",
+        titulo: "Como ocupação e renovação alteram a concentração?",
         detalhe:
-          "Com 4 ou 5 pessoas respirando em sala fechada com split ligado, o ar fica frio mas o CO₂ sobe rapidamente em menos de 40 minutos.",
+          "Com mais ocupantes e pouca renovação, o CO₂ tende a subir. A velocidade depende do volume do cômodo, da atividade das pessoas e da vazão de ar externo.",
       },
       {
         titulo: "Como equilibrar conforto térmico e ar limpo?",
@@ -506,35 +506,35 @@ const GUIAS_CO2: GuiaPraticoItem[] = [
       },
     ],
     dicaOuro:
-      "Ar gelado não significa ar renovado. Se o ambiente parecer abafado ao entrar vindo de fora, a concentração de CO₂ já está elevada.",
+      "Ar resfriado não significa ar renovado. Sensação de abafamento pode motivar uma verificação, mas não substitui medição de CO₂ ou avaliação de ventilação.",
   },
   {
     id: "co2-umidade-split",
     categoria: "Saúde respiratória",
     botaoCurto: "Split resseca garganta e olhos?",
     subtituloCurto: "Faixa confortável de 40% a 60% UR.",
-    titulo: "Por que dormir com ar-condicionado resseca vias aéreas",
+    titulo: "Como o ar-condicionado pode alterar a umidade do ambiente",
     resumo:
-      "Para resfriar o ambiente, o aparelho condensa a umidade do ar interno na serpentina fria e a elimina pelo dreno, podendo derrubar a umidade abaixo de 35%–40%.",
+      "Durante o resfriamento, a serpentina pode condensar parte da umidade do ar. O efeito depende das condições externas, do equipamento e do tempo de funcionamento.",
     passos: [
       {
-        titulo: "Evite setpoints extremos (18 °C–20 °C)",
+        titulo: "Escolha um setpoint adequado ao uso",
         detalhe:
-          "Quanto menor a temperatura configurada, mais tempo o compressor opera e mais água retira do ar. Ajustar entre 23 °C e 25 °C reduz bastante o ressecamento.",
+          "Um setpoint mais baixo pode prolongar o funcionamento, mas o efeito na umidade varia com o equipamento e as condições do espaço. Siga as orientações do fabricante.",
       },
       {
         titulo: "Limpeza quinzenal ou mensal das telas",
         detalhe:
-          "Filtros empoeirados recirculam partículas num ar já seco, agravando rinite, olho seco e tosse matinal.",
+          "Mantenha filtros conforme a periodicidade e o método indicados pelo fabricante. A limpeza não substitui ventilação nem controle de fontes de poluentes.",
       },
       {
         titulo: "Controle da umidade em climas secos",
         detalhe:
-          "Se a umidade cair abaixo de 40%, um umidificador por poucas horas (com água trocada diariamente) ajuda — desligue antes de 60% para evitar mofo.",
+          "Se houver desconforto ou suspeita de umidade inadequada, use um higrômetro para orientar a avaliação. Evite umidificação excessiva e siga a limpeza do aparelho.",
       },
     ],
     dicaOuro:
-      "A faixa de conforto respiratório fica entre 40% e 60% de umidade relativa: abaixo disso resseca mucosas; acima de 65%–70% favorece ácaros e fungos.",
+      "A umidade relativa varia no tempo e deve ser interpretada junto com temperatura, ventilação e sinais de condensação ou infiltração.",
   },
   {
     id: "co2-o-que-e-ppm",
@@ -543,26 +543,26 @@ const GUIAS_CO2: GuiaPraticoItem[] = [
     subtituloCurto: "Leitura rápida das faixas de CO₂.",
     titulo: "Como interpretar a escala de CO₂ (ppm)",
     resumo:
-      "ppm significa partes por milhão. Nessas faixas, o CO₂ atua como indicador objetivo da taxa de renovação de ar por pessoa.",
+      "ppm significa partes por milhão. Em ambientes ocupados, o CO₂ pode ajudar a avaliar tendências de ventilação, mas não é um indicador completo da qualidade do ar.",
     passos: [
       {
-        titulo: "420 a 800 ppm — Ar fresco (faixa ideal)",
+        titulo: "Até 800 ppm — Referência didática",
         detalhe:
-          "Próximo ao ar externo (~420 ppm). Favorece clareza cognitiva, tomada de decisão e sensação de ambiente leve.",
+          "Uma leitura próxima ao ar externo pode ser compatível com maior renovação por pessoa em certas condições. Não garante, por si só, boa qualidade do ar.",
       },
       {
         titulo: "800 a 1.000 ppm — Faixa de atenção",
         detalhe:
-          "Comum em salas fechadas após 1 a 2 horas. Indica o momento certo de abrir uma janela ou reforçar a troca de ar.",
+          "Pode ocorrer conforme ocupação e ventilação. Compare leituras no mesmo espaço e em condições semelhantes antes de decidir uma intervenção.",
       },
       {
-        titulo: "Acima de 1.500 ppm — Ar carregado",
+        titulo: "Acima de 1.500 ppm — Acima da referência didática",
         detalhe:
-          "Frequente em quartos vedados à noite. Associado a sensação de abafamento, fadiga mental e descanso menos restaurador.",
+          "Pode indicar que a renovação está baixa para a ocupação. Avalie as condições do espaço; não atribua sintomas a uma leitura isolada.",
       },
     ],
     dicaOuro:
-      "Quando o CO₂ sobe, odores, umidade respiratória e aerossóis se acumulam juntos — ventilar protege foco e saúde simultaneamente.",
+      "CO₂ não mede partículas, VOCs, umidade ou risco de infecção. Use a leitura como uma pista sobre ventilação e considere outras fontes e medições.",
   },
 ];
 
@@ -584,10 +584,10 @@ function CenaCo2Animada({
       hazeOpacity: 0.22,
       bannerTitle: "Quarto/sala vedado por horas (ar parado)",
       bannerSub: "Mesmo com ar-condicionado split, o CO₂ acumula.",
-      statusLabel: "AR CARREGADO",
-      efeito1: "Sono pesado ao acordar",
-      efeito2: "Bocejos e foco mais lento",
-      efeito3: "Ar abafado ou ressecado",
+      statusLabel: "CENÁRIO DE EXEMPLO",
+      efeito1: "Concentração ilustrativa",
+      efeito2: "Ocupação e ventilação influenciam",
+      efeito3: "Não é uma medição do cômodo",
       bolhas: 10,
       nivelBar: 92,
     },
@@ -597,11 +597,11 @@ function CenaCo2Animada({
       bg: "#fffbeb",
       hazeOpacity: 0.08,
       bannerTitle: "Sem obra: fresta na janela + porta encostada",
-      bannerSub: "Troca suave de ar já corta mais da metade do CO₂.",
-      statusLabel: "MODERADO (SEM OBRA)",
-      efeito1: "Ar bem menos abafado",
-      efeito2: "Boa saída para dormir à noite",
-      efeito3: "Renove 10 min ao acordar",
+      bannerSub: "O efeito depende da área livre, do vento e do caminho do ar.",
+      statusLabel: "CENÁRIO DE EXEMPLO",
+      efeito1: "Concentração ilustrativa",
+      efeito2: "A troca real pode variar bastante",
+      efeito3: "Verifique conforto e condições externas",
       bolhas: 5,
       nivelBar: 45,
     },
@@ -611,11 +611,11 @@ function CenaCo2Animada({
       bg: "#ecfdf5",
       hazeOpacity: 0,
       bannerTitle: "Ventilação cruzada (2 aberturas em fluxo)",
-      bannerSub: "Ar fresco entra de um lado e leva o CO₂ pelo outro.",
-      statusLabel: "AR FRESCO IDEAL",
-      efeito1: "Mente clara e alerta",
-      efeito2: "Menor fadiga mental",
-      efeito3: "Sono mais reparador",
+      bannerSub: "Duas aberturas podem favorecer o fluxo quando há diferença de pressão.",
+      statusLabel: "CENÁRIO DE EXEMPLO",
+      efeito1: "Concentração ilustrativa",
+      efeito2: "Fluxo depende do vento e das aberturas",
+      efeito3: "Não indica qualidade geral do ar",
       bolhas: 2,
       nivelBar: 22,
     },
@@ -655,6 +655,11 @@ function CenaCo2Animada({
           ))}
         </div>
       </div>
+
+      <p className="mx-auto w-full max-w-[940px] text-[11px] leading-relaxed text-muted-foreground">
+        Os valores de ppm nesta ilustração são exemplos fixos, não resultados do simulador nem medições.
+        A concentração real depende de ocupação, volume e ventilação.
+      </p>
 
       {/* Palco SVG */}
       <div className="mx-auto w-full max-w-[940px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2.5 sm:p-3.5 shadow-inner print:print-color-adjust-exact">
@@ -1037,26 +1042,26 @@ const GUIAS_VOC: GuiaPraticoItem[] = [
     subtituloCurto: "Como acelerar a saída do cheiro forte.",
     titulo: "Como reduzir rápido o cheiro de tinta ou móvel novo",
     resumo:
-      "O cheiro de reforma indica solventes e resinas evaporando (VOCs). A ventilação intensa impede que você respire esses gases concentrados.",
+      "Odor pode indicar emissões, mas sua ausência não comprova que o ar esteja livre de compostos. Reduzir fontes e seguir as instruções do fabricante são passos importantes.",
     passos: [
       {
-        titulo: "Faça um 'flush-out' de 48h a 72h antes de dormir no quarto",
+        titulo: "Siga o tempo de cura e as orientações do fabricante",
         detalhe:
-          "Após pintar ou montar marcenaria, deixe janelas bem abertas por 2 a 3 dias com ventilação cruzada antes de dormir no local — especialmente em quartos de crianças.",
+          "Ventile durante e após a aplicação conforme o rótulo e a ficha técnica. Um prazo fixo de 2 a 3 dias não garante que todas as emissões tenham cessado ou que o ambiente esteja adequado para ocupação.",
       },
       {
         titulo: "Abra portas e gavetas dos móveis novos",
         detalhe:
-          "MDF e colas liberam compostos aos poucos. Deixar gavetas abertas perto da janela (com ventilador soprando para fora) acelera a cura inicial.",
+          "Móveis e adesivos podem emitir compostos por períodos variáveis. Siga as instruções do produto e favoreça a ventilação sem direcionar emissões a outros ambientes ocupados.",
       },
       {
-        titulo: "Atenção a produtos de limpeza e aromatizadores",
+        titulo: "Use produtos conforme as instruções do rótulo",
         detalhe:
-          "Sprays perfumados e desinfetantes fortes geram picos rápidos de VOCs. Use sempre com janela aberta e prefira produtos neutros.",
+          "Alguns produtos emitem compostos durante o uso. Respeite as instruções de ventilação e proteção, não misture produtos e evite aplicação perto de pessoas.",
       },
     ],
     dicaOuro:
-      "Subir a ventilação de 0,5 ACH (fechado) para 5,0 ACH (janelas abertas) reduz o pico de compostos no ar em até 80%.",
+      "O modelo compara diluição relativa sob uma taxa de ventilação assumida. Ele não estima concentração real, exposição segura ou prazo de reentrada.",
   },
   {
     id: "voc-o-que-sao",
@@ -1065,22 +1070,22 @@ const GUIAS_VOC: GuiaPraticoItem[] = [
     subtituloCurto: "Tintas, MDF, colas e limpeza.",
     titulo: "Principais fontes de Compostos Orgânicos Voláteis em casa",
     resumo:
-      "VOCs são gases liberados à temperatura ambiente por acabamentos e produtos químicos comuns. Em espaços fechados, podem irritar olhos, garganta e vias aéreas.",
+      "VOCs são compostos que podem passar para o ar a partir de produtos e materiais. Emissões e efeitos variam conforme substância, quantidade, uso e ventilação.",
     passos: [
       {
         titulo: "Tintas, vernizes e impermeabilizantes",
         detalhe:
-          "Emitem um pico elevado nas primeiras horas e dias de secagem, caindo após a cura completa.",
+          "As emissões variam conforme a formulação e a aplicação. Consulte o rótulo e a ficha técnica para uso, ventilação e cura.",
       },
       {
         titulo: "Móveis de MDF/MDP, colas e pisos laminados",
         detalhe:
-          "Podem liberar pequenas doses de formaldeído e resinas por semanas — motivo pelo qual quartos novos mantêm odor quando ficam fechados.",
+          "Emissões dependem do material e do acabamento. Verifique documentação e certificações de baixa emissão; odor não quantifica a concentração.",
       },
       {
         titulo: "Limpeza pesada, velas parafinadas e incensos",
         detalhe:
-          "Causam picos agudos logo após o uso. Em banheiros sem janela, vapor quente somado a produtos fortes intensifica a irritação respiratória.",
+          "Alguns produtos podem emitir compostos durante o uso. Respeite o rótulo, evite misturas e mantenha a ventilação indicada.",
       },
     ],
     dicaOuro:
@@ -1096,23 +1101,23 @@ const GUIAS_VOC: GuiaPraticoItem[] = [
       "Três critérios simples na compra de tintas e marcenaria evitam meses de odor persistente e desconforto respiratório:",
     passos: [
       {
-        titulo: "Tintas à base d'água com selo 'Zero VOC' ou 'Baixo Odor'",
+        titulo: "Verifique declarações de baixa emissão da tinta",
         detalhe:
-          "Linhas acrílicas base água de baixa emissão substituem solventes derivados de petróleo e reduzem drasticamente o odor de obra.",
+          "Confira a ficha técnica e certificações aplicáveis. Ser à base d'água ou ter baixo odor, isoladamente, não comprova ausência de emissões.",
       },
       {
-        titulo: "MDF/MDP com classificação E0 ou E1 (baixo formaldeído)",
+        titulo: "Especifique chapas com documentação de emissão",
         detalhe:
-          "Na marcenaria, especifique chapas de baixa emissão e solicite fitamento completo de todas as bordas expostas — é pelas bordas abertas que mais escapa gás.",
+          "Verifique a classificação aplicável ao mercado e solicite acabamento adequado das bordas expostas. A emissão depende da chapa, do revestimento e da instalação.",
       },
       {
         titulo: "Limpeza cotidiana com menos fragrância sintética",
         detalhe:
-          "Sabão neutro e produtos biodegradáveis usados com janela aberta limpam sem saturar o ar interno.",
+          "Prefira produtos adequados à tarefa e siga as instruções do rótulo. Ventile conforme indicado e evite fragrâncias se causarem desconforto.",
       },
     ],
     dicaOuro:
-      "Certificações de saúde predial como o selo WELL exigem controle na fonte (materiais certificados) somado a taxas adequadas de renovação de ar.",
+      "Reduzir emissões na fonte, seguir as instruções do produto e planejar ventilação são estratégias complementares.",
   },
 ];
 
@@ -1707,9 +1712,9 @@ function SimuladorVoc({
 
   const maxY = Math.max(100, Math.ceil(Math.max(picoAtual, picoFechado) / 20) * 20);
   const chartX = 52;
-  const chartY = 40;
+  const chartY = 22;
   const chartW = 598;
-  const chartH = 160;
+  const chartH = 178;
   const mapX = (t: number) => chartX + (t / horizonteHoras) * chartW;
   const mapY = (v: number) => chartY + chartH - (Math.max(0, v) / maxY) * chartH;
 
@@ -1722,8 +1727,8 @@ function SimuladorVoc({
 
   const diagnostico =
     ach < 1
-      ? `Com ${ach.toFixed(1).replace(".", ",")} trocas/h (ambiente quase fechado), o pico chega a ${Math.round(picoAtual)} pontos. Experimente testar "Flush-out (5,0 ACH)" para ver a queda.`
-      : `Com ${ach.toFixed(1).replace(".", ",")} trocas/h (${(ach * volumeM3).toFixed(0)} m³/h de ar renovado), você corta ${Math.max(0, reducaoVsFechado)}% do pico em comparação ao ambiente fechado.`;
+      ? `No modelo, ${ach.toFixed(1).replace(".", ",")} trocas/h resulta em índice relativo de ${Math.round(picoAtual)}. Compare com a referência para visualizar a diluição.`
+      : `No modelo, ${ach.toFixed(1).replace(".", ",")} trocas/h (${(ach * volumeM3).toFixed(0)} m³/h estimados) reduz o pico relativo em ${Math.max(0, reducaoVsFechado)}% frente à referência fechada.`;
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4 shadow-xs">
@@ -1738,9 +1743,15 @@ function SimuladorVoc({
           </p>
         </div>
         <span className="rounded-lg border border-border bg-muted/40 px-2.5 py-1 font-mono text-[10px] font-semibold text-foreground">
-          Pico atual: {Math.round(picoAtual)} / 100 ref.
+          Índice relativo: {Math.round(picoAtual)} pts
         </span>
       </div>
+
+      <p className="rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+        <strong className="text-foreground">Comparação didática:</strong> o índice é normalizado para
+        comparar a diluição entre cenários. Não representa concentração em µg/m³, exposição pessoal ou
+        um prazo seguro para reocupar o ambiente.
+      </p>
 
       {/* Controles */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1859,34 +1870,26 @@ function SimuladorVoc({
       </div>
 
       {/* Diagnóstico */}
-      <div
-        className={`rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
-          picoAtual <= 35
-            ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-            : picoAtual <= 65
-              ? "border-amber-200 bg-amber-50/70 text-amber-950"
-              : "border-red-200 bg-red-50/70 text-red-950"
-        }`}
-      >
+      <div className="rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
         <strong>Leitura prática:</strong> {diagnostico}
       </div>
 
       {/* Métricas */}
-      <div className="grid gap-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">Pico no cenário atual</span>
+          <span className="block text-[10.5px] text-muted-foreground">Pico do índice relativo</span>
           <span className="mt-0.5 block font-mono text-base font-bold text-foreground">
             {Math.round(picoAtual)} pts
           </span>
           <span className="block text-[10px] text-muted-foreground">Escala relativa (ref. 100)</span>
         </div>
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">Redução vs. fechado</span>
-          <span className="mt-0.5 block font-mono text-base font-bold text-emerald-700">
+          <span className="block text-[10.5px] text-muted-foreground">Variação vs. referência</span>
+          <span className="mt-0.5 block font-mono text-base font-bold text-primary">
             {reducaoVsFechado >= 0 ? `-${reducaoVsFechado}%` : `+${Math.abs(reducaoVsFechado)}%`}
           </span>
           <span className="block text-[10px] text-muted-foreground">
-            Comparado a 0,5 ACH ({Math.round(picoFechado)} pts)
+            Base: 0,5 ACH ({Math.round(picoFechado)} pts)
           </span>
         </div>
         <div className="rounded-xl border border-border bg-background/60 p-3">
@@ -1907,7 +1910,19 @@ function SimuladorVoc({
         </div>
       </div>
 
-      {/* Gráfico comparativo claro */}
+      {/* Gráfico comparativo com legenda responsiva fora do SVG */}
+      <div className="space-y-2 rounded-xl border border-border bg-background/60 p-3">
+        <div>
+          <p className="text-sm font-semibold text-foreground">Diluição relativa ao longo do tempo</p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Compare o cenário selecionado com a referência fechada de 0,5 trocas de ar por hora.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-muted-foreground" aria-label="Legenda do gráfico de diluição">
+          <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-emerald-600" aria-hidden="true" />Cenário selecionado · {ach.toFixed(1).replace(".", ",")} ACH</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-red-600" aria-hidden="true" />Referência fechada · 0,5 ACH</span>
+        </div>
+      </div>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2.5 sm:p-4 shadow-inner">
         <svg
           viewBox="0 0 680 245"
@@ -1915,13 +1930,6 @@ function SimuladorVoc({
           role="img"
           aria-label="Comparação da diluição de VOCs no cenário atual frente ao ambiente fechado"
         >
-          <text x="16" y="22" fontSize="11" fill="#0f172a" fontWeight="bold">
-            Curva de diluição ({FONTES_VOC[fonteVoc].nome}) · 0h a {horizonteHoras}h
-          </text>
-          <text x="660" y="22" textAnchor="end" fontSize="10" fill="#475569" fontFamily="monospace">
-            Atual ({ach.toFixed(1).replace(".", ",")} ACH) vs. Fechado (0,5 ACH)
-          </text>
-
           <rect
             x={chartX}
             y={chartY}
@@ -1993,33 +2001,15 @@ function SimuladorVoc({
             points={ptsAtualStr}
           />
 
-          {/* Legenda inferior */}
-          <g transform="translate(52, 234)">
-            <line x1="0" y1="-3.5" x2="18" y2="-3.5" stroke="#059669" strokeWidth="3.2" />
-            <text x="24" y="0" fontSize="10" fill="#047857" fontWeight="bold">
-              Seu cenário ({ach.toFixed(1).replace(".", ",")} ACH · pico {Math.round(picoAtual)})
-            </text>
-
-            <line
-              x1="270"
-              y1="-3.5"
-              x2="288"
-              y2="-3.5"
-              stroke="#dc2626"
-              strokeWidth="2"
-              strokeDasharray="5 4"
-            />
-            <text x="294" y="0" fontSize="10" fill="#b91c1c" fontWeight="bold">
-              Referência fechado (0,5 ACH · pico {Math.round(picoFechado)})
-            </text>
-          </g>
         </svg>
       </div>
+      <p className="text-[10px] text-muted-foreground">Eixo vertical: índice relativo · eixo horizontal: tempo (horas).</p>
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        <strong className="text-foreground">Nota técnica:</strong> modelo didático normalizado
-        (índice 100 = pico de referência a 0,5 ACH no nível 3). Ilustra o impacto relativo da taxa
-        de ventilação na diluição e não representa medição em µg/m³.
+        <strong className="text-foreground">Premissas:</strong> modelo didático normalizado (índice 100 =
+        pico de referência a 0,5 ACH no nível 3). Ilustra a diluição relativa para uma fonte e intensidade
+        assumidas; não prevê emissões reais, concentração em µg/m³, exposição ou tempo de reentrada. Reduzir
+        a fonte e seguir o rótulo/ficha técnica do produto são medidas prioritárias.
       </p>
     </div>
   );
@@ -2034,62 +2024,62 @@ const GUIAS_LUZ: GuiaPraticoItem[] = [
     id: "luz-ergonomia-mesa",
     categoria: "Ergonomia",
     botaoCurto: "Mesa, destro/canhoto e 1,20 m",
-    subtituloCurto: "Zero sombra na mão e sem reflexo.",
+    subtituloCurto: "Posição da luz e reflexos na tarefa.",
     titulo: "Onde posicionar a mesa, a janela e a luminária linear de 1,20 m",
     resumo:
-      "Muita gente instala uma lâmpada forte e ainda sente a mesa escura ou fadiga visual. Quase sempre o problema é a direção da luz.",
+      "Uma lâmpada potente não garante luz uniforme no plano de trabalho. Distribuição, posição da fonte, reflexos e contraste também influenciam o conforto visual.",
     passos: [
       {
         titulo: "Luminária linear horizontal de 1,20 m paralela à mesa",
         detalhe:
-          "Uma luminária linear de ~1,20 m alinhada ao comprimento da mesa distribui a luz uniformemente sobre monitor, teclado e papel. Posicione entre 70 cm e 1,00 m acima do tampo (altura padrão de mesa: 0,75 m).",
+          "Uma luminária linear alinhada à mesa pode melhorar a distribuição. A posição e a altura dependem da óptica, da tarefa e do risco de reflexo; valide no local.",
       },
       {
         titulo: "Regra prática: Destro vs. Canhoto",
         detalhe:
-          "Se você é DESTRO, a janela ou luminária auxiliar deve ficar à ESQUERDA. Se é CANHOTO, à DIREITA — evitando que o próprio braço faça sombra sobre a escrita.",
+          "Para escrita manual, posicionar a luz do lado oposto à mão dominante pode reduzir sombras. Confirme a posição observando a tarefa real.",
       },
       {
-        titulo: "Monitor sempre lateral (90°) em relação à janela",
+        titulo: "Considere a posição da janela em relação à tela",
         detalhe:
-          "Janela atrás das costas cria reflexo direto na tela; janela logo atrás do monitor ofusca os olhos por contraste excessivo.",
+          "Uma janela lateral pode ajudar a controlar reflexos, mas o resultado depende da tela, da incidência solar e do sombreamento. Verifique a posição em diferentes horários.",
       },
       {
         titulo: "Ponto central no teto e telas no escuro total",
         detalhe:
-          "Ponto único no centro do quarto ou cozinha faz seu corpo sombrear a mesa/pia (use fita LED sob o armário). À noite, mantenha uma luz suave indireta ao lado da TV ou monitor.",
+          "Uma fonte única pode deixar sombras em áreas de tarefa. Considere iluminação local complementar e reduza o contraste entre a tela e o entorno à noite.",
       },
     ],
     dicaOuro:
-      "Sente na sua mesa com uma caneta e observe onde cai a sombra da mão e do tronco. Se cobrir o caderno ou o teclado, gire a mesa 90° ou adicione iluminação dedicada.",
+      "Observe sombras e reflexos durante a tarefa real. Ajuste a posição da fonte ou acrescente iluminação local conforme necessário.",
   },
   {
     id: "luz-flicker-irc",
     categoria: "Qualidade do LED",
-    botaoCurto: "Teste do celular (Flicker) e IRC",
-    subtituloCurto: "Como detectar LED que dá dor de cabeça.",
-    titulo: "Sua lâmpada LED pode cansar a vista sem você notar",
+    botaoCurto: "Modulação da luz e reprodução de cor",
+    subtituloCurto: "Dados técnicos para comparar luminárias.",
+    titulo: "Como avaliar modulação temporal e reprodução de cor",
     resumo:
-      "Dois parâmetros técnicos simples — Flicker e IRC — explicam por que certas luminárias causam cansaço ocular no fim do dia.",
+      "Modulação temporal e reprodução de cor ajudam a comparar produtos. O conforto também depende da tarefa, da instalação e da sensibilidade de cada pessoa.",
     passos: [
       {
-        titulo: "O que é Flicker (cintilação invisível)?",
+        titulo: "O que é modulação temporal da luz?",
         detalhe:
-          "Drivers baratos fazem o LED oscilar dezenas de vezes por segundo. O olho não percebe conscientemente, mas o cérebro compensa continuamente — gerando fadiga visual.",
+          "A modulação temporal da luz varia entre produtos e pode ser perceptível ou incômoda para algumas pessoas. A câmera não mede flicker nem determina, sozinha, segurança ou conforto.",
       },
       {
-        titulo: "Teste rápido em 5 segundos com o celular",
+        titulo: "Por que a câmera do celular não basta?",
         detalhe:
-          "Abra a câmera do celular em 'Câmera Lenta' (slow-motion) e aponte para a lâmpada acesa. Faixas escuras correndo na tela indicam flicker acentuado.",
+          "Faixas na câmera lenta podem sugerir modulação, mas o resultado depende do sensor e da configuração. Consulte dados técnicos do fabricante ou uma medição apropriada.",
       },
       {
         titulo: "O que é IRC (Índice de Reprodução de Cor)?",
         detalhe:
-          "Mede a fidelidade das cores de 0 a 100. Escolha IRC ≥ 80 para uso geral e IRC ≥ 90 para leitura, cozinha e bancadas de precisão.",
+          "O IRC descreve a reprodução de cores em uma escala convencional. O valor adequado depende da tarefa, do produto e dos requisitos do projeto.",
       },
     ],
     dicaOuro:
-      "Priorize luminárias com indicação 'Flicker-Free' (sem cintilação) e IRC ≥ 80/90 nos ambientes onde você passa mais horas.",
+      "Compare dados de modulação temporal e reprodução de cor publicados pelo fabricante; rótulos comerciais não substituem especificações verificáveis.",
   },
   {
     id: "luz-escolher-lampada",
@@ -2098,26 +2088,26 @@ const GUIAS_LUZ: GuiaPraticoItem[] = [
     subtituloCurto: "Qual cor escolher em cada cômodo.",
     titulo: "Como ler o valor em Kelvin (K) na caixa da lâmpada",
     resumo:
-      "O número seguido de 'K' não indica consumo nem aquecimento — ele define a tonalidade da luz e seu impacto no ciclo circadiano.",
+      "Kelvin descreve a aparência de cor da luz. Efeitos no ciclo sono-vigília também dependem de intensidade, duração e horário da exposição.",
     passos: [
       {
         titulo: "2700K a 3000K — Branco Quente (amarelada)",
         detalhe:
-          "Remete ao entardecer. Ideal para dormitórios, estar e jantar: promove relaxamento e preserva a liberação noturna de melatonina.",
+          "A aparência mais quente pode ser preferida em ambientes de descanso. A temperatura de cor, isoladamente, não determina o efeito sobre o sono.",
       },
       {
         titulo: "4000K — Branco Neutro (equilibrada)",
         detalhe:
-          "Ideal para home office, luminária linear de 1,20 m, cozinha e banheiro: entrega clareza sem o aspecto azulado excessivo.",
+          "A aparência neutra é uma opção para tarefas variadas; avalie também iluminância, uniformidade, reprodução de cor e ofuscamento.",
       },
       {
         titulo: "6500K — Branco Frio (azulada)",
         detalhe:
-          "À noite pode atrasar a sinalização de sono ao cérebro — reserve para garagens, depósitos ou áreas de serviço.",
+          "Uma luz mais fria à noite pode contribuir para maior exposição à luz de curto comprimento de onda; intensidade e tempo de exposição também importam.",
       },
     ],
     dicaOuro:
-      "A mudança mais simples em casa: substituir lâmpadas 6500K nos quartos por 2700K–3000K em luminárias indiretas.",
+      "Para o período noturno, considere reduzir intensidade e exposição à luz, além de escolher uma tonalidade adequada ao uso do ambiente.",
   },
   {
     id: "luz-e-calor",
@@ -2139,9 +2129,9 @@ const GUIAS_LUZ: GuiaPraticoItem[] = [
           "Teto e paredes claras levam a claridade da janela mais fundo no cômodo sem aumentar o calor solar.",
       },
       {
-        titulo: "Combinação ideal de projeto",
+        titulo: "Equilíbrio entre luz natural e controle solar",
         detalhe:
-          "Sombreamento externo (brise/beiral) + vidro com boa transmissão luminosa e baixo fator solar garantem claridade sem ofuscamento.",
+          "Sombreamento externo e escolha do vidro podem ajudar a equilibrar transmissão luminosa e ganho solar. O resultado depende da orientação, geometria e uso do ambiente.",
       },
     ],
     dicaOuro:
@@ -2170,14 +2160,12 @@ function CenaLuzGuia({
       badgeBorder: "#10b981",
       badgeColor: "#047857",
       badgeTitle: "08h · Luz natural entrando pela janela",
-      badgeSub: "Acerta o relógio biológico e desperta o cérebro.",
+      badgeSub: "Exposição diurna à luz é um dos fatores do ritmo sono-vigília.",
       clockColor: "#059669",
-      clockTag: "RITMO ALINHADO",
-      alertaPct: 90,
-      melatoninaPct: 12,
-      olhosLabel: "Confortável (luz difusa)",
-      resumo1: "Sinaliza início do dia",
-      resumo2: "Melhora foco e humor",
+      clockTag: "CENÁRIO DIURNO",
+      olhosLabel: "Conforto depende de intensidade e ofuscamento",
+      resumo1: "Horário e duração da exposição variam",
+      resumo2: "Ilustração sem medição biológica",
     },
     noite_fria: {
       skyTop: "#0f172a",
@@ -2187,14 +2175,12 @@ function CenaLuzGuia({
       badgeBorder: "#ef4444",
       badgeColor: "#b91c1c",
       badgeTitle: "22h · Luz branca fria (6500K) forte no teto",
-      badgeSub: "Engana a retina achando que ainda é meio-dia.",
+      badgeSub: "Luz noturna intensa pode influenciar o alerta; a resposta varia entre pessoas.",
       clockColor: "#dc2626",
-      clockTag: "SONO ATRASADO",
-      alertaPct: 82,
-      melatoninaPct: 18,
-      olhosLabel: "Cansaço visual e alerta",
-      resumo1: "Bloqueia a melatonina",
-      resumo2: "Dificulta pegar no sono",
+      clockTag: "EXPOSIÇÃO NOTURNA",
+      olhosLabel: "Conforto depende de intensidade, contraste e duração",
+      resumo1: "A aparência de cor não determina o efeito isoladamente",
+      resumo2: "Não representa níveis de melatonina ou alerta",
     },
     noite_quente: {
       skyTop: "#0f172a",
@@ -2204,14 +2190,12 @@ function CenaLuzGuia({
       badgeBorder: "#d97706",
       badgeColor: "#b45309",
       badgeTitle: "22h · Abajur quente (2700K) + luz indireta",
-      badgeSub: "Imita o pôr do sol e prepara o corpo para dormir.",
+      badgeSub: "Menor intensidade e menor exposição noturna podem ser preferíveis.",
       clockColor: "#059669",
-      clockTag: "PRONTO PARA DORMIR",
-      alertaPct: 22,
-      melatoninaPct: 88,
-      olhosLabel: "Olhos relaxados",
-      resumo1: "Libera melatonina natural",
-      resumo2: "Sono mais profundo",
+      clockTag: "CENÁRIO DE MENOR INTENSIDADE",
+      olhosLabel: "Conforto depende da tarefa e da preferência individual",
+      resumo1: "Horário, intensidade e duração importam",
+      resumo2: "Ilustração sem medição biológica",
     },
   }[cenaCirc];
 
@@ -2219,24 +2203,24 @@ function CenaLuzGuia({
     destro: {
       cor: "#059669",
       bg: "#ecfdf5",
-      selo: "DESTRO · CONFIGURAÇÃO IDEAL",
-      titulo: "Luz pela ESQUERDA + linear 1,20 m",
-      item1: "Mão direita escreve sem sombra",
-      item2: "Janela a 90°: zero reflexo na tela",
-      item3: "Linear 1,20 m cobre toda a mesa",
-      rodape1: "Luminária 1,20 m paralela à mesa",
-      rodape2: "Altura: 70 cm–1 m acima do tampo",
+      selo: "EXEMPLO · DESTRO",
+      titulo: "Luz pela esquerda · avaliar no local",
+      item1: "Pode reduzir a sombra da mão direita",
+      item2: "Janela lateral pode reduzir reflexos; confira a tela",
+      item3: "Dimensione a luminária para o plano de trabalho",
+      rodape1: "Luminária linear de 1,20 m (exemplo)",
+      rodape2: "Altura e posição dependem da óptica e da tarefa",
     },
     canhoto: {
       cor: "#0284c7",
       bg: "#eff6ff",
-      selo: "CANHOTO · CONFIGURAÇÃO IDEAL",
-      titulo: "Luz pela DIREITA + linear 1,20 m",
-      item1: "Mão esquerda escreve sem sombra",
-      item2: "Janela a 90°: zero reflexo na tela",
-      item3: "Linear 1,20 m cobre toda a mesa",
-      rodape1: "Luminária 1,20 m paralela à mesa",
-      rodape2: "Altura: 70 cm–1 m acima do tampo",
+      selo: "EXEMPLO · CANHOTO",
+      titulo: "Luz pela direita · avaliar no local",
+      item1: "Pode reduzir a sombra da mão esquerda",
+      item2: "Janela lateral pode reduzir reflexos; confira a tela",
+      item3: "Dimensione a luminária para o plano de trabalho",
+      rodape1: "Luminária linear de 1,20 m (exemplo)",
+      rodape2: "Altura e posição dependem da óptica e da tarefa",
     },
     erro: {
       cor: "#dc2626",
@@ -2585,57 +2569,19 @@ function CenaLuzGuia({
                 fontSize="12"
                 fontWeight="bold"
               >
-                Resposta do relógio biológico
+                Leitura conceitual do cenário
               </text>
               <g transform="translate(18, 74)">
-                <text x="0" y="10" fill="#475569" fontSize="9.8" fontWeight="bold">
-                  Estado de alerta (foco)
+                <rect width="240" height="64" rx="8" fill="#f1f5f9" />
+                <text x="10" y="18" fill="#334155" fontSize="9.5" fontWeight="bold">
+                  Resposta depende de horário, intensidade
                 </text>
-                <text
-                  x="240"
-                  y="10"
-                  textAnchor="end"
-                  fill="#0284c7"
-                  fontSize="9.8"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                >
-                  {cfgCirc.alertaPct}%
+                <text x="10" y="34" fill="#334155" fontSize="9.5" fontWeight="bold">
+                  e duração da exposição à luz.
                 </text>
-                <rect x="0" y="18" width="240" height="12" rx="6" fill="#e2e8f0" />
-                <rect
-                  x="0"
-                  y="18"
-                  width={Math.round((240 * cfgCirc.alertaPct) / 100)}
-                  height="12"
-                  rx="6"
-                  fill="#0284c7"
-                />
-              </g>
-              <g transform="translate(18, 122)">
-                <text x="0" y="10" fill="#475569" fontSize="9.8" fontWeight="bold">
-                  Melatonina (hormônio do sono)
+                <text x="10" y="52" fill="#64748b" fontSize="8.8">
+                  Não calcula alerta ou melatonina.
                 </text>
-                <text
-                  x="240"
-                  y="10"
-                  textAnchor="end"
-                  fill="#7c3aed"
-                  fontSize="9.8"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                >
-                  {cfgCirc.melatoninaPct}%
-                </text>
-                <rect x="0" y="18" width="240" height="12" rx="6" fill="#e2e8f0" />
-                <rect
-                  x="0"
-                  y="18"
-                  width={Math.round((240 * cfgCirc.melatoninaPct) / 100)}
-                  height="12"
-                  rx="6"
-                  fill="#7c3aed"
-                />
               </g>
               <line x1="18" y1="168" x2="258" y2="168" stroke="#e2e8f0" strokeWidth="1.2" />
               <g transform="translate(18, 180)">
@@ -3046,7 +2992,7 @@ function CenaLuzGuia({
                 fontSize="8.8"
                 fontFamily="monospace"
               >
-                Cor ideal p/ trabalho: 4000K · IRC ≥ 80
+                Defina cor e IRC conforme a tarefa
               </text>
             </g>
           </svg>
@@ -3094,11 +3040,15 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
       <div className="flex flex-col gap-4 border-b border-border/70 pb-4 print:hidden">
         <div>
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-            Wellness na Prática · Saúde, Foco e Sono
+            Bem-estar ambiental · Ar, materiais e iluminação
           </span>
           <h3 className="mt-1 text-display text-lg sm:text-xl font-extrabold text-foreground">
-            Qualidade do ar, materiais e iluminação aplicada ao dia a dia
+            Entenda os fatores que influenciam o ambiente interno
           </h3>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+            Cada tema combina uma explicação visual e um simulador. Os resultados são estimativas para
+            comparar cenários, não medições do ambiente.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -3107,19 +3057,19 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
               id: "co2" as const,
               num: "01",
               titulo: "Ar e CO₂",
-              sub: "Renovação, foco e sono",
+              sub: "Ventilação e leitura de CO₂",
             },
             {
               id: "voc" as const,
               num: "02",
               titulo: "Materiais e VOCs",
-              sub: "Reforma, tintas e diluição",
+              sub: "Fontes, emissões e ventilação",
             },
             {
               id: "luz" as const,
               num: "03",
               titulo: "Iluminação e Ergonomia",
-              sub: "Ciclo circadiano e mesa 1,20 m",
+              sub: "Luz natural, tarefas e conforto visual",
             },
           ].map((item) => {
             const ativo = fenomenoWellness === item.id;
@@ -3162,6 +3112,27 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
         </div>
       </div>
 
+      <details className="group mt-4 rounded-xl border border-border bg-background/60 px-3.5 py-3 print:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          Como interpretar os resultados
+          <span aria-hidden="true" className="text-primary transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-3">
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <strong className="text-foreground">CO₂:</strong> ajuda a observar tendências de ventilação em
+            ambientes ocupados; não mede todos os poluentes nem define, sozinho, se o ar é seguro.
+          </p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <strong className="text-foreground">VOCs:</strong> o índice mostra diluição relativa no modelo;
+            não estima concentração real, exposição ou prazo seguro para reocupar um espaço.
+          </p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <strong className="text-foreground">Iluminação:</strong> os valores são estimativas simplificadas;
+            não substituem medição de iluminância ou projeto luminotécnico.
+          </p>
+        </div>
+      </details>
+
       {/* ══════════════════════════════════════════════════════════════
           TEMA 1: AR E CO₂ (GUIA VISUAL + SIMULADOR DE AR)
       ══════════════════════════════════════════════════════════════ */}
@@ -3175,11 +3146,11 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
         <div className="mx-auto flex w-full max-w-[940px] flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h4 className="text-display text-base sm:text-lg font-extrabold text-foreground">
-              Por que uma sala fechada dá sono — mesmo com ar-condicionado ligado?
+              Como ocupação e ventilação alteram o CO₂ em um ambiente?
             </h4>
             <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
-              O split recircula o mesmo ar sem trazer ar novo da rua. Explore o desenho animado ou
-              abra o simulador para calcular o CO₂ no seu cômodo.
+              Explore um exemplo visual ou estime a evolução do CO₂ a partir do volume, da ocupação e da
+              taxa de renovação informados.
             </p>
           </div>
           <ModoSwitch
@@ -3235,11 +3206,11 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
         <div className="mx-auto flex w-full max-w-[940px] flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h4 className="text-display text-base sm:text-lg font-extrabold text-foreground">
-              Por que tinta e móvel novo irritam olhos e garganta em ambientes fechados?
+              Como fontes de compostos orgânicos voláteis interagem com a ventilação?
             </h4>
             <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
-              Solventes, colas de MDF e produtos de limpeza liberam VOCs. Compare no desenho ou
-              simule o tempo de ventilação pós-reforma no seu cômodo.
+              Compare fontes e a diluição relativa no modelo. O simulador não estima concentração real nem
+              define um prazo seguro de reentrada.
             </p>
           </div>
           <ModoSwitch
@@ -3289,11 +3260,11 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
         <div className="mx-auto flex w-full max-w-[940px] flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h4 className="text-display text-base sm:text-lg font-extrabold text-foreground">
-              Como a cor da luz e a posição da mesa mudam seu sono e sua vista?
+              Como a luz natural, a iluminação artificial e a posição da mesa afetam as tarefas?
             </h4>
             <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
-              Explore o relógio biológico e a ergonomia da mesa (destro/canhoto + linear 1,20 m), ou
-              abra o simulador de iluminação natural e LED.
+              Explore recomendações de conforto visual ou estime luz natural e fluxo luminoso para uma
+              configuração inicial.
             </p>
           </div>
           <ModoSwitch

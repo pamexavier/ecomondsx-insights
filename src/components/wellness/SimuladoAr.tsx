@@ -29,7 +29,7 @@ export interface SimuladorArProps {
 function classificarCo2(ppm: number) {
   if (ppm <= 800) {
     return {
-      rotulo: "Ar fresco",
+      rotulo: "Faixa de referência",
       corTexto: "text-emerald-700",
       badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
       corHex: "#059669",
@@ -37,7 +37,7 @@ function classificarCo2(ppm: number) {
   }
   if (ppm <= 1000) {
     return {
-      rotulo: "Atenção",
+      rotulo: "Faixa intermediária",
       corTexto: "text-amber-700",
       badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
       corHex: "#d97706",
@@ -45,14 +45,14 @@ function classificarCo2(ppm: number) {
   }
   if (ppm <= 1500) {
     return {
-      rotulo: "Ar carregado",
+      rotulo: "Acima da referência",
       corTexto: "text-orange-700",
       badgeClass: "bg-orange-100 text-orange-800 border-orange-200",
       corHex: "#ea580c",
     };
   }
   return {
-    rotulo: "Muito abafado",
+    rotulo: "Faixa elevada",
     corTexto: "text-red-700",
     badgeClass: "bg-red-100 text-red-800 border-red-200",
     corHex: "#dc2626",
@@ -117,19 +117,7 @@ export default function SimuladorAr({
   );
   const diferencaCargaW = cargaRenovacaoAtualW - cargaRenovacaoFechadoW;
 
-  // Diagnóstico direto em linguagem simples
-  const diagnosticoPratico = (() => {
-    if (ocupantes === 0) {
-      return "Sem pessoas no ambiente, o CO₂ permanece igual ao ar livre (~420 ppm).";
-    }
-    if (co2Final <= 800) {
-      return `Ótimo! Mesmo após ${duracaoHoras}h com ${ocupantes} ${ocupantes === 1 ? "pessoa" : "pessoas"}, o ar continua leve e renovado (${Math.round(co2Final)} ppm).`;
-    }
-    if (co2Final <= 1000) {
-      return `Após ${duracaoHoras}h, o ar começa a ficar um pouco cansativo (${Math.round(co2Final)} ppm). Abrir uma fresta um pouco maior já traz de volta para a faixa verde.`;
-    }
-    return `Atenção: após ${duracaoHoras}h, o CO₂ chega a ${Math.round(co2Final).toLocaleString("pt-BR")} ppm (${statusFinal.rotulo.toLowerCase()}). Clique em "Janela entreaberta" ou "Ventilação cruzada" acima para ver a queda imediata.`;
-  })();
+  const diagnosticoPratico = `No cenário informado, o modelo estima ${Math.round(co2Final).toLocaleString("pt-BR")} ppm após ${duracaoHoras}h. Compare mudanças de ocupação e renovação de ar; o valor não é uma medição nem um diagnóstico de saúde.`;
 
   // Escala do gráfico SVG claro — cabeçalho separado da área da curva (zero sobreposição)
   const maxPpmGrafico = Math.max(
@@ -138,9 +126,9 @@ export default function SimuladorAr({
   );
   const minPpmGrafico = 350;
   const chartX = 56;
-  const chartY = 44;
+  const chartY = 24;
   const chartW = 594;
-  const chartH = 160;
+  const chartH = 180;
 
   const mapX = (t: number) => chartX + (t / duracaoHoras) * chartW;
   const mapY = (ppm: number) => {
@@ -293,6 +281,9 @@ export default function SimuladorAr({
               </button>
             ))}
           </div>
+          <span className="block text-[10px] leading-snug text-muted-foreground">
+            ACH é uma premissa de entrada; o simulador não mede a renovação real do cômodo.
+          </span>
         </div>
 
         <label className="block space-y-1.5">
@@ -316,25 +307,21 @@ export default function SimuladorAr({
       </div>
 
       {/* Diagnóstico automático em português direto */}
-      <div
-        className={`rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
-          co2Final <= 800
-            ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-            : co2Final <= 1000
-              ? "border-amber-200 bg-amber-50/70 text-amber-950"
-              : "border-red-200 bg-red-50/70 text-red-950"
-        }`}
-      >
+      <div className="rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
         <strong>Leitura prática:</strong> {diagnosticoPratico}
       </div>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Modelo de mistura uniforme com emissão e renovação constantes. As faixas são referências didáticas;
+        compare cenários equivalentes e consulte as premissas técnicas abaixo.
+      </p>
 
-      {/* Cards de evolução no tempo com cor intuitiva + Impacto no ar-condicionado */}
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Valores estimados no tempo e carga sensível de renovação */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {[
           { rotulo: "Após 1 hora", valor: co2Em1h },
           { rotulo: "Após 4 horas", valor: co2Em4h },
           { rotulo: "Após 8 horas", valor: co2Em8h },
-          { rotulo: "Teto máximo (estabiliza)", valor: co2Eq },
+          { rotulo: "Equilíbrio estimado", valor: co2Eq },
         ].map((card) => {
           const st = classificarCo2(card.valor);
           return (
@@ -355,44 +342,48 @@ export default function SimuladorAr({
           );
         })}
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2.5">
+        <div className="col-span-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2.5 sm:col-span-1">
           <span className="block text-[10.5px] font-semibold text-amber-900">
-            Impacto no ar-condicionado
+            Carga sensível da renovação
           </span>
           <span className="mt-0.5 block font-mono text-base font-bold text-amber-700">
             {Math.round(cargaRenovacaoAtualW)} W
             {deltaT > 0 && (
               <span className="ml-1 text-[10px] font-normal text-amber-900/80">
                 ({diferencaCargaW >= 0 ? "+" : ""}
-                {Math.round(diferencaCargaW)} W vs. fechado)
+                {Math.round(diferencaCargaW)} W vs. ref. 0,6 ACH)
               </span>
             )}
           </span>
           <span className="mt-0.5 block text-[10px] leading-snug text-amber-950/80">
             {deltaT > 0
-              ? `A rua está ${deltaT.toFixed(1).replace(".", ",")} °C mais quente: ventilar traz ar puro, mas exige um pouco mais do ar-condicionado.`
-              : `A rua está fresca (${temperaturaExternaC.toFixed(0)} °C): você renova o ar de graça sem esquentar a sala!`}
+              ? `O ar externo está ${deltaT.toFixed(1).replace(".", ",")} °C acima do setpoint. A renovação aumenta esta parcela sensível da carga; a qualidade do ar externo não é avaliada.`
+              : `Nesta estimativa, o ar externo não está acima do setpoint. A carga sensível calculada é baixa; umidade e consumo de ventiladores não estão incluídos.`}
           </span>
         </div>
       </div>
 
       {/* Gráfico SVG Claro — Limpo, legível e sem fórmula colidindo com a linha */}
+      <div className="space-y-2 rounded-xl border border-border bg-background/60 p-3">
+        <div>
+          <p className="text-sm font-semibold text-foreground">Evolução estimada do CO₂</p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            A curva mostra o cenário selecionado ao longo do tempo. As faixas coloridas são referências didáticas.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-muted-foreground" aria-label="Legenda do gráfico">
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-emerald-500" aria-hidden="true" />Até 800 ppm · referência didática</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-amber-500" aria-hidden="true" />800–1.000 ppm · faixa intermediária</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-red-500" aria-hidden="true" />Acima de 1.000 ppm · compare cenários</span>
+        </div>
+      </div>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2.5 sm:p-4 shadow-inner print:print-color-adjust-exact">
         <svg
           viewBox="0 0 680 250"
           className="w-full h-auto"
           role="img"
-          aria-label="Gráfico de evolução do CO₂ ao longo das horas com faixas de ar fresco, atenção e ar carregado"
+          aria-label="Gráfico da concentração estimada de CO₂ ao longo do tempo, com faixas de referência didáticas"
         >
-          {/* Cabeçalho fora da área da curva */}
-          <text x="18" y="22" fontSize="11" fill="#0f172a" fontWeight="bold">
-            Como o CO₂ sobe ao longo das horas ({ocupantes}{" "}
-            {ocupantes === 1 ? "pessoa" : "pessoas"} · {ach.toFixed(1).replace(".", ",")} trocas/h)
-          </text>
-          <text x="662" y="22" textAnchor="end" fontSize="10" fill="#475569" fontFamily="monospace">
-            Ar livre: 420 ppm · Teto: ~{Math.round(co2Eq).toLocaleString("pt-BR")} ppm
-          </text>
-
           {/* Fundo branco da área do gráfico */}
           <rect
             x={chartX}
@@ -542,25 +533,9 @@ export default function SimuladorAr({
             </text>
           </g>
 
-          {/* Legenda limpa no rodapé — sem encostar na curva */}
-          <g transform="translate(56, 238)">
-            <rect x="0" y="-8" width="12" height="10" rx="2" fill="#10b981" fillOpacity="0.35" stroke="#059669" />
-            <text x="18" y="0" fontSize="9.8" fill="#047857" fontWeight="bold">
-              Até 800 ppm: Ar fresco
-            </text>
-
-            <rect x="172" y="-8" width="12" height="10" rx="2" fill="#f59e0b" fillOpacity="0.35" stroke="#d97706" />
-            <text x="190" y="0" fontSize="9.8" fill="#b45309" fontWeight="bold">
-              800–1.000 ppm: Atenção
-            </text>
-
-            <rect x="352" y="-8" width="12" height="10" rx="2" fill="#ef4444" fillOpacity="0.25" stroke="#dc2626" />
-            <text x="370" y="0" fontSize="9.8" fill="#b91c1c" fontWeight="bold">
-              Acima de 1.000 ppm: Carregado (abrir janela)
-            </text>
-          </g>
         </svg>
       </div>
+      <p className="text-[10px] text-muted-foreground">Eixo vertical: concentração estimada (ppm) · eixo horizontal: tempo (horas).</p>
 
       {/* Memória técnica e fórmula recolhível (sem poluir o gráfico) */}
       <details className="rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-[11px] text-muted-foreground">
@@ -578,8 +553,11 @@ export default function SimuladorAr({
             {Math.round(co2Eq).toLocaleString("pt-BR")} ppm.
           </p>
           <p>
-            CO₂ é um indicador de ventilação (não mede VOCs nem substitui medição real ou projeto de
-            climatização). Status das constantes:{" "}
+            CO₂ pode ajudar a observar tendências de ventilação em ambientes ocupados, mas não representa
+            a qualidade geral do ar, não mede outros poluentes e não é um limite universal de saúde. As
+            faixas exibidas são referências didáticas, não conformidade normativa. O modelo assume mistura
+            uniforme, ocupação e taxa de renovação constantes; não substitui medição no local ou projeto.
+            Status das constantes:{" "}
             <span className="font-mono">{CONSTANTES_AR.geracaoCo2PorPessoaLh.status}</span>.
           </p>
         </div>

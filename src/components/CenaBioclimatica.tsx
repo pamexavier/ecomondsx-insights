@@ -111,23 +111,28 @@ export default function CenaBioclimatica({
   const r1 = raio(y0);
   const r2 = raio(y0 + wh);
 
-  /* conforto */
-  const verdict = calor < 0.25 ? "Fresquinho" : calor < 0.5 ? "Confortável" : calor < 0.75 ? "Esquentando" : "Um forno";
+  /* intensidade de cor ilustrativa, baseada na carga estimada */
+  const verdict =
+    calor < 0.25
+      ? "Carga baixa"
+      : calor < 0.5
+        ? "Carga moderada"
+        : calor < 0.75
+          ? "Carga elevada"
+          : "Carga muito elevada";
   const paredeInt = mix("#e8f1ee", "#fcd9b6", calor);
   const personX = fachadaEsq ? 540 : 360;
-  const mouth =
-    calor < 0.4
-      ? `M${personX - 6} ${FY - 56} Q${personX} ${FY - 49} ${personX + 6} ${FY - 56}`
-      : calor < 0.7
-        ? `M${personX - 5} ${FY - 53} L${personX + 5} ${FY - 53}`
-        : `M${personX - 6} ${FY - 50} Q${personX} ${FY - 58} ${personX + 6} ${FY - 50}`;
   const plantaX = fachadaEsq ? HX1 - 40 : HX0 + 40;
   const acX = fachadaEsq ? HX1 - 92 : HX0 + 16;
 
   return (
     <div className="overflow-hidden rounded-3xl bg-slate-900 shadow-lg">
-      <svg viewBox="0 0 900 520" className="mx-auto block h-auto max-h-[34vh] w-full lg:max-h-none" role="img"
-        aria-label={`Casa ilustrada às ${Math.floor(hora)}h, fachada ${orientacao}. Ambiente: ${verdict}.`}>
+      <svg
+        viewBox="0 0 900 520"
+        className="mx-auto block h-auto w-full"
+        role="img"
+        aria-label={`Ilustração conceitual da fachada ${orientacao} às ${Math.floor(hora)}h. Indicador visual: ${verdict}. Não representa um edifício em escala.`}
+      >
         <style>{`
           .cb-sw{transform-box:fill-box;transform-origin:50% 100%;animation:cb-sw 5s ease-in-out infinite alternate}
           @keyframes cb-sw{to{transform:rotate(2.5deg)}}
@@ -301,32 +306,9 @@ export default function CenaBioclimatica({
           <g>
             <rect x={personX - 15} y={FY - 46} width="30" height="44" rx="14" fill="#6366f1" />
             <circle cx={personX} cy={FY - 62} r="17" fill="#fcd9b0" />
-            {calor >= 0.7 ? (
-              <g fill="none" stroke="#1e293b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d={`M${personX - 9} ${FY - 69} L${personX - 4} ${FY - 66} L${personX - 9} ${FY - 63}`} />
-                <path d={`M${personX + 9} ${FY - 69} L${personX + 4} ${FY - 66} L${personX + 9} ${FY - 63}`} />
-              </g>
-            ) : (
-              <>
-                <circle cx={personX - 6} cy={FY - 65} r="1.9" fill="#1e293b" />
-                <circle cx={personX + 6} cy={FY - 65} r="1.9" fill="#1e293b" />
-              </>
-            )}
-            {calor > 0.6 && (
-              <>
-                <circle cx={personX - 11} cy={FY - 58} r="3.5" fill="#f87171" opacity=".5" />
-                <circle cx={personX + 11} cy={FY - 58} r="3.5" fill="#f87171" opacity=".5" />
-                <path className="cb-sd" d={`M${personX + 14} ${FY - 78} q4 6 0 9 q-4 -3 0 -9z`} fill="#38bdf8" />
-              </>
-            )}
-            {calor >= 0.7 ? (
-              <>
-                <ellipse cx={personX} cy={FY - 54} rx="5.5" ry="4.5" fill="#be123c" />
-                <ellipse cx={personX} cy={FY - 51.5} rx="3" ry="2" fill="#fb7185" />
-              </>
-            ) : (
-              <path d={mouth} fill="none" stroke="#1e293b" strokeWidth="2" strokeLinecap="round" />
-            )}
+            <circle cx={personX - 6} cy={FY - 65} r="1.9" fill="#1e293b" />
+            <circle cx={personX + 6} cy={FY - 65} r="1.9" fill="#1e293b" />
+            <path d={`M${personX - 5} ${FY - 54} H${personX + 5}`} fill="none" stroke="#1e293b" strokeWidth="2" strokeLinecap="round" />
           </g>
         </g>
 

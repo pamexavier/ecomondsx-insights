@@ -62,11 +62,13 @@ export default function CapaLaudo({
     typeof nota === "number"
       ? nota
       : Number(String(nota ?? "").replace(",", "."));
-  const temNota = Number.isFinite(valorBruto) && valorBruto > 0;
+  const notaInformada = nota != null && String(nota).trim() !== "";
+  const temNota =
+    notaInformada && Number.isFinite(valorBruto) && valorBruto >= 0;
   const escala10 = temNota && valorBruto <= 10;
   const percentualRadial = temNota
     ? Math.max(0, Math.min(100, escala10 ? valorBruto * 10 : valorBruto))
-    : 70;
+    : 0;
 
   const r = 34;
   const circ = 2 * Math.PI * r;
@@ -116,7 +118,7 @@ export default function CapaLaudo({
         </span>
       </header>
 
-      <div className="flex-1 flex flex-col justify-evenly gap-3.5 py-3">
+      <div className="flex-1 flex flex-col justify-start gap-3 py-3">
         <section className="rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-4">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
@@ -196,7 +198,7 @@ export default function CapaLaudo({
                 valor:
                   clima?.tempMin != null && clima?.tempMax != null
                     ? `${formatarNumero(clima.tempMin, 0)} a ${formatarNumero(clima.tempMax, 0)} °C`
-                    : "Conforme ZB",
+                    : "Referência bioclimática",
                 sub: "Amplitude de bulbo seco",
               },
               {
@@ -261,7 +263,7 @@ export default function CapaLaudo({
               POTENCIAL DE RECURSOS DO IMÓVEL (TELHADO)
             </p>
             <span className="text-[8px] font-mono text-[#52605B] bg-[#F7FAF8] border border-[#DCE4DF] rounded-md px-2 py-0.5">
-              Telhado chuva: {formatarNumero(areaTelhado?.areaM2, 0)} m² (
+              Área para estimativa hídrica: {formatarNumero(areaTelhado?.areaM2, 0)} m² (
               {areaTelhado?.origem === "medida" ? "medido" : "referência"})
               {chuvaMilimetros ? ` · Chuva: ${formatarNumero(chuvaMilimetros, 0)} mm/ano` : ""}
             </span>
@@ -283,13 +285,17 @@ export default function CapaLaudo({
 
                 <p className="text-2xl font-black text-[#C25E00] tabular-nums mt-1.5">
                   {kwhAno ? formatarNumero(kwhAno, 0) : "—"}{" "}
-                  <span className="text-xs font-bold text-[#52605B]">kWh/ano (AC)</span>
+                  <span className="text-xs font-bold text-[#52605B]">kWh/ano estimados</span>
                 </p>
 
                 <p className="text-[10px] text-[#52605B] mt-1">
                   {qtdPaineis ? `${qtdPaineis} painéis` : "Painéis não informados"}
                   {areaPaineisM2 ? ` · ${formatarNumero(areaPaineisM2, 0)} m² úteis` : ""}
                   {kwhMes ? ` · ~${formatarNumero(kwhMes, 0)} kWh/mês` : ""}
+                </p>
+
+                <p className="text-[8.5px] text-[#7A8883] mt-1 leading-snug">
+                  Base elétrica informada pela fonte: {potencialFotovoltaico?.baseEnergiaKwh || "não especificada (AC/DC)"}.
                 </p>
 
                 {potencialFotovoltaico?.alerta && (
@@ -367,6 +373,11 @@ export default function CapaLaudo({
             </div>
           </div>
         </section>
+        <aside className="rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-2 text-[9px] leading-relaxed text-[#52605B]">
+          Estimativas para apoio ao estudo inicial. Áreas, condições do imóvel,
+          sistemas e premissas econômicas devem ser confirmados em levantamento
+          técnico antes da definição do projeto.
+        </aside>
       </div>
 
       <footer className="pt-2.5 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">

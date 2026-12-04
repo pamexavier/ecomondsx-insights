@@ -198,14 +198,28 @@ export function normalizarPotencialFotovoltaico(
     : [];
   const melhorConfig = configs.length > 0 ? configs[configs.length - 1] : null;
 
-  const geracaoAnual = num(
+  const geracaoAnualInformada = num(
     raw.geracaoAnualMaximaKwh ??
       raw.geracao_anual_maxima_kwh ??
       raw.geracaoAnualKwh ??
-      raw.geracao_anual_kwh ??
-      melhorConfig?.yearlyEnergyDcKwh,
+      raw.geracao_anual_kwh,
   );
+  const geracaoAnualDc = num(
+    raw.yearlyEnergyDcKwh ?? melhorConfig?.yearlyEnergyDcKwh,
+  );
+  const geracaoAnual = geracaoAnualInformada ?? geracaoAnualDc;
   if (!geracaoAnual || geracaoAnual <= 0) return null;
+
+  const baseInformada = String(
+    raw.baseEnergiaKwh ?? raw.base_energia_kwh ?? raw.energyOutputBasis ?? "",
+  ).toUpperCase();
+  const baseEnergiaKwh = /\b(DC|CC)\b/.test(baseInformada)
+    ? "DC"
+    : /\bAC\b/.test(baseInformada)
+      ? "AC"
+      : geracaoAnualDc != null && geracaoAnualInformada == null
+        ? "DC"
+        : null;
 
   return {
     maxPaineis:
@@ -222,6 +236,7 @@ export function normalizarPotencialFotovoltaico(
           raw.maxArrayAreaMeters2,
       ) ?? 0,
     geracaoAnualMaximaKwh: geracaoAnual,
+    baseEnergiaKwh,
     geracaoMensalMediaKwh:
       num(raw.geracaoMensalMediaKwh ?? raw.geracao_mensal_media_kwh) ??
       geracaoAnual / 12,
@@ -256,11 +271,11 @@ export function calcularEconomiaSolar(
     economiaAnualEstimada,
     economiaMensalEstimada,
     premissas: [
-      `Tarifa ${formatarMoeda(S.tarifaKwh)}/kWh`,
+      `Tarifa de referência: ${formatarMoeda(S.tarifaKwh)}/kWh`,
       consumoAnualKwh
         ? `Limitada ao consumo de ${formatarNumero(consumoAnualKwh, 0)} kWh/ano`
-        : "Sem limite de consumo informado",
+        : "Sem consumo informado; projeção considera a geração estimada",
     ],
-    textoImpacto: `Geração estimada de ${formatarNumero(geracao, 0)} kWh/ano (AC, já com perdas), economia de ${formatarMoeda(economiaMensalEstimada)}/mês e equivalente a ${formatarNumero(casasAbastecidasAno, 1)} residências médias. A economia real depende do consumo e das regras de compensação.`,
+    textoImpacto: `Geração fotovoltaica estimada de ${formatarNumero(geracao, 0)} kWh/ano, com projeção econômica de ${formatarMoeda(economiaMensalEstimada)}/mês. A economia real depende do consumo, da tarifa e das regras de compensação.`,
   };
 }

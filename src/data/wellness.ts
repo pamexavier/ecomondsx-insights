@@ -156,9 +156,9 @@ export const CONSTANTES_AR = {
     status: "valor didático — verificar fonte",
   } satisfies ValorReferencia<{ atencao: number; alerta: number }>,
   atalhosAch: [
-    { rotulo: "Fechado 0,6", ach: 0.6 },
-    { rotulo: "Janela entreaberta 2", ach: 2.0 },
-    { rotulo: "Ventilação cruzada 5", ach: 5.0 },
+    { rotulo: "Cenário baixo · 0,6", ach: 0.6 },
+    { rotulo: "Exemplo · 2,0", ach: 2.0 },
+    { rotulo: "Exemplo · 5,0", ach: 5.0 },
   ],
 } as const;
 

@@ -12,6 +12,10 @@ import {
   type TipoVidroKey,
 } from "@/data/wellness";
 import CenaBioclimatica from "@/components/CenaBioclimatica";
+import PlantaDemoEducativo, {
+  type AmbienteDemo,
+  type ResultadoAmbienteDemo,
+} from "@/components/PlantaDemoEducativo";
 
 const TrilhaWellness = lazy(() => import("@/components/wellness/TrilhaWellness"));
 
@@ -246,27 +250,6 @@ function calcularSimulacao({
     capacidadeTermicaBtuH,
     consumoMensalEstimadoKwh,
   };
-}
-
-function splitComercialEquivalente(btuH: number) {
-  if (btuH <= 500) return "Praticamente sem necessidade de refrigeração";
-  const faixas = [9000, 12000, 18000, 24000, 30000, 36000];
-  const faixa = faixas.find((cap) => btuH <= cap);
-  if (faixa) {
-    return `Referência: 1 ar-condicionado de ${faixa.toLocaleString("pt-BR")} BTU/h`;
-  }
-  const qtd = Math.ceil(btuH / 18000);
-  return `Referência: ~${qtd} aparelhos de 18.000 BTU/h`;
-}
-
-function equivalenciaDomesticaCalor(watts: number) {
-  if (watts < 120) return "Calor bem baixo — parecido com 1 pessoa sentada no cômodo.";
-  if (watts < 900) {
-    const lampadas = Math.max(1, Math.round(watts / 100));
-    return `Equivale a ~${lampadas} ${lampadas === 1 ? "lâmpada antiga" : "lâmpadas antigas"} de 100 W esquentando o espaço.`;
-  }
-  const secadores = (watts / 1200).toFixed(1).replace(".", ",");
-  return `É como manter ~${secadores} secador(es) de cabelo (1.200 W) soprando ar quente no cômodo.`;
 }
 
 function NumberControl({
@@ -2763,6 +2746,7 @@ const TEMAS_FISICA = [
 /* ── Componente Principal: Simulador Mobile-First + Física Progressiva + Wellness ── */
 function LaboratorioInterativo() {
   const [hora, setHora] = useState(16);
+  const [modoPainel, setModoPainel] = useState<"planta" | "comodo">("planta");
   const [trilhaAtiva, setTrilhaAtiva] = useState<"inicio" | "simulador" | "fisica" | "wellness">(
     "inicio",
   );
@@ -2782,7 +2766,7 @@ function LaboratorioInterativo() {
 
   const [abaAjusteAtiva, setAbaAjusteAtiva] = useState<
     "dimensoes" | "envoltoria" | "hvac" | "memoria"
-  >("envoltoria");
+  >("dimensoes");
 
   const [tipoComodo, setTipoComodo] = useState<TipoComodoKey>("sala");
   const [orientacao, setOrientacao] = useState<OrientacaoKey>("O");
@@ -2926,6 +2910,50 @@ function LaboratorioInterativo() {
   const capacidadeTermicaBtuH = simulacao?.capacidadeTermicaBtuH ?? 0;
   const consumoMensalEstimadoKwh = simulacao?.consumoMensalEstimadoKwh ?? 0;
 
+  function estimarAmbienteDemo(ambiente: AmbienteDemo): ResultadoAmbienteDemo {
+    const setores: OrientacaoKey[] = ["N", "L", "S", "O"];
+    const setor = Math.round((((ambiente.azimute % 360) + 360) % 360) / 90) % 4;
+    const orientacaoAmbiente = setores[setor] ?? "N";
+    const referencia = TIPOS_COMODO[ambiente.tipo];
+    const estimativa = calcularSimulacao({
+      corTinta: ambiente.cor,
+      comprimentoM: ambiente.comprimentoM,
+      larguraM: ambiente.larguraM,
+      larguraFachadaM: ambiente.comprimentoM,
+      peDireitoM: ambiente.peDireitoM,
+      uParede: ENVOLTORIAS[ambiente.envoltoria].u,
+      temperaturaExternaC: temperaturaArNaHora(
+        hora,
+        condicaoClimatica === "quente" ? 24 : 21,
+        condicaoClimatica === "quente" ? 34 : 29,
+      ),
+      irradianciaVerticalWm2: irradianciaNaHora(
+        hora,
+        orientacaoAmbiente,
+        condicaoClimatica === "quente" ? 1 : 0.75,
+      ),
+      areaVidroInformadaM2:
+        ambiente.comprimentoM * ambiente.peDireitoM * (ambiente.percentualVidro / 100),
+      uVidro: VIDROS[ambiente.vidro].u,
+      fatorSolarVidro: VIDROS[ambiente.vidro].fs,
+      reducaoSolarBrise: ambiente.brise,
+      renovacoesArHora: referencia.renovacoesArPadraoAch,
+      ocupantes: referencia.ocupantesPadrao,
+      ganhosInternosWm2: referencia.ganhosInternosPadraoWm2,
+      setpointC: 24,
+      horasOperacaoDia: referencia.horasOperacaoPadrao,
+      cop: 3.2,
+      fatorCarga: FATOR_CARGA_PADRAO,
+    });
+    return {
+      areaPisoM2: estimativa.areaPisoM2,
+      cargaSensibleTotalW: estimativa.cargaSensibleTotalW,
+      densidadeCargaWm2: estimativa.densidadeCargaWm2,
+      capacidadeTermicaBtuH: estimativa.capacidadeTermicaBtuH,
+      consumoMensalEstimadoKwh: estimativa.consumoMensalEstimadoKwh,
+    };
+  }
+
   const ganhoSolarTotalW = ganhoSolarParedeW + ganhoSolarVidroW;
 
   const diagnosticoVilao = (() => {
@@ -2937,8 +2965,8 @@ function LaboratorioInterativo() {
         valor: ganhoSolarVidroW,
         dica:
           reducaoSolarBrise < 40
-            ? "Ativar um brise externo (-70%) ou trocar para vidro de controle solar derruba essa carga na hora."
-            : "Mesmo com brise, a área envidraçada ou o tipo de vidro ainda puxa calor — teste reduzir a proporção de vidro.",
+            ? "Compare opções de proteção solar externa e de vidro. O efeito real depende da orientação, da geometria e das condições locais."
+            : "A área envidraçada e o fator solar ainda influenciam o resultado; compare alternativas de vidro e sombreamento.",
       },
       {
         id: "parede",
@@ -2946,8 +2974,8 @@ function LaboratorioInterativo() {
         valor: cargaConducaoParedeW + ganhoSolarParedeW,
         dica:
           corTinta !== "branca"
-            ? "Pintar a fachada de cor clara (Branco Neve) ou aplicar isolante (por fora ou por dentro) traz o maior alívio."
-            : "Como a cor já é clara, o ganho maior agora vem de adicionar camada isolante na parede (EPS/lã).",
+            ? "Compare um acabamento externo mais refletivo e diferentes soluções de isolamento; o efeito depende da composição da parede."
+            : "Com o acabamento claro, compare soluções de isolamento e a composição completa da parede.",
       },
       {
         id: "vidro-conducao",
@@ -2959,13 +2987,13 @@ function LaboratorioInterativo() {
         id: "ventilacao",
         titulo: "Ar quente da rua entrando na ventilação",
         valor: cargaRenovacaoArW,
-        dica: "Nas horas mais quentes da tarde, reduza a entrada de ar externo e ventile mais cedo ou à noite.",
+        dica: "Quando o ar externo estiver mais quente, evite ventilação natural prolongada; mantenha a renovação de ar necessária.",
       },
       {
         id: "internas",
         titulo: "Pessoas, iluminação e eletrônicos internos",
         valor: cargaInternaW,
-        dica: "Neste horário sem sol forte na fachada, o calor vem principalmente de dentro do ambiente (ocupantes e aparelhos).",
+        dica: "Pessoas, iluminação e equipamentos compõem esta parcela. Reduzir usos simultâneos pode diminuir os ganhos internos.",
       },
     ];
 
@@ -3002,6 +3030,14 @@ function LaboratorioInterativo() {
     : -1;
   const proximoTemaFisica =
     indiceTemaFisica >= 0 ? TEMAS_FISICA[(indiceTemaFisica + 1) % TEMAS_FISICA.length] : null;
+  const proximaEtapaMobile =
+    abaAjusteAtiva === "dimensoes"
+      ? { id: "envoltoria" as const, label: "Continuar para Fachada" }
+      : abaAjusteAtiva === "envoltoria" && modoSimulador === "especialista"
+        ? { id: "hvac" as const, label: "Continuar para Ar e energia" }
+        : abaAjusteAtiva === "hvac"
+          ? { id: "memoria" as const, label: "Continuar para Cargas térmicas" }
+          : null;
 
   return (
     <section id="laboratorio-3d" className="mb-16 sm:mb-24 scroll-mt-24">
@@ -3038,11 +3074,11 @@ function LaboratorioInterativo() {
             <span className="hidden sm:inline-block h-px w-16 bg-border" />
           </div>
           <h2 className="mb-3 max-w-3xl text-display text-2xl sm:text-3xl md:text-4xl font-extrabold leading-tight">
-            Aprenda, explore e entenda os ambientes.
+            Por onde você quer começar?
           </h2>
           <p className="mb-6 max-w-3xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
-            Escolha uma trilha abaixo para começar. Um assunto de cada vez, com animações e
-            simuladores práticos.
+            Escolha uma tarefa. Você pode analisar um cômodo, entender um fenômeno físico ou avaliar
+            fatores de qualidade ambiental.
           </p>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -3050,27 +3086,27 @@ function LaboratorioInterativo() {
               {
                 id: "simulador" as const,
                 number: "01",
-                title: "Simulador bioclimático de cômodos",
+                title: "Explore uma planta interativa",
                 description:
-                  "Teste paredes com espessuras reais, cor, vidro e brise e descubra na hora o maior vilão do calor.",
-                status: "Interativo",
+                  "Edite ambientes, medidas, orientação e materiais; compare estimativas térmicas em uma planta de demonstração.",
+                status: "Planta editável",
                 color: "#0f8a5f",
               },
               {
                 id: "fisica" as const,
                 number: "02",
-                title: "Física descomplicada",
+                title: "Entenda o que está acontecendo",
                 description:
-                  "Entenda com animações o mofo (e o papel do desumidificador), a parede quente à noite e o efeito estufa no vidro.",
-                status: "3 temas",
+                  "Explore animações sobre condensação e mofo, paredes quentes à noite e ganho solar pelas janelas.",
+                status: "3 explicações",
                 color: "#2563eb",
               },
               {
                 id: "wellness" as const,
                 number: "03",
-                title: "Wellness e qualidade dos ambientes",
+                title: "Avalie o ambiente interno",
                 description:
-                  "Explore ar parado (CO₂), cheiro de reforma (VOCs) e iluminação (relógio biológico e ergonomia da mesa).",
+                  "Conheça fatores ligados à ventilação, aos compostos no ar e à iluminação do espaço.",
                 status: "3 temas",
                 color: "#7c3aed",
               },
@@ -3103,7 +3139,7 @@ function LaboratorioInterativo() {
                   {card.description}
                 </span>
                 <span className="mt-4 text-xs font-semibold text-primary">
-                  Abrir trilha <span aria-hidden="true">→</span>
+                  Começar <span aria-hidden="true">→</span>
                 </span>
               </button>
             ))}
@@ -3152,111 +3188,102 @@ function LaboratorioInterativo() {
       ══════════════════════════════════════════════════════════════════ */}
       {trilhaAtiva === "simulador" && (
         <div className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-display text-xl sm:text-2xl font-extrabold text-foreground">
-                Simulador bioclimático de cômodos
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {comprimentoM.toFixed(1).replace(".", ",")} ×{" "}
-                {larguraM.toFixed(1).replace(".", ",")} m ({areaPisoM2.toFixed(1).replace(".", ",")}{" "}
-                m²) · parede {dadosEnv.espessuraLabel}
-              </p>
+          <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-2 sm:flex-row sm:items-center sm:justify-between sm:p-2.5">
+            <div className="px-1 sm:px-2">
+              <p className="text-xs font-bold text-foreground">Escolha como explorar</p>
+              <p className="text-[10px] text-muted-foreground">A planta é uma demonstração educativa editável.</p>
             </div>
-
-            <div
-              className="inline-flex w-fit rounded-xl border border-border bg-muted/50 p-1"
-              role="group"
-              aria-label="Modo do simulador"
-            >
-              {[
-                { k: "simples" as const, l: "Guiado" },
-                { k: "especialista" as const, l: "Engenharia" },
-              ].map((modo) => (
-                <button
-                  key={modo.k}
-                  type="button"
-                  onClick={() => trocarModo(modo.k)}
-                  aria-pressed={modoSimulador === modo.k}
-                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
-                    modoSimulador === modo.k
-                      ? "bg-card text-foreground shadow-xs ring-1 ring-border/70"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {modo.l}
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1" role="group" aria-label="Modo do simulador educativo">
+              {([
+                ["planta", "Planta interativa"],
+                ["comodo", "Analisar um cômodo"],
+              ] as const).map(([key, label]) => (
+                <button key={key} type="button" onClick={() => setModoPainel(key)} aria-pressed={modoPainel === key} className={`min-h-10 rounded-lg px-3 text-xs font-semibold transition-colors ${modoPainel === key ? "bg-card text-foreground shadow-xs ring-1 ring-border" : "text-muted-foreground hover:text-foreground"}`}>
+                  {label}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Barra principal sempre visível: Cômodo + Orientação da fachada */}
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                1. Cômodo
-              </span>
-              <div
-                className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/50 p-1 sm:grid-cols-4"
-                role="group"
-                aria-label="Tipo de cômodo"
-              >
-                {(Object.keys(TIPOS_COMODO) as TipoComodoKey[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => selecionarTipoComodo(key)}
-                    aria-pressed={tipoComodo === key}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                      tipoComodo === key
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {TIPOS_COMODO[key].nome}
-                  </button>
-                ))}
-              </div>
+          <div className={modoPainel === "planta" ? "space-y-4" : "hidden"}>
+            <PlantaDemoEducativo
+              estimar={estimarAmbienteDemo}
+              hora={hora}
+              onChangeHora={setHora}
+              clima={condicaoClimatica}
+              onChangeClima={setCondicaoClimatica}
+            />
+          </div>
+
+          <div className={modoPainel === "comodo" ? "space-y-4" : "hidden"}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-display text-xl sm:text-2xl font-extrabold text-foreground">
+                Análise bioclimática do cômodo
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {comprimentoM.toFixed(1).replace(".", ",")} ×{" "}
+                {larguraM.toFixed(1).replace(".", ",")} m ({areaPisoM2.toFixed(1).replace(".", ",")}{" "}
+                m²) · fachada {dadosOri.nome} · estimativa educativa
+              </p>
             </div>
 
-            <div className="space-y-1.5">
-              <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                2. Fachada (para onde a janela está virada)
-              </span>
+            <div className="flex flex-col items-start gap-1 sm:items-end">
               <div
-                className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-muted/50 p-1"
+                className="inline-flex w-fit rounded-xl border border-border bg-muted/50 p-1"
                 role="group"
-                aria-label="Orientação solar da fachada"
+                aria-label="Nível de detalhe do simulador"
               >
-                {(Object.keys(ORIENTACOES) as OrientacaoKey[]).map((key) => (
+                {[
+                  { k: "simples" as const, l: "Guiado" },
+                  { k: "especialista" as const, l: "Avançado" },
+                ].map((modo) => (
                   <button
-                    key={key}
+                    key={modo.k}
                     type="button"
-                    onClick={() => {
-                      setOrientacao(key);
-                      setIrradianciaVerticalWm2(ORIENTACOES[key].irradianciaReferenciaWm2);
-                    }}
-                    aria-pressed={orientacao === key}
-                    className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                      orientacao === key
-                        ? "bg-primary text-primary-foreground shadow-xs"
+                    onClick={() => trocarModo(modo.k)}
+                    aria-pressed={modoSimulador === modo.k}
+                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                      modoSimulador === modo.k
+                        ? "bg-card text-foreground shadow-xs ring-1 ring-border/70"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    {ORIENTACOES[key].nome}
+                    {modo.l}
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                <strong className="text-foreground">{dadosOri.nome}:</strong>{" "}
-                {dadosOri.dicaPratica}
+              <p className="text-[10px] text-muted-foreground sm:text-right">
+                {modoSimulador === "simples"
+                  ? "Parâmetros padrão para uma primeira análise."
+                  : "Parâmetros térmicos e de operação editáveis."}
               </p>
             </div>
           </div>
 
+          <div className="rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-3 text-xs leading-relaxed text-foreground lg:hidden">
+            <p className="font-semibold">Como começar</p>
+            <ol className="mt-2 grid gap-1.5 text-muted-foreground">
+              <li><strong className="text-foreground">01 · Ambiente:</strong> escolha o cômodo e informe medidas e clima.</li>
+              <li><strong className="text-foreground">02 · Fachada:</strong> descreva parede, janela e proteção solar.</li>
+              {modoSimulador === "especialista" ? (
+                <>
+                  <li><strong className="text-foreground">03 · Ar e energia:</strong> ajuste as premissas avançadas.</li>
+                  <li><strong className="text-foreground">04 · Cargas térmicas:</strong> confira a composição da estimativa.</li>
+                </>
+              ) : (
+                <li><strong className="text-foreground">03 · Cargas térmicas:</strong> etapa opcional para entender a estimativa.</li>
+              )}
+            </ol>
+            <p className="mt-1.5 text-muted-foreground">Depois, use o botão abaixo para ver o desenho e os resultados.</p>
+          </div>
+
           {/* IMPORTANTE: sticky APENAS no desktop (lg:sticky). No celular rola livre sem nunca cobrir o formulário! */}
           <div className="grid gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
-            <div id="simulador-preview" className="scroll-mt-24 lg:sticky lg:top-20 lg:self-start">
+            <div
+              id="simulador-preview"
+              className="order-2 scroll-mt-24 lg:order-1 lg:sticky lg:top-20 lg:self-start"
+            >
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                 <CenaBioclimatica
                   hora={hora}
@@ -3270,6 +3297,27 @@ function LaboratorioInterativo() {
                   calor={Math.min(1, Math.max(0, (densidadeCargaWm2 - 40) / 120))}
                 />
 
+                <div className="space-y-2 px-3 pt-3 sm:px-4">
+                  <div className="flex flex-wrap gap-1.5" aria-label="Legenda do desenho">
+                    {[
+                      { label: "Sol e horário", color: "bg-amber-400" },
+                      { label: "Parede e isolamento", color: "bg-orange-400" },
+                      { label: "Janela e brise", color: "bg-sky-400" },
+                    ].map((item) => (
+                      <span
+                        key={item.label}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted-foreground"
+                      >
+                        <span className={`size-1.5 rounded-full ${item.color}`} aria-hidden="true" />
+                        {item.label}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    As cores indicam incidência solar e carga térmica estimada; o esquema é ilustrativo e não está em escala.
+                  </p>
+                </div>
+
                 <div className="space-y-3 p-3.5 sm:p-4">
                   {/* Cabeçalho do resultado + atalho no mobile para ir editar */}
                   <div className="flex items-start justify-between gap-2">
@@ -3278,7 +3326,7 @@ function LaboratorioInterativo() {
                         Resultado ao vivo · {dadosComodo.nome}
                       </p>
                       <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {`${horarioConsiderado} · Rua ${temperaturaModelo.toFixed(1).replace(".", ",")} °C · Meta ${setpointC} °C · Casca ~${temperaturaSolArC.toFixed(0)} °C`}
+                        {`${horarioConsiderado} · Externo ${temperaturaModelo.toFixed(1).replace(".", ",")} °C · Alvo interno ${setpointC} °C · Sol ${irradianciaModelo} W/m²`}
                       </p>
                     </div>
                     <button
@@ -3324,7 +3372,7 @@ function LaboratorioInterativo() {
                   <div className="grid grid-cols-2 gap-2">
                     {[
                       {
-                        label: "Calor total a remover",
+                        label: "Carga sensível estimada",
                         value: simulacao ? `${Math.round(cargaSensibleTotalW)} W` : "—",
                         sub: simulacao
                           ? `${Math.round(capacidadeTermicaBtuH).toLocaleString("pt-BR")} BTU/h`
@@ -3332,7 +3380,7 @@ function LaboratorioInterativo() {
                         color: "text-orange-600",
                       },
                       {
-                        label: "Densidade no piso",
+                        label: "Carga por área",
                         value: simulacao
                           ? `${densidadeCargaWm2.toFixed(1).replace(".", ",")} W/m²`
                           : "—",
@@ -3373,21 +3421,19 @@ function LaboratorioInterativo() {
                     ))}
                   </div>
 
-                  {simulacao && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] leading-snug text-emerald-950">
-                      <p className="font-semibold">
-                        {splitComercialEquivalente(capacidadeTermicaBtuH)}
-                      </p>
-                      <p className="mt-0.5 text-emerald-900/80">
-                        {equivalenciaDomesticaCalor(cargaSensibleTotalW)}
-                      </p>
-                    </div>
-                  )}
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] leading-relaxed text-sky-950">
+                    <p className="font-semibold">Estimativa educativa, não dimensionamento de equipamento.</p>
+                    <p className="mt-0.5 text-sky-900/90">
+                      O resultado representa o calor estimado que altera a temperatura do ambiente, sob as
+                      premissas escolhidas. O valor em BTU/h é uma conversão dessa estimativa, não a seleção
+                      de um aparelho.
+                    </p>
+                  </div>
 
                   {diagnosticoVilao && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] leading-snug text-amber-950">
                       <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-amber-800">
-                        Maior vilão do calor agora ({diagnosticoVilao.percentual}%)
+                        Principal contribuição estimada ({diagnosticoVilao.percentual}%)
                       </p>
                       <p className="mt-0.5 font-semibold">{diagnosticoVilao.titulo}</p>
                       <p className="mt-0.5 text-amber-900/90">{diagnosticoVilao.dica}</p>
@@ -3474,6 +3520,11 @@ function LaboratorioInterativo() {
                         temperatura equivalente na face externa ao somar ar quente + sol na tinta.
                       </p>
                       <p className="pt-1 opacity-80">{dadosComodo.notaTecnica}</p>
+                      <p className="border-t border-border pt-2">
+                        <strong>Escopo da estimativa:</strong> o modelo simplifica a exposição solar e considera
+                        uma fachada. Não calcula a contribuição de cobertura, piso, ambientes vizinhos, umidade
+                        e carga latente, nem a inércia térmica completa da construção.
+                      </p>
                     </div>
                   </details>
                 </div>
@@ -3481,64 +3532,58 @@ function LaboratorioInterativo() {
             </div>
 
             {/* COLUNA DE CONTROLES — SEMPRE 100% VISÍVEL E ACESSÍVEL */}
-            <div id="simulador-controles" className="scroll-mt-24 space-y-3">
-              {/* Resumo inline exclusivo do celular: você vê os Watts reagirem enquanto mexe nos botões! */}
-              {simulacao && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 lg:hidden">
-                  <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-primary">
-                      Resultado enquanto você edita
-                    </span>
-                    <span className="block font-mono text-xs font-bold text-foreground">
-                      {Math.round(cargaSensibleTotalW)} W ·{" "}
-                      {Math.round(capacidadeTermicaBtuH).toLocaleString("pt-BR")} BTU/h ·{" "}
-                      {consumoMensalEstimadoKwh.toFixed(0)} kWh/mês
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      document.getElementById("simulador-preview")?.scrollIntoView({
-                        behavior: "smooth",
-                        block: "start",
-                      })
-                    }
-                    className="shrink-0 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-semibold text-foreground cursor-pointer"
-                  >
-                    ↑ Ver casa
-                  </button>
-                </div>
-              )}
+            <div
+              id="simulador-controles"
+              className="order-1 scroll-mt-24 space-y-3 lg:order-2"
+            >
 
-              {/* Abas segmentadas limpas */}
-              <div
-                className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/50 p-1 sm:flex sm:flex-wrap"
-                role="tablist"
-                aria-label="Seções de ajuste do simulador"
-              >
-                {[
-                  { id: "envoltoria" as const, titulo: "Parede e janelas" },
-                  { id: "dimensoes" as const, titulo: "Medidas e clima" },
-                  ...(modoSimulador === "especialista"
-                    ? [{ id: "hvac" as const, titulo: "Ar e energia" }]
-                    : []),
-                  { id: "memoria" as const, titulo: "De onde vem o calor" },
-                ].map((aba) => (
-                  <button
-                    key={aba.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={abaAjusteAtiva === aba.id}
-                    onClick={() => setAbaAjusteAtiva(aba.id)}
-                    className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
-                      abaAjusteAtiva === aba.id
-                        ? "bg-card text-foreground shadow-xs ring-1 ring-border/70"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {aba.titulo}
-                  </button>
-                ))}
+              <div>
+                <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  Etapas da análise
+                </p>
+                <div
+                  className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/50 p-1 sm:flex sm:flex-wrap"
+                  role="tablist"
+                  aria-label="Seções de ajuste do simulador"
+                >
+                  {[
+                    { id: "dimensoes" as const, ordem: "01", titulo: "Ambiente" },
+                    { id: "envoltoria" as const, ordem: "02", titulo: "Fachada" },
+                    ...(modoSimulador === "especialista"
+                      ? [{ id: "hvac" as const, ordem: "03", titulo: "Ar e energia" }]
+                      : []),
+                    {
+                      id: "memoria" as const,
+                      ordem: modoSimulador === "especialista" ? "04" : "03",
+                      titulo: "Cargas térmicas",
+                    },
+                  ].map((aba) => (
+                    <button
+                      key={aba.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={abaAjusteAtiva === aba.id}
+                      onClick={() => setAbaAjusteAtiva(aba.id)}
+                      className={`rounded-lg px-3 py-2 text-left text-xs font-semibold transition-all cursor-pointer ${
+                        abaAjusteAtiva === aba.id
+                          ? "bg-card text-foreground shadow-xs ring-1 ring-border/70"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <span className="mr-1.5 font-mono text-[9px] text-primary">{aba.ordem}</span>
+                      {aba.titulo}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                  {abaAjusteAtiva === "dimensoes"
+                    ? "Informe o tipo de ambiente, as dimensões e as condições externas."
+                    : abaAjusteAtiva === "envoltoria"
+                      ? "Descreva a fachada, as aberturas e as proteções solares."
+                      : abaAjusteAtiva === "hvac"
+                        ? "Ajuste ventilação, cargas internas e premissas de operação."
+                        : "Veja como cada parcela contribui para a carga estimada."}
+                </p>
               </div>
 
               {/* Painel 1: Dimensões, Orientação e Clima */}
@@ -3546,12 +3591,33 @@ function LaboratorioInterativo() {
                 <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                     <h3 className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-primary">
-                      Medidas, orientação solar e clima
+                      Ambiente, medidas e clima
                     </h3>
                     <span className="font-mono text-xs text-muted-foreground">
                       {areaPisoM2.toFixed(1).replace(".", ",")} m² ·{" "}
                       {(areaPisoM2 * peDireitoM).toFixed(1).replace(".", ",")} m³
                     </span>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-foreground">Que tipo de ambiente você quer analisar?</p>
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Tipo de ambiente">
+                      {(Object.keys(TIPOS_COMODO) as TipoComodoKey[]).map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => selecionarTipoComodo(key)}
+                          aria-pressed={tipoComodo === key}
+                          className={`min-h-10 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                            tipoComodo === key
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border bg-background text-muted-foreground hover:border-primary/40"
+                          }`}
+                        >
+                          {TIPOS_COMODO[key].nome}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -3582,41 +3648,6 @@ function LaboratorioInterativo() {
                       unit="m"
                       onChange={setPeDireitoM}
                     />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <p className="mb-2 text-xs font-medium text-foreground">
-                        Qual parede dá para a rua?
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {[
-                          {
-                            key: "largura" as const,
-                            label: `Largura (${larguraM.toFixed(1).replace(".", ",")} m)`,
-                          },
-                          {
-                            key: "comprimento" as const,
-                            label: `Comprimento (${comprimentoM.toFixed(1).replace(".", ",")} m)`,
-                          },
-                        ].map((item) => (
-                          <button
-                            key={item.key}
-                            type="button"
-                            onClick={() => setLadoFachada(item.key)}
-                            aria-pressed={ladoFachada === item.key}
-                            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                              ladoFachada === item.key
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-border bg-background text-muted-foreground hover:border-primary/40"
-                            }`}
-                          >
-                            {item.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
                   </div>
 
                   {modoSimulador === "simples" ? (
@@ -3719,6 +3750,58 @@ function LaboratorioInterativo() {
                       Vidro: {areaVidroM2.toFixed(1).replace(".", ",")} m² (
                       {Math.round(percentualVidroEfetivo)}%)
                     </span>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <p className="mb-2 text-xs font-medium text-foreground">Qual lado do cômodo dá para a rua?</p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { key: "largura" as const, label: `Largura (${larguraM.toFixed(1).replace(".", ",")} m)` },
+                          { key: "comprimento" as const, label: `Comprimento (${comprimentoM.toFixed(1).replace(".", ",")} m)` },
+                        ].map((item) => (
+                          <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => setLadoFachada(item.key)}
+                            aria-pressed={ladoFachada === item.key}
+                            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                              ladoFachada === item.key
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border bg-background text-muted-foreground hover:border-primary/40"
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="mb-2 text-xs font-medium text-foreground">Para que lado a janela está voltada?</p>
+                      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Orientação solar da fachada">
+                        {(Object.keys(ORIENTACOES) as OrientacaoKey[]).map((key) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => {
+                              setOrientacao(key);
+                              setIrradianciaVerticalWm2(ORIENTACOES[key].irradianciaReferenciaWm2);
+                            }}
+                            aria-pressed={orientacao === key}
+                            className={`min-h-10 rounded-lg border px-1.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                              orientacao === key
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border bg-background text-muted-foreground hover:border-primary/40"
+                            }`}
+                          >
+                            {ORIENTACOES[key].nome}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                        <strong className="text-foreground">{dadosOri.nome}:</strong> {dadosOri.dicaPratica}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="grid gap-5 lg:grid-cols-2">
@@ -4176,7 +4259,85 @@ function LaboratorioInterativo() {
                   )}
                 </section>
               )}
+              {proximaEtapaMobile ? (
+                <button
+                  type="button"
+                  onClick={() => setAbaAjusteAtiva(proximaEtapaMobile.id)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 lg:hidden"
+                >
+                  {proximaEtapaMobile.label} <span aria-hidden="true">↓</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    document.getElementById("simulador-preview")?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    })
+                  }
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 lg:hidden"
+                >
+                  Ver desenho e resultados <span aria-hidden="true">↓</span>
+                </button>
+              )}
             </div>
+          </div>
+          <details className="group rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span>
+                <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+                  Guia de decisão
+                </span>
+                <span className="mt-1 block text-sm font-bold text-foreground sm:text-base">
+                  Erros comuns ao avaliar conforto térmico
+                </span>
+                <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                  Quatro verificações rápidas antes de escolher uma solução.
+                </span>
+              </span>
+              <span aria-hidden="true" className="mt-1 text-sm text-primary transition-transform group-open:rotate-180">
+                ⌄
+              </span>
+            </summary>
+            <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+              {[
+                {
+                  erro: "Dimensionar o ar-condicionado só pela área do cômodo",
+                  risco: "Orientação, vidro, sombreamento, ocupação e clima também alteram a carga. Uma regra única de W ou BTU por m² pode errar para cima ou para baixo.",
+                  acao: "Use a estimativa apenas para comparar cenários. Para comprar ou especificar um equipamento, peça um cálculo de carga térmica completo.",
+                },
+                {
+                  erro: "Contar com a cortina interna para bloquear o sol",
+                  risco: "A radiação já atravessou o vidro; parte do calor fica dentro do ambiente.",
+                  acao: "Quando possível, priorize sombra externa — como brise, toldo ou vegetação adequada — e avalie o fator solar do vidro.",
+                },
+                {
+                  erro: "Manter a janela aberta nas horas mais quentes",
+                  risco: "Se o ar externo estiver mais quente, a ventilação pode aumentar o calor interno.",
+                  acao: "Ventile nos períodos mais amenos, sem deixar de atender às necessidades de renovação do ar e de segurança do ambiente.",
+                },
+                {
+                  erro: "Assumir que todo mofo é condensação — ou todo mofo é vazamento",
+                  risco: "Condensação, infiltração, vazamento e outras fontes de umidade podem produzir sinais parecidos, mas exigem correções diferentes.",
+                  acao: "Observe quando e onde a umidade aparece. Corrija a fonte; se o problema persistir ou se espalhar, procure avaliação técnica.",
+                },
+              ].map((item, index) => (
+                <article key={item.erro} className="rounded-xl border border-border bg-background/60 p-3.5">
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-primary">
+                    Verificação {String(index + 1).padStart(2, "0")}
+                  </p>
+                  <h3 className="mt-1 text-xs font-bold leading-snug text-foreground sm:text-sm">{item.erro}</h3>
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                    <strong className="text-foreground">Por que importa: </strong>{item.risco}
+                  </p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                    <strong className="text-foreground">O que fazer: </strong>{item.acao}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </details>
           </div>
         </div>
       )}

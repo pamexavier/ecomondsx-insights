@@ -122,9 +122,9 @@ export default function SimuladorLuz({
 
   // Geometria do corte claro SVG (viewBox 680x255) — zero texto vazando
   const roomX = 82;
-  const roomY = 44;
+  const roomY = 24;
   const roomW = 574;
-  const roomH = 158;
+  const roomH = 178;
   const planoTrabalhoY = roomY + roomH - (0.75 / Math.max(2.2, peDireitoM)) * roomH;
   const fracaoAlcance = Math.min(1, alcanceUtil.alcanceMaxM / Math.max(1, profundidadeComodoM));
   const alcanceUtilPx = roomX + fracaoAlcance * roomW;
@@ -338,24 +338,24 @@ export default function SimuladorLuz({
       </div>
 
       {/* Cards de resultado em linguagem simples */}
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">Claridade média interna</span>
+          <span className="block text-[10.5px] text-muted-foreground">Iluminância média estimada</span>
           <span className="mt-0.5 block font-mono text-base font-bold text-primary">
             {Math.round(eMediaInternaLux)} lux
           </span>
           <span className="mt-0.5 block text-[10px] text-muted-foreground">
             {eMediaInternaLux >= 300
-              ? "Ótima p/ trabalhar sem lâmpada"
+              ? "Pode atender algumas tarefas; confira no plano de trabalho"
               : eMediaInternaLux >= 120
-                ? "Boa claridade geral de dia"
-                : "Fundo pede apoio de luminária"}
+                ? "Pode contribuir para a iluminação geral"
+                : "Pode exigir iluminação complementar"}
           </span>
         </div>
 
         <div className="rounded-xl border border-border bg-background/60 p-3">
           <span className="block text-[10.5px] text-muted-foreground">
-            Até onde a luz natural chega bem
+            Alcance geométrico estimado
           </span>
           <span className="mt-0.5 block font-mono text-base font-bold text-foreground">
             {alcanceUtil.alcanceMinM.toFixed(1).replace(".", ",")} a{" "}
@@ -363,14 +363,14 @@ export default function SimuladorLuz({
           </span>
           <span className="mt-0.5 block text-[10px] text-muted-foreground">
             {alcanceUtil.alcanceMaxM >= profundidadeComodoM
-              ? "Cobre o cômodo inteiro!"
-              : `Depois de ${alcanceUtil.alcanceMaxM.toFixed(1).replace(".", ",")} m fica mais sombreado.`}
+              ? "Alcança a profundidade do cômodo; não indica uniformidade"
+              : `A distribuição pode cair após ${alcanceUtil.alcanceMaxM.toFixed(1).replace(".", ",")} m.`}
           </span>
         </div>
 
         <div className="rounded-xl border border-border bg-background/60 p-3">
           <span className="block text-[10.5px] text-muted-foreground">
-            Risco de ofuscamento na tela
+            Avaliação qualitativa de ofuscamento
           </span>
           <span
             className={`mt-0.5 block font-mono text-base font-bold ${
@@ -396,12 +396,32 @@ export default function SimuladorLuz({
             {fldPercent.toFixed(2).replace(".", ",")}%
           </span>
           <span className="mt-0.5 block text-[10px] text-muted-foreground">
-            % da luz da rua que alcança o piso
+            relação estimada entre iluminância interna e externa
           </span>
         </div>
       </div>
 
-      {/* Corte Arquitetônico Claro SVG — Com mesa de trabalho e textos protegidos contra corte */}
+      <p className="rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+        <strong className="text-foreground">Leitura do modelo:</strong> iluminância, alcance e ofuscamento
+        são estimativas simplificadas a partir das entradas selecionadas. A luz real varia ao longo do dia e
+        depende de obstruções, geometria, acabamentos e luminárias; confirme no plano de trabalho com medição
+        adequada.
+      </p>
+
+      {/* Corte arquitetônico com legenda em HTML para manter a leitura no celular */}
+      <div className="space-y-2 rounded-xl border border-border bg-background/60 p-3">
+        <div>
+          <p className="text-sm font-semibold text-foreground">Como a luz natural se distribui</p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            A janela fica à esquerda; o fundo do cômodo, à direita. O esquema é conceitual e não representa uma medição fotométrica.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-muted-foreground" aria-label="Legenda do corte do cômodo">
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-yellow-300" aria-hidden="true" />Faixa de luz modelada</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 rounded bg-sky-600" aria-hidden="true" />Perfil relativo de luz</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-3 border-l-2 border-dashed border-amber-600" aria-hidden="true" />Alcance geométrico estimado</span>
+        </div>
+      </div>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2.5 sm:p-4 shadow-inner print:print-color-adjust-exact">
         <svg
           viewBox="0 0 680 250"
@@ -419,14 +439,6 @@ export default function SimuladorLuz({
               <stop offset="100%" stopColor="#e0f2fe" />
             </linearGradient>
           </defs>
-
-          {/* Cabeçalho fora da área do desenho */}
-          <text x="16" y="22" fontSize="11" fill="#0f172a" fontWeight="bold">
-            Corte lateral do cômodo · Como a luz natural cai da janela até o fundo
-          </text>
-          <text x="662" y="22" textAnchor="end" fontSize="10" fill="#047857" fontFamily="monospace" fontWeight="bold">
-            Média: {Math.round(eMediaInternaLux)} lux
-          </text>
 
           {/* Lado externo (céu) */}
           <rect
@@ -627,7 +639,7 @@ export default function SimuladorLuz({
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block space-y-1">
             <span className="block text-xs font-medium text-foreground">
-              Para qual atividade você usa este cômodo?
+              Meta de iluminância indicativa para a atividade
             </span>
             <select
               value={eAlvoArtificialLux}
@@ -638,6 +650,9 @@ export default function SimuladorLuz({
               <option value={300}>Uso geral / sala / cozinha (300 lux)</option>
               <option value={500}>Leitura intensa / home office (500 lux)</option>
             </select>
+            <span className="block text-[10px] leading-snug text-muted-foreground">
+              Valores de referência didáticos; não substituem critérios de projeto aplicáveis.
+            </span>
           </label>
 
           <label className="block space-y-1">
@@ -665,10 +680,10 @@ export default function SimuladorLuz({
 
           <div className="flex flex-col justify-center rounded-xl border border-primary/25 bg-card p-3">
             <span className="text-[10.5px] text-muted-foreground">
-              Estimativa para iluminar o cômodo todo:
+              Estimativa global de fluxo luminoso:
             </span>
             <span className="mt-0.5 font-mono text-sm font-bold text-primary">
-              ~{lampadasLed9w} {lampadasLed9w === 1 ? "lâmpada" : "lâmpadas"} LED de 9 W (
+              Fluxo equivalente a ~{lampadasLed9w} {lampadasLed9w === 1 ? "lâmpada" : "lâmpadas"} LED de 9 W (
               {artificial.potenciaTotalW.toFixed(0)} W)
             </span>
             <span className="mt-0.5 text-[10px] text-muted-foreground">
@@ -737,10 +752,10 @@ export default function SimuladorLuz({
             {(vidroAtual.tv * 0.8).toFixed(2).replace(".", ",")}.
           </p>
           <p>
-            <strong>Luz natural (método BRE):</strong> alcance útil estimado por 2 a 2,5 × H_verga (
+            <strong>Luz natural (estimativa geométrica simplificada):</strong> alcance indicativo por 2 a 2,5 × H_verga (
             {alcanceUtil.alturaVergaAcimaPlanoM.toFixed(2).replace(".", ",")} m acima do plano de
-            trabalho de 0,75 m). A curva no corte tem perfil ilustrativo escalonado pela média
-            calculada.
+            trabalho de 0,75 m). A curva no corte é ilustrativa; não representa distribuição
+            fotométrica ou uniformidade real.
           </p>
           <p>
             <strong>Luz artificial (Método dos Lúmens):</strong> Φ = E_alvo · A_piso / (UF · MF),
