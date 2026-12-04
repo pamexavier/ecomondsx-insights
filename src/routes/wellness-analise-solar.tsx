@@ -1597,19 +1597,20 @@ function PaginaCartaSolar({
   return (
     <div
       id="pdf-page-3"
-      className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col"
+      className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
     >
-      <div className="flex-1 flex flex-col justify-start gap-3 py-3">
-        <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 shrink-0">
+      <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+      <div className="flex-1 flex flex-col justify-start gap-3 py-2">
+        <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-0.5 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
+            <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px] shadow-2xs">
               VX
             </div>
             <div>
               <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
                 VECTOR-X · GEOMETRIA SOLAR & SOMBREAMENTO
               </p>
-              <p className="text-[10px] font-semibold text-[#18221F] mt-0.5">
+              <p className="text-[10.5px] font-semibold text-[#18221F] mt-0.5">
                 Carta Solar · Fachada voltada para {rotuloFachada}
               </p>
             </div>
@@ -1670,17 +1671,31 @@ function PaginaCartaSolar({
                         cy={cy}
                         r={raio * 0.66}
                         fill="none"
-                        stroke="#E5E7EB"
+                        stroke="#D2DDD6"
                         strokeDasharray="4 4"
                       />
+                      <text
+                        x={cx + 3}
+                        y={cy - raio * 0.66 + 9}
+                        className="fill-[#7A8883] text-[7.5px] font-mono font-bold"
+                      >
+                        30°
+                      </text>
                       <circle
                         cx={cx}
                         cy={cy}
                         r={raio * 0.33}
                         fill="none"
-                        stroke="#E5E7EB"
+                        stroke="#D2DDD6"
                         strokeDasharray="4 4"
                       />
+                      <text
+                        x={cx + 3}
+                        y={cy - raio * 0.33 + 9}
+                        className="fill-[#7A8883] text-[7.5px] font-mono font-bold"
+                      >
+                        60°
+                      </text>
                       <line
                         x1={cx}
                         y1={cy - raio}
@@ -1855,25 +1870,63 @@ function PaginaCartaSolar({
                         )}
                     </svg>
 
-                    <div className="flex flex-wrap justify-center gap-3 text-[9px] font-bold uppercase tracking-wider text-[#52605B]">
-                      {estacoes.map((estacao) => (
-                        <span key={estacao} className="flex items-center gap-1">
-                          <i
-                            className="size-2 rounded-full"
-                            style={{ backgroundColor: CORES_ESTACAO[estacao] }}
-                          />
-                          {ROTULO_ESTACAO[estacao]}
+                    <div className="space-y-1.5 pt-1 border-t border-[#EEF3F0]">
+                      <div className="flex flex-wrap justify-center gap-3 text-[8.5px] font-bold uppercase tracking-wider text-[#52605B]">
+                        {estacoes.map((estacao) => (
+                          <span key={estacao} className="flex items-center gap-1">
+                            <i
+                              className="size-2 rounded-full"
+                              style={{ backgroundColor: CORES_ESTACAO[estacao] }}
+                            />
+                            {ROTULO_ESTACAO[estacao]}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap justify-center gap-3 text-[8px] text-[#7A8883]">
+                        <span className="flex items-center gap-1">
+                          <i className="size-2 rounded-full bg-amber-500" />
+                          Sol direto
                         </span>
-                      ))}
+                        <span className="flex items-center gap-1">
+                          <i className="size-2 rounded-full bg-white border border-amber-500" />
+                          Bloqueado DSM
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <i className="size-2 rounded-full bg-amber-500/30" />
+                          Atrás da fachada
+                        </span>
+                      </div>
                     </div>
                   </div>
 
                   <div className="flex flex-col justify-center gap-2.5">
+                    <div className="bg-white rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] p-3">
+                      <p className="text-[8.5px] font-black uppercase tracking-widest text-[#255841]">
+                        {fonteSombreamentoResumo === "perfil_real_dsm"
+                          ? "INSOLAÇÃO REAL MEDIDA (DSM)"
+                          : "INSOLAÇÃO ESTIMADA"}
+                      </p>
+                      {percentualReal != null ? (
+                        <>
+                          <p className="text-2xl font-black font-mono text-[#255841] mt-1 leading-none tabular-nums">
+                            {percentualReal}%
+                          </p>
+                          <p className="text-[10.5px] text-[#52605B] mt-1 leading-snug">
+                            dos horários diurnos avaliados recebem sol direto na fachada.
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-xs text-[#52605B] mt-1">
+                          Trajetória solar calculada para a fachada.
+                        </p>
+                      )}
+                    </div>
+
                     <div className="bg-white rounded-xl border border-[#DCE4DF] p-3">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-[#255841]">
+                      <p className="text-[8.5px] font-black uppercase tracking-widest text-[#52605B]">
                         COMO LER ESTE GRÁFICO
                       </p>
-                      <p className="text-xs font-medium text-[#18221F] mt-1 leading-snug">
+                      <p className="text-[11px] font-medium text-[#18221F] mt-1 leading-snug">
                         A faixa verde mostra o campo de visão da janela: do{" "}
                         <strong>{ini}</strong> ao <strong>{fim}</strong>.{" "}
                         {pathMascara
@@ -1882,42 +1935,40 @@ function PaginaCartaSolar({
                       </p>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-[#DCE4DF] p-3">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-[#52605B]">
-                        {fonteSombreamentoResumo === "perfil_real_dsm"
-                          ? "INSOLAÇÃO REAL MEDIDA"
-                          : "INSOLAÇÃO ESTIMADA"}
-                      </p>
-                      <p className="text-xs text-[#52605B] mt-1">
-                        {percentualReal != null
-                          ? `${percentualReal}% dos horários diurnos recebem sol direto na fachada.`
-                          : "Trajetória solar calculada para a fachada."}
-                      </p>
-                    </div>
-
                     {obstrucaoPrincipal && (
-                      <div className="bg-rose-50 rounded-xl border border-rose-200 p-3">
-                        <p className="text-[9px] font-black uppercase tracking-widest text-rose-700">
+                      <div className="bg-rose-50/90 rounded-xl border border-rose-200 border-l-4 border-l-rose-600 p-3">
+                        <p className="text-[8.5px] font-black uppercase tracking-widest text-rose-800">
                           OBSTRUÇÃO PRINCIPAL ({obstrucaoPrincipal.direcao})
                         </p>
-                        <p className="text-xs text-rose-900 mt-1">
+                        <p className="text-[11px] text-rose-950 mt-1 leading-snug">
                           Obstáculo localizado a{" "}
-                          {formatarNumero(
-                            obstrucaoPrincipal.distanciaMetros,
-                            0,
-                          )}
-                          m. A obstrução angular é{" "}
-                          {formatarNumero(
-                            obstrucaoPrincipal.anguloObstrucaoGraus,
-                            1,
-                          )}
-                          °.
+                          <strong>
+                            {formatarNumero(
+                              obstrucaoPrincipal.distanciaMetros,
+                              0,
+                            )}
+                            m
+                          </strong>
+                          . Ângulo de obstrução:{" "}
+                          <strong>
+                            {formatarNumero(
+                              obstrucaoPrincipal.anguloObstrucaoGraus,
+                              1,
+                            )}
+                            °
+                          </strong>
+                          .
                           {obstrucaoPrincipal.alturaMetros != null && (
                             <>
-                              {" "}Altura sobre o terreno: {formatarNumero(
-                                obstrucaoPrincipal.alturaMetros,
-                                1,
-                              )} m.
+                              {" "}Altura sobre o terreno:{" "}
+                              <strong>
+                                {formatarNumero(
+                                  obstrucaoPrincipal.alturaMetros,
+                                  1,
+                                )}
+                                m
+                              </strong>
+                              .
                             </>
                           )}
                         </p>
@@ -3019,7 +3070,7 @@ export default function VectorZoneamento() {
             {abaAtiva === "completo" && (
               <div
                 ref={relatorioRef}
-                className="bg-surface-soft flex flex-col gap-8 p-4 rounded-xl"
+                className="bg-[#E5ECE7] border border-[#D4DFD7] flex flex-col gap-8 p-4 sm:p-6 rounded-2xl shadow-inner"
               >
                 {/* PÁGINA 1: CAPA */}
                 <CapaLaudo
@@ -3060,19 +3111,20 @@ export default function VectorZoneamento() {
                 {/* PÁGINA 2: DIAGNÓSTICO DA ZONA BIOCLIMÁTICA */}
                 <div
                   id="pdf-page-2"
-                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col"
+                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
                 >
-                  <div className="flex-1 flex flex-col justify-start gap-3 py-3">
-                    <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 shrink-0">
+                  <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                  <div className="flex-1 flex flex-col justify-start gap-3 py-2">
+                    <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-0.5 shrink-0">
                       <div className="flex items-center gap-2.5">
-                        <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
+                        <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px] shadow-2xs">
                           VX
                         </div>
                         <div>
                           <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
                             VECTOR-X · ENQUADRAMENTO NORMATIVO ABNT NBR 15220-3
                           </p>
-                          <p className="text-[10px] font-semibold text-[#18221F] mt-0.5">
+                          <p className="text-[10.5px] font-semibold text-[#18221F] mt-0.5">
                             Zona Bioclimática {dadosBioclimaticos.zona}
                             {dadosBioclimaticos.subzona} ·{" "}
                             {dadosBioclimaticos.municipio || form.cidade}/
@@ -3085,7 +3137,7 @@ export default function VectorZoneamento() {
                       </span>
                     </header>
 
-                    <div className="bg-[#F7FAF8] border border-[#DCE4DF] rounded-xl p-3.5">
+                    <div className="bg-[#F7FAF8] border border-[#DCE4DF] border-l-4 border-l-[#255841] rounded-xl p-3.5">
                       <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#255841] flex items-center gap-1.5 mb-1">
                         <Thermometer className="size-3.5" /> Comportamento
                         Climático da Subzona {dadosBioclimaticos.zona}
@@ -3106,7 +3158,7 @@ export default function VectorZoneamento() {
                     {(dadosBioclimaticos.desafio_inverno ||
                       dadosBioclimaticos.desafio_verao) && (
                       <div className="grid grid-cols-2 gap-2.5">
-                        <div className="rounded-xl bg-sky-50/70 border border-sky-200 p-3">
+                        <div className="rounded-xl bg-sky-50/70 border border-sky-200 border-l-4 border-l-sky-600 p-3">
                           <p className="text-[8.5px] font-black uppercase tracking-[0.14em] text-sky-900">
                             Solicitação de Inverno
                           </p>
@@ -3114,7 +3166,7 @@ export default function VectorZoneamento() {
                             {dadosBioclimaticos.desafio_inverno}
                           </p>
                         </div>
-                        <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3">
+                        <div className="rounded-xl bg-amber-50/70 border border-amber-200 border-l-4 border-l-amber-500 p-3">
                           <p className="text-[8.5px] font-black uppercase tracking-[0.14em] text-amber-900">
                             Solicitação de Verão
                           </p>
@@ -3170,28 +3222,33 @@ export default function VectorZoneamento() {
 
                       return (
                         <div className="grid flex-1 grid-cols-2 gap-3">
-                          <div className="h-full rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3 space-y-2">
+                          <div className="h-full rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#F7FAF8] p-3 space-y-2">
                             <p className="text-[8.5px] font-black uppercase tracking-wider text-[#255841]">
                               Conforto Térmico ({confortoDetalhado.length})
                             </p>
                             {confortoDetalhado.slice(0, 4).map((item, idx) => (
                               <div
                                 key={idx}
-                                className="rounded-lg bg-white border border-[#DCE4DF] p-2"
+                                className="rounded-lg bg-white border border-[#DCE4DF] p-2 flex items-start gap-2"
                               >
-                                <p className="text-[9.5px] font-bold text-[#18221F]">
-                                  {item.diretriz}
-                                </p>
-                                {item.detalhamento && (
-                                  <p className="text-[8.5px] text-[#52605B] mt-0.5">
-                                    {item.detalhamento}
+                                <span className="shrink-0 mt-0.5 rounded bg-[#EBF3EE] px-1.5 py-0.5 font-mono text-[8px] font-black text-[#255841]">
+                                  {String(idx + 1).padStart(2, "0")}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="text-[9.5px] font-bold text-[#18221F] leading-snug">
+                                    {item.diretriz}
                                   </p>
-                                )}
+                                  {item.detalhamento && (
+                                    <p className="text-[8.2px] text-[#52605B] mt-0.5 leading-snug">
+                                      {item.detalhamento}
+                                    </p>
+                                  )}
+                                </div>
                               </div>
                             ))}
                           </div>
 
-                          <div className="h-full rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3 space-y-2">
+                          <div className="h-full rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#18221F] bg-[#F7FAF8] p-3 space-y-2">
                             <p className="text-[8.5px] font-black uppercase tracking-wider text-[#18221F]">
                               Resiliência Climática ({resilienciaDetalhada.length})
                             </p>
@@ -3200,16 +3257,21 @@ export default function VectorZoneamento() {
                               .map((item, idx) => (
                                 <div
                                   key={idx}
-                                  className="rounded-lg bg-white border border-[#DCE4DF] p-2"
+                                  className="rounded-lg bg-white border border-[#DCE4DF] p-2 flex items-start gap-2"
                                 >
-                                  <p className="text-[9.5px] font-bold text-[#18221F]">
-                                    {item.diretriz}
-                                  </p>
-                                  {item.detalhamento && (
-                                    <p className="text-[8.5px] text-[#52605B] mt-0.5">
-                                      {item.detalhamento}
+                                  <span className="shrink-0 mt-0.5 rounded bg-[#EEF2F0] px-1.5 py-0.5 font-mono text-[8px] font-black text-[#18221F]">
+                                    {String(idx + 1).padStart(2, "0")}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="text-[9.5px] font-bold text-[#18221F] leading-snug">
+                                      {item.diretriz}
                                     </p>
-                                  )}
+                                    {item.detalhamento && (
+                                      <p className="text-[8.2px] text-[#52605B] mt-0.5 leading-snug">
+                                        {item.detalhamento}
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
                               ))}
                           </div>
@@ -3249,8 +3311,9 @@ export default function VectorZoneamento() {
                 {/* PÁGINA 4: GUIA PRÁTICO DA FACHADA (SOL POR TURNO + CÔMODOS + MATERIAIS) */}
                 <div
                   id="pdf-page-4"
-                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col justify-between"
+                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col justify-between"
                 >
+                  <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
                   {(() => {
                     const azRef =
                       azimuteFachadaAtual ?? azimuteNominal(fachadaAtual);
@@ -3509,7 +3572,7 @@ export default function VectorZoneamento() {
                             <div className="overflow-hidden rounded-xl border border-[#DCE4DF]">
                               <table className="w-full text-left border-collapse">
                                 <thead>
-                                  <tr className="bg-[#F7FAF8] border-b border-[#DCE4DF] text-[8px] font-black uppercase tracking-wider text-[#52605B]">
+                                  <tr className="bg-[#255841] text-[8px] font-black uppercase tracking-wider text-white">
                                     <th className="py-1.5 px-2.5">Estação</th>
                                     <th className="py-1.5 px-2.5">
                                       Manhã (06h–10h)
@@ -3676,10 +3739,10 @@ export default function VectorZoneamento() {
                                     }),
                                   )
                                 : materiaisPadrao
-                              ).map((mat, idx) => (
+                              ).map((mat: { categoria: string; nome: string; especificacao: string; beneficio: string }, idx: number) => (
                                 <div
                                   key={idx}
-                                  className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-2.5 grid grid-cols-[150px_1fr] gap-3 items-center"
+                                  className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-2.5 grid grid-cols-[155px_1fr] gap-3 items-center"
                                 >
                                   <div className="border-r border-[#DCE4DF] pr-2.5">
                                     <span className="text-[7.5px] font-black uppercase tracking-wider text-[#255841] block">
@@ -3723,10 +3786,11 @@ export default function VectorZoneamento() {
                 {leituraSolar.pontosComDado > 0 && (
                   <div
                     id="pdf-page-5"
-                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col"
+                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
                   >
-                    <div className="flex-1 flex flex-col justify-start gap-3 py-3">
-                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 shrink-0">
+                    <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                    <div className="flex-1 flex flex-col justify-start gap-3 py-2">
+                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-0.5 shrink-0">
                         <div className="flex items-center gap-2.5">
                           <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
                             VX
@@ -3781,20 +3845,24 @@ export default function VectorZoneamento() {
                 ref={simuladorSectionRef}
                 className="rounded-3xl border border-[#DCE4DF] bg-surface p-4 md:p-6 shadow-sm"
               >
-                <div className="flex items-center justify-between gap-4 mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-strong">
-                      Exploração espacial 360°
+                      Estúdio Solar Interativo · Órbita 360°
                     </p>
                     <h3 className="text-xl font-black text-ink">
                       Simulação 3D da fachada e trajetória solar
                     </h3>
                     <p className="text-xs text-ink-soft mt-1">
-                      Arraste para girar em 360°, use a roda do rato (ou os
-                      botões +/-) para aproximar e teste cada horário do dia.
+                      Arraste para girar em 360°, use a roda do mouse (ou +/−) para
+                      aproximar, alterne entre Maquete e DSM, teste pavimentos ou
+                      exporte a vista atual em PNG.
                     </p>
                   </div>
-                  <Building2 className="size-6 text-brand shrink-0" />
+                  <div className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1.5 text-[10.5px] font-mono font-bold text-[#255841]">
+                    <Building2 className="size-4 text-brand shrink-0" />
+                    <span>Fachada {fachadaAtual}</span>
+                  </div>
                 </div>
                 <SimuladorSombreamento3D
                   calculoSolar={calculoSolarAtual}

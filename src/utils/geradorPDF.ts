@@ -75,7 +75,7 @@ export const gerarPDFPaginado = async (
 ) => {
   if (!containerRef.current) return;
   const toastId = toast.loading(
-    "Renderizando laudo executivo em alta resolução (A4)...",
+    "Preparando laudo executivo em alta resolução (A4)...",
   );
 
   try {
@@ -89,6 +89,9 @@ export const gerarPDFPaginado = async (
       throw new Error("Nenhuma página formatada (.pdf-page) encontrada.");
     }
 
+    const total = paginas.length;
+    const tituloLimpo = nomeArquivo.replace(/[_-]+/g, " ").trim();
+
     const pdf = new jsPDF({
       orientation: "portrait",
       unit: "mm",
@@ -96,20 +99,30 @@ export const gerarPDFPaginado = async (
       compress: true,
     });
     pdf.setProperties({
-      title: nomeArquivo.replace(/_/g, " "),
-      subject: "Laudo de viabilidade bioclimática",
-      author: "Vector-X",
+      title: tituloLimpo || "Laudo Técnico Bioclimático · Vector-X",
+      subject: "Laudo de viabilidade bioclimática e insolação (A4)",
+      author: "Vector-X · EcomindsX",
       creator: "Vector-X · Diagnóstico Bioclimático",
+      keywords: "bioclimatico, NBR 15220, carta solar, DSM, Vector-X, EcomindsX",
     });
 
-    for (let i = 0; i < paginas.length; i += 1) {
+    for (let i = 0; i < total; i += 1) {
+      toast.loading(
+        `Renderizando página ${i + 1} de ${total} em alta definição (A4)...`,
+        { id: toastId },
+      );
+
+      // Pequeno respiro para o navegador atualizar o toast entre páginas
+      await new Promise((r) => window.requestAnimationFrame(r));
+
       const pagina = paginas[i];
-      const larguraReal = Math.round(pagina.getBoundingClientRect().width) || 794;
+      const rect = pagina.getBoundingClientRect();
+      const larguraReal = Math.max(720, Math.round(rect.width) || 794);
       const alturaReal = Math.round(larguraReal * (297 / 210));
 
       const dataUrl = await toPng(pagina, {
         quality: 1,
-        pixelRatio: 2.5,
+        pixelRatio: 2.65,
         cacheBust: true,
         backgroundColor: "#ffffff",
         width: larguraReal,
@@ -121,18 +134,23 @@ export const gerarPDFPaginado = async (
           borderRadius: "0px",
           boxShadow: "none",
           border: "none",
+          transform: "none",
         },
       });
 
-      if (i > 0) pdf.addPage();
-      pdf.addImage(dataUrl, "PNG", 0, 0, 210, 297, undefined, "FAST");
+      if (i > 0) pdf.addPage("a4", "portrait");
+      pdf.addImage(dataUrl, "PNG", 0, 0, 210, 297, `page-${i + 1}`, "FAST");
       adicionarCamadaTextoPesquisavel(pdf, pagina);
     }
 
+    toast.loading("Finalizando arquivo PDF pesquisável...", { id: toastId });
     pdf.save(`${nomeArquivo}.pdf`);
-    toast.success("Laudo técnico exportado com sucesso!", { id: toastId });
+    toast.success(
+      `Laudo executivo (${total} páginas A4) exportado com sucesso!`,
+      { id: toastId },
+    );
   } catch (error) {
     console.error("Erro ao gerar PDF:", error);
-    toast.error("Erro ao gerar PDF paginado.", { id: toastId });
+    toast.error("Erro ao gerar PDF paginado. Tente novamente.", { id: toastId });
   }
 };

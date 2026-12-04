@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { toast } from "sonner";
 import {
   Play,
   Pause,
@@ -13,6 +14,15 @@ import {
   Cloud,
   Layers,
   TreePine,
+  Camera,
+  Maximize2,
+  Minimize2,
+  Compass,
+  Orbit,
+  Minus,
+  Plus,
+  Clock,
+  Info,
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
 
@@ -77,6 +87,170 @@ const posSol = (az: number, el: number, R = 82, cx = 0, cz = 0) =>
 
 function nomeOrientacao(az: number) {
   return ROSA_NOME[Math.round(norm360(az) / 22.5) % 16];
+}
+
+function formatarHoraDecimal(hora: number): string {
+  if (!Number.isFinite(hora)) return "—";
+  const totalMin = Math.round(hora * 60);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function interpolarAzimute(az1: number, az2: number, t: number): number {
+  const delta = (((az2 - az1 + 540) % 360) - 180);
+  return norm360(az1 + delta * t);
+}
+
+function lerpColorHex(hexA: string, hexB: string, t: number): THREE.Color {
+  return new THREE.Color(hexA).lerp(new THREE.Color(hexB), Math.max(0, Math.min(1, t)));
+}
+
+function atualizarCeuDinamico(
+  canvas: HTMLCanvasElement,
+  elevacao: number,
+): { fogColor: THREE.Color; sunColor: THREE.Color; skyHex: number; groundHex: number } {
+  const el = Math.max(0, Math.min(90, Number.isFinite(elevacao) ? elevacao : 35));
+  // tGolden: 0 = baixa elevação (golden hour), 1 = sol alto (estúdio claro)
+  const tLow = Math.max(0, Math.min(1, (el - 4) / 22));
+  const tHigh = Math.max(0, Math.min(1, (el - 26) / 34));
+
+  const zenite = lerpColorHex("#6B8BB8", "#9EC7E8", tLow).lerp(
+    new THREE.Color("#88BAE4"),
+    tHigh * 0.5,
+  );
+  const meio = lerpColorHex("#DFC8BA", "#DCECF8", tLow).lerp(
+    new THREE.Color("#D5E9F7"),
+    tHigh * 0.4,
+  );
+  const horizonte = lerpColorHex("#F5CFA8", "#EFF5F2", tLow).lerp(
+    new THREE.Color("#F3F8F5"),
+    tHigh * 0.4,
+  );
+
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, `#${zenite.getHexString()}`);
+    grad.addColorStop(0.52, `#${meio.getHexString()}`);
+    grad.addColorStop(1, `#${horizonte.getHexString()}`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  const sunColor = lerpColorHex("#FFB673", "#FFF2D6", tLow).lerp(
+    new THREE.Color("#FFFDF6"),
+    tHigh * 0.65,
+  );
+  const fogColor = horizonte.clone().lerp(meio, 0.25);
+  const skyLightColor = lerpColorHex("#FFE4CC", "#FFFFFF", tLow);
+  const groundLightColor = lerpColorHex("#C8B8A6", "#D4E1D9", tLow);
+
+  return {
+    fogColor,
+    sunColor,
+    skyHex: skyLightColor.getHex(),
+    groundHex: groundLightColor.getHex(),
+  };
+}
+
+function criarRotuloHoraArco(txt: string, cor: string) {
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 40;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "rgba(15, 23, 42, 0.78)";
+  g.beginPath();
+  g.roundRect(4, 4, 88, 32, 16);
+  g.fill();
+  g.strokeStyle = cor;
+  g.lineWidth = 2;
+  g.stroke();
+  g.font = "bold 20px monospace";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = "#F8FAFC";
+  g.fillText(txt, 48, 21);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }),
+  );
+  s.scale.set(5.4, 2.25, 1);
+  return s;
+}
+
+function criarAnelBussola(raio: number, azFachada: number, minH: number) {
+  const g = new THREE.Group();
+  const rAnel = raio + 1.0;
+
+  // Anel técnico discreto na borda do plinto
+  const anel = new THREE.Mesh(
+    new THREE.RingGeometry(rAnel - 0.14, rAnel + 0.14, 128),
+    new THREE.MeshBasicMaterial({
+      color: "#64748B",
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+    }),
+  );
+  anel.rotation.x = -Math.PI / 2;
+  anel.position.y = minH + 0.08;
+  g.add(anel);
+
+  // Marcações de grau a cada 15° (maiores a cada 45°)
+  const tickPos: number[] = [];
+  for (let az = 0; az < 360; az += 15) {
+    const d = dirAz(az);
+    const maior = az % 45 === 0;
+    const r0 = rAnel - (maior ? 1.15 : 0.55);
+    const r1 = rAnel + (maior ? 0.65 : 0.25);
+    const y = minH + 0.1;
+    tickPos.push(d.x * r0, y, d.z * r0, d.x * r1, y, d.z * r1);
+  }
+  const geoTicks = new THREE.BufferGeometry();
+  geoTicks.setAttribute("position", new THREE.Float32BufferAttribute(tickPos, 3));
+  g.add(
+    new THREE.LineSegments(
+      geoTicks,
+      new THREE.LineBasicMaterial({
+        color: "#475569",
+        transparent: true,
+        opacity: 0.55,
+      }),
+    ),
+  );
+
+  // Vetor indicador da orientação da fachada na borda do anel
+  const dF = dirAz(azFachada);
+  const setaPos = [
+    dF.x * (rAnel - 2.2),
+    minH + 0.16,
+    dF.z * (rAnel - 2.2),
+    dF.x * (rAnel + 1.4),
+    minH + 0.16,
+    dF.z * (rAnel + 1.4),
+  ];
+  const geoSeta = new THREE.BufferGeometry();
+  geoSeta.setAttribute("position", new THREE.Float32BufferAttribute(setaPos, 3));
+  g.add(
+    new THREE.Line(
+      geoSeta,
+      new THREE.LineBasicMaterial({ color: "#F59E0B" }),
+    ),
+  );
+  const ponta = new THREE.Mesh(
+    new THREE.ConeGeometry(0.75, 1.9, 12),
+    new THREE.MeshBasicMaterial({ color: "#F59E0B" }),
+  );
+  ponta.position.set(dF.x * (rAnel + 1.6), minH + 0.2, dF.z * (rAnel + 1.6));
+  ponta.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(dF.x, 0, dF.z).normalize(),
+  );
+  g.add(ponta);
+
+  return g;
 }
 
 type EstadoPonto = "sol" | "bloqueado" | "sem";
@@ -1392,7 +1566,7 @@ function rotuloObstaculo(txt: string, cor: string) {
 }
 
 /* ────────────────────────────────────────────────────────────────────────
-   GRÁFICO SEMICIRCULAR DE OBSTRUÇÃO DO HORIZONTE (SVG PURO)
+   GRÁFICO SEMICIRCULAR DE OBSTRUÇÃO DO HORIZONTE (SVG PURO · CARTA 180°)
 ──────────────────────────────────────────────────────────────────────── */
 function GraficoHorizonteSemicircular({
   perfil,
@@ -1400,6 +1574,9 @@ function GraficoHorizonteSemicircular({
   alturaJanelaM,
   alturaBaseM,
   pontoSolAtual,
+  amostrasEstacao,
+  estacao,
+  estadoHorario,
   principal,
   tipoPrincipal,
 }: {
@@ -1407,7 +1584,10 @@ function GraficoHorizonteSemicircular({
   azReal: number;
   alturaJanelaM: number;
   alturaBaseM: number;
-  pontoSolAtual: AmostraSolar | null;
+  pontoSolAtual: { hora: number; azimute: number; elevacao: number } | null;
+  amostrasEstacao?: AmostraSolar[];
+  estacao?: string;
+  estadoHorario?: EstadoPonto;
   principal: PerfilHorizonteItem | null;
   tipoPrincipal?: TipoObstaculo | null;
 }) {
@@ -1417,7 +1597,10 @@ function GraficoHorizonteSemicircular({
 
   const pontosFrontais = useMemo(() => {
     return (perfil || [])
-      .filter((p) => !p?.referenciaNaoEncontrada && typeof p?.azimute === "number")
+      .filter(
+        (p): p is PerfilHorizonteItem & { azimute: number } =>
+          !p?.referenciaNaoEncontrada && typeof p?.azimute === "number",
+      )
       .map((p) => {
         const off = ((p.azimute - azReal + 540) % 360) - 180;
         const dist = Number(p.distanciaObstaculoMetros) || 0;
@@ -1461,6 +1644,34 @@ function GraficoHorizonteSemicircular({
     );
   }, [pontosFrontais]);
 
+  const trajetoriaFrontal = useMemo(() => {
+    const lista = Array.isArray(amostrasEstacao) ? amostrasEstacao : [];
+    const segmentos: Array<Array<{ x: number; y: number; hora: number }>> = [];
+    let atual: Array<{ x: number; y: number; hora: number }> = [];
+
+    lista.forEach((am) => {
+      const az = Number(am.azimute);
+      const el = Number(am.elevacao);
+      if (!Number.isFinite(az) || !Number.isFinite(el) || el <= 0) {
+        if (atual.length > 0) {
+          segmentos.push(atual);
+          atual = [];
+        }
+        return;
+      }
+      const off = ((az - azReal + 540) % 360) - 180;
+      if (Math.abs(off) <= 90) {
+        const pt = toXY(off, el);
+        atual.push({ ...pt, hora: am.hora });
+      } else if (atual.length > 0) {
+        segmentos.push(atual);
+        atual = [];
+      }
+    });
+    if (atual.length > 0) segmentos.push(atual);
+    return segmentos;
+  }, [amostrasEstacao, azReal]);
+
   const solPos = useMemo(() => {
     if (!pontoSolAtual) return null;
     const az = Number(pontoSolAtual.azimute);
@@ -1471,28 +1682,54 @@ function GraficoHorizonteSemicircular({
     return toXY(off, el);
   }, [pontoSolAtual, azReal]);
 
+  const corArco = (estacao && CORES_ESTACAO[estacao]) || "#F59E0B";
+  const corSolPonto =
+    estadoHorario === "bloqueado"
+      ? "#E11D48"
+      : estadoHorario === "sol"
+        ? "#F59E0B"
+        : "#64748B";
+
   return (
-    <div className="rounded-xl border border-[#DCE4DF] bg-white p-3">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] font-black uppercase tracking-wider text-[#18221F]">
-          Obstrução do Horizonte (180°)
+    <div className="rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-2xs">
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <span className="text-[10px] font-black uppercase tracking-wider text-[#18221F] flex items-center gap-1.5">
+          <Compass className="size-3 text-[#255841]" />
+          Horizonte Solar (180°)
         </span>
-        {principal && (
-          <span className="rounded-md bg-[#0F172A] px-2 py-0.5 text-[9px] font-mono font-bold text-rose-300">
+        {principal ? (
+          <span className="rounded-md bg-[#0F172A] px-2 py-0.5 text-[9px] font-mono font-bold text-rose-300 truncate">
             Máx. {formatarNumero(principal.anguloObstrucaoGraus, 1)}° ·{" "}
             {formatarNumero(principal.distanciaObstaculoMetros, 0)}m
             {tipoPrincipal ? ` · ${ROTULO_TIPO[tipoPrincipal]}` : ""}
           </span>
+        ) : (
+          <span className="rounded-md bg-[#EBF3EE] px-2 py-0.5 text-[9px] font-mono font-bold text-[#255841]">
+            Horizonte livre
+          </span>
         )}
       </div>
 
-      <svg viewBox="0 0 280 138" className="w-full h-auto">
+      <svg viewBox="0 0 280 140" className="w-full h-auto">
+        <defs>
+          <radialGradient id="vxSkyDomeGrad" cx="50%" cy="100%" r="100%">
+            <stop offset="0%" stopColor="#F5FAF7" />
+            <stop offset="65%" stopColor="#E6F3EB" />
+            <stop offset="100%" stopColor="#D6E9DF" />
+          </radialGradient>
+          <linearGradient id="vxObsGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FB7185" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="#BE123C" stopOpacity="0.44" />
+          </linearGradient>
+        </defs>
+
         <path
           d={`M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy} Z`}
-          fill="#EBF5EF"
-          stroke="#CBD5E1"
-          strokeWidth="1"
+          fill="url(#vxSkyDomeGrad)"
+          stroke="#B9CEC2"
+          strokeWidth="1.1"
         />
+
         {[30, 60].map((el) => {
           const r = R * (1 - el / 90);
           return (
@@ -1500,52 +1737,137 @@ function GraficoHorizonteSemicircular({
               <path
                 d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
                 fill="none"
-                stroke="#CBD5E1"
+                stroke="#B9CEC2"
                 strokeDasharray="3 3"
-                strokeWidth="0.9"
+                strokeWidth="0.85"
               />
-              <text x={cx + 3} y={cy - r + 9} fontSize="8" fill="#64748B" fontWeight="600">
+              <text x={cx + 3} y={cy - r + 9} fontSize="7.5" fill="#52605B" fontWeight="700">
                 {el}°
               </text>
             </g>
           );
         })}
+
         {[-60, -30, 0, 30, 60].map((off) => {
           const p = toXY(off, 0);
           return (
-            <line key={off} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="#CBD5E1" strokeWidth="0.8" />
+            <line
+              key={off}
+              x1={cx}
+              y1={cy}
+              x2={p.x}
+              y2={p.y}
+              stroke={off === 0 ? "#8AB29D" : "#C9DBD0"}
+              strokeWidth={off === 0 ? "1.1" : "0.75"}
+            />
           );
         })}
+
         {pathObstrucao && (
           <path
             d={pathObstrucao}
-            fill="#F43F5E"
-            fillOpacity="0.48"
+            fill="url(#vxObsGrad)"
             stroke="#E11D48"
-            strokeWidth="1.2"
+            strokeWidth="1.25"
+            strokeLinejoin="round"
           />
         )}
-        {solPos && (
+
+        {/* Trajetória solar da estação dentro do campo visual da fachada */}
+        {trajetoriaFrontal.map((seg, idx) => {
+          if (seg.length === 1) {
+            return (
+              <circle
+                key={idx}
+                cx={seg[0].x}
+                cy={seg[0].y}
+                r="2.2"
+                fill={corArco}
+                fillOpacity="0.8"
+              />
+            );
+          }
+          const d = seg
+            .map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+            .join(" ");
+          return (
+            <g key={idx}>
+              <path
+                d={d}
+                fill="none"
+                stroke={corArco}
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeDasharray="3.5 2.5"
+                strokeOpacity="0.9"
+              />
+              {seg.map((pt) => (
+                <circle
+                  key={pt.hora}
+                  cx={pt.x}
+                  cy={pt.y}
+                  r="1.7"
+                  fill="#FFFFFF"
+                  stroke={corArco}
+                  strokeWidth="1"
+                />
+              ))}
+            </g>
+          );
+        })}
+
+        {solPos ? (
           <g>
-            <circle cx={solPos.x} cy={solPos.y} r="7.5" fill="#FDE047" fillOpacity="0.4" />
-            <circle cx={solPos.x} cy={solPos.y} r="4" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="1.4" />
+            <circle cx={solPos.x} cy={solPos.y} r="9" fill={corSolPonto} fillOpacity="0.22" />
+            <circle cx={solPos.x} cy={solPos.y} r="5.5" fill={corSolPonto} fillOpacity="0.35" />
+            <circle
+              cx={solPos.x}
+              cy={solPos.y}
+              r="3.8"
+              fill={corSolPonto}
+              stroke="#FFFFFF"
+              strokeWidth="1.5"
+            />
+          </g>
+        ) : (
+          <g>
+            <rect
+              x={cx - 54}
+              y={cy - 24}
+              width="108"
+              height="16"
+              rx="8"
+              fill="#0F172A"
+              fillOpacity="0.78"
+            />
+            <text
+              x={cx}
+              y={cy - 13.5}
+              textAnchor="middle"
+              fontSize="7.5"
+              fill="#E2E8F0"
+              fontWeight="700"
+            >
+              Sol atrás da fachada
+            </text>
           </g>
         )}
-        <circle cx={cx} cy={cy} r="3.5" fill="#255841" stroke="#FFFFFF" strokeWidth="1.2" />
-        <text x={cx - R} y={cy + 12} textAnchor="start" fontSize="8" fill="#64748B" fontWeight="700">
+
+        <circle cx={cx} cy={cy} r="3.6" fill="#255841" stroke="#FFFFFF" strokeWidth="1.3" />
+        <text x={cx - R} y={cy + 13} textAnchor="start" fontSize="7.8" fill="#64748B" fontWeight="700">
           -90°
         </text>
-        <text x={cx} y={cy + 12} textAnchor="middle" fontSize="8.5" fill="#255841" fontWeight="800">
+        <text x={cx} y={cy + 13} textAnchor="middle" fontSize="8.2" fill="#255841" fontWeight="800">
           FACHADA ({Math.round(azReal)}°)
         </text>
-        <text x={cx + R} y={cy + 12} textAnchor="end" fontSize="8" fill="#64748B" fontWeight="700">
+        <text x={cx + R} y={cy + 13} textAnchor="end" fontSize="7.8" fill="#64748B" fontWeight="700">
           +90°
         </text>
       </svg>
 
-      <div className="flex items-center justify-center gap-4 text-[9px] font-semibold text-[#52605B] mt-0.5">
+      <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-[9px] font-semibold text-[#52605B] mt-0.5">
         <span className="flex items-center gap-1">
-          <i className="size-2 rounded-xs bg-[#D1EAD9] border border-[#3A7D5E]/40" />
+          <i className="size-2 rounded-xs bg-[#D6E9DF] border border-[#3A7D5E]/40" />
           Céu livre
         </span>
         <span className="flex items-center gap-1">
@@ -1553,7 +1875,14 @@ function GraficoHorizonteSemicircular({
           Obstrução DSM
         </span>
         <span className="flex items-center gap-1">
-          <i className="size-2 rounded-full bg-amber-500" />
+          <i
+            className="w-3 h-0.5 rounded-full"
+            style={{ backgroundColor: corArco }}
+          />
+          Arco {estacao ? ROTULO_ESTACAO[estacao] : "solar"}
+        </span>
+        <span className="flex items-center gap-1">
+          <i className="size-2 rounded-full" style={{ backgroundColor: corSolPonto }} />
           Sol atual
         </span>
       </div>
@@ -1578,11 +1907,15 @@ export default function SimuladorSombreamento3D({
   >("Verao");
   const [horaSlider, setHoraSlider] = useState<number>(10);
   const [reproduzindo, setReproduzindo] = useState(false);
+  const [velocidadeAnim, setVelocidadeAnim] = useState<0.5 | 1 | 2>(1);
   const [mostrarRaios, setMostrarRaios] = useState(false);
   const [mostrarEntorno, setMostrarEntorno] = useState(true);
+  const [mostrarArcos, setMostrarArcos] = useState(true);
+  const [mostrarLegenda, setMostrarLegenda] = useState(true);
+  const [telaCheia, setTelaCheia] = useState(false);
   const [modoVisual, setModoVisual] = useState<"dsm" | "maquete">("maquete");
   const [vistaAtiva, setVistaAtiva] = useState<
-    "perspectiva" | "planta" | "janela"
+    "perspectiva" | "fachada" | "planta" | "janela"
   >("perspectiva");
   const [cenaPronta, setCenaPronta] = useState(0);
 
@@ -1597,6 +1930,7 @@ export default function SimuladorSombreamento3D({
     setAlturaJanelaSim(alturaBaseInicial);
   }, [alturaBaseInicial]);
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const three = useRef<any>(null);
 
@@ -1629,12 +1963,16 @@ export default function SimuladorSombreamento3D({
   );
   const temMalha3D = elevacoes !== null;
 
-  const poligonoXY: number[][] = Array.isArray(mapaHorizonte?.poligonoXY)
-    ? mapaHorizonte.poligonoXY.filter(
-        (p: number[]) =>
-          Number.isFinite(Number(p?.[0])) && Number.isFinite(Number(p?.[1])),
-      )
-    : [];
+  const poligonoXY: number[][] = useMemo(
+    () =>
+      Array.isArray(mapaHorizonte?.poligonoXY)
+        ? mapaHorizonte.poligonoXY.filter(
+            (p: number[]) =>
+              Number.isFinite(Number(p?.[0])) && Number.isFinite(Number(p?.[1])),
+          )
+        : [],
+    [mapaHorizonte?.poligonoXY],
+  );
   const areaImovelM2 = useMemo(
     () => areaPoligonoXY(poligonoXY),
     [poligonoXY],
@@ -1714,23 +2052,35 @@ export default function SimuladorSombreamento3D({
     );
   }, [mapaHorizonte?.observador, alturaJanelaSim, azReal, centroPredio]);
 
-  const amostrasEstacao = useMemo(() => {
-    const bruto = calculoSolar?.[estacao] || {};
-    return Object.entries(bruto)
-      .map(([k, v]: [string, any]) => ({
-        hora: parseInt(k.replace("h", ""), 10),
-        ...v,
-      }))
-      .filter((d) => Number.isFinite(d.hora) && Number(d.elevacao) > 0)
-      .sort((a, b) => a.hora - b.hora);
-  }, [calculoSolar, estacao]);
+  const amostrasPorEstacao = useMemo(() => {
+    const mapa: Record<"Verao" | "Outono" | "Inverno" | "Primavera", AmostraSolar[]> = {
+      Verao: [],
+      Outono: [],
+      Inverno: [],
+      Primavera: [],
+    };
+    (["Verao", "Outono", "Inverno", "Primavera"] as const).forEach((est) => {
+      const bruto = calculoSolar?.[est] || {};
+      mapa[est] = Object.entries(bruto)
+        .map(([k, v]: [string, any]) => ({
+          hora: parseInt(k.replace("h", ""), 10),
+          ...v,
+        }))
+        .filter((d) => Number.isFinite(d.hora) && Number(d.elevacao) > 0)
+        .sort((a, b) => a.hora - b.hora);
+    });
+    return mapa;
+  }, [calculoSolar]);
+
+  const amostrasEstacao = amostrasPorEstacao[estacao];
 
   useEffect(() => {
     if (!amostrasEstacao.length) return;
-    if (!amostrasEstacao.some((a) => a.hora === Math.round(horaSlider))) {
+    const minH = amostrasEstacao[0].hora;
+    const maxH = amostrasEstacao[amostrasEstacao.length - 1].hora;
+    if (horaSlider < minH || horaSlider > maxH) {
       setHoraSlider(
-        amostrasEstacao[Math.floor(amostrasEstacao.length / 2)]?.hora ??
-          amostrasEstacao[0].hora,
+        amostrasEstacao[Math.floor(amostrasEstacao.length / 2)]?.hora ?? minH,
       );
     }
   }, [amostrasEstacao]);
@@ -1739,13 +2089,14 @@ export default function SimuladorSombreamento3D({
     if (!reproduzindo || amostrasEstacao.length < 2) return;
     const minH = amostrasEstacao[0].hora;
     const maxH = amostrasEstacao[amostrasEstacao.length - 1].hora;
+    const passoHora = velocidadeAnim === 2 ? 0.16 : velocidadeAnim === 0.5 ? 0.05 : 0.08;
     const timer = setInterval(() => {
       setHoraSlider((h) =>
-        h + 0.25 > maxH ? minH : Number((h + 0.25).toFixed(2)),
+        h + passoHora > maxH ? minH : Number((h + passoHora).toFixed(2)),
       );
-    }, 90);
+    }, 55);
     return () => clearInterval(timer);
-  }, [reproduzindo, amostrasEstacao]);
+  }, [reproduzindo, amostrasEstacao, velocidadeAnim]);
 
   const pontoAtual = useMemo(() => {
     if (!amostrasEstacao.length) return null;
@@ -1754,6 +2105,36 @@ export default function SimuladorSombreamento3D({
         ? curr
         : prev,
     );
+  }, [amostrasEstacao, horaSlider]);
+
+  const solInterpolado = useMemo(() => {
+    if (!amostrasEstacao.length) return null;
+    if (amostrasEstacao.length === 1) {
+      return {
+        hora: amostrasEstacao[0].hora,
+        azimute: Number(amostrasEstacao[0].azimute) || 0,
+        elevacao: Number(amostrasEstacao[0].elevacao) || 0,
+      };
+    }
+    const h = Math.max(
+      amostrasEstacao[0].hora,
+      Math.min(amostrasEstacao[amostrasEstacao.length - 1].hora, horaSlider),
+    );
+    let idx = 0;
+    while (idx < amostrasEstacao.length - 2 && amostrasEstacao[idx + 1].hora < h) {
+      idx++;
+    }
+    const a = amostrasEstacao[idx];
+    const b = amostrasEstacao[idx + 1];
+    const span = b.hora - a.hora || 1;
+    const t = Math.max(0, Math.min(1, (h - a.hora) / span));
+    return {
+      hora: h,
+      azimute: interpolarAzimute(Number(a.azimute) || 0, Number(b.azimute) || 0, t),
+      elevacao:
+        (Number(a.elevacao) || 0) +
+        ((Number(b.elevacao) || 0) - (Number(a.elevacao) || 0)) * t,
+    };
   }, [amostrasEstacao, horaSlider]);
 
   const obstaculos3D = useMemo(() => {
@@ -1781,8 +2162,10 @@ export default function SimuladorSombreamento3D({
       const py = Number(p?.ponto?.y);
       const temPonto = Number.isFinite(px) && Number.isFinite(py);
       const repetido = agrupados.some((q) => {
-        if (temPonto && Number.isFinite(q?.ponto?.x) && Number.isFinite(q?.ponto?.y)) {
-          return Math.hypot(px - q.ponto.x, py - q.ponto.y) < 10;
+        const qx = Number(q?.ponto?.x);
+        const qy = Number(q?.ponto?.y);
+        if (temPonto && Number.isFinite(qx) && Number.isFinite(qy)) {
+          return Math.hypot(px - qx, py - qy) < 10;
         }
         return diffAngular(Number(p.azimute), Number(q.azimute)) < 20;
       });
@@ -1854,94 +2237,167 @@ export default function SimuladorSombreamento3D({
     };
   }, [perfilHorizonte, azReal, alturaJanelaSim]);
 
-  const estadoHorario = useMemo<EstadoPonto>(() => {
-    if (!pontoAtual) return "sem";
-    const azSol = Number(pontoAtual.azimute);
-    const elSol = Number(pontoAtual.elevacao);
-    const naFrente = diffAngular(azSol, azReal) < 88 && elSol > 0;
-    if (!naFrente) return "sem";
+  const avaliarEstadoNoInstante = useCallback(
+    (azSol: number, elSol: number, amostraRef?: AmostraSolar | null): EstadoPonto => {
+      const naFrente = diffAngular(azSol, azReal) < 88 && elSol > 0;
+      if (!naFrente) return "sem";
 
-    const perfil: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
-      ? perfilHorizonte
-      : []
-    const setorProximo = perfil.find(
-      (p) =>
-        typeof p?.azimute === "number" &&
-        diffAngular(p.azimute, azSol) <= 10 &&
-        typeof p?.anguloObstrucaoGraus === "number",
-    );
+      const perfil: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
+        ? perfilHorizonte
+        : [];
+      const setorProximo = perfil.find(
+        (p) =>
+          typeof p?.azimute === "number" &&
+          diffAngular(p.azimute, azSol) <= 10 &&
+          typeof p?.anguloObstrucaoGraus === "number",
+      );
 
-    if (setorProximo) {
-      const dist = Number(setorProximo.distanciaObstaculoMetros) || 0;
-      const altSolo = Number(setorProximo.alturaObstaculoAcimaDoSoloMetros);
-      let angObs = Number(setorProximo.anguloObstrucaoGraus) || 0;
-      if (dist > 0 && Number.isFinite(altSolo)) {
-        angObs =
-          altSolo > alturaJanelaSim
-            ? (Math.atan((altSolo - alturaJanelaSim) / dist) * 180) / Math.PI
-            : 0;
+      if (setorProximo) {
+        const dist = Number(setorProximo.distanciaObstaculoMetros) || 0;
+        const altSolo = Number(setorProximo.alturaObstaculoAcimaDoSoloMetros);
+        let angObs = Number(setorProximo.anguloObstrucaoGraus) || 0;
+        if (dist > 0 && Number.isFinite(altSolo)) {
+          angObs =
+            altSolo > alturaJanelaSim
+              ? (Math.atan((altSolo - alturaJanelaSim) / dist) * 180) / Math.PI
+              : 0;
+        }
+        if (angObs >= elSol) return "bloqueado";
+      } else if (
+        amostraRef &&
+        alturaJanelaSim <= alturaBaseInicial + 0.5 &&
+        (amostraRef.obstruidoReal === true ||
+          String(amostraRef.status || "").includes("obstru"))
+      ) {
+        return "bloqueado";
       }
-      if (angObs >= elSol) return "bloqueado";
-    } else if (
-      alturaJanelaSim <= alturaBaseInicial + 0.5 &&
-      (pontoAtual.obstruidoReal === true ||
-        String(pontoAtual.status || "").includes("obstru"))
-    ) {
-      return "bloqueado";
-    }
-    return "sol";
-  }, [
-    pontoAtual,
-    azReal,
-    perfilHorizonte,
-    alturaJanelaSim,
-    alturaBaseInicial,
-  ]);
+      return "sol";
+    },
+    [azReal, perfilHorizonte, alturaJanelaSim, alturaBaseInicial],
+  );
+
+  const estadoHorario = useMemo<EstadoPonto>(() => {
+    if (!solInterpolado) return "sem";
+    return avaliarEstadoNoInstante(
+      solInterpolado.azimute,
+      solInterpolado.elevacao,
+      pontoAtual,
+    );
+  }, [solInterpolado, pontoAtual, avaliarEstadoNoInstante]);
+
+  const timelineHoras = useMemo(
+    () =>
+      amostrasEstacao.map((am) => ({
+        hora: am.hora,
+        azimute: Number(am.azimute) || 0,
+        elevacao: Number(am.elevacao) || 0,
+        estado: avaliarEstadoNoInstante(
+          Number(am.azimute) || 0,
+          Number(am.elevacao) || 0,
+          am,
+        ),
+      })),
+    [amostrasEstacao, avaliarEstadoNoInstante],
+  );
+
+  const resumoEstacoes = useMemo(() => {
+    const out: Record<
+      "Verao" | "Outono" | "Inverno" | "Primavera",
+      { sol: number; bloqueado: number; total: number }
+    > = {
+      Verao: { sol: 0, bloqueado: 0, total: 0 },
+      Outono: { sol: 0, bloqueado: 0, total: 0 },
+      Inverno: { sol: 0, bloqueado: 0, total: 0 },
+      Primavera: { sol: 0, bloqueado: 0, total: 0 },
+    };
+    (["Verao", "Outono", "Inverno", "Primavera"] as const).forEach((est) => {
+      const lista = amostrasPorEstacao[est];
+      let sol = 0;
+      let bloqueado = 0;
+      lista.forEach((am) => {
+        const st = avaliarEstadoNoInstante(
+          Number(am.azimute) || 0,
+          Number(am.elevacao) || 0,
+          am,
+        );
+        if (st === "sol") sol++;
+        else if (st === "bloqueado") bloqueado++;
+      });
+      out[est] = { sol, bloqueado, total: lista.length };
+    });
+    return out;
+  }, [amostrasPorEstacao, avaliarEstadoNoInstante]);
 
   const obstaculoDirecional = useMemo(() => {
-    if (!pontoAtual) return null;
+    if (!solInterpolado) return null;
     return (
       obstaculosClassificados.find(
         (obstaculo) =>
           diffAngular(
             Number(obstaculo.origem.azimute),
-            Number(pontoAtual.azimute),
-          ) <= 10,
+            Number(solInterpolado.azimute),
+          ) <= 12,
       ) ?? null
     );
-  }, [obstaculosClassificados, pontoAtual]);
+  }, [obstaculosClassificados, solInterpolado]);
   const tipoBloqueador = obstaculoDirecional?.tipo ?? tipoPrincipal;
 
-  // ───────────── Vistas de câmera ─────────────
+  // ───────────── Vistas de câmera com transição suave ─────────────
   const irPara = useCallback(
-    (tipo: "perspectiva" | "planta" | "janela") => {
+    (tipo: "perspectiva" | "fachada" | "planta" | "janela", imediato = false) => {
       setVistaAtiva(tipo);
       const t = three.current;
       if (!t) return;
       const d = dirAz(azReal);
+      const endPos = new THREE.Vector3();
+      const endTarget = new THREE.Vector3();
+
       if (tipo === "planta") {
-        t.camera.position.set(centroPredio.x, 96, centroPredio.z + 0.01);
-        t.controls.target.set(centroPredio.x, 2, centroPredio.z);
+        endPos.set(centroPredio.x, 96, centroPredio.z + 0.01);
+        endTarget.set(centroPredio.x, 2, centroPredio.z);
       } else if (tipo === "janela") {
-        t.camera.position.copy(janelaPonto).addScaledVector(d, 0.8);
-        t.controls.target.copy(janelaPonto).addScaledVector(d, 18);
+        endPos.copy(janelaPonto).addScaledVector(d, 0.85);
+        endTarget.copy(janelaPonto).addScaledVector(d, 20);
+      } else if (tipo === "fachada") {
+        endPos.set(
+          centroPredio.x + d.x * 34,
+          Math.max(10, alturaJanelaSim + 6),
+          centroPredio.z + d.z * 34,
+        );
+        endTarget.set(centroPredio.x, Math.max(2.5, alturaJanelaSim * 0.75), centroPredio.z);
       } else {
         const dd = dirAz(azReal + 28);
-        t.camera.position.set(
+        endPos.set(
           centroPredio.x + dd.x * 38,
           26,
           centroPredio.z + dd.z * 38,
         );
-        t.controls.target.set(centroPredio.x, 2.5, centroPredio.z);
+        endTarget.set(centroPredio.x, 2.5, centroPredio.z);
       }
-      t.controls.update();
+
+      if (imediato) {
+        t.camAnim = null;
+        t.camera.position.copy(endPos);
+        t.controls.target.copy(endTarget);
+        t.controls.update();
+      } else {
+        t.camAnim = {
+          startPos: t.camera.position.clone(),
+          endPos,
+          startTarget: t.controls.target.clone(),
+          endTarget,
+          startTime: performance.now(),
+          duration: 520,
+        };
+      }
     },
-    [azReal, centroPredio, janelaPonto],
+    [azReal, centroPredio, janelaPonto, alturaJanelaSim],
   );
 
   const zoomar = (fator: number) => {
     const t = three.current;
     if (!t) return;
+    t.camAnim = null;
     t.camera.position
       .sub(t.controls.target)
       .multiplyScalar(fator)
@@ -1949,7 +2405,132 @@ export default function SimuladorSombreamento3D({
     t.controls.update();
   };
 
-  // ───────────── 1. Renderer, Céu Claro de Estúdio e Sombras Suaves ─────────────
+  const alternarTelaCheia = useCallback(async () => {
+    const el = rootRef.current;
+    if (!el) return;
+    try {
+      if (!document.fullscreenElement) {
+        await el.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      toast.error("Não foi possível alternar para tela cheia neste navegador.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setTelaCheia(document.fullscreenElement === rootRef.current);
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const capturarImagem = useCallback(() => {
+    const t = three.current;
+    if (!t) return;
+    try {
+      t.renderer.render(t.scene, t.camera);
+      const srcCanvas = t.renderer.domElement as HTMLCanvasElement;
+      const out = document.createElement("canvas");
+      const footerH = 68;
+      out.width = srcCanvas.width;
+      out.height = srcCanvas.height + footerH;
+      const ctx = out.getContext("2d");
+      if (!ctx) return;
+
+      ctx.drawImage(srcCanvas, 0, 0);
+
+      // Faixa técnica executiva no rodapé da captura
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(0, srcCanvas.height, out.width, footerH);
+      ctx.fillStyle = "#255841";
+      ctx.fillRect(0, srcCanvas.height, 8, footerH);
+
+      const statusTexto =
+        estadoHorario === "sol"
+          ? "SOL DIRETO NA FACHADA"
+          : estadoHorario === "bloqueado"
+            ? `BLOQUEIO POR ${(tipoBloqueador ? ROTULO_TIPO[tipoBloqueador] : "ENTORNO").toUpperCase()}`
+            : "SOMBRA PRÓPRIA";
+
+      const horaFmt = formatarHoraDecimal(horaSlider);
+      ctx.fillStyle = "#86EFAC";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText(
+        `VECTOR-X · SIMULAÇÃO 3D (${modoVisual === "maquete" ? "MAQUETE ARQUITETÔNICA" : "MALHA DSM"})`,
+        24,
+        srcCanvas.height + 26,
+      );
+
+      ctx.fillStyle = "#F8FAFC";
+      ctx.font = "600 15px monospace";
+      ctx.fillText(
+        `${nomeOrient} (${Math.round(azReal)}°) · ${ROTULO_ESTACAO[estacao]} ${horaFmt}h · Janela ${formatarNumero(alturaJanelaSim, 1)}m · ${statusTexto}`,
+        24,
+        srcCanvas.height + 50,
+      );
+
+      const link = document.createElement("a");
+      const slugEst = estacao.toLowerCase();
+      const slugHora = horaFmt.replace(":", "h");
+      link.download = `vectorx-simulador-3d-${slugEst}-${slugHora}.png`;
+      link.href = out.toDataURL("image/png");
+      link.click();
+      toast.success("Captura 3D salva em PNG de alta resolução.");
+    } catch {
+      toast.error("Não foi possível exportar a imagem da cena 3D.");
+    }
+  }, [
+    estadoHorario,
+    tipoBloqueador,
+    horaSlider,
+    modoVisual,
+    nomeOrient,
+    azReal,
+    estacao,
+    alturaJanelaSim,
+  ]);
+
+  // Atalhos de teclado quando o simulador está em foco
+  const onKeyDownSimulador = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      if (e.code === "Space") {
+        e.preventDefault();
+        setReproduzindo((r) => !r);
+      } else if (e.key === "ArrowRight" && amostrasEstacao.length) {
+        e.preventDefault();
+        setReproduzindo(false);
+        const maxH = amostrasEstacao[amostrasEstacao.length - 1].hora;
+        setHoraSlider((h) => Math.min(maxH, Number((h + 0.25).toFixed(2))));
+      } else if (e.key === "ArrowLeft" && amostrasEstacao.length) {
+        e.preventDefault();
+        setReproduzindo(false);
+        const minH = amostrasEstacao[0].hora;
+        setHoraSlider((h) => Math.max(minH, Number((h - 0.25).toFixed(2))));
+      } else if (e.key === "1") {
+        irPara("perspectiva");
+      } else if (e.key === "2") {
+        irPara("fachada");
+      } else if (e.key === "3") {
+        irPara("planta");
+      } else if (e.key === "4") {
+        irPara("janela");
+      } else if (e.key.toLowerCase() === "f") {
+        alternarTelaCheia();
+      }
+    },
+    [amostrasEstacao, irPara, alternarTelaCheia],
+  );
+
+  // ───────────── 1. Renderer, Céu Dinâmico de Estúdio e Sombras Suaves ─────────────
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -1962,51 +2543,52 @@ export default function SimuladorSombreamento3D({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.08;
     renderer.domElement.style.cssText =
       "position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;";
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const cs = document.createElement("canvas");
-    cs.width = 2;
-    cs.height = 256;
-    const gs = cs.getContext("2d")!;
-    const grad = gs.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, "#BDD8EE");
-    grad.addColorStop(0.55, "#E2EEF6");
-    grad.addColorStop(1, "#F3F7F5");
-    gs.fillStyle = grad;
-    gs.fillRect(0, 0, 2, 256);
-    const sky = new THREE.CanvasTexture(cs);
+    const skyCanvas = document.createElement("canvas");
+    skyCanvas.width = 2;
+    skyCanvas.height = 256;
+    const initSky = atualizarCeuDinamico(skyCanvas, 42);
+    const sky = new THREE.CanvasTexture(skyCanvas);
     sky.colorSpace = THREE.SRGBColorSpace;
     scene.background = sky;
-    scene.fog = new THREE.Fog(0xeaf1ef, 155, 340);
+    const fog = new THREE.Fog(initSky.fogColor, 155, 360);
+    scene.fog = fog;
 
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.3, 600);
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.3, 650);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.maxPolarAngle = Math.PI / 2 - 0.06;
-    controls.minDistance = 8;
-    controls.maxDistance = 155;
+    controls.dampingFactor = 0.075;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.minDistance = 7;
+    controls.maxDistance = 165;
 
-    // Luz ambiente generosa: áreas sombreadas ficam legíveis (nunca pretas)
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xd4dfd9, 1.3));
+    const cancelarAnimCamera = () => {
+      if (three.current) three.current.camAnim = null;
+    };
+    controls.addEventListener("start", cancelarAnimCamera);
 
-    const sol = new THREE.DirectionalLight(0xfff6e5, 1.55);
+    // Luz ambiente equilibrada: áreas sombreadas permanecem legíveis
+    const hemi = new THREE.HemisphereLight(initSky.skyHex, initSky.groundHex, 1.25);
+    scene.add(hemi);
+
+    const sol = new THREE.DirectionalLight(initSky.sunColor, 1.65);
     sol.castShadow = true;
     sol.shadow.mapSize.set(2048, 2048);
-    sol.shadow.radius = 3.5;
+    sol.shadow.radius = 2.8;
     const sc = sol.shadow.camera;
-    sc.left = -70;
-    sc.right = 70;
-    sc.top = 70;
-    sc.bottom = -70;
+    sc.left = -74;
+    sc.right = 74;
+    sc.top = 74;
+    sc.bottom = -74;
     sc.near = 5;
-    sc.far = 250;
-    sol.shadow.bias = -0.001;
-    sol.shadow.normalBias = 0.32;
+    sc.far = 270;
+    sol.shadow.bias = -0.0008;
+    sol.shadow.normalBias = 0.28;
     scene.add(sol, sol.target);
 
     const grupoSolo = new THREE.Group();
@@ -2019,7 +2601,7 @@ export default function SimuladorSombreamento3D({
     const redimensionar = () => {
       const rect = el.getBoundingClientRect();
       const w = Math.max(200, Math.round(rect.width));
-      const h = Math.max(200, Math.min(720, Math.round(rect.height)));
+      const h = Math.max(200, Math.round(rect.height));
       if (w === lastW && h === lastH) return;
       lastW = w;
       lastH = h;
@@ -2034,8 +2616,17 @@ export default function SimuladorSombreamento3D({
     let raf = 0;
     const loop = () => {
       raf = requestAnimationFrame(loop);
+      const cur = three.current;
+      if (cur?.camAnim) {
+        const a = cur.camAnim;
+        const p = Math.min(1, (performance.now() - a.startTime) / a.duration);
+        const ease = 1 - Math.pow(1 - p, 3);
+        camera.position.lerpVectors(a.startPos, a.endPos, ease);
+        controls.target.lerpVectors(a.startTarget, a.endTarget, ease);
+        if (p >= 1) cur.camAnim = null;
+      }
       controls.update();
-      three.current?.animar?.(performance.now() / 1000);
+      cur?.animar?.(performance.now() / 1000);
       renderer.render(scene, camera);
     };
     loop();
@@ -2046,16 +2637,22 @@ export default function SimuladorSombreamento3D({
       camera,
       controls,
       sol,
+      hemi,
+      fog,
+      sky,
+      skyCanvas,
       grupoSolo,
       grupoCena,
       grupoSol,
       animar: null,
+      camAnim: null,
     };
     setCenaPronta((n) => n + 1);
 
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      controls.removeEventListener("start", cancelarAnimCamera);
       controls.dispose();
       [grupoSolo, grupoCena, grupoSol].forEach(liberar);
       sky.dispose();
@@ -2254,19 +2851,51 @@ export default function SimuladorSombreamento3D({
           }
         }
 
-        // 1) Telhados e ruas
+        // 1) Telhados e ruas com sombreado hipsométrico arquitetônico sutil
         if (indicesTopo.length > 0) {
+          let maxH = minH + 1;
+          for (let i = 0; i < elevacoes.length; i++) {
+            const hDec = elevacoes[i];
+            if (hDec !== -32768) {
+              const hm = hDec / 10;
+              if (hm > maxH) maxH = hm;
+            }
+          }
+          const spanH = Math.max(4, maxH - minH);
+          const colors = new Float32Array(colsMalha * rowsMalha * 3);
+          const cSolo = new THREE.Color("#DCE6DF");
+          const cMedio = new THREE.Color("#EDF3EF");
+          const cAlto = new THREE.Color("#FAFBF9");
+          const cEdif = new THREE.Color("#EFECE4");
+          const tmp = new THREE.Color();
+
+          for (let i = 0; i < colsMalha * rowsMalha; i++) {
+            const h = positions[i * 3 + 1];
+            const t = Math.max(0, Math.min(1, (h - minH) / spanH));
+            if (mascaraEdificios?.[i]) {
+              tmp.copy(cEdif).lerp(cAlto, t * 0.55);
+            } else if (t < 0.35) {
+              tmp.copy(cSolo).lerp(cMedio, t / 0.35);
+            } else {
+              tmp.copy(cMedio).lerp(cAlto, (t - 0.35) / 0.65);
+            }
+            colors[i * 3] = tmp.r;
+            colors[i * 3 + 1] = tmp.g;
+            colors[i * 3 + 2] = tmp.b;
+          }
+
           const geoTopo = new THREE.BufferGeometry();
           geoTopo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
           geoTopo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+          geoTopo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
           geoTopo.setIndex(indicesTopo);
           geoTopo.computeVertexNormals();
 
           const meshTopo = new THREE.Mesh(
             geoTopo,
             new THREE.MeshStandardMaterial({
-              color: "#EEF2F0",
-              roughness: 0.85,
+              vertexColors: true,
+              roughness: 0.86,
               metalness: 0.0,
             }),
           );
@@ -2314,17 +2943,20 @@ export default function SimuladorSombreamento3D({
 
       // Base circular de maquete abaixo da cota mais baixa
       const plinto = new THREE.Mesh(
-        new THREE.CylinderGeometry(raioCorte + 0.5, raioCorte + 1.2, 2.8, 72),
+        new THREE.CylinderGeometry(raioCorte + 0.5, raioCorte + 1.3, 2.8, 96),
         new THREE.MeshStandardMaterial({
           color: "#CBD5E1",
-          roughness: 0.9,
-          metalness: 0.02,
+          roughness: 0.88,
+          metalness: 0.04,
         }),
       );
       plinto.position.y =
         minH - (modoVisual === "maquete" ? 1.48 : 1.65);
       plinto.receiveShadow = true;
       t.grupoSolo.add(plinto);
+
+      // Anel técnico de bússola + vetor de orientação da fachada
+      t.grupoSolo.add(criarAnelBussola(raioCorte, azReal, minH));
 
       // Pontos cardeais discretos na borda
       [
@@ -2336,9 +2968,9 @@ export default function SimuladorSombreamento3D({
         const s = rotuloCardeal(card.l, card.cor);
         const d = dirAz(card.az);
         s.position.set(
-          d.x * (raioCorte + 3.0),
-          minH + 2.2,
-          d.z * (raioCorte + 3.0),
+          d.x * (raioCorte + 3.4),
+          minH + 2.4,
+          d.z * (raioCorte + 3.4),
         );
         t.grupoSolo.add(s);
       });
@@ -2543,50 +3175,96 @@ export default function SimuladorSombreamento3D({
     caixilho.rotation.y = Math.atan2(dFachada.x, dFachada.z);
     g.add(caixilho);
 
-    if (amostrasEstacao.length > 1) {
-      const pts = amostrasEstacao.map((am: any) =>
-        posSol(
-          Number(am.azimute) || 0,
-          Number(am.elevacao) || 0,
-          66,
-          centroPredio.x,
-          centroPredio.z,
-        ),
-      );
-      const curva = new THREE.CatmullRomCurve3(pts);
-      const corEst = CORES_ESTACAO[estacao];
-      g.add(
-        new THREE.Mesh(
-          new THREE.TubeGeometry(curva, 48, 0.24, 8, false),
-          new THREE.MeshBasicMaterial({
-            color: corEst,
-            transparent: true,
-            opacity: 0.72,
-          }),
-        ),
-      );
-      g.add(
-        new THREE.Points(
-          new THREE.BufferGeometry().setFromPoints(pts),
-          new THREE.PointsMaterial({
-            color: "#FFFFFF",
-            size: 5,
-            sizeAttenuation: false,
-          }),
-        ),
-      );
+    if (mostrarArcos) {
+      // Arcos comparativos sutis das demais estações (referência solstícios/equinócios)
+      (["Verao", "Inverno"] as const).forEach((estRef) => {
+        if (estRef === estacao) return;
+        const listaRef = amostrasPorEstacao[estRef];
+        if (listaRef.length < 2) return;
+        const ptsRef = listaRef.map((am) =>
+          posSol(
+            Number(am.azimute) || 0,
+            Number(am.elevacao) || 0,
+            66,
+            centroPredio.x,
+            centroPredio.z,
+          ),
+        );
+        const curvaRef = new THREE.CatmullRomCurve3(ptsRef);
+        g.add(
+          new THREE.Mesh(
+            new THREE.TubeGeometry(curvaRef, 40, 0.11, 6, false),
+            new THREE.MeshBasicMaterial({
+              color: CORES_ESTACAO[estRef],
+              transparent: true,
+              opacity: 0.22,
+            }),
+          ),
+        );
+      });
+
+      // Arco principal da estação ativa + marcadores de horário
+      if (amostrasEstacao.length > 1) {
+        const pts = amostrasEstacao.map((am) =>
+          posSol(
+            Number(am.azimute) || 0,
+            Number(am.elevacao) || 0,
+            66,
+            centroPredio.x,
+            centroPredio.z,
+          ),
+        );
+        const curva = new THREE.CatmullRomCurve3(pts);
+        const corEst = CORES_ESTACAO[estacao];
+        g.add(
+          new THREE.Mesh(
+            new THREE.TubeGeometry(curva, 56, 0.25, 8, false),
+            new THREE.MeshBasicMaterial({
+              color: corEst,
+              transparent: true,
+              opacity: 0.78,
+            }),
+          ),
+        );
+        g.add(
+          new THREE.Points(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.PointsMaterial({
+              color: "#FFFFFF",
+              size: 5.5,
+              sizeAttenuation: false,
+            }),
+          ),
+        );
+
+        // Etiquetas discretas nos horários chave (09h, 12h, 15h)
+        amostrasEstacao.forEach((am, idx) => {
+          if (am.hora === 9 || am.hora === 12 || am.hora === 15) {
+            const pHora = pts[idx];
+            const rot = criarRotuloHoraArco(`${String(am.hora).padStart(2, "0")}h`, corEst);
+            rot.position.set(pHora.x, pHora.y + 3.4, pHora.z);
+            g.add(rot);
+          }
+        });
+      }
     }
 
-    if (pontoAtual) {
-      const p = posSol(
-        Number(pontoAtual.azimute) || 0,
-        Number(pontoAtual.elevacao) || 0,
-        66,
-        centroPredio.x,
-        centroPredio.z,
-      );
+    if (solInterpolado) {
+      const azAtual = solInterpolado.azimute;
+      const elAtual = solInterpolado.elevacao;
+
+      // Atualiza atmosfera (céu, névoa e temperatura de cor da luz solar)
+      const atm = atualizarCeuDinamico(t.skyCanvas, elAtual);
+      t.sky.needsUpdate = true;
+      t.fog.color.copy(atm.fogColor);
+      t.hemi.color.setHex(atm.skyHex);
+      t.hemi.groundColor.setHex(atm.groundHex);
+      t.hemi.intensity = 1.05 + Math.min(0.32, Math.sin(rad(elAtual)) * 0.35);
+      t.sol.color.copy(atm.sunColor);
+
+      const p = posSol(azAtual, elAtual, 66, centroPredio.x, centroPredio.z);
       const esfera = new THREE.Mesh(
-        new THREE.SphereGeometry(2.3, 24, 24),
+        new THREE.SphereGeometry(2.35, 24, 24),
         new THREE.MeshBasicMaterial({ color: "#FEF08A" }),
       );
       esfera.position.copy(p);
@@ -2610,176 +3288,321 @@ export default function SimuladorSombreamento3D({
       g.add(feixe);
       t.animar = animar;
 
-      const pLuz = posSol(
-        Number(pontoAtual.azimute) || 0,
-        Number(pontoAtual.elevacao) || 0,
-        125,
-        centroPredio.x,
-        centroPredio.z,
-      );
+      const pLuz = posSol(azAtual, elAtual, 128, centroPredio.x, centroPredio.z);
       t.sol.position.copy(pLuz);
       t.sol.target.position.copy(centroPredio);
+      t.sol.target.updateMatrixWorld();
+
+      const margemSombra = Math.max(66, raioMapa * 1.15);
+      const sc = t.sol.shadow.camera;
+      if (sc.right !== margemSombra) {
+        sc.left = -margemSombra;
+        sc.right = margemSombra;
+        sc.top = margemSombra;
+        sc.bottom = -margemSombra;
+        sc.updateProjectionMatrix();
+      }
+
       t.sol.intensity = Math.max(
-        0.7,
-        Math.min(1.8, Math.sin(rad(Number(pontoAtual.elevacao) || 0)) * 2.1),
+        0.75,
+        Math.min(1.9, Math.sin(rad(elAtual)) * 2.15),
       );
     }
   }, [
     cenaPronta,
     amostrasEstacao,
-    pontoAtual,
+    amostrasPorEstacao,
+    mostrarArcos,
+    solInterpolado,
     estacao,
     estadoHorario,
     tipoBloqueador,
     janelaPonto,
     centroPredio,
+    raioMapa,
+    azReal,
   ]);
 
   useEffect(() => {
     if (!cenaPronta) return;
-    irPara("perspectiva");
+    irPara("perspectiva", true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cenaPronta, azReal, centroPredio.x, centroPredio.z]);
 
+  const horaMin = amostrasEstacao[0]?.hora ?? 6;
+  const horaMax = amostrasEstacao[amostrasEstacao.length - 1]?.hora ?? 18;
+  const irParaHorario = (alvo: number) => {
+    setReproduzindo(false);
+    setHoraSlider(Math.max(horaMin, Math.min(horaMax, alvo)));
+  };
+  const resumoAtualEstacao = resumoEstacoes[estacao];
+  const horaFormatada = formatarHoraDecimal(horaSlider);
+  const pavimentoAtual = Math.max(1, Math.round(alturaJanelaSim / 3));
+
   const btnVista = (ativo: boolean) =>
-    `px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs border ${
+    `px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
       ativo
-        ? "bg-[#255841] text-white border-[#255841]"
-        : "bg-white/90 text-[#18221F] border-white/70 hover:bg-white"
+        ? "bg-[#255841] text-white shadow-xs"
+        : "text-[#18221F] hover:bg-white/90"
     }`;
 
   return (
-    <div className="rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] overflow-hidden shadow-xs">
-      <div className="grid grid-cols-1 lg:grid-cols-12">
-        {/* ── COLUNA ESQUERDA (8 cols): MAQUETE 3D ── */}
-        <div className="lg:col-span-8 bg-[#DCEAF5] flex flex-col overflow-hidden self-start">
-          <div className="relative h-[460px] sm:h-[520px] w-full overflow-hidden">
+    <div
+      ref={rootRef}
+      tabIndex={0}
+      onKeyDown={onKeyDownSimulador}
+      className={`bg-[#F7FAF8] overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#3A7D5E]/50 ${
+        telaCheia
+          ? "fixed inset-0 z-50 flex flex-col"
+          : "rounded-2xl border border-[#DCE4DF] shadow-sm"
+      }`}
+    >
+      <div
+        className={`grid grid-cols-1 lg:grid-cols-12 ${
+          telaCheia ? "flex-1 min-h-0" : ""
+        }`}
+      >
+        {/* ── COLUNA ESQUERDA (8 cols): MAQUETE 3D + LINHA DO TEMPO INTELIGENTE ── */}
+        <div
+          className={`lg:col-span-8 bg-[#DCEAF5] flex flex-col overflow-hidden ${
+            telaCheia ? "h-full min-h-0" : ""
+          }`}
+        >
+          <div
+            className={`relative w-full overflow-hidden ${
+              telaCheia ? "flex-1 min-h-[360px]" : "h-[460px] sm:h-[540px]"
+            }`}
+          >
             <div
               ref={containerRef}
               className="absolute inset-0 cursor-grab active:cursor-grabbing"
             />
 
-            {/* Barra superior flutuante */}
+            {/* Barra superior flutuante (Telemetria + Controles de Estúdio) */}
             <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 pointer-events-none">
-              <div className="max-w-[46%] bg-[#0F172A]/82 backdrop-blur-sm border border-white/15 rounded-xl px-3 py-1.5 text-white">
-                <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-300 block truncate">
-                  {modoVisual === "maquete"
-                    ? "DESENHO 3D · MEDIDAS REAIS"
-                    : "DSM 3D · Arraste para girar"}
-                </span>
-                <strong className="text-[11px] font-bold block truncate">
-                  {nomeOrient} ({Math.round(azReal)}°) ·{" "}
-                  {pontoAtual ? `${pontoAtual.hora}:00h` : "—"}
+              <div className="max-w-[48%] bg-[#0F172A]/84 backdrop-blur-md border border-white/15 rounded-xl px-3 py-2 text-white shadow-md">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`size-1.5 rounded-full shrink-0 ${
+                      estadoHorario === "sol"
+                        ? "bg-amber-400"
+                        : estadoHorario === "bloqueado"
+                          ? "bg-rose-400"
+                          : "bg-slate-400"
+                    }`}
+                  />
+                  <span className="text-[9px] font-mono uppercase tracking-[0.14em] text-emerald-300 truncate">
+                    {modoVisual === "maquete"
+                      ? "MAQUETE 3D · MEDIDAS REAIS"
+                      : "TERRENO DSM 3D · HIPSOMETRIA"}
+                  </span>
+                </div>
+                <strong className="text-[11.5px] font-bold block truncate mt-0.5">
+                  {nomeOrient} ({Math.round(azReal)}°) · {ROTULO_ESTACAO[estacao]}{" "}
+                  <span className="font-mono text-amber-200">{horaFormatada}</span>
                 </strong>
+                {solInterpolado && (
+                  <span className="text-[9px] font-mono text-slate-300 block mt-0.5">
+                    Az {formatarNumero(solInterpolado.azimute, 0)}° · El{" "}
+                    {formatarNumero(solInterpolado.elevacao, 1)}° · Janela{" "}
+                    {formatarNumero(alturaJanelaSim, 1)}m
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setModoVisual((m) =>
-                      m === "dsm" ? "maquete" : "dsm",
-                    )
-                  }
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border shadow-xs flex items-center gap-1.5 backdrop-blur-sm ${
-                    modoVisual === "maquete"
-                      ? "bg-[#255841] border-[#255841] text-white"
-                      : "bg-white/92 border-white/80 text-[#18221F] hover:bg-white"
-                  }`}
-                  title="Alternar entre maquete ilustrada e terreno DSM"
-                >
-                  <Layers className="size-3.5" />
-                  {modoVisual === "maquete" ? "Desenho" : "DSM"}
-                </button>
-
-                {modoVisual === "maquete" && (
+                {/* Seletor segmentado Maquete / DSM */}
+                <div className="inline-flex items-center rounded-xl bg-[#0F172A]/78 backdrop-blur-md border border-white/15 p-0.5 shadow-sm">
                   <button
                     type="button"
-                    onClick={() => setMostrarEntorno((v) => !v)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border shadow-xs flex items-center gap-1.5 backdrop-blur-sm ${
-                      mostrarEntorno
-                        ? "bg-emerald-600/90 border-emerald-400/60 text-white"
-                        : "bg-white/92 border-white/80 text-[#52605B] hover:bg-white"
+                    onClick={() => setModoVisual("maquete")}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                      modoVisual === "maquete"
+                        ? "bg-[#255841] text-white shadow-xs"
+                        : "text-slate-200 hover:text-white"
                     }`}
-                    title="Mostrar/ocultar casas, árvores e rua (decorativos)"
+                    title="Visualização arquitetônica com polígono real e entorno"
                   >
-                    <TreePine className="size-3.5" />
-                    Entorno
+                    <Building2 className="size-3" />
+                    Maquete
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setModoVisual("dsm")}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                      modoVisual === "dsm"
+                        ? "bg-[#255841] text-white shadow-xs"
+                        : "text-slate-200 hover:text-white"
+                    }`}
+                    title="Malha digital de superfície (DSM) por satélite"
+                  >
+                    <Layers className="size-3" />
+                    DSM
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => setMostrarRaios((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border shadow-xs flex items-center gap-1.5 backdrop-blur-sm ${
-                    mostrarRaios
-                      ? "bg-rose-600/90 border-rose-400/60 text-white"
-                      : "bg-white/92 border-white/80 text-[#52605B] hover:bg-white"
-                  }`}
-                >
-                  <Eye className="size-3.5" />
-                  Raios
-                </button>
+                {/* Camadas de visualização */}
+                <div className="inline-flex items-center gap-1 rounded-xl bg-white/90 backdrop-blur-md border border-white/80 p-0.5 shadow-sm">
+                  {modoVisual === "maquete" && (
+                    <button
+                      type="button"
+                      onClick={() => setMostrarEntorno((v) => !v)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                        mostrarEntorno
+                          ? "bg-emerald-700 text-white"
+                          : "text-[#52605B] hover:bg-slate-100"
+                      }`}
+                      title="Mostrar/ocultar entorno ilustrativo (casas, árvores e rua)"
+                    >
+                      <TreePine className="size-3" />
+                      <span className="hidden sm:inline">Entorno</span>
+                    </button>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={() => zoomar(0.82)}
-                  className="p-1.5 rounded-lg bg-white/92 text-[#18221F] hover:bg-white shadow-xs"
-                  title="Aumentar zoom"
-                >
-                  <ZoomIn className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => zoomar(1.22)}
-                  className="p-1.5 rounded-lg bg-white/92 text-[#18221F] hover:bg-white shadow-xs"
-                  title="Diminuir zoom"
-                >
-                  <ZoomOut className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => irPara("perspectiva")}
-                  className="p-1.5 rounded-lg bg-white/92 text-[#18221F] hover:bg-white shadow-xs"
-                  title="Resetar câmera"
-                >
-                  <RotateCcw className="size-4" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setMostrarArcos((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                      mostrarArcos
+                        ? "bg-amber-600 text-white"
+                        : "text-[#52605B] hover:bg-slate-100"
+                    }`}
+                    title="Mostrar/ocultar arcos solares sazonais e horários"
+                  >
+                    <Orbit className="size-3" />
+                    <span className="hidden sm:inline">Arcos</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMostrarRaios((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                      mostrarRaios
+                        ? "bg-rose-600 text-white"
+                        : "text-[#52605B] hover:bg-slate-100"
+                    }`}
+                    title="Mostrar/ocultar leque de raios de obstrução DSM"
+                  >
+                    <Eye className="size-3" />
+                    <span className="hidden sm:inline">Raios</span>
+                  </button>
+                </div>
+
+                {/* Ferramentas de câmera e exportação */}
+                <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/92 backdrop-blur-md border border-white/80 p-0.5 shadow-sm">
+                  <button
+                    type="button"
+                    onClick={() => zoomar(0.82)}
+                    className="p-1.5 rounded-lg text-[#18221F] hover:bg-slate-100 transition-colors cursor-pointer"
+                    title="Aproximar zoom"
+                  >
+                    <ZoomIn className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => zoomar(1.22)}
+                    className="p-1.5 rounded-lg text-[#18221F] hover:bg-slate-100 transition-colors cursor-pointer"
+                    title="Afastar zoom"
+                  >
+                    <ZoomOut className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irPara("perspectiva")}
+                    className="p-1.5 rounded-lg text-[#18221F] hover:bg-slate-100 transition-colors cursor-pointer"
+                    title="Resetar câmera"
+                  >
+                    <RotateCcw className="size-3.5" />
+                  </button>
+                  <span className="w-px h-4 bg-slate-200 mx-0.5" />
+                  <button
+                    type="button"
+                    onClick={capturarImagem}
+                    className="p-1.5 rounded-lg text-[#255841] hover:bg-[#EBF3EE] transition-colors cursor-pointer"
+                    title="Salvar captura PNG em alta resolução"
+                  >
+                    <Camera className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={alternarTelaCheia}
+                    className="p-1.5 rounded-lg text-[#18221F] hover:bg-slate-100 transition-colors cursor-pointer"
+                    title={telaCheia ? "Sair da tela cheia (F)" : "Tela cheia (F)"}
+                  >
+                    {telaCheia ? (
+                      <Minimize2 className="size-3.5" />
+                    ) : (
+                      <Maximize2 className="size-3.5" />
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
 
+            {/* Legenda compacta colapsável da maquete */}
             {modoVisual === "maquete" && (
-              <div
-                role="group"
-                aria-label="Legenda da maquete"
-                className="absolute left-3 top-[76px] z-10 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-white/15 bg-[#0F172A]/78 px-2.5 py-2 text-[9px] font-medium text-white shadow-sm pointer-events-none"
-              >
-                {LEGENDA_MAQUETE.map((item) => (
-                  <span key={item.rotulo} className="flex items-center gap-1.5">
-                    <i
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: item.cor }}
-                    />
-                    {item.rotulo}
-                  </span>
-                ))}
+              <div className="absolute left-3 top-[88px] z-10 pointer-events-auto">
+                {mostrarLegenda ? (
+                  <div
+                    role="group"
+                    aria-label="Legenda da maquete"
+                    className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-white/15 bg-[#0F172A]/78 backdrop-blur-md px-2.5 py-1.5 text-[9px] font-medium text-white shadow-sm"
+                  >
+                    {LEGENDA_MAQUETE.map((item) => (
+                      <span key={item.rotulo} className="flex items-center gap-1">
+                        <i
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.cor }}
+                        />
+                        {item.rotulo}
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setMostrarLegenda(false)}
+                      className="ml-1 text-[9px] text-slate-300 hover:text-white font-bold cursor-pointer"
+                      title="Ocultar legenda"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setMostrarLegenda(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0F172A]/72 backdrop-blur-md px-2 py-1 text-[9px] font-bold text-slate-200 hover:text-white cursor-pointer"
+                  >
+                    <Info className="size-3 text-emerald-300" />
+                    Legenda
+                  </button>
+                )}
               </div>
             )}
 
-            {/* Barra inferior de vistas + selo */}
-            <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-              <div className="flex items-center gap-1.5 pointer-events-auto">
+            {/* Barra inferior flutuante: Vistas de câmera + Selo técnico */}
+            <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+              <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/88 backdrop-blur-md border border-white/80 p-1 shadow-sm pointer-events-auto">
                 <button
                   type="button"
                   onClick={() => irPara("perspectiva")}
                   className={btnVista(vistaAtiva === "perspectiva")}
+                  title="Vista 3/4 arquitetônica (Tecla 1)"
                 >
                   Perspectiva
                 </button>
                 <button
                   type="button"
+                  onClick={() => irPara("fachada")}
+                  className={btnVista(vistaAtiva === "fachada")}
+                  title="Elevação frontal da fachada analisada (Tecla 2)"
+                >
+                  Fachada
+                </button>
+                <button
+                  type="button"
                   onClick={() => irPara("planta")}
                   className={btnVista(vistaAtiva === "planta")}
+                  title="Vista superior em planta (Tecla 3)"
                 >
                   Planta
                 </button>
@@ -2787,30 +3610,34 @@ export default function SimuladorSombreamento3D({
                   type="button"
                   onClick={() => irPara("janela")}
                   className={btnVista(vistaAtiva === "janela")}
+                  title="Visão do observador a partir da janela (Tecla 4)"
                 >
                   Da janela
                 </button>
               </div>
 
-              <div className="max-w-[58%] whitespace-normal bg-[#0F172A]/78 backdrop-blur-sm border border-white/15 rounded-lg px-2.5 py-1 text-[8px] leading-tight font-mono text-slate-200">
+              <div className="max-w-[54%] whitespace-normal bg-[#0F172A]/78 backdrop-blur-md border border-white/15 rounded-lg px-2.5 py-1.5 text-[8.5px] leading-tight font-mono text-slate-200 shadow-xs">
                 {modoVisual === "maquete" ? (
                   <>
                     <span>
                       {alturaImovelEstimada
                         ? "ALT. ESTIMADA"
                         : `${formatarNumero(alturaImovelM as number, 1)}m`}{" "}
-                      · {" "}
+                      ·{" "}
                       {areaImovelM2 > 0
                         ? `${formatarNumero(areaImovelM2, 0)}m²`
-                        : "ÁREA S/D"} {" "}
+                        : "ÁREA S/D"}{" "}
                       · ANÉIS 10m
                     </span>
-                    <span className="block pt-0.5">
+                    <span className="block pt-0.5 text-slate-300">
                       Obstáculos: DSM · Entorno: ilustrativo
                     </span>
                   </>
                 ) : temMalha3D ? (
-                  `DSM 3D (${formatarNumero(passoMalha, 2)}m)`
+                  <span>
+                    DSM 3D ({formatarNumero(passoMalha, 2)}m/pixel) · Raio{" "}
+                    {Math.round(raioMapa)}m
+                  </span>
                 ) : (
                   "DSM indisponível · terreno ilustrativo"
                 )}
@@ -2818,82 +3645,245 @@ export default function SimuladorSombreamento3D({
             </div>
           </div>
 
-          {/* Barra inferior de horário + Play/Pause */}
-          <div className="bg-white/95 backdrop-blur-md px-4 py-3 border-t border-[#DCE4DF] flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setReproduzindo((r) => !r)}
-              className="px-3 py-1.5 rounded-lg bg-[#255841] hover:bg-[#1D4633] text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
-            >
-              {reproduzindo ? (
-                <>
-                  <Pause className="size-3.5" /> Pausar
-                </>
-              ) : (
-                <>
-                  <Play className="size-3.5" /> Animar
-                </>
-              )}
-            </button>
-            <span className="text-xs font-mono font-black text-[#18221F] w-12 text-center shrink-0">
-              {pontoAtual ? `${pontoAtual.hora}:00h` : "—"}
-            </span>
-            <input
-              type="range"
-              min={amostrasEstacao[0]?.hora ?? 6}
-              max={amostrasEstacao[amostrasEstacao.length - 1]?.hora ?? 18}
-              step={0.25}
-              value={horaSlider}
-              onChange={(e) => {
-                setReproduzindo(false);
-                setHoraSlider(Number(e.target.value));
-              }}
-              className="w-full accent-[#255841] cursor-pointer"
-            />
+          {/* ── CONSOLE INFERIOR DE LINHA DO TEMPO SOLAR ── */}
+          <div className="bg-white px-4 py-3 border-t border-[#DCE4DF] space-y-2.5 shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReproduzindo((r) => !r)}
+                  className="px-3 py-1.5 rounded-lg bg-[#255841] hover:bg-[#1D4633] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                >
+                  {reproduzindo ? (
+                    <>
+                      <Pause className="size-3.5" /> Pausar
+                    </>
+                  ) : (
+                    <>
+                      <Play className="size-3.5" /> Animar
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVelocidadeAnim((v) => (v === 1 ? 2 : v === 2 ? 0.5 : 1))
+                  }
+                  className="px-2 py-1.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] text-[11px] font-mono font-bold text-[#18221F] transition-colors cursor-pointer"
+                  title="Alterar velocidade da animação solar"
+                >
+                  {velocidadeAnim}×
+                </button>
+
+                <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#F7FAF8] border border-[#DCE4DF] px-2.5 py-1">
+                  <Clock className="size-3.5 text-[#3A7D5E]" />
+                  <span className="text-xs font-mono font-black text-[#18221F] tabular-nums">
+                    {horaFormatada}h
+                  </span>
+                </div>
+              </div>
+
+              {/* Atalhos rápidos de período */}
+              <div className="flex items-center gap-1">
+                {[
+                  { label: "Manhã", hora: 9 },
+                  { label: "Meio-dia", hora: 12 },
+                  { label: "Tarde", hora: 16 },
+                ].map((preset) => {
+                  const ativo = Math.abs(horaSlider - preset.hora) < 0.4;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => irParaHorario(preset.hora)}
+                      className={`px-2 py-1 rounded-md text-[10.5px] font-bold border transition-colors cursor-pointer ${
+                        ativo
+                          ? "bg-[#EBF3EE] border-[#3A7D5E]/40 text-[#255841]"
+                          : "bg-white border-[#DCE4DF] text-[#52605B] hover:bg-[#F7FAF8]"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Faixa colorida interativa de incidência solar por hora */}
+            {timelineHoras.length > 0 && (
+              <div className="space-y-1.5">
+                <div
+                  className="grid gap-1"
+                  style={{
+                    gridTemplateColumns: `repeat(${timelineHoras.length}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {timelineHoras.map((item) => {
+                    const selecionada = Math.round(horaSlider) === item.hora;
+                    const corBarra =
+                      item.estado === "sol"
+                        ? "bg-amber-400"
+                        : item.estado === "bloqueado"
+                          ? "bg-rose-500"
+                          : "bg-slate-300";
+                    const rotuloEstado =
+                      item.estado === "sol"
+                        ? "Sol direto"
+                        : item.estado === "bloqueado"
+                          ? "Bloqueado pelo entorno"
+                          : "Sombra própria";
+
+                    return (
+                      <button
+                        key={item.hora}
+                        type="button"
+                        onClick={() => irParaHorario(item.hora)}
+                        title={`${item.hora}:00h · ${rotuloEstado} (El ${formatarNumero(item.elevacao, 0)}°)`}
+                        className={`group flex flex-col items-center gap-1 rounded-md py-1 px-0.5 transition-all cursor-pointer ${
+                          selecionada
+                            ? "bg-[#EBF3EE] ring-1 ring-[#255841]"
+                            : "hover:bg-[#F7FAF8]"
+                        }`}
+                      >
+                        <span
+                          className={`w-full h-1.5 rounded-full transition-transform ${corBarra} ${
+                            selecionada ? "scale-y-125" : "opacity-85 group-hover:opacity-100"
+                          }`}
+                        />
+                        <span
+                          className={`text-[9px] font-mono leading-none tabular-nums ${
+                            selecionada
+                              ? "font-black text-[#255841]"
+                              : "font-medium text-[#7A8883]"
+                          }`}
+                        >
+                          {String(item.hora).padStart(2, "0")}h
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <input
+                  type="range"
+                  min={horaMin}
+                  max={horaMax}
+                  step={0.25}
+                  value={horaSlider}
+                  onChange={(e) => {
+                    setReproduzindo(false);
+                    setHoraSlider(Number(e.target.value));
+                  }}
+                  aria-label="Horário solar"
+                  className="w-full h-1.5 accent-[#255841] cursor-pointer"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] text-[#7A8883]">
+                  <div className="flex items-center gap-3 font-medium">
+                    <span className="inline-flex items-center gap-1">
+                      <i className="size-2 rounded-full bg-amber-400" /> Sol direto
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <i className="size-2 rounded-full bg-rose-500" /> Bloqueio DSM
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <i className="size-2 rounded-full bg-slate-300" /> Sombra própria
+                    </span>
+                  </div>
+                  <span className="hidden sm:inline font-mono text-[8.5px]">
+                    Espaço: animar · ←/→: 15 min · 1–4: câmeras · F: tela cheia
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
         {/* ── COLUNA DIREITA (4 cols): PAINEL EXECUTIVO ── */}
-        <div className="lg:col-span-4 bg-[#F7FAF8] border-t lg:border-t-0 lg:border-l border-[#DCE4DF] p-4 flex flex-col justify-between gap-3">
+        <div
+          className={`lg:col-span-4 bg-[#F7FAF8] border-t lg:border-t-0 lg:border-l border-[#DCE4DF] p-4 flex flex-col justify-between gap-3 ${
+            telaCheia ? "overflow-y-auto" : ""
+          }`}
+        >
           <div className="space-y-3">
-            <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-[#DCE4DF]">
+            {/* Seletor de estações com resumo de horas de sol direto */}
+            <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-[#DCE4DF] shadow-2xs">
               {(["Verao", "Outono", "Inverno", "Primavera"] as const).map(
-                (est) => (
-                  <button
-                    key={est}
-                    type="button"
-                    onClick={() => setEstacao(est)}
-                    className={`py-1.5 rounded-lg text-[10.5px] font-bold transition-all flex items-center justify-center gap-1 ${
-                      estacao === est
-                        ? "bg-[#255841] text-white shadow-2xs"
-                        : "text-[#52605B] hover:text-[#18221F]"
-                    }`}
-                  >
-                    <span
-                      className="size-1.5 rounded-full"
-                      style={{
-                        backgroundColor:
-                          estacao === est ? "#FFFFFF" : CORES_ESTACAO[est],
-                      }}
-                    />
-                    {ROTULO_ESTACAO[est]}
-                  </button>
-                ),
+                (est) => {
+                  const ativo = estacao === est;
+                  const stats = resumoEstacoes[est];
+                  return (
+                    <button
+                      key={est}
+                      type="button"
+                      onClick={() => setEstacao(est)}
+                      className={`py-1.5 px-1 rounded-lg transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                        ativo
+                          ? "bg-[#255841] text-white shadow-xs"
+                          : "text-[#52605B] hover:bg-[#F7FAF8] hover:text-[#18221F]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1 text-[10.5px] font-bold leading-none">
+                        <span
+                          className="size-1.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: ativo
+                              ? "#FFFFFF"
+                              : CORES_ESTACAO[est],
+                          }}
+                        />
+                        {ROTULO_ESTACAO[est]}
+                      </span>
+                      <span
+                        className={`text-[9px] font-mono leading-none ${
+                          ativo ? "text-emerald-200" : "text-[#7A8883]"
+                        }`}
+                      >
+                        {stats.sol}h sol
+                      </span>
+                    </button>
+                  );
+                },
               )}
             </div>
 
-            <div className="rounded-xl border border-[#DCE4DF] bg-white p-3">
-              <div className="flex items-center justify-between text-xs mb-1.5">
+            {/* Controle de Altura da Janela / Pavimento */}
+            <div className="rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-2xs">
+              <div className="flex items-center justify-between gap-2 text-xs mb-2">
                 <span className="font-bold text-[#18221F]">
                   Altura da Janela
                 </span>
-                <span className="font-mono font-black text-[#255841] bg-[#EBF3EE] px-2 py-0.5 rounded-md">
-                  {formatarNumero(alturaJanelaSim, 1)} m{" "}
-                  <span className="font-normal text-[10px] text-[#52605B]">
-                    (~{Math.max(1, Math.round(alturaJanelaSim / 3))}º pav.)
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAlturaJanelaSim((h) => Math.max(1.5, Number((h - 0.5).toFixed(1))))
+                    }
+                    className="size-6 rounded-md border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] flex items-center justify-center text-[#18221F] cursor-pointer"
+                    title="Reduzir 0,5 m"
+                  >
+                    <Minus className="size-3" />
+                  </button>
+                  <span className="font-mono font-black text-[#255841] bg-[#EBF3EE] px-2 py-0.5 rounded-md tabular-nums">
+                    {formatarNumero(alturaJanelaSim, 1)} m{" "}
+                    <span className="font-normal text-[10px] text-[#52605B]">
+                      (~{pavimentoAtual}º pav.)
+                    </span>
                   </span>
-                </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAlturaJanelaSim((h) => Math.min(24, Number((h + 0.5).toFixed(1))))
+                    }
+                    className="size-6 rounded-md border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] flex items-center justify-center text-[#18221F] cursor-pointer"
+                    title="Aumentar 0,5 m"
+                  >
+                    <Plus className="size-3" />
+                  </button>
+                </div>
               </div>
+
               <input
                 type="range"
                 min={1.5}
@@ -2901,27 +3891,65 @@ export default function SimuladorSombreamento3D({
                 step={0.5}
                 value={alturaJanelaSim}
                 onChange={(e) => setAlturaJanelaSim(Number(e.target.value))}
+                aria-label="Altura da janela em metros"
                 className="w-full accent-[#255841] cursor-pointer"
               />
-              <div className="flex justify-between text-[9px] text-[#7A8883] font-mono mt-0.5">
-                <span>1,5 m (Térreo)</span>
-                <span>12 m (4º)</span>
-                <span>24 m (8º)</span>
+
+              <div className="grid grid-cols-4 gap-1 mt-2">
+                {[
+                  { label: "Térreo", m: 1.5 },
+                  { label: "2º pav.", m: 6 },
+                  { label: "4º pav.", m: 12 },
+                  { label: "8º pav.", m: 24 },
+                ].map((pav) => {
+                  const ativo = Math.abs(alturaJanelaSim - pav.m) < 0.26;
+                  return (
+                    <button
+                      key={pav.label}
+                      type="button"
+                      onClick={() => setAlturaJanelaSim(pav.m)}
+                      className={`py-1 rounded-md text-[9.5px] font-mono font-bold border transition-colors cursor-pointer ${
+                        ativo
+                          ? "bg-[#255841] border-[#255841] text-white"
+                          : "bg-[#F7FAF8] border-[#DCE4DF] text-[#52605B] hover:bg-[#EBF3EE]"
+                      }`}
+                    >
+                      {pav.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
+            {/* Carta Semicircular 180° com Trajetória Solar + Obstrução DSM */}
             <GraficoHorizonteSemicircular
               perfil={perfilHorizonte}
               azReal={azReal}
               alturaJanelaM={alturaJanelaSim}
               alturaBaseM={alturaBaseInicial}
-              pontoSolAtual={pontoAtual}
+              pontoSolAtual={solInterpolado}
+              amostrasEstacao={amostrasEstacao}
+              estacao={estacao}
+              estadoHorario={estadoHorario}
               principal={obstaculoPrincipal}
               tipoPrincipal={tipoPrincipal}
             />
 
-            <div className="rounded-xl border border-[#DCE4DF] bg-white p-3.5 space-y-2.5">
-              <div className="flex items-center gap-2">
+            {/* Card Executivo de Diagnóstico no Instante */}
+            <div
+              className={`rounded-xl border border-[#DCE4DF] border-l-4 bg-white p-3.5 space-y-2.5 shadow-2xs ${
+                estadoHorario === "sol"
+                  ? "border-l-amber-500"
+                  : estadoHorario === "bloqueado"
+                    ? tipoBloqueador === "vegetacao"
+                      ? "border-l-green-600"
+                      : tipoBloqueador === "indefinido"
+                        ? "border-l-orange-500"
+                        : "border-l-rose-600"
+                    : "border-l-slate-400"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
                 {estadoHorario === "sol" ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-200 px-2.5 py-1 text-[10.5px] font-black text-amber-900">
                     <Sun className="size-3.5 text-amber-600" />
@@ -2954,46 +3982,87 @@ export default function SimuladorSombreamento3D({
                     Sombra Própria
                   </span>
                 )}
+
+                <span className="text-[10px] font-mono font-bold text-[#7A8883]">
+                  {horaFormatada}h
+                </span>
               </div>
 
               <p className="text-[11px] text-[#52605B] leading-relaxed">
                 {estadoHorario === "sol"
-                  ? `Às ${pontoAtual?.hora}h (${ROTULO_ESTACAO[estacao]}), os raios solares atingem diretamente a fachada a ${formatarNumero(
+                  ? `Às ${horaFormatada}h (${ROTULO_ESTACAO[estacao]}), os raios solares atingem diretamente a fachada a ${formatarNumero(
                       alturaJanelaSim,
                       1,
                     )} m de altura.`
                   : estadoHorario === "bloqueado"
                     ? tipoBloqueador === "vegetacao"
-                      ? `Às ${pontoAtual?.hora}h, o sol estaria de frente para a fachada, mas a copa de vegetação do entorno bloqueia a incidência nesta altura. Em espécies caducifólias, esse bloqueio diminui no inverno.`
-                      : `Às ${pontoAtual?.hora}h, o sol estaria de frente para a fachada, mas ${tipoBloqueador === "edificacao" ? "uma edificação" : "um obstáculo"} do entorno bloqueia a incidência nesta altura.`
-                    : `Às ${pontoAtual?.hora}h, o sol está atrás do plano da fachada (${formatarNumero(
-                        pontoAtual?.azimute,
+                      ? `Às ${horaFormatada}h, o sol estaria de frente para a fachada, mas a copa de vegetação do entorno bloqueia a incidência nesta altura. Em espécies caducifólias, esse bloqueio diminui no inverno.`
+                      : `Às ${horaFormatada}h, o sol estaria de frente para a fachada, mas ${tipoBloqueador === "edificacao" ? "uma edificação" : "um obstáculo"} do entorno bloqueia a incidência nesta altura.`
+                    : `Às ${horaFormatada}h, o sol está atrás do plano da fachada (${formatarNumero(
+                        solInterpolado?.azimute,
                         0,
                       )}°), mantendo o ambiente protegido de sol direto.`}
               </p>
 
-              <div className="divide-y divide-[#EEF3F0] border-t border-[#EEF3F0] pt-1 text-xs">
-                <div className="flex items-center justify-between py-1.5">
-                  <span className="text-[#52605B]">Azimute Solar</span>
-                  <strong className="font-mono text-[#18221F]">
-                    {pontoAtual
-                      ? `${formatarNumero(pontoAtual.azimute, 1)}°`
+              {estadoHorario === "bloqueado" && obstaculoDirecional && (
+                <div className="rounded-lg bg-rose-50/80 border border-rose-200/80 px-2.5 py-1.5 text-[10px] font-mono text-rose-900 flex items-center justify-between">
+                  <span>{ROTULO_TIPO[obstaculoDirecional.tipo]} bloqueante</span>
+                  <strong>
+                    Alt. {formatarNumero(obstaculoDirecional.altura, 1)}m · Dist.{" "}
+                    {formatarNumero(
+                      obstaculoDirecional.origem.distanciaObstaculoMetros,
+                      0,
+                    )}
+                    m
+                  </strong>
+                </div>
+              )}
+
+              {/* Grid 2x2 de Telemetria */}
+              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#EEF3F0]">
+                <div className="rounded-lg bg-[#F7FAF8] border border-[#E6EFE9] px-2.5 py-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A8883] block">
+                    Azimute Solar
+                  </span>
+                  <strong className="text-xs font-mono font-black text-[#18221F] tabular-nums">
+                    {solInterpolado
+                      ? `${formatarNumero(solInterpolado.azimute, 1)}°`
                       : "—"}
                   </strong>
                 </div>
-                <div className="flex items-center justify-between py-1.5">
-                  <span className="text-[#52605B]">Elevação Solar</span>
-                  <strong className="font-mono text-[#18221F]">
-                    {pontoAtual
-                      ? `${formatarNumero(pontoAtual.elevacao, 1)}°`
+                <div className="rounded-lg bg-[#F7FAF8] border border-[#E6EFE9] px-2.5 py-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A8883] block">
+                    Elevação Solar
+                  </span>
+                  <strong className="text-xs font-mono font-black text-[#18221F] tabular-nums">
+                    {solInterpolado
+                      ? `${formatarNumero(solInterpolado.elevacao, 1)}°`
                       : "—"}
                   </strong>
                 </div>
-                <div className="flex items-center justify-between py-1.5">
-                  <span className="text-[#52605B]">Obstrução DSM (180°)</span>
-                  <strong className="font-mono text-rose-700">
-                    {resumoDSM.percentualObstrucao}% ({resumoDSM.bloqueios}/
-                    {resumoDSM.total} setores)
+                <div className="rounded-lg bg-[#F7FAF8] border border-[#E6EFE9] px-2.5 py-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A8883] block">
+                    Obstrução 180°
+                  </span>
+                  <strong className="text-xs font-mono font-black text-rose-700 tabular-nums">
+                    {resumoDSM.percentualObstrucao}%{" "}
+                    <span className="text-[9.5px] font-semibold text-[#7A8883]">
+                      ({resumoDSM.bloqueios}/{resumoDSM.total})
+                    </span>
+                  </strong>
+                </div>
+                <div className="rounded-lg bg-[#F7FAF8] border border-[#E6EFE9] px-2.5 py-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A8883] block">
+                    Dia ({ROTULO_ESTACAO[estacao]})
+                  </span>
+                  <strong className="text-xs font-mono font-black text-[#255841] tabular-nums">
+                    {resumoAtualEstacao.sol}h sol
+                    {resumoAtualEstacao.bloqueado > 0 && (
+                      <span className="text-[9.5px] font-bold text-rose-700">
+                        {" "}
+                        · {resumoAtualEstacao.bloqueado}h blq
+                      </span>
+                    )}
                   </strong>
                 </div>
               </div>

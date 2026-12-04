@@ -159,14 +159,14 @@ export default function SimuladorAr({
   });
 
   return (
-    <div className="mt-4 rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4 shadow-xs">
+    <div className="mt-4 rounded-2xl border border-[#DCE4DF] bg-white p-4 sm:p-5 space-y-4 shadow-2xs">
       {/* Cabeçalho claro */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EAE3] pb-3">
         <div>
-          <p className="text-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
             Simulador de renovação de ar · {TIPOS_COMODO[tipoComodo].nome}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-[#52605B]">
             Medidas sincronizadas: {comprimentoM.toFixed(1).replace(".", ",")} ×{" "}
             {larguraM.toFixed(1).replace(".", ",")} ×{" "}
             {peDireitoM.toFixed(1).replace(".", ",")} m ({volumeM3.toFixed(1).replace(".", ",")} m³ de ar)
@@ -182,7 +182,7 @@ export default function SimuladorAr({
       {/* Controles fáceis de entender */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1.5">
-          <span className="block text-xs font-medium text-foreground">1. Escolha o cômodo</span>
+          <span className="block text-xs font-semibold text-[#18221F]">1. Escolha o cômodo</span>
           <div className="grid grid-cols-2 gap-1.5">
             {(Object.keys(TIPOS_COMODO) as TipoComodoKey[]).map((key) => (
               <button
@@ -192,8 +192,8 @@ export default function SimuladorAr({
                 aria-pressed={tipoComodo === key}
                 className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors cursor-pointer ${
                   tipoComodo === key
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border bg-background text-muted-foreground hover:border-primary/40"
+                    ? "border-[#255841] bg-[#255841] text-white shadow-2xs"
+                    : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B] hover:border-[#3A7D5E]/40 hover:text-[#18221F]"
                 }`}
               >
                 {TIPOS_COMODO[key].nome}
@@ -273,8 +273,8 @@ export default function SimuladorAr({
                 onClick={() => onChangeAch(item.ach)}
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
                   Math.abs(ach - item.ach) < 0.05
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-background text-muted-foreground hover:border-primary/40"
+                    ? "border-[#255841] bg-[#255841] text-white"
+                    : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B] hover:border-[#3A7D5E]/40"
                 }`}
               >
                 {item.rotulo}

@@ -165,25 +165,25 @@ export default function SimuladorLuz({
   }
 
   return (
-    <div className="mt-4 rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-5 shadow-xs">
+    <div className="mt-4 rounded-2xl border border-[#DCE4DF] bg-white p-4 sm:p-5 space-y-5 shadow-2xs">
       {/* 1. Escolha do vidro explicada em português claro */}
       <div>
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EAE3] pb-2.5">
           <div>
-            <p className="text-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
               1. Luz natural pela janela · {TIPOS_COMODO[tipoComodo].nome}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-[#52605B]">
               Janela de {areaVidroM2.toFixed(1).replace(".", ",")} m² ({Math.round(percentualVidro)}% da fachada) · Profundidade do cômodo:{" "}
               {profundidadeComodoM.toFixed(1).replace(".", ",")} m
             </p>
           </div>
-          <span className="rounded-full border border-border bg-background px-2.5 py-1 font-mono text-[10px] text-muted-foreground">
+          <span className="rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#255841]">
             Sincronizado com o Simulador Térmico
           </span>
         </div>
 
-        <span className="mb-1.5 block text-xs font-medium text-foreground">
+        <span className="mb-1.5 block text-xs font-semibold text-[#18221F]">
           Escolha o tipo de vidro (repare na troca entre claridade e calor solar):
         </span>
         <div className="grid gap-2 sm:grid-cols-3">
@@ -196,18 +196,18 @@ export default function SimuladorLuz({
                 type="button"
                 onClick={() => onChangeTipoVidro(key)}
                 aria-pressed={ativo}
-                className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                className={`rounded-xl border-2 p-3 text-left transition-all cursor-pointer ${
                   ativo
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-background hover:border-primary/40"
+                    ? "border-[#255841] bg-[#EBF3EE] shadow-2xs"
+                    : "border-[#E2EAE3] bg-[#F7FAF8] hover:border-[#3A7D5E]/40"
                 }`}
               >
-                <span className="block text-xs font-bold text-foreground">{v.nome}</span>
-                <span className="mt-1 block text-[11px] text-foreground/90">
+                <span className="block text-xs font-bold text-[#18221F]">{v.nome}</span>
+                <span className="mt-1 block text-[11px] text-[#2E3532]">
                   Entra <strong>{Math.round(v.tv * 100)}%</strong> da luz ·{" "}
                   <strong>{Math.round(v.fs * 100)}%</strong> do calor
                 </span>
-                <span className="mt-0.5 block font-mono text-[9.5px] text-muted-foreground">
+                <span className="mt-0.5 block font-mono text-[9.5px] text-[#52605B]">
                   Tv = {v.tv.toFixed(2).replace(".", ",")} · FS = {v.fs.toFixed(2).replace(".", ",")}
                 </span>
               </button>
@@ -218,11 +218,11 @@ export default function SimuladorLuz({
 
       {/* Controles com atalhos do dia a dia */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1.5 rounded-xl border border-border bg-background/60 p-3">
+        <div className="space-y-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3">
           <label className="block space-y-1">
-            <span className="flex items-center justify-between text-xs font-medium text-foreground">
+            <span className="flex items-center justify-between text-xs font-semibold text-[#18221F]">
               <span>Quanto de céu se vê?</span>
-              <span className="font-mono text-[10px] text-muted-foreground">{anguloCeuGraus}°</span>
+              <span className="font-mono text-[10px] font-bold text-[#255841]">{anguloCeuGraus}°</span>
             </span>
             <input
               type="range"
@@ -231,7 +231,7 @@ export default function SimuladorLuz({
               step={5}
               value={anguloCeuGraus}
               onChange={(e) => setAnguloCeuGraus(Number(e.currentTarget.value))}
-              className="w-full accent-primary"
+              className="w-full accent-[#255841]"
             />
           </label>
           <div className="flex flex-wrap gap-1">
@@ -246,8 +246,8 @@ export default function SimuladorLuz({
                 onClick={() => setAnguloCeuGraus(opt.v)}
                 className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
                   Math.abs(anguloCeuGraus - opt.v) <= 5
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground"
+                    ? "border-[#255841] bg-[#255841] text-white"
+                    : "border-[#DCE4DF] bg-white text-[#52605B]"
                 }`}
               >
                 {opt.l}

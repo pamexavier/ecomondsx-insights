@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { EcomondsLogo } from "@/components/EcomondsLogo";
 
@@ -14,6 +14,9 @@ const ITEMS = [
 
 export function GlobalNav() {
   const [menuAberto, setMenuAberto] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isAtivo = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/80 backdrop-blur-md">
@@ -61,24 +64,37 @@ export function GlobalNav() {
             className="hidden lg:block"
             aria-label="Navegação principal"
           >
-            <div className="flex items-center gap-1 px-1 sm:gap-2">
-              {ITEMS.map((item) => (
-                <Link
-                  key={item.label}
-                  to={item.href as any}
-                  className={`whitespace-nowrap px-2 py-1.5 text-xs font-medium transition-colors hover:text-brand-strong sm:px-3 sm:text-sm ${
-                    item.href === "/alertas-rs"
-                      ? "rounded-full bg-orange-100 text-orange-900 ring-1 ring-orange-200 hover:bg-orange-200"
-                      : "text-ink-soft"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              ))}
+            <div className="flex items-center gap-1 px-1 sm:gap-1.5">
+              {ITEMS.map((item) => {
+                const ativo = isAtivo(item.href);
+                return (
+                  <Link
+                    key={item.label}
+                    to={item.href as any}
+                    aria-current={ativo ? "page" : undefined}
+                    className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 sm:text-sm ${
+                      item.href === "/alertas-rs"
+                        ? ativo
+                          ? "bg-orange-200 font-semibold text-orange-950 ring-1 ring-orange-400"
+                          : "bg-orange-100 text-orange-900 ring-1 ring-orange-200 hover:bg-orange-200"
+                        : ativo
+                          ? "bg-[#EBF3EE] font-semibold text-[#255841] ring-1 ring-[#3A7D5E]/25"
+                          : "text-ink-soft hover:bg-[#F4F7F3] hover:text-brand-strong"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
               <Link
                 to={"/wellness-analise-solar" as any}
                 search={{} as any}
-                className="ml-1 whitespace-nowrap rounded-full border-transparent bg-brand-strong px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand sm:px-4 sm:text-sm"
+                aria-current={isAtivo("/wellness-analise-solar") ? "page" : undefined}
+                className={`ml-1 whitespace-nowrap rounded-full border-transparent px-3 py-1.5 text-xs font-semibold text-white transition-all sm:px-4 sm:text-sm ${
+                  isAtivo("/wellness-analise-solar")
+                    ? "bg-[#1D4633] ring-2 ring-[#4C9A74]/40"
+                    : "bg-[#255841] hover:bg-[#1D4633]"
+                }`}
               >
                 Diagnóstico bioclimático
               </Link>
@@ -96,16 +112,24 @@ export function GlobalNav() {
           }}
         >
           <div className="grid gap-1">
-            {ITEMS.filter((item) => item.href !== "/alertas-rs").map((item) => (
-              <Link
-                key={item.label}
-                to={item.href as any}
-                onClick={() => setMenuAberto(false)}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-soft hover:text-brand-strong"
-              >
-                {item.label}
-              </Link>
-            ))}
+            {ITEMS.filter((item) => item.href !== "/alertas-rs").map((item) => {
+              const ativo = isAtivo(item.href);
+              return (
+                <Link
+                  key={item.label}
+                  to={item.href as any}
+                  onClick={() => setMenuAberto(false)}
+                  aria-current={ativo ? "page" : undefined}
+                  className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    ativo
+                      ? "bg-[#EBF3EE] font-semibold text-[#255841]"
+                      : "text-ink-soft hover:bg-surface-soft hover:text-brand-strong"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
             <Link
               to={"/wellness-analise-solar" as any}
               search={{} as any}

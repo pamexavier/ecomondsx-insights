@@ -206,15 +206,15 @@ const PREMISSAS: Record<RoomId, AmbienteDemo> = {
 
 const CAMADAS: [Camada, string, string][] = [
   ["overview", "Visão Geral", ""],
-  ["thermal", "Térmica & Sol", "bg-amber-600"],
-  ["iaq", "Qualidade do Ar", "bg-teal-700"],
-  ["lighting", "Iluminação Circadiana", "bg-amber-500"],
+  ["thermal", "Térmica & Sol", "bg-amber-500"],
+  ["iaq", "Qualidade do Ar", "bg-[#255841]"],
+  ["lighting", "Iluminação Circadiana", "bg-yellow-500"],
   ["acoustic", "Acústica", "bg-violet-600"],
-  ["water", "Água & Auditoria RFI", "bg-blue-600"],
+  ["water", "Água & Auditoria RFI", "bg-sky-600"],
 ];
 
 type Pin = [number, number, string, string, boolean?];
-const A = "#C2410C", W = "#D97706", T = "#0F766E", V = "#6D28D9", B = "#1D4ED8";
+const A = "#C2410C", W = "#D97706", T = "#255841", V = "#6D28D9", B = "#1D4ED8";
 const PINS: Record<Camada, { base: Pin[]; prop: Pin[]; legenda: string; refs: string }> = {
   overview: {
     base: [[640, 175, "Norte Ausente · 256 W", A, true], [712, 435, "Gás + Depurador", A], [408, 468, "s/ Exaustor", A, true], [310, 125, "Piso Aq. s/ Isol.", W], [145, 290, "Office s/ IRC90", W]],
@@ -256,18 +256,18 @@ const SIM_EXEMPLO = { areaVidro: 12, radiacao: 680, deltaT: 12, spotsSala: 14, s
 function Campo({ t, v, min, max, passo = 0.1, onChange }: { t: string; v: number; min: number; max: number; passo?: number; onChange: (v: number) => void }) {
   const [rascunho, setRascunho] = useState<string | null>(null);
   return (
-    <label className="block min-w-0 text-[11px] text-slate-500">{t}
+    <label className="block min-w-0 text-[11px] font-medium text-[#52605B]">{t}
       <input type="number" min={min} max={max} step={passo} value={rascunho ?? v} onBlur={() => setRascunho(null)}
         onChange={(e) => { const s = e.currentTarget.value; setRascunho(s); const x = Number(s); if (s !== "" && x >= min && x <= max) onChange(x); }}
-        className="mt-1 h-9 w-full rounded-lg border border-gray-200 bg-white px-2 font-mono text-xs text-slate-900" />
+        className="mt-1 h-9 w-full rounded-lg border border-[#DCE4DF] bg-white px-2.5 font-mono text-xs tabular-nums text-[#18221F] focus:border-[#3A7D5E] focus:outline-none focus:ring-2 focus:ring-[#3A7D5E]/20" />
     </label>
   );
 }
 
 function Lista<T extends string>({ t, v, opcoes, onChange }: { t: string; v: T; opcoes: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <label className="block min-w-0 text-[11px] text-slate-500">{t}
-      <select value={v} onChange={(e) => onChange(e.currentTarget.value as T)} className="mt-1 h-9 w-full rounded-lg border border-gray-200 bg-white px-2 text-xs text-slate-900">
+    <label className="block min-w-0 text-[11px] font-medium text-[#52605B]">{t}
+      <select value={v} onChange={(e) => onChange(e.currentTarget.value as T)} className="mt-1 h-9 w-full rounded-lg border border-[#DCE4DF] bg-white px-2 text-xs text-[#18221F] focus:border-[#3A7D5E] focus:outline-none focus:ring-2 focus:ring-[#3A7D5E]/20">
         {opcoes.map(([k, nome]) => <option key={k} value={k}>{nome}</option>)}
       </select>
     </label>
@@ -279,24 +279,24 @@ const girar = (graus: number) => ((graus % 360) + 360) % 360;
 const direcao = (graus: number) => DIRECOES[Math.round(girar(graus) / 45) % 8];
 
 const n = (v: number, c = 0) => v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
-const CARTAO = "rounded-2xl border border-gray-200 bg-white";
-const ROTULO = "font-mono text-[10px] font-bold uppercase tracking-wider";
+const CARTAO = "rounded-2xl border border-[#DCE4DF] bg-white shadow-2xs";
+const ROTULO = "font-mono text-[10px] font-bold uppercase tracking-[0.14em]";
 
 function Grupo<T extends string>({ rotulo, valor, opcoes, onChange }: { rotulo: string; valor: T; opcoes: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={rotulo} className="inline-flex flex-wrap rounded-xl border border-gray-200 bg-gray-100 p-1">
+    <div role="group" aria-label={rotulo} className="inline-flex flex-wrap rounded-xl border border-[#DCE4DF] bg-[#EEF5EF] p-1">
       {opcoes.map(([k, t]) => (
-        <button key={k} type="button" aria-pressed={valor === k} onClick={() => onChange(k)} className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all ${valor === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}>{t}</button>
+        <button key={k} type="button" aria-pressed={valor === k} onClick={() => onChange(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${valor === k ? "bg-[#255841] text-white shadow-xs" : "text-[#52605B] hover:text-[#18221F]"}`}>{t}</button>
       ))}
     </div>
   );
 }
 
-function Dado({ t, v, cor = "text-slate-900" }: { t: string; v: string; cor?: string }) {
+function Dado({ t, v, cor = "text-[#18221F]" }: { t: string; v: string; cor?: string }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-[#F7F7F5] p-2 text-center">
-      <div className="text-[10px] text-slate-500">{t}</div>
-      <div className={`mt-0.5 font-mono text-sm font-bold ${cor}`}>{v}</div>
+    <div className="rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] p-2.5 text-center">
+      <div className="text-[10px] font-medium text-[#52605B]">{t}</div>
+      <div className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${cor}`}>{v}</div>
     </div>
   );
 }
@@ -342,13 +342,18 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
   const azimuteSala = girar(premissa.azimute + giro);
   const carga = estimar({ ...premissa, azimute: azimuteSala });
   const editar = (campo: Partial<AmbienteDemo>) => setAmbientes((a) => ({ ...a, [sel]: { ...a[sel], ...campo } }));
-  const corTexto = base ? "text-orange-700" : "text-teal-700";
-  const selo = base ? "border-orange-200 bg-orange-50 text-orange-700" : "border-teal-200 bg-teal-50 text-teal-700";
+  const corTexto = base ? "text-amber-700" : "text-[#255841]";
+  const selo = base
+    ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+    : "border-[#3A7D5E]/30 bg-[#EBF3EE] text-[#255841] hover:bg-[#DCEFE3]";
   const tresD = vista === "3d";
 
   const g = GLASS_DATA[vidro];
   const qSol = g.fs * sim.radiacao;
   const qCond = g.u * sim.deltaT;
+  const qIncolorTotal = (GLASS_DATA.A.fs * sim.radiacao + GLASS_DATA.A.u * sim.deltaT) * sim.areaVidro;
+  const qAtualTotal = (qSol + qCond) * sim.areaVidro;
+  const reducaoVidroPct = qIncolorTotal > 0 ? Math.round(((qIncolorTotal - qAtualTotal) / qIncolorTotal) * 100) : 0;
 
   const eficaciaBase = sim.lumens / sim.wattsBase;
   const spotW = sim.lumens / eficacia;
@@ -364,81 +369,95 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
   const tetoSala = sim.spotsSala * wPonto + (base ? sim.linearBase : sim.linearEff);
 
   const kpis: [string, string, string, string][] = [
-    ["Área (exemplo)", `${n(areaTotal, 2)} m²`, "11 ambientes · editável", "text-slate-900"],
-    ["Orientação Solar (Norte)", semNorte ? "Ausente (RFI #01)" : textoFachada, semNorte ? "Impede cálculo real de sol/AC" : norte === null ? "Fachada de vidro · exemplo" : "Fachada de vidro · definida por você", semNorte ? "text-orange-700" : "text-teal-700"],
-    [`Spots Principais (${sim.spotsTotal} un.)`, `${n(lmW, 1)} lm/W · ${n(sim.spotsTotal * wPonto)} W`, `${n(wPonto, 1)} W / ${n(sim.lumens)} lm por ponto`, corTexto],
-    ["Sala Integrada (Teto Calc.)", `${n(tetoSala)} W · ${n(tetoSala / areaDe("sala"), 2)} W/m²`, `${sim.spotsSala} spots + linear, s/ pendentes`, base ? "text-slate-900" : "text-teal-700"],
-    ["Pendências & Riscos", base ? "7 alertas (incl. Norte)" : "7 itens endereçados", base ? "Auditoria pré-obra ativa" : "Na proposta, a confirmar em obra", corTexto],
+    ["Área (modelo)", `${n(areaTotal, 2)} m²`, "11 ambientes · editável", "text-[#18221F]"],
+    ["Orientação Solar", semNorte ? "Ausente (RFI #01)" : textoFachada, semNorte ? "Impede cálculo real de sol/AC" : norte === null ? "Fachada de vidro · exemplo" : "Fachada · definida por você", semNorte ? "text-amber-700" : "text-[#255841]"],
+    [`Spots (${sim.spotsTotal} un.)`, `${n(lmW, 1)} lm/W · ${n(sim.spotsTotal * wPonto)} W`, `${n(wPonto, 1)} W / ${n(sim.lumens)} lm por ponto`, corTexto],
+    ["Sala Integrada (Teto)", `${n(tetoSala)} W · ${n(tetoSala / areaDe("sala"), 2)} W/m²`, `${sim.spotsSala} spots + linear`, base ? "text-[#18221F]" : "text-[#255841]"],
+    ["Auditoria RFI", base ? "7 alertas ativos" : "7 itens endereçados", base ? "Revisão pré-obra" : "Proposta otimizada", corTexto],
   ];
 
   const planta = "block h-auto w-full";
   const camada3d = (z: number) => ({ transform: `translateZ(${tresD ? z : 0}px)`, transition: "transform .7s, opacity .45s" });
 
   return (
-    <section className="space-y-3 rounded-3xl border border-gray-200 bg-[#F7F7F5] p-3 text-slate-900 sm:p-4">
+    <section className="space-y-3.5 rounded-3xl border border-[#DCE4DF] bg-[#F4F7F3] p-3 text-[#18221F] sm:p-5">
       <header className={`${CARTAO} flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between`}>
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-slate-900 leading-none text-white"><span className="font-mono text-[9px] opacity-75">APT</span><span className="text-sm font-extrabold">1402</span></div>
+          <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-[#255841] leading-none text-white shadow-xs">
+            <span className="font-mono text-[8.5px] tracking-wider text-emerald-200">APT</span>
+            <span className="text-sm font-extrabold">1402</span>
+          </div>
           <div>
-            <h3 className="text-display text-base font-bold leading-tight sm:text-lg">Auditoria Wellness & Eficiência — Apt. Modelo 1402</h3>
-            <p className="mt-0.5 text-xs text-slate-500">Estudo demonstrativo fictício · Clique em um ambiente ou camada para inspecionar</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-display text-base font-bold leading-tight sm:text-lg text-[#18221F]">
+                Auditoria Wellness & Eficiência — Apt. Modelo 1402
+              </h3>
+              <span className="rounded-full border border-[#DCE4DF] bg-[#F7FAF8] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#52605B]">
+                Exemplo editável
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[#52605B]">
+              Compare o Projeto Base (R00) com a Proposta otimizada e clique nos ambientes para inspecionar ou editar.
+            </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Grupo rotulo="Cenário" valor={cenario} onChange={setCenario} opcoes={[["base", "Projeto Base (R00)"], ["prop", "Proposta Wellness & Eficiência"]]} />
-          <Grupo rotulo="Visualização" valor={vista} onChange={setVista} opcoes={[["2d", "Planta 2D"], ["3d", "Vista 3D"]]} />
-          <button type="button" onClick={() => setRfi(true)} className={`rounded-xl border px-3 py-2.5 text-xs font-semibold ${selo}`}>RFI & Checklist (7 itens)</button>
+          <Grupo rotulo="Cenário" valor={cenario} onChange={setCenario} opcoes={[["base", "Projeto Base (R00)"], ["prop", "Proposta Otimizada"]]} />
+          <Grupo rotulo="Visualização" valor={vista} onChange={setVista} opcoes={[["2d", "2D"], ["3d", "3D"]]} />
+          <button type="button" onClick={() => setRfi(true)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${selo}`}>
+            RFI & Checklist (7)
+          </button>
+          {editado && (
+            <button type="button" onClick={restaurar} className="rounded-xl border border-[#DCE4DF] bg-white px-3 py-2 text-xs font-semibold text-[#52605B] hover:bg-[#EEF5EF] hover:text-[#18221F] transition-colors cursor-pointer">
+              Restaurar exemplo
+            </button>
+          )}
         </div>
       </header>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-950 sm:flex-row sm:items-center sm:justify-between">
-        <p><strong>Dados de exemplo.</strong> Este apartamento é fictício e os valores servem só para demonstração. Altere as especificações em “Especificações do ambiente” e nos simuladores. Textos, marcadores da planta e checklist descrevem o exemplo original e não mudam com a edição.</p>
-        <button type="button" onClick={restaurar} disabled={!editado} className="shrink-0 rounded-lg border border-sky-300 bg-white px-3 py-2 font-semibold disabled:opacity-50">Restaurar exemplo</button>
-      </div>
-
       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
         {kpis.map(([t, v, s, cor]) => (
-          <div key={t} className="rounded-xl border border-gray-200 bg-white p-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{t}</div>
-            <div className={`mt-0.5 font-mono text-base font-bold ${cor}`}>{v}</div>
-            <div className="mt-0.5 text-[11px] text-slate-500">{s}</div>
+          <div key={t} className="rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-2xs">
+            <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">{t}</div>
+            <div className={`mt-1 font-mono text-[15px] font-bold tabular-nums ${cor}`}>{v}</div>
+            <div className="mt-0.5 text-[11px] text-[#52605B]">{s}</div>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white p-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE4DF] bg-white p-2 shadow-2xs">
         <div className="flex flex-wrap gap-1.5">
           {CAMADAS.map(([k, t, ponto]) => (
-            <button key={k} type="button" aria-pressed={camada === k} onClick={() => setCamada(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${camada === k ? "bg-slate-900 text-white" : "hover:bg-gray-100"}`}>
-              {ponto && <span className={`h-2 w-2 rounded-full ${ponto}`} />}{t}
+            <button key={k} type="button" aria-pressed={camada === k} onClick={() => setCamada(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${camada === k ? "bg-[#255841] text-white shadow-2xs" : "text-[#52605B] hover:bg-[#EEF5EF] hover:text-[#18221F]"}`}>
+              {ponto && <span className={`h-2 w-2 rounded-full ${camada === k ? "bg-white" : ponto}`} />}{t}
             </button>
           ))}
         </div>
         {tresD && (
-          <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-            <label className="flex items-center gap-1.5">Rotação<input type="range" min="-60" max="25" value={rotZ} onChange={(e) => setRotZ(Number(e.currentTarget.value))} className="w-24 accent-teal-700" /></label>
-            <label className="flex items-center gap-1.5">Inclinação<input type="range" min="35" max="66" value={rotX} onChange={(e) => setRotX(Number(e.currentTarget.value))} className="w-20 accent-teal-700" /></label>
+          <div className="flex flex-wrap gap-3 text-xs text-[#52605B] px-1">
+            <label className="flex items-center gap-1.5">Rotação<input type="range" min="-60" max="25" value={rotZ} onChange={(e) => setRotZ(Number(e.currentTarget.value))} className="w-24 accent-[#255841]" /></label>
+            <label className="flex items-center gap-1.5">Inclinação<input type="range" min="35" max="66" value={rotX} onChange={(e) => setRotX(Number(e.currentTarget.value))} className="w-20 accent-[#255841]" /></label>
           </div>
         )}
       </div>
 
-      <div className="grid items-start gap-3 lg:grid-cols-12">
+      <div className="grid items-start gap-3.5 lg:grid-cols-12">
         <div className={`${CARTAO} min-w-0 overflow-hidden lg:col-span-8`}>
-          <div className={`border-b px-4 py-3 text-xs ${semNorte ? "border-orange-200 bg-orange-50 text-orange-700" : "border-teal-200 bg-teal-50 text-teal-700"}`}>
+          <div className={`border-b px-4 py-2.5 text-xs ${semNorte ? "border-amber-200 bg-amber-50/90 text-amber-900" : "border-[#DCE4DF] bg-[#EBF3EE] text-[#255841]"}`}>
             <strong>{semNorte ? "Norte geográfico ausente na prancha base" : `Fachada de vidro voltada para ${textoFachada}`}</strong>
-            {semNorte ? " — orientação solar não declarada, crítica para conforto térmico e carga de ar-condicionado." : norte === null ? " — premissa do exemplo." : " — orientação definida por você."}
+            {semNorte ? " — orientação solar não declarada, crítica para conforto térmico e carga de ar-condicionado." : norte === null ? " — premissa validada na proposta." : " — orientação definida por você."}
           </div>
-          <div className="flex flex-col gap-2 border-b border-gray-200 px-4 py-3 text-xs sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2 border-b border-[#E2EAE3] bg-[#F7FAF8] px-4 py-2.5 text-xs sm:flex-row sm:items-center">
             <label className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-              <span className="shrink-0 font-semibold">Norte / orientação</span>
-              <select value={fachada ?? ""} onChange={(e) => setNorte(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))} aria-label="Orientação da fachada de vidro" className="h-9 rounded-lg border border-gray-200 bg-white px-2 text-xs">
+              <span className="shrink-0 font-semibold text-[#18221F]">Orientação (Norte)</span>
+              <select value={fachada ?? ""} onChange={(e) => setNorte(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))} aria-label="Orientação da fachada de vidro" className="h-8 rounded-lg border border-[#DCE4DF] bg-white px-2 text-xs text-[#18221F]">
                 <option value="">{base ? "Não informado (exemplo)" : "Usar o exemplo (Oeste)"}</option>
-                {DIRECOES.map((d, i) => <option key={d} value={i * 45}>Fachada de vidro a {d} ({i * 45}°)</option>)}
-                {fachada !== null && fachada % 45 !== 0 && <option value={fachada}>Fachada de vidro a {fachada}°</option>}
+                {DIRECOES.map((d, i) => <option key={d} value={i * 45}>Fachada a {d} ({i * 45}°)</option>)}
+                {fachada !== null && fachada % 45 !== 0 && <option value={fachada}>Fachada a {fachada}°</option>}
               </select>
-              <input type="range" min="0" max="359" value={fachada ?? 270} onChange={(e) => setNorte(Number(e.currentTarget.value))} aria-label="Ajuste fino da orientação em graus" className="w-full accent-teal-700" />
+              <input type="range" min="0" max="359" value={fachada ?? 270} onChange={(e) => setNorte(Number(e.currentTarget.value))} aria-label="Ajuste fino da orientação em graus" className="w-full accent-[#255841]" />
             </label>
-            <span className="text-[11px] text-slate-500">Refere-se ao lado direito da planta.</span>
+            <span className="text-[10.5px] font-mono text-[#7A8883]">Lado direito da planta</span>
           </div>
           <div className="overflow-x-auto p-3 sm:p-5" style={{ backgroundColor: "#F3F4F1", backgroundImage: "linear-gradient(to right, rgba(17,24,39,.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,24,39,.045) 1px, transparent 1px)", backgroundSize: "24px 24px" }}>
             <div className="mx-auto min-w-[600px] max-w-[920px] py-2" style={{ perspective: "1450px" }}>
@@ -451,7 +470,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               </pattern>
             </defs>
             <g role="button" tabIndex={0} aria-label={ROOMS.suite_master.name} aria-pressed={sel === "suite_master"} onClick={() => setSel("suite_master")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("suite_master"); } }} className="cursor-pointer">
-              <rect  x="40" y="50" width="210" height="190" fill="url(#woodFloor)" stroke={sel === "suite_master" ? "#0F766E" : "#111827"} strokeWidth={sel === "suite_master" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_master.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="40" y="50" width="210" height="190" fill="url(#woodFloor)" stroke={sel === "suite_master" ? "#255841" : "#111827"} strokeWidth={sel === "suite_master" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_master.disciplines.includes(camada) ? 1 : 0.28} />
               <line x1="85" y1="50" x2="205" y2="50" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
               <g fill="#F3F4F6" stroke="#9CA3AF" strokeWidth="1" pointerEvents="none">
                 <rect x="52" y="92" width="90" height="84" rx="4" />
@@ -463,7 +482,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <text x="155" y="151" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_master"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.banho_master.name} aria-pressed={sel === "banho_master"} onClick={() => setSel("banho_master")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("banho_master"); } }} className="cursor-pointer">
-              <rect  x="250" y="50" width="120" height="190" fill="#F8FAFC" stroke={sel === "banho_master" ? "#0F766E" : "#111827"} strokeWidth={sel === "banho_master" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_master.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="250" y="50" width="120" height="190" fill="#F8FAFC" stroke={sel === "banho_master" ? "#255841" : "#111827"} strokeWidth={sel === "banho_master" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_master.disciplines.includes(camada) ? 1 : 0.28} />
               <line x1="276" y1="50" x2="344" y2="50" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
               <rect x="255" y="55" width="110" height="58" fill="#E0F2FE" fillOpacity="0.45" stroke="#94A3B8" strokeDasharray="3 2" pointerEvents="none" />
               <rect x="256" y="132" width="26" height="84" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
@@ -472,7 +491,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <text x="315" y="194" textAnchor="middle" fontSize="9" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_master"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.suite_2.name} aria-pressed={sel === "suite_2"} onClick={() => setSel("suite_2")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("suite_2"); } }} className="cursor-pointer">
-              <rect  x="40" y="240" width="210" height="145" fill="url(#woodFloor)" stroke={sel === "suite_2" ? "#0F766E" : "#111827"} strokeWidth={sel === "suite_2" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_2.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="40" y="240" width="210" height="145" fill="url(#woodFloor)" stroke={sel === "suite_2" ? "#255841" : "#111827"} strokeWidth={sel === "suite_2" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_2.disciplines.includes(camada) ? 1 : 0.28} />
               <line x1="40" y1="272" x2="40" y2="352" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
               <g fill="#F3F4F6" stroke="#9CA3AF" strokeWidth="1" pointerEvents="none">
                 <rect x="54" y="252" width="115" height="24" rx="2" fill="#E5E7EB" />
@@ -483,14 +502,14 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <text x="160" y="328" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_2"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.banho_2.name} aria-pressed={sel === "banho_2"} onClick={() => setSel("banho_2")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("banho_2"); } }} className="cursor-pointer">
-              <rect  x="250" y="240" width="120" height="145" fill="#F8FAFC" stroke={sel === "banho_2" ? "#0F766E" : "#111827"} strokeWidth={sel === "banho_2" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_2.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="250" y="240" width="120" height="145" fill="#F8FAFC" stroke={sel === "banho_2" ? "#255841" : "#111827"} strokeWidth={sel === "banho_2" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_2.disciplines.includes(camada) ? 1 : 0.28} />
               <rect x="255" y="245" width="52" height="58" fill="#E0F2FE" fillOpacity="0.45" stroke="#94A3B8" strokeDasharray="3 2" pointerEvents="none" />
               <rect x="316" y="248" width="46" height="22" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
               <text x="310" y="336" textAnchor="middle" fontSize="9.5" fill="#111827" fontWeight="700" pointerEvents="none">BANHO SUÍTE 2</text>
               <text x="310" y="349" textAnchor="middle" fontSize="9" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_2"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.suite_3.name} aria-pressed={sel === "suite_3"} onClick={() => setSel("suite_3")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("suite_3"); } }} className="cursor-pointer">
-              <rect  x="40" y="385" width="210" height="145" fill="url(#woodFloor)" stroke={sel === "suite_3" ? "#0F766E" : "#111827"} strokeWidth={sel === "suite_3" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_3.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="40" y="385" width="210" height="145" fill="url(#woodFloor)" stroke={sel === "suite_3" ? "#255841" : "#111827"} strokeWidth={sel === "suite_3" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_3.disciplines.includes(camada) ? 1 : 0.28} />
               <line x1="85" y1="530" x2="195" y2="530" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
               <rect x="54" y="396" width="80" height="72" rx="4" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
               <rect x="224" y="400" width="20" height="112" rx="2" fill="#E5E7EB" stroke="#9CA3AF" pointerEvents="none" />
@@ -498,7 +517,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <text x="155" y="500" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_3"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.banho_3.name} aria-pressed={sel === "banho_3"} onClick={() => setSel("banho_3")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("banho_3"); } }} className="cursor-pointer">
-              <rect  x="250" y="385" width="120" height="145" fill="#F8FAFC" stroke={sel === "banho_3" ? "#0F766E" : "#111827"} strokeWidth={sel === "banho_3" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_3.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="250" y="385" width="120" height="145" fill="#F8FAFC" stroke={sel === "banho_3" ? "#255841" : "#111827"} strokeWidth={sel === "banho_3" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_3.disciplines.includes(camada) ? 1 : 0.28} />
               <line x1="276" y1="530" x2="344" y2="530" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
               <rect x="255" y="468" width="52" height="57" fill="#E0F2FE" fillOpacity="0.45" stroke="#94A3B8" strokeDasharray="3 2" pointerEvents="none" />
               <rect x="316" y="400" width="46" height="22" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
@@ -506,19 +525,19 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <text x="310" y="459" textAnchor="middle" fontSize="9" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_3"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.circulacao.name} aria-pressed={sel === "circulacao"} onClick={() => setSel("circulacao")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("circulacao"); } }} className="cursor-pointer">
-              <rect  x="370" y="50" width="75" height="380" fill="url(#woodFloor)" stroke={sel === "circulacao" ? "#0F766E" : "#111827"} strokeWidth={sel === "circulacao" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.circulacao.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="370" y="50" width="75" height="380" fill="url(#woodFloor)" stroke={sel === "circulacao" ? "#255841" : "#111827"} strokeWidth={sel === "circulacao" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.circulacao.disciplines.includes(camada) ? 1 : 0.28} />
               <path d="M 370,190 A 26,26 0 0 1 396,216" fill="none" stroke="#9CA3AF" strokeWidth="1" strokeDasharray="3 2" pointerEvents="none" />
               <path d="M 370,320 A 26,26 0 0 1 396,346" fill="none" stroke="#9CA3AF" strokeWidth="1" strokeDasharray="3 2" pointerEvents="none" />
               <text x="408" y="240" textAnchor="middle" transform="rotate(-90 408 240)" fontSize="10" fill="#111827" fontWeight="700" pointerEvents="none">CIRCULAÇÃO ÍNTIMA · {n(areaDe("circulacao"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.lavabo.name} aria-pressed={sel === "lavabo"} onClick={() => setSel("lavabo")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("lavabo"); } }} className="cursor-pointer">
-              <rect  x="370" y="430" width="75" height="100" fill="#F8FAFC" stroke={sel === "lavabo" ? "#0F766E" : "#111827"} strokeWidth={sel === "lavabo" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.lavabo.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="370" y="430" width="75" height="100" fill="#F8FAFC" stroke={sel === "lavabo" ? "#255841" : "#111827"} strokeWidth={sel === "lavabo" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.lavabo.disciplines.includes(camada) ? 1 : 0.28} />
               <rect x="376" y="438" width="20" height="34" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
               <text x="408" y="492" textAnchor="middle" fontSize="9.5" fill="#111827" fontWeight="700" pointerEvents="none">LAVABO</text>
               <text x="408" y="504" textAnchor="middle" fontSize="8.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("lavabo"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.sala.name} aria-pressed={sel === "sala"} onClick={() => setSel("sala")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("sala"); } }} className="cursor-pointer">
-              <rect  x="445" y="50" width="385" height="335" fill="#FFFFFF" stroke={sel === "sala" ? "#0F766E" : "#111827"} strokeWidth={sel === "sala" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.sala.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="445" y="50" width="385" height="335" fill="#FFFFFF" stroke={sel === "sala" ? "#255841" : "#111827"} strokeWidth={sel === "sala" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.sala.disciplines.includes(camada) ? 1 : 0.28} />
               <line x1="830" y1="50" x2="830" y2="385" stroke="#3B82F6" strokeWidth="6" opacity="0.8" pointerEvents="none" />
               <g fill="#F3F4F6" stroke="#9CA3AF" strokeWidth="1.1" pointerEvents="none">
                 <rect x="451" y="96" width="22" height="132" rx="2" fill="#E5E7EB" />
@@ -532,7 +551,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <text x="635" y="281" textAnchor="middle" fontSize="10" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("sala"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.lavanderia.name} aria-pressed={sel === "lavanderia"} onClick={() => setSel("lavanderia")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("lavanderia"); } }} className="cursor-pointer">
-              <rect  x="445" y="385" width="150" height="145" fill="#FFFFFF" stroke={sel === "lavanderia" ? "#0F766E" : "#111827"} strokeWidth={sel === "lavanderia" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.lavanderia.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="445" y="385" width="150" height="145" fill="#FFFFFF" stroke={sel === "lavanderia" ? "#255841" : "#111827"} strokeWidth={sel === "lavanderia" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.lavanderia.disciplines.includes(camada) ? 1 : 0.28} />
               <line x1="475" y1="530" x2="565" y2="530" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
               <rect x="455" y="486" width="52" height="34" rx="2" fill="#E5E7EB" stroke="#9CA3AF" pointerEvents="none" />
               <rect x="515" y="486" width="58" height="34" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
@@ -540,7 +559,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <text x="520" y="458" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("lavanderia"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.cozinha.name} aria-pressed={sel === "cozinha"} onClick={() => setSel("cozinha")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("cozinha"); } }} className="cursor-pointer">
-              <rect  x="595" y="385" width="235" height="145" fill="#FFFFFF" stroke={sel === "cozinha" ? "#0F766E" : "#111827"} strokeWidth={sel === "cozinha" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.cozinha.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect  x="595" y="385" width="235" height="145" fill="#FFFFFF" stroke={sel === "cozinha" ? "#255841" : "#111827"} strokeWidth={sel === "cozinha" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.cozinha.disciplines.includes(camada) ? 1 : 0.28} />
               <line x1="830" y1="385" x2="830" y2="530" stroke="#3B82F6" strokeWidth="6" opacity="0.8" pointerEvents="none" />
               <rect x="608" y="492" width="208" height="28" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
               <rect x="688" y="497" width="34" height="18" rx="2" fill="#111827" pointerEvents="none" />
@@ -584,24 +603,27 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap justify-between gap-2 border-t border-gray-200 px-4 py-2.5 text-xs text-slate-500">
-            <span>{PINS[camada].legenda}</span><span className="font-mono">{PINS[camada].refs}</span>
+          <div className="flex flex-wrap justify-between gap-2 border-t border-[#E2EAE3] bg-[#F7FAF8] px-4 py-2.5 text-xs text-[#52605B]">
+            <span>{PINS[camada].legenda}</span><span className="font-mono text-[#7A8883]">{PINS[camada].refs}</span>
           </div>
         </div>
 
         <aside className={`${CARTAO} min-w-0 space-y-3 p-4 lg:col-span-4`}>
-          <div className="flex items-start justify-between gap-2 border-b border-gray-200 pb-3">
-            <div><span className={`${ROTULO} text-teal-700`}>Inspetor Técnico do Ambiente</span><h4 className="text-display mt-0.5 text-lg font-bold">{sala.name}</h4></div>
-            <div className="shrink-0 text-right font-mono"><div className="text-sm font-bold">{n(areaDe(sel), 2)} m²</div><span className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${selo}`}>{base ? "Alerta no Base" : "Otimizado"}</span></div>
+          <div className="flex items-start justify-between gap-2 border-b border-[#E2EAE3] pb-3">
+            <div><span className={`${ROTULO} text-[#3A7D5E]`}>Inspetor Técnico</span><h4 className="text-display mt-0.5 text-lg font-bold text-[#18221F]">{sala.name}</h4></div>
+            <div className="shrink-0 text-right font-mono"><div className="text-sm font-bold text-[#18221F]">{n(areaDe(sel), 2)} m²</div><span className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${selo}`}>{base ? "Alerta no Base" : "Otimizado"}</span></div>
           </div>
-          <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-xs leading-relaxed"><strong className="text-orange-700">● Diagnóstico — Projeto Base (R00)</strong><p className="mt-1.5">{sala.base}</p></div>
-          <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs leading-relaxed"><strong className="text-teal-700">✓ Melhoria — Proposta</strong><p className="mt-1.5">{sala.proposed}</p></div>
-          <div className="rounded-xl border border-gray-200 bg-[#FAFAFA] p-3 text-xs leading-relaxed"><strong>Métricas & Premissas</strong><p className="mt-1 text-slate-500">{sala.metrics}</p></div>
+          <div className="rounded-xl border border-amber-200/90 border-l-4 border-l-amber-500 bg-amber-50/70 p-3 text-xs leading-relaxed"><strong className="text-amber-900">Diagnóstico — Projeto Base (R00)</strong><p className="mt-1 text-[#2E3532]">{sala.base}</p></div>
+          <div className="rounded-xl border border-[#3A7D5E]/25 border-l-4 border-l-[#255841] bg-[#EBF3EE]/70 p-3 text-xs leading-relaxed"><strong className="text-[#255841]">✓ Solução — Proposta Wellness</strong><p className="mt-1 text-[#18221F]">{sala.proposed}</p></div>
+          <div className="rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] p-3 text-xs leading-relaxed"><strong className="text-[#18221F]">Impacto & Métricas</strong><p className="mt-1 text-[#52605B]">{sala.metrics}</p></div>
 
-          <details open className="rounded-xl border border-teal-200 p-3">
-            <summary className="cursor-pointer text-xs font-bold">Especificações do ambiente (editáveis)</summary>
+          <details className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8]/60 p-3">
+            <summary className="cursor-pointer text-xs font-bold text-[#255841] flex items-center justify-between">
+              <span>Editar especificações térmicas deste ambiente</span>
+              <span className="font-mono text-[10px] font-semibold text-[#52605B]">{n(carga.cargaSensibleTotalW)} W</span>
+            </summary>
             <div key={`${sel}-${editado}`} className="mt-3 space-y-3 text-xs">
-              {ambienteEditado(sel) && <p className="rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900">Valores alterados. Os textos acima ainda descrevem o exemplo original.</p>}
+              {ambienteEditado(sel) && <p className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-[11px] text-amber-900">Valores alterados — os cards de texto acima mantêm a descrição do exemplo original.</p>}
               <div className="grid grid-cols-3 gap-2">
                 <Campo t="Compr. (m)" v={premissa.comprimentoM} min={1} max={30} onChange={(v) => editar({ comprimentoM: v })} />
                 <Campo t="Largura (m)" v={premissa.larguraM} min={1} max={30} onChange={(v) => editar({ larguraM: v })} />
@@ -613,31 +635,39 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
                 <Lista t="Cor externa" v={premissa.cor} onChange={(v) => editar({ cor: v })} opcoes={[["branca", "Clara"], ["terracota", "Intermediária"], ["grafite", "Escura"]]} />
                 <Lista t="Tipo de vidro" v={premissa.vidro} onChange={(v) => editar({ vidro: v })} opcoes={[["comum", "Comum"], ["controle", "Controle solar"], ["lowE", "Duplo Low-E"]]} />
               </div>
-              <div className="rounded-lg bg-[#F7F7F5] p-2 text-center font-mono font-bold">{n(carga.cargaSensibleTotalW)} W · {n(carga.densidadeCargaWm2)} W/m²</div>
+              <div className="rounded-lg border border-[#DCE4DF] bg-white p-2 text-center font-mono font-bold text-[#255841]">{n(carga.cargaSensibleTotalW)} W · {n(carga.densidadeCargaWm2)} W/m²</div>
               <div className="grid grid-cols-2 gap-2"><Dado t="Capacidade" v={`${n(carga.capacidadeTermicaBtuH)} BTU/h`} /><Dado t="Consumo mensal" v={`${n(carga.consumoMensalEstimadoKwh)} kWh`} /></div>
-              <label className="block">Horário: {n(Math.floor(hora))}h{hora % 1 ? "30" : ""}<input type="range" min="6" max="18" step="0.5" value={hora} onChange={(e) => onChangeHora(Number(e.currentTarget.value))} className="w-full accent-teal-700" /></label>
+              <label className="block">Horário: {n(Math.floor(hora))}h{hora % 1 ? "30" : ""}<input type="range" min="6" max="18" step="0.5" value={hora} onChange={(e) => onChangeHora(Number(e.currentTarget.value))} className="w-full accent-[#255841]" /></label>
               <Grupo rotulo="Clima" valor={clima} onChange={onChangeClima} opcoes={[["amena", "Dia ameno"], ["quente", "Dia quente"]]} />
-              <label className="block">Orientação deste ambiente: {direcao(azimuteSala)} · {azimuteSala}°{semNorte && " (suposta no cálculo)"}<input type="range" min="0" max="359" value={azimuteSala} onChange={(e) => editar({ azimute: girar(Number(e.currentTarget.value) - giro) })} className="w-full accent-teal-700" /></label>
-              <label className="block">Vidro na fachada: {premissa.percentualVidro}%<input type="range" min="0" max="80" value={premissa.percentualVidro} onChange={(e) => editar({ percentualVidro: Number(e.currentTarget.value) })} className="w-full accent-teal-700" /></label>
-              <label className="block">Proteção solar externa: {premissa.brise}%<input type="range" min="0" max="90" step="5" value={premissa.brise} onChange={(e) => editar({ brise: Number(e.currentTarget.value) })} className="w-full accent-teal-700" /></label>
-              <p className="text-[11px] text-slate-500">Modelo educativo, independente do cenário acima. Não dimensiona equipamentos.</p>
+              <label className="block">Orientação deste ambiente: {direcao(azimuteSala)} · {azimuteSala}°{semNorte && " (suposta no cálculo)"}<input type="range" min="0" max="359" value={azimuteSala} onChange={(e) => editar({ azimute: girar(Number(e.currentTarget.value) - giro) })} className="w-full accent-[#255841]" /></label>
+              <label className="block">Vidro na fachada: {premissa.percentualVidro}%<input type="range" min="0" max="80" value={premissa.percentualVidro} onChange={(e) => editar({ percentualVidro: Number(e.currentTarget.value) })} className="w-full accent-[#255841]" /></label>
+              <label className="block">Proteção solar externa: {premissa.brise}%<input type="range" min="0" max="90" step="5" value={premissa.brise} onChange={(e) => editar({ brise: Number(e.currentTarget.value) })} className="w-full accent-[#255841]" /></label>
+              <p className="text-[10.5px] text-[#7A8883]">Modelo educativo simplificado para comparação de cenários.</p>
             </div>
           </details>
 
-          <div className="border-t border-gray-200 pt-3">
-            <div className={`${ROTULO} mb-2 text-slate-500`}>Selecionar ambiente (11)</div>
+          <div className="border-t border-[#E2EAE3] pt-3">
+            <div className={`${ROTULO} mb-2 text-[#7A8883]`}>Ambientes (11)</div>
             <div className="flex flex-wrap gap-1.5">
-              {IDS.map((id) => <button key={id} type="button" aria-pressed={sel === id} onClick={() => setSel(id)} className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${sel === id ? "border-slate-900 bg-slate-900 text-white" : "border-gray-200 bg-[#F7F7F5] text-slate-500"}`}>{ROOMS[id].name.split(" (")[0]}</button>)}
+              {IDS.map((id) => <button key={id} type="button" aria-pressed={sel === id} onClick={() => setSel(id)} className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${sel === id ? "border-[#255841] bg-[#255841] text-white shadow-2xs" : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B] hover:border-[#3A7D5E]/40 hover:text-[#18221F]"}`}>{ROOMS[id].name.split(" (")[0]}</button>)}
             </div>
           </div>
         </aside>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-2">
-        <div className={`${CARTAO} p-4`}>
-          <span className={`${ROTULO} text-amber-600`}>Simulador 1 · Fachada envidraçada ({textoFachada || "orientação não informada"})</span>
-          <h4 className="text-display mt-0.5 font-bold">{n(sim.areaVidro, 1)} m² de vidro · I = {n(sim.radiacao)} W/m² · ΔT = {n(sim.deltaT)} K (exemplo)</h4>
-          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900"><strong>Premissa:</strong> válido somente após confirmar Norte verdadeiro e ficha do vidro.</p>
+      <div className="grid gap-3.5 xl:grid-cols-2">
+        <div className={`${CARTAO} p-4 sm:p-5`}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <span className={`${ROTULO} text-amber-700`}>Simulador 1 · Fachada envidraçada ({textoFachada || "orientação não informada"})</span>
+              <h4 className="text-display mt-0.5 text-base font-bold text-[#18221F]">{n(sim.areaVidro, 1)} m² de vidro · I = {n(sim.radiacao)} W/m² · ΔT = {n(sim.deltaT)} K</h4>
+            </div>
+            {reducaoVidroPct > 0 && (
+              <span className="rounded-full border border-[#3A7D5E]/30 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[10.5px] font-bold text-[#255841]">
+                −{reducaoVidroPct}% vs. incolor
+              </span>
+            )}
+          </div>
           <div key={`v-${simEditado}`} className="mt-3 grid grid-cols-3 gap-2">
             <Campo t="Área de vidro (m²)" v={sim.areaVidro} min={1} max={200} passo={0.5} onChange={mudarSim("areaVidro")} />
             <Campo t="Radiação (W/m²)" v={sim.radiacao} min={0} max={1200} passo={10} onChange={mudarSim("radiacao")} />
@@ -645,20 +675,27 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(Object.keys(GLASS_DATA) as (keyof typeof GLASS_DATA)[]).map((k) => (
-              <button key={k} type="button" aria-pressed={vidro === k} onClick={() => setVidro(k)} className={`rounded-xl border-2 p-2 text-left text-xs ${vidro === k ? "border-teal-700 bg-teal-50" : "border-gray-200 bg-[#F7F7F5]"}`}>
-                <span className="block font-bold">{GLASS_DATA[k].name}</span><span className="font-mono text-[10px] text-slate-500">FS {n(GLASS_DATA[k].fs, 2)} · U {n(GLASS_DATA[k].u, 1)}</span>
+              <button key={k} type="button" aria-pressed={vidro === k} onClick={() => setVidro(k)} className={`rounded-xl border-2 p-2.5 text-left text-xs transition-all cursor-pointer ${vidro === k ? "border-[#255841] bg-[#EBF3EE] shadow-2xs" : "border-[#E2EAE3] bg-[#F7FAF8] hover:border-[#3A7D5E]/40"}`}>
+                <span className="block font-bold text-[#18221F]">{GLASS_DATA[k].name}</span><span className="font-mono text-[10px] text-[#52605B]">FS {n(GLASS_DATA[k].fs, 2)} · U {n(GLASS_DATA[k].u, 1)}</span>
               </button>
             ))}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-            <Dado t="q_sol (W/m²)" v={n(qSol, 1)} cor="text-amber-600" /><Dado t="q_cond (W/m²)" v={n(qCond, 1)} cor="text-blue-700" /><Dado t="q_total (W/m²)" v={n(qSol + qCond, 1)} /><Dado t={`Potência (${n(sim.areaVidro, 1)} m²)`} v={`${n((qSol + qCond) * sim.areaVidro)} W`} cor="text-teal-700" /><Dado t="LSG (TL/FS)" v={n(g.tl / g.fs, 2)} cor="text-teal-700" />
+            <Dado t="q_sol (W/m²)" v={n(qSol, 1)} cor="text-amber-700" /><Dado t="q_cond (W/m²)" v={n(qCond, 1)} cor="text-sky-700" /><Dado t="q_total (W/m²)" v={n(qSol + qCond, 1)} /><Dado t={`Potência (${n(sim.areaVidro, 1)} m²)`} v={`${n(qAtualTotal)} W`} cor="text-[#255841]" /><Dado t="LSG (TL/FS)" v={n(g.tl / g.fs, 2)} cor="text-[#255841]" />
           </div>
-          <p className="mt-3 rounded-xl border border-gray-200 bg-[#FAFAFA] p-2.5 text-xs leading-relaxed"><strong>{g.name}:</strong> {simEditado ? `Com os seus valores, o ganho total é de ${n((qSol + qCond) * sim.areaVidro)} W.` : g.verdict}</p>
+          <p className="mt-3 rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] p-3 text-xs leading-relaxed text-[#2E3532]"><strong className="text-[#18221F]">{g.name}:</strong> {simEditado ? `Com os seus valores, o ganho total é de ${n(qAtualTotal)} W.` : g.verdict}</p>
         </div>
 
-        <div className={`${CARTAO} p-4`}>
-          <span className={`${ROTULO} text-teal-700`}>Simulador 2 · Eficiência luminosa</span>
-          <h4 className="text-display mt-0.5 font-bold">Sala Integrada ({n(areaDe("sala"), 2)} m² · {sim.spotsSala} spots × {n(sim.lumens)} lm)</h4>
+        <div className={`${CARTAO} p-4 sm:p-5`}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <span className={`${ROTULO} text-[#3A7D5E]`}>Simulador 2 · Eficiência luminosa</span>
+              <h4 className="text-display mt-0.5 text-base font-bold text-[#18221F]">Sala Integrada ({n(areaDe("sala"), 2)} m² · {sim.spotsSala} spots × {n(sim.lumens)} lm)</h4>
+            </div>
+            <span className="rounded-full border border-[#3A7D5E]/30 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[10.5px] font-bold text-[#255841]">
+              {reducao >= 0.5 ? `−${n(Math.abs(reducao))}%` : reducao <= -0.5 ? `+${n(Math.abs(reducao))}%` : "0%"} nos spots
+            </span>
+          </div>
           <div key={`l-${simEditado}`} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Campo t="Spots na sala" v={sim.spotsSala} min={1} max={200} passo={1} onChange={mudarSim("spotsSala")} />
             <Campo t="Spots no total" v={sim.spotsTotal} min={1} max={500} passo={1} onChange={mudarSim("spotsTotal")} />
@@ -668,33 +705,36 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
             <Campo t="Linear eficiente (W)" v={sim.linearEff} min={0} max={2000} passo={1} onChange={mudarSim("linearEff")} />
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-medium">Perfil linear 9 m (teto)</span>
+            <span className="font-semibold text-[#18221F]">Perfil linear 9 m (teto)</span>
             <Grupo rotulo="Perfil linear" valor={linear} onChange={setLinear} opcoes={[["base", `Base (${n(sim.linearBase)} W)`], ["eff", `Eficiente (${n(sim.linearEff)} W)`]]} />
           </div>
-          <label className="mt-3 block font-mono text-[11px] text-slate-500">Eficácia dos spots: <strong className="text-teal-700">{n(eficacia, 1)} lm/W</strong>
-            <input type="range" min="48" max="115" step="0.5" value={eficacia} onChange={(e) => setEficacia(Number(e.currentTarget.value))} className="w-full accent-teal-700" />
+          <label className="mt-3 block font-mono text-[11px] text-[#52605B]">Eficácia dos spots: <strong className="text-[#255841]">{n(eficacia, 1)} lm/W</strong>
+            <input type="range" min="48" max="115" step="0.5" value={eficacia} onChange={(e) => setEficacia(Number(e.currentTarget.value))} className="w-full accent-[#255841]" />
           </label>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Dado t="Watts / spot" v={`${n(spotW, 1)} W`} /><Dado t={`Total ${sim.spotsSala} spots`} v={`${n(spotsW)} W`} cor="text-teal-700" /><Dado t="DPI da sala" v={`${n(totalW / areaDe("sala"), 2)} W/m²`} cor="text-teal-700" /><Dado t="Redução spots" v={`${reducao >= 0.5 ? "-" : reducao <= -0.5 ? "+" : ""}${n(Math.abs(reducao))}%`} cor="text-teal-700" />
+            <Dado t="Watts / spot" v={`${n(spotW, 1)} W`} /><Dado t={`Total ${sim.spotsSala} spots`} v={`${n(spotsW)} W`} cor="text-[#255841]" /><Dado t="DPI da sala" v={`${n(totalW / areaDe("sala"), 2)} W/m²`} cor="text-[#255841]" /><Dado t="Redução spots" v={`${reducao >= 0.5 ? "-" : reducao <= -0.5 ? "+" : ""}${n(Math.abs(reducao))}%`} cor="text-[#255841]" />
           </div>
-          <p className="mt-3 rounded-xl border border-teal-200 bg-teal-50 p-2.5 text-center font-mono text-xs font-semibold text-teal-700">Total teto Sala: {n(totalW)} W · Referência base: {n(spotsBaseW)} W nos {sim.spotsSala} spots</p>
+          <p className="mt-3 rounded-xl border border-[#3A7D5E]/25 bg-[#EBF3EE] p-2.5 text-center font-mono text-xs font-semibold text-[#255841]">Total teto Sala: {n(totalW)} W · Referência base: {n(spotsBaseW)} W nos {sim.spotsSala} spots</p>
         </div>
       </div>
 
-      <p className="text-center text-[11px] text-slate-500"><strong>EcomindsX · Estudo Demonstrativo</strong> · Projeto fictício, planta esquemática. Não substitui projeto técnico.</p>
+      <p className="text-center text-[11px] text-[#7A8883]"><strong>EcomindsX · Estudo Demonstrativo</strong> · Planta fictícia para aprendizado interativo; não substitui projeto executivo nem medição local.</p>
 
       {rfi && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={() => setRfi(false)}>
-          <div role="dialog" aria-modal="true" aria-label="RFI e checklist de auditoria" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setRfi(false)} className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-              <h4 className="text-display text-lg font-bold">RFI & Checklist de Auditoria (7 itens)</h4>
-              <button type="button" autoFocus aria-label="Fechar" onClick={() => setRfi(false)} className="h-8 w-8 rounded-lg font-bold text-slate-500 hover:bg-gray-100">✕</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/55 backdrop-blur-xs p-4" onClick={() => setRfi(false)}>
+          <div role="dialog" aria-modal="true" aria-label="RFI e checklist de auditoria" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setRfi(false)} className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#DCE4DF] bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E2EAE3] bg-[#F7FAF8] px-5 py-4">
+              <div>
+                <span className={`${ROTULO} text-[#3A7D5E]`}>Auditoria Pré-Obra · Apt. 1402</span>
+                <h4 className="text-display text-lg font-bold text-[#18221F]">RFI & Checklist Técnico (7 itens)</h4>
+              </div>
+              <button type="button" autoFocus aria-label="Fechar" onClick={() => setRfi(false)} className="h-8 w-8 rounded-lg font-bold text-[#52605B] hover:bg-[#E2EAE3] cursor-pointer">✕</button>
             </div>
             <div className="space-y-2.5 overflow-y-auto p-5">
               {RFI_ITEMS.map((item) => (
-                <div key={item.id} className={`flex flex-col gap-2 rounded-xl border p-3.5 sm:flex-row sm:justify-between ${base ? "border-orange-200 bg-orange-50" : "border-teal-200 bg-teal-50"}`}>
-                  <div><div className="text-sm font-bold"><span className="mr-1.5 font-mono text-xs">{item.id}</span>{item.title}</div><p className="mt-1 text-xs leading-relaxed text-slate-600">{base ? item.baseDesc : item.propDesc}</p></div>
-                  <span className={`shrink-0 self-start rounded-full px-2.5 py-1 font-mono text-[10px] font-bold text-white ${base ? "bg-orange-700" : "bg-teal-700"}`}>{base ? "PENDENTE" : "ENDEREÇADO"}</span>
+                <div key={item.id} className={`flex flex-col gap-2 rounded-xl border p-3.5 sm:flex-row sm:justify-between ${base ? "border-amber-200 bg-amber-50/70" : "border-[#3A7D5E]/25 bg-[#EBF3EE]/70"}`}>
+                  <div><div className="text-sm font-bold text-[#18221F]"><span className="mr-1.5 font-mono text-xs">{item.id}</span>{item.title}</div><p className="mt-1 text-xs leading-relaxed text-[#52605B]">{base ? item.baseDesc : item.propDesc}</p></div>
+                  <span className={`shrink-0 self-start rounded-full px-2.5 py-1 font-mono text-[10px] font-bold text-white ${base ? "bg-amber-700" : "bg-[#255841]"}`}>{base ? "PENDENTE" : "ENDEREÇADO"}</span>
                 </div>
               ))}
             </div>

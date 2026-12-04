@@ -93,15 +93,33 @@ export default function CapaLaudo({
 
   const guia = guiaRapidoFachada(fachada);
   const totalPagFmt = String(totalPaginas).padStart(2, "0");
+  const corScore = !temNota
+    ? "#255841"
+    : percentualRadial >= 75
+      ? "#255841"
+      : percentualRadial >= 50
+        ? "#D97706"
+        : "#BE123C";
+  const rotuloScore = !temNota
+    ? "Diagnóstico inicial"
+    : percentualRadial >= 80
+      ? "Alto potencial"
+      : percentualRadial >= 60
+        ? "Equilibrado"
+        : "Atenção bioclimática";
+  const dataEmissao = new Date().toLocaleDateString("pt-BR");
 
   return (
     <div
       id="pdf-page-1"
-      className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-sm border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-7 flex flex-col"
+      className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
     >
-      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 shrink-0">
+      {/* Faixa editorial superior contínua (identidade do laudo) */}
+      <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+
+      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-1 shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="size-7 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[11px]">
+          <div className="size-7 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[11px] shadow-2xs">
             VX
           </div>
           <div>
@@ -113,36 +131,46 @@ export default function CapaLaudo({
             </p>
           </div>
         </div>
-        <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-1 text-[9px] font-mono font-bold text-[#255841]">
-          PÁG. 01 / {totalPagFmt}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[8px] font-mono text-[#7A8883]">
+            EMISSÃO {dataEmissao}
+          </span>
+          <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-1 text-[9px] font-mono font-bold text-[#255841]">
+            PÁG. 01 / {totalPagFmt}
+          </span>
+        </div>
       </header>
 
       <div className="flex-1 flex flex-col justify-start gap-3 py-3">
-        <section className="rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-4">
+        <section className="rounded-2xl border border-[#DCE4DF] bg-gradient-to-br from-[#F7FAF8] via-white to-[#EEF5EF] p-4 shadow-2xs">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <span className="inline-block rounded-full bg-[#255841] px-2.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-white">
-                LAUDO DE VIABILIDADE BIOCLIMÁTICA
-              </span>
-              <h1 className="text-2xl font-black tracking-tight text-[#18221F] mt-1.5 leading-tight">
+              <div className="flex items-center gap-2">
+                <span className="inline-block rounded-full bg-[#255841] px-2.5 py-0.5 text-[7.5px] font-bold uppercase tracking-[0.16em] text-white">
+                  LAUDO DE VIABILIDADE BIOCLIMÁTICA
+                </span>
+                <span className="rounded-full border border-[#DCE4DF] bg-white px-2 py-0.5 text-[7.5px] font-mono font-bold text-[#3A7D5E]">
+                  {rotuloScore}
+                </span>
+              </div>
+              <h1 className="text-display text-2xl font-black tracking-tight text-[#18221F] mt-1.5 leading-tight">
                 {nomeProjeto || "Imóvel Analisado"}
               </h1>
-              <p className="text-xs text-[#52605B] mt-1 flex items-center gap-1.5">
+              <p className="text-[11.5px] text-[#52605B] mt-1 flex items-center gap-1.5">
                 <MapPin className="size-3.5 text-[#3A7D5E] shrink-0" />
                 <span className="line-clamp-2">{endereco}</span>
               </p>
             </div>
 
-            <div className="flex items-center gap-3 bg-white border border-[#DCE4DF] rounded-2xl px-4 py-2.5 shrink-0">
+            <div className="flex items-center gap-3 bg-white border border-[#DCE4DF] rounded-2xl px-4 py-2.5 shrink-0 shadow-2xs">
               <div className="relative size-[70px] flex items-center justify-center">
                 <svg className="size-[70px] -rotate-90" viewBox="0 0 80 80">
-                  <circle cx="40" cy="40" r={r} stroke="#E2E8F0" strokeWidth="6" fill="none" />
+                  <circle cx="40" cy="40" r={r} stroke="#E6EEE9" strokeWidth="6" fill="none" />
                   <circle
                     cx="40"
                     cy="40"
                     r={r}
-                    stroke="#255841"
+                    stroke={corScore}
                     strokeWidth="6"
                     strokeDasharray={circ}
                     strokeDashoffset={dashOffset}
@@ -151,7 +179,7 @@ export default function CapaLaudo({
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-xl font-black text-[#18221F] leading-none">
+                  <span className="text-xl font-black text-[#18221F] leading-none tabular-nums">
                     {temNota ? formatarNumero(valorBruto, escala10 ? 1 : 0) : "—"}
                   </span>
                   <span className="text-[7.5px] font-mono text-[#7A8883]">
@@ -167,13 +195,13 @@ export default function CapaLaudo({
                   Zona {zona}
                   {subzona}
                 </p>
-                <p className="text-[10px] text-[#52605B]">Fachada {fachada}</p>
+                <p className="text-[10px] font-medium text-[#52605B]">Fachada {fachada}</p>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 pt-3 border-t border-[#DCE4DF]">
-            <p className="text-[11.5px] text-[#18221F] leading-relaxed font-medium">
+          <div className="mt-3 pt-2.5 border-t border-[#DCE4DF]">
+            <p className="text-[11px] text-[#18221F] leading-relaxed font-medium">
               {resumoScore ||
                 `Imóvel localizado na Zona Bioclimática ${zona}${subzona}, com fachada analisada voltada para ${fachada}.`}
             </p>
@@ -212,14 +240,14 @@ export default function CapaLaudo({
                 sub: "Incidência horizontal",
               },
             ].map((kpi) => (
-              <div key={kpi.label} className="rounded-xl border border-[#DCE4DF] bg-white p-3">
-                <p className="text-[8px] font-bold uppercase tracking-wider text-[#7A8883]">
+              <div key={kpi.label} className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#3A7D5E] bg-white p-2.5">
+                <p className="text-[7.8px] font-bold uppercase tracking-wider text-[#7A8883]">
                   {kpi.label}
                 </p>
-                <p className="text-base font-black text-[#18221F] mt-1 tabular-nums">
+                <p className="text-[15px] font-black text-[#18221F] mt-1 tabular-nums">
                   {kpi.valor}
                 </p>
-                <p className="text-[8px] text-[#7A8883] mt-0.5">{kpi.sub}</p>
+                <p className="text-[7.8px] text-[#7A8883] mt-0.5">{kpi.sub}</p>
               </div>
             ))}
           </div>
@@ -230,27 +258,27 @@ export default function CapaLaudo({
             LEITURA RÁPIDA DA FACHADA {String(fachada || "").toUpperCase()}
           </p>
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3">
+            <div className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-3">
               <p className="text-[8.5px] font-black uppercase text-[#255841] flex items-center gap-1.5">
                 <Sun className="size-3.5" /> Perfil de Sol
               </p>
-              <p className="text-[10.5px] font-semibold text-[#18221F] mt-1 leading-snug">
+              <p className="text-[10px] font-semibold text-[#18221F] mt-1 leading-snug">
                 {guia.insolacao}
               </p>
             </div>
-            <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3">
+            <div className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-3">
               <p className="text-[8.5px] font-black uppercase text-[#255841] flex items-center gap-1.5">
                 <Home className="size-3.5" /> Cômodos Ideais
               </p>
-              <p className="text-[10.5px] font-semibold text-[#18221F] mt-1 leading-snug">
+              <p className="text-[10px] font-semibold text-[#18221F] mt-1 leading-snug">
                 {guia.comodos}
               </p>
             </div>
-            <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3">
+            <div className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-3">
               <p className="text-[8.5px] font-black uppercase text-[#255841] flex items-center gap-1.5">
                 <Layers className="size-3.5" /> Envoltória Sugerida
               </p>
-              <p className="text-[10.5px] font-semibold text-[#18221F] mt-1 leading-snug">
+              <p className="text-[10px] font-semibold text-[#18221F] mt-1 leading-snug">
                 {guia.material}
               </p>
             </div>

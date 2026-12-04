@@ -1005,14 +1005,19 @@ function CenaCo2Animada({
             >
               O QUE VOCÊ SENTE:
             </text>
-            {[dados.efeito1, dados.efeito2, dados.efeito3].map((ef, idx) => (
-              <g key={ef} transform={`translate(18, ${180 + idx * 32})`}>
-                <rect width="216" height="26" rx="8" fill={dados.bg} />
-                <text x="10" y="17" fill="#1e293b" fontSize="10.2" fontWeight="bold">
-                  • {ef}
-                </text>
-              </g>
-            ))}
+            <foreignObject x="18" y="176" width="216" height="106">
+              <div className="flex h-full flex-col justify-between gap-1.5">
+                {[dados.efeito1, dados.efeito2, dados.efeito3].map((ef) => (
+                  <div
+                    key={ef}
+                    className="flex items-center rounded-lg px-2.5 py-1.5 text-[9.5px] font-bold leading-tight text-slate-800"
+                    style={{ backgroundColor: dados.bg }}
+                  >
+                    <span>• {ef}</span>
+                  </div>
+                ))}
+              </div>
+            </foreignObject>
           </g>
         </svg>
       </div>
@@ -1365,7 +1370,7 @@ function CenaVocAnimada({
                   <line x1="48" y1="74" x2="26" y2="38" stroke="#64748b" strokeWidth="2.5" />
                   <rect x="16" y="28" width="18" height="12" rx="4" fill="#facc15" stroke="#ca8a04" />
                 </g>
-              ) : fonteVoc === "moveis" ? (
+              ) : fonteVoc === "movel" ? (
                 <g>
                   <rect
                     x="0"
@@ -2583,25 +2588,26 @@ function CenaLuzGuia({
                   Não calcula alerta ou melatonina.
                 </text>
               </g>
-              <line x1="18" y1="168" x2="258" y2="168" stroke="#e2e8f0" strokeWidth="1.2" />
-              <g transform="translate(18, 180)">
-                <rect width="240" height="28" rx="8" fill="#f1f5f9" />
-                <text x="10" y="18" fill="#0f172a" fontSize="10" fontWeight="bold">
-                  Conforto visual: {cfgCirc.olhosLabel}
-                </text>
-              </g>
-              <g transform="translate(18, 216)">
-                <rect width="240" height="26" rx="8" fill={cfgCirc.badgeBg} />
-                <text x="10" y="17" fill="#1e293b" fontSize="10" fontWeight="bold">
-                  • {cfgCirc.resumo1}
-                </text>
-              </g>
-              <g transform="translate(18, 250)">
-                <rect width="240" height="26" rx="8" fill={cfgCirc.badgeBg} />
-                <text x="10" y="17" fill="#1e293b" fontSize="10" fontWeight="bold">
-                  • {cfgCirc.resumo2}
-                </text>
-              </g>
+              <line x1="18" y1="148" x2="258" y2="148" stroke="#e2e8f0" strokeWidth="1.2" />
+              <foreignObject x="18" y="156" width="240" height="126">
+                <div className="flex h-full flex-col justify-between gap-1.5">
+                  <div className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[9.5px] font-bold leading-snug text-slate-900">
+                    Conforto visual: {cfgCirc.olhosLabel}
+                  </div>
+                  <div
+                    className="rounded-lg px-2.5 py-1.5 text-[9.5px] font-bold leading-snug text-slate-800"
+                    style={{ backgroundColor: cfgCirc.badgeBg }}
+                  >
+                    • {cfgCirc.resumo1}
+                  </div>
+                  <div
+                    className="rounded-lg px-2.5 py-1.5 text-[9.5px] font-bold leading-snug text-slate-800"
+                    style={{ backgroundColor: cfgCirc.badgeBg }}
+                  >
+                    • {cfgCirc.resumo2}
+                  </div>
+                </div>
+              </foreignObject>
             </g>
           </svg>
         ) : (
@@ -2961,39 +2967,29 @@ function CenaLuzGuia({
               >
                 {cfgMesa.titulo}
               </text>
-              {[cfgMesa.item1, cfgMesa.item2, cfgMesa.item3].map((txt, idx) => (
-                <g key={txt} transform={`translate(16, ${72 + idx * 36})`}>
-                  <rect width="240" height="28" rx="8" fill={cfgMesa.bg} />
-                  <text x="10" y="18" fill="#1e293b" fontSize="10" fontWeight="bold">
-                    • {txt}
-                  </text>
-                </g>
-              ))}
+              <foreignObject x="16" y="68" width="240" height="120">
+                <div className="flex h-full flex-col justify-between gap-1.5">
+                  {[cfgMesa.item1, cfgMesa.item2, cfgMesa.item3].map((txt) => (
+                    <div
+                      key={txt}
+                      className="flex items-center rounded-lg px-2.5 py-1.5 text-[9.5px] font-bold leading-snug text-slate-800"
+                      style={{ backgroundColor: cfgMesa.bg }}
+                    >
+                      <span>• {txt}</span>
+                    </div>
+                  ))}
+                </div>
+              </foreignObject>
               <line x1="16" y1="194" x2="256" y2="194" stroke="#e2e8f0" strokeWidth="1.2" />
-              <rect x="16" y="206" width="240" height="60" rx="10" fill="#f8fafc" stroke="#cbd5e1" />
-              <text
-                x="136"
-                y="224"
-                textAnchor="middle"
-                fill="#0f172a"
-                fontSize="9.8"
-                fontWeight="bold"
-              >
-                {cfgMesa.rodape1}
-              </text>
-              <text x="136" y="242" textAnchor="middle" fill="#475569" fontSize="9.4">
-                {cfgMesa.rodape2}
-              </text>
-              <text
-                x="136"
-                y="257"
-                textAnchor="middle"
-                fill="#047857"
-                fontSize="8.8"
-                fontFamily="monospace"
-              >
-                Defina cor e IRC conforme a tarefa
-              </text>
+              <foreignObject x="16" y="202" width="240" height="68">
+                <div className="flex h-full flex-col items-center justify-center rounded-[10px] border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-center leading-snug">
+                  <p className="text-[9.5px] font-bold text-slate-900">{cfgMesa.rodape1}</p>
+                  <p className="mt-0.5 text-[9px] text-slate-600">{cfgMesa.rodape2}</p>
+                  <p className="mt-0.5 font-mono text-[8.5px] font-semibold text-emerald-700">
+                    Defina cor e IRC conforme a tarefa
+                  </p>
+                </div>
+              </foreignObject>
             </g>
           </svg>
         )}
@@ -3035,20 +3031,24 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
   const resumoComodoCurto = `${TIPOS_COMODO[props.tipoComodo].nome} · ${props.comprimentoM.toFixed(0)}×${props.larguraM.toFixed(0)} m`;
 
   return (
-    <div className="mt-4 rounded-3xl border border-border bg-card p-4 sm:p-6 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
+    <div className="rounded-3xl border border-[#DCE4DF] bg-white p-4 sm:p-6 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
       {/* Cabeçalho e 3 abas numeradas limpas */}
-      <div className="flex flex-col gap-4 border-b border-border/70 pb-4 print:hidden">
-        <div>
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-            Bem-estar ambiental · Ar, materiais e iluminação
+      <div className="flex flex-col gap-4 border-b border-[#E2EAE3] pb-4 print:hidden">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E]">
+              Trilha Wellness · Ar, materiais e iluminação
+            </span>
+            <h3 className="mt-1 text-display text-xl sm:text-2xl font-extrabold text-[#18221F]">
+              Qualidade ambiental do espaço interno
+            </h3>
+            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[#52605B]">
+              Cada tema combina um guia visual interativo e um simulador dedicado, sincronizados com o cômodo em análise.
+            </p>
+          </div>
+          <span className="inline-flex w-fit items-center rounded-full border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1 font-mono text-[10px] font-semibold text-[#255841]">
+            Base: {resumoComodoCurto}
           </span>
-          <h3 className="mt-1 text-display text-lg sm:text-xl font-extrabold text-foreground">
-            Entenda os fatores que influenciam o ambiente interno
-          </h3>
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-            Cada tema combina uma explicação visual e um simulador. Os resultados são estimativas para
-            comparar cenários, não medições do ambiente.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -3057,19 +3057,19 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
               id: "co2" as const,
               num: "01",
               titulo: "Ar e CO₂",
-              sub: "Ventilação e leitura de CO₂",
+              sub: "Ventilação e acúmulo de CO₂",
             },
             {
               id: "voc" as const,
               num: "02",
               titulo: "Materiais e VOCs",
-              sub: "Fontes, emissões e ventilação",
+              sub: "Fontes, emissões e diluição",
             },
             {
               id: "luz" as const,
               num: "03",
               titulo: "Iluminação e Ergonomia",
-              sub: "Luz natural, tarefas e conforto visual",
+              sub: "Luz natural, tarefas e ciclo circadiano",
             },
           ].map((item) => {
             const ativo = fenomenoWellness === item.id;
@@ -3081,15 +3081,15 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
                 aria-pressed={ativo}
                 className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
                   ativo
-                    ? "border-primary bg-primary/[0.07] shadow-xs ring-1 ring-primary/20"
-                    : "border-border bg-background/60 hover:border-primary/40 hover:bg-background"
+                    ? "border-[#255841] bg-[#EBF3EE] shadow-xs ring-1 ring-[#255841]/20"
+                    : "border-[#DCE4DF] bg-[#F7FAF8] hover:border-[#3A7D5E]/40 hover:bg-white"
                 }`}
               >
                 <span
                   className={`grid size-8 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold ${
                     ativo
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
+                      ? "bg-[#255841] text-white"
+                      : "bg-white border border-[#DCE4DF] text-[#52605B]"
                   }`}
                 >
                   {item.num}
@@ -3097,12 +3097,12 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
                 <span className="min-w-0">
                   <span
                     className={`block text-xs font-bold ${
-                      ativo ? "text-primary" : "text-foreground"
+                      ativo ? "text-[#255841]" : "text-[#18221F]"
                     }`}
                   >
                     {item.titulo}
                   </span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
+                  <span className="block truncate text-[11px] text-[#52605B]">
                     {item.sub}
                   </span>
                 </span>
