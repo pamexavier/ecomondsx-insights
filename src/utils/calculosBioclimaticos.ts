@@ -57,7 +57,10 @@ export const PREMISSAS_AGUA = {
 
 export const PREMISSAS_SOLAR = {
   tarifaKwh: 0.85,
-  consumoCasaKwhAno: 3000,
+  fatorDcParaAc: 0.85, // Perdas inversor, cabeamento, temperatura e sujeira (Google Solar entrega DC)
+  fatorAproveitamentoLei14300: 0.85, // Desconto médio Fio B / custo de disponibilidade (Lei 14.300)
+  consumoCasaKwhAno: 4800, // Referência residencial típica: 400 kWh/mês
+  potenciaPainelReferenciaKw: 0.4, // Painel padrão 400 Wp da Google Solar API
 };
 
 const CHAVES_AREA_TELHADO = [
@@ -207,75 +210,115 @@ export function normalizarPotencialFotovoltaico(
   const geracaoAnualDc = num(
     raw.yearlyEnergyDcKwh ?? melhorConfig?.yearlyEnergyDcKwh,
   );
-  const geracaoAnual = geracaoAnualInformada ?? geracaoAnualDc;
-  if (!geracaoAnual || geracaoAnual <= 0) return null;
+  const geracaoAnualBruta = geracaoAnualInformada ?? geracaoAnualDc;
+  if (!geracaoAnualBruta || geracaoAnualBruta <= 0) return null;
 
   const baseInformada = String(
     raw.baseEnergiaKwh ?? raw.base_energia_kwh ?? raw.energyOutputBasis ?? "",
   ).toUpperCase();
-  const baseEnergiaKwh = /\b(DC|CC)\b/.test(baseInformada)
+  const baseOriginal = /\b(DC|CC)\b/.test(baseInformada)
     ? "DC"
     : /\bAC\b/.test(baseInformada)
       ? "AC"
-      : geracaoAnualDc != null && geracaoAnualInformada == null
+      : geracaoAnualDc != null
         ? "DC"
-        : null;
+        : "DC"; // Google Solar API entrega DC por padrão quando não convertido explicitamente para AC
+
+  const fatorConversao = baseOriginal === "AC" ? 1 : PREMISSAS_SOLAR.fatorDcParaAc;
+  const geracaoAnualAc = Math.round(geracaoAnualBruta * fatorConversao);
+
+  const maxPaineis =
+    num(
+      raw.maxPaineis ??
+        raw.max_paineis ??
+        raw.maxArrayPanelsCount ??
+        melhorConfig?.panelsCount,
+    ) ?? 0;
+
+  const potenciaInformada = num(
+    raw.potenciaInstaladaKwp ?? raw.potencia_instalada_kwp,
+  );
+  const potenciaInstaladaKwp =
+    potenciaInformada ??
+    (maxPaineis > 0
+      ? Number((maxPaineis * PREMISSAS_SOLAR.potenciaPainelReferenciaKw).toFixed(1))
+      : null);
+
+  const rendimentoEspecificoKwhKwp =
+    num(raw.rendimentoEspecificoKwhKwp ?? raw.rendimento_especifico_kwh_kwp) ??
+    (potenciaInstaladaKwp && potenciaInstaladaKwp > 0
+      ? Math.round(geracaoAnualAc / potenciaInstaladaKwp)
+      : null);
+
+  const alertas: string[] = [];
+  if (typeof raw.alerta === "string" && raw.alerta.trim()) {
+    alertas.push(raw.alerta.trim());
+  }
+  if (
+    rendimentoEspecificoKwhKwp != null &&
+    (rendimentoEspecificoKwhKwp < 900 || rendimentoEspecificoKwhKwp > 1950)
+  ) {
+    alertas.push(
+      `Rendimento específico estimado (${rendimentoEspecificoKwhKwp} kWh AC/kWp·ano) fora da faixa típica brasileira (1.150–1.750); valide sombreamento e potência dos módulos.`,
+    );
+  }
 
   return {
-    maxPaineis:
-      num(
-        raw.maxPaineis ??
-          raw.max_paineis ??
-          raw.maxArrayPanelsCount ??
-          melhorConfig?.panelsCount,
-      ) ?? 0,
+    maxPaineis,
     areaDisponivelM2:
       num(
         raw.areaDisponivelM2 ??
           raw.area_disponivel_m2 ??
           raw.maxArrayAreaMeters2,
       ) ?? 0,
-    geracaoAnualMaximaKwh: geracaoAnual,
-    baseEnergiaKwh,
-    geracaoMensalMediaKwh:
-      num(raw.geracaoMensalMediaKwh ?? raw.geracao_mensal_media_kwh) ??
-      geracaoAnual / 12,
-    potenciaInstaladaKwp: num(
-      raw.potenciaInstaladaKwp ?? raw.potencia_instalada_kwp,
-    ),
-    rendimentoEspecificoKwhKwp: num(
-      raw.rendimentoEspecificoKwhKwp ?? raw.rendimento_especifico_kwh_kwp,
-    ),
-    escopo: typeof raw.escopo === "string" ? raw.escopo : null,
-    alerta: typeof raw.alerta === "string" ? raw.alerta : null,
+    geracaoAnualMaximaKwh: geracaoAnualAc,
+    geracaoAnualBrutaDcKwh: baseOriginal === "DC" ? Math.round(geracaoAnualBruta) : null,
+    baseEnergiaKwh: "AC" as const,
+    baseOriginalFonte: baseOriginal,
+    fatorDcParaAcAplicado: fatorConversao,
+    geracaoMensalMediaKwh: geracaoAnualAc / 12,
+    potenciaInstaladaKwp,
+    rendimentoEspecificoKwhKwp,
+    escopo: typeof raw.escopo === "string" ? raw.escopo : "Cobertura total da edificação",
+    alerta: alertas.length > 0 ? alertas.join(" ") : null,
   };
 }
 
 export function calcularEconomiaSolar(
-  geracaoKwhAno: number | string,
+  geracaoKwhAcAno: number | string,
   consumoAnualKwh?: number | null,
 ) {
-  const geracao = num(geracaoKwhAno);
-  if (!geracao || geracao <= 0) return null;
+  const geracaoAc = num(geracaoKwhAcAno);
+  if (!geracaoAc || geracaoAc <= 0) return null;
 
   const S = PREMISSAS_SOLAR;
-  const aproveitada =
+  const consumoRef =
     consumoAnualKwh && consumoAnualKwh > 0
-      ? Math.min(geracao, consumoAnualKwh)
-      : geracao;
-  const economiaAnualEstimada = aproveitada * S.tarifaKwh;
+      ? consumoAnualKwh
+      : S.consumoCasaKwhAno;
+  const limitadoPeloConsumo = geracaoAc > consumoRef;
+  const aproveitada = Math.min(geracaoAc, consumoRef);
+  const tarifaLiquida = S.tarifaKwh * S.fatorAproveitamentoLei14300;
+  const economiaAnualEstimada = aproveitada * tarifaLiquida;
   const economiaMensalEstimada = economiaAnualEstimada / 12;
-  const casasAbastecidasAno = geracao / S.consumoCasaKwhAno;
+  const casasAbastecidasAno = geracaoAc / S.consumoCasaKwhAno;
 
   return {
     economiaAnualEstimada,
     economiaMensalEstimada,
+    aproveitadaKwhAno: aproveitada,
+    consumoReferenciaKwhAno: consumoRef,
+    limitadoPeloConsumo,
+    casasAbastecidasAno,
     premissas: [
-      `Tarifa de referência: ${formatarMoeda(S.tarifaKwh)}/kWh`,
-      consumoAnualKwh
-        ? `Limitada ao consumo de ${formatarNumero(consumoAnualKwh, 0)} kWh/ano`
-        : "Sem consumo informado; projeção considera a geração estimada",
+      `Base líquida AC (PR ${Math.round(S.fatorDcParaAc * 100)}%)`,
+      `Tarifa ${formatarMoeda(S.tarifaKwh)}/kWh · aproveitamento ${Math.round(S.fatorAproveitamentoLei14300 * 100)}% (Lei 14.300/Fio B)`,
+      limitadoPeloConsumo
+        ? `Limitada ao consumo residencial de referência (${formatarNumero(consumoRef / 12, 0)} kWh/mês)`
+        : `Atende ~${Math.round((geracaoAc / consumoRef) * 100)}% do consumo de referência (${formatarNumero(consumoRef / 12, 0)} kWh/mês)`,
     ],
-    textoImpacto: `Geração fotovoltaica estimada de ${formatarNumero(geracao, 0)} kWh/ano, com projeção econômica de ${formatarMoeda(economiaMensalEstimada)}/mês. A economia real depende do consumo, da tarifa e das regras de compensação.`,
+    textoImpacto: limitadoPeloConsumo
+      ? `A cobertura total comporta até ${formatarNumero(geracaoAc, 0)} kWh AC/ano (~${formatarNumero(casasAbastecidasAno, 1)} residências de ${formatarNumero(consumoRef / 12, 0)} kWh/mês). Para uma unidade residencial típica, a economia realista estimada é de ${formatarMoeda(economiaMensalEstimada)}/mês (já considerando perdas AC e Fio B da Lei 14.300).`
+      : `Geração estimada de ${formatarNumero(geracaoAc, 0)} kWh AC/ano (~${formatarNumero(geracaoAc / 12, 0)} kWh/mês), com economia realista estimada de ${formatarMoeda(economiaMensalEstimada)}/mês (já considerando perdas AC e Fio B da Lei 14.300).`,
   };
 }

@@ -1,6 +1,4 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { toast } from "sonner";
 import {
   Play,
@@ -13,7 +11,6 @@ import {
   Building2,
   Cloud,
   Layers,
-  TreePine,
   Camera,
   Maximize2,
   Minimize2,
@@ -22,17 +19,31 @@ import {
   Minus,
   Plus,
   Clock,
-  Info,
   Satellite,
   FilePlus2,
   Flame,
+  SunDim,
+  Globe,
+  Columns2,
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
+import PalcoGoogle3D, {
+  type PalcoGoogle3DHandle,
+  type VistaGoogle3D,
+} from "@/components/PalcoGoogle3D";
 
+const GOOGLE_MAPS_API_KEY =
+  import.meta.env.VITE_GOOGLE_3D_TILES_KEY ||
+  import.meta.env.VITE_GOOGLE_MAPS_API_KEY ||
+  "";
+
+/* ────────────────────────────────────────────────────────────────────────
+   CONSTANTES & GEOMETRIA SOLAR
+──────────────────────────────────────────────────────────────────────── */
 const CORES_ESTACAO: Record<string, string> = {
   Verao: "#F59E0B",
   Outono: "#DC2626",
-  Inverno: "#3B82F6",
+  Inverno: "#2563EB",
   Primavera: "#10B981",
 };
 
@@ -73,20 +84,75 @@ const AZ_NOMINAL: Record<string, number> = {
   noroeste: 315,
 };
 
+type EstadoPonto = "sol" | "bloqueado" | "sem";
+type TipoObstaculo = "edificacao" | "vegetacao" | "indefinido";
+type CamadaMapa = "google3d" | "satelite" | "fluxo" | "tecnico";
+type Enquadramento = "imovel" | "quadra" | "entorno";
+
+type PerfilHorizonteItem = {
+  referenciaNaoEncontrada?: boolean;
+  azimute?: number;
+  ponto?: { x?: number; y?: number; mascara?: number };
+  distanciaObstaculoMetros?: number;
+  alturaObstaculoAcimaDoSoloMetros?: number;
+  anguloObstrucaoGraus?: number;
+  tipo?: string;
+  classe?: string;
+  categoria?: string;
+};
+
+type AmostraSolar = {
+  hora: number;
+  azimute: number;
+  elevacao: number;
+  obstruidoReal?: boolean;
+  status?: string;
+};
+
+type ObstaculoMapa = {
+  origem: PerfilHorizonteItem;
+  tipo: TipoObstaculo;
+  x: number; // metros Leste (+E)
+  y: number; // metros Norte (+N)
+  altura: number;
+  raioM: number;
+  azimute: number;
+  distancia: number;
+  angulo: number;
+};
+
+export type CapturaSimulador3D = {
+  dataUrl: string;
+  estacao: string;
+  hora: string;
+  alturaJanelaM: number;
+  modoVisual: "dsm" | "maquete";
+  texturaSatelite: boolean;
+  mapaFluxoSolar?: boolean;
+  orientacao: string;
+  azimute: number;
+  status: EstadoPonto;
+  statusLabel: string;
+  azimuteSolar: number | null;
+  elevacaoSolar: number | null;
+};
+
+const ROTULO_TIPO: Record<TipoObstaculo, string> = {
+  edificacao: "Edificação",
+  vegetacao: "Vegetação",
+  indefinido: "Obstáculo",
+};
+
+const COR_TIPO: Record<TipoObstaculo, string> = {
+  edificacao: "#E11D48",
+  vegetacao: "#15803D",
+  indefinido: "#EA580C",
+};
+
 const norm360 = (g: number) => ((g % 360) + 360) % 360;
 const diffAngular = (a: number, b: number) =>
   Math.abs(((a - b + 540) % 360) - 180);
 const rad = (g: number) => (g * Math.PI) / 180;
-
-const dirAz = (az: number) =>
-  new THREE.Vector3(Math.sin(rad(az)), 0, -Math.cos(rad(az)));
-
-const posSol = (az: number, el: number, R = 82, cx = 0, cz = 0) =>
-  new THREE.Vector3(
-    cx + R * Math.cos(rad(el)) * Math.sin(rad(az)),
-    Math.max(2, R * Math.sin(rad(el))),
-    cz - R * Math.cos(rad(el)) * Math.cos(rad(az)),
-  );
 
 function nomeOrientacao(az: number) {
   return ROSA_NOME[Math.round(norm360(az) / 22.5) % 16];
@@ -105,1471 +171,76 @@ function interpolarAzimute(az1: number, az2: number, t: number): number {
   return norm360(az1 + delta * t);
 }
 
-function lerpColorHex(hexA: string, hexB: string, t: number): THREE.Color {
-  return new THREE.Color(hexA).lerp(new THREE.Color(hexB), Math.max(0, Math.min(1, t)));
-}
-
-function atualizarCeuDinamico(
-  canvas: HTMLCanvasElement,
-  elevacao: number,
-): { fogColor: THREE.Color; sunColor: THREE.Color; skyHex: number; groundHex: number } {
-  const el = Math.max(0, Math.min(90, Number.isFinite(elevacao) ? elevacao : 35));
-  // tGolden: 0 = baixa elevação (golden hour), 1 = sol alto (estúdio claro)
-  const tLow = Math.max(0, Math.min(1, (el - 4) / 22));
-  const tHigh = Math.max(0, Math.min(1, (el - 26) / 34));
-
-  const zenite = lerpColorHex("#6B8BB8", "#9EC7E8", tLow).lerp(
-    new THREE.Color("#88BAE4"),
-    tHigh * 0.5,
-  );
-  const meio = lerpColorHex("#DFC8BA", "#DCECF8", tLow).lerp(
-    new THREE.Color("#D5E9F7"),
-    tHigh * 0.4,
-  );
-  const horizonte = lerpColorHex("#F5CFA8", "#EFF5F2", tLow).lerp(
-    new THREE.Color("#F3F8F5"),
-    tHigh * 0.4,
-  );
-
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    grad.addColorStop(0, `#${zenite.getHexString()}`);
-    grad.addColorStop(0.52, `#${meio.getHexString()}`);
-    grad.addColorStop(1, `#${horizonte.getHexString()}`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-
-  const sunColor = lerpColorHex("#FFB673", "#FFF2D6", tLow).lerp(
-    new THREE.Color("#FFFDF6"),
-    tHigh * 0.65,
-  );
-  const fogColor = horizonte.clone().lerp(meio, 0.25);
-  const skyLightColor = lerpColorHex("#FFE4CC", "#FFFFFF", tLow);
-  const groundLightColor = lerpColorHex("#C8B8A6", "#D4E1D9", tLow);
-
-  return {
-    fogColor,
-    sunColor,
-    skyHex: skyLightColor.getHex(),
-    groundHex: groundLightColor.getHex(),
-  };
-}
-
-function criarRotuloHoraArco(txt: string, cor: string) {
-  const c = document.createElement("canvas");
-  c.width = 96;
-  c.height = 40;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "rgba(15, 23, 42, 0.78)";
-  g.beginPath();
-  g.roundRect(4, 4, 88, 32, 16);
-  g.fill();
-  g.strokeStyle = cor;
-  g.lineWidth = 2;
-  g.stroke();
-  g.font = "bold 20px monospace";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillStyle = "#F8FAFC";
-  g.fillText(txt, 48, 21);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }),
-  );
-  s.scale.set(5.4, 2.25, 1);
-  return s;
-}
-
-function criarAnelBussola(raio: number, azFachada: number, minH: number) {
-  const g = new THREE.Group();
-  const rAnel = raio + 1.0;
-
-  // Anel técnico discreto na borda do plinto
-  const anel = new THREE.Mesh(
-    new THREE.RingGeometry(rAnel - 0.14, rAnel + 0.14, 128),
-    new THREE.MeshBasicMaterial({
-      color: "#64748B",
-      transparent: true,
-      opacity: 0.45,
-      side: THREE.DoubleSide,
-    }),
-  );
-  anel.rotation.x = -Math.PI / 2;
-  anel.position.y = minH + 0.08;
-  g.add(anel);
-
-  // Marcações de grau a cada 15° (maiores a cada 45°)
-  const tickPos: number[] = [];
-  for (let az = 0; az < 360; az += 15) {
-    const d = dirAz(az);
-    const maior = az % 45 === 0;
-    const r0 = rAnel - (maior ? 1.15 : 0.55);
-    const r1 = rAnel + (maior ? 0.65 : 0.25);
-    const y = minH + 0.1;
-    tickPos.push(d.x * r0, y, d.z * r0, d.x * r1, y, d.z * r1);
-  }
-  const geoTicks = new THREE.BufferGeometry();
-  geoTicks.setAttribute("position", new THREE.Float32BufferAttribute(tickPos, 3));
-  g.add(
-    new THREE.LineSegments(
-      geoTicks,
-      new THREE.LineBasicMaterial({
-        color: "#475569",
-        transparent: true,
-        opacity: 0.55,
-      }),
-    ),
-  );
-
-  // Vetor indicador da orientação da fachada na borda do anel
-  const dF = dirAz(azFachada);
-  const setaPos = [
-    dF.x * (rAnel - 2.2),
-    minH + 0.16,
-    dF.z * (rAnel - 2.2),
-    dF.x * (rAnel + 1.4),
-    minH + 0.16,
-    dF.z * (rAnel + 1.4),
-  ];
-  const geoSeta = new THREE.BufferGeometry();
-  geoSeta.setAttribute("position", new THREE.Float32BufferAttribute(setaPos, 3));
-  g.add(
-    new THREE.Line(
-      geoSeta,
-      new THREE.LineBasicMaterial({ color: "#F59E0B" }),
-    ),
-  );
-  const ponta = new THREE.Mesh(
-    new THREE.ConeGeometry(0.75, 1.9, 12),
-    new THREE.MeshBasicMaterial({ color: "#F59E0B" }),
-  );
-  ponta.position.set(dF.x * (rAnel + 1.6), minH + 0.2, dF.z * (rAnel + 1.6));
-  ponta.quaternion.setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    new THREE.Vector3(dF.x, 0, dF.z).normalize(),
-  );
-  g.add(ponta);
-
-  return g;
-}
-
-type EstadoPonto = "sol" | "bloqueado" | "sem";
-
-function decodificarElevacoes(modelo3D: any): Int16Array | null {
-  if (!modelo3D) return null;
-  const cols = Number(modelo3D.largura);
-  const rows = Number(modelo3D.altura);
-  if (!(cols > 1 && rows > 1)) return null;
-  const esperado = cols * rows;
-
-  if (typeof modelo3D.elevacoesB64 === "string" && modelo3D.elevacoesB64.length > 0) {
-    try {
-      const bin = atob(modelo3D.elevacoesB64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const arr = new Int16Array(bytes.buffer);
-      return arr.length === esperado ? arr : null;
-    } catch {
-      return null;
-    }
-  }
-
-  if (
-    Array.isArray(modelo3D.elevacoesDecimetros) &&
-    modelo3D.elevacoesDecimetros.length === esperado
-  ) {
-    return Int16Array.from(modelo3D.elevacoesDecimetros);
-  }
-  return null;
-}
-
-function decodificarMascaraEdificios(
-  modelo3D: any,
-  esperado: number,
-): Uint8Array | null {
-  if (
-    Array.isArray(modelo3D?.mascaraEdificios) &&
-    modelo3D.mascaraEdificios.length === esperado
-  ) {
-    return Uint8Array.from(modelo3D.mascaraEdificios);
-  }
-
-  if (
-    typeof modelo3D?.mascaraEdificiosB64 === "string" &&
-    modelo3D.mascaraEdificiosB64.length > 0
-  ) {
-    try {
-      const bin = atob(modelo3D.mascaraEdificiosB64);
-      const mascara = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) mascara[i] = bin.charCodeAt(i);
-      return mascara.length === esperado ? mascara : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-/**
- * Limpa a malha DSM sem perder o formato dos telhados:
- * Preenche pequenos vazios, remove picos isolados e suaviza sem apagar bordas de telhado.
- */
-function limparElevacoesDSM(
-  bruto: Int16Array | null,
-  cols: number,
-  rows: number,
-): Int16Array | null {
-  if (!bruto || cols < 3 || rows < 3) return bruto;
-  const NODATA = -32768;
-
-  const preencherFalhasLocais = (src: Int16Array) => {
-    let atual = src;
-    for (let passada = 0; passada < 2; passada++) {
-      const proxima = atual.slice();
-      let preenchidos = 0;
-      for (let r = 1; r < rows - 1; r++) {
-        for (let c = 1; c < cols - 1; c++) {
-          const idx = r * cols + c;
-          if (atual[idx] !== NODATA) continue;
-
-          const vizinhos: number[] = [];
-          for (let dr = -1; dr <= 1; dr++) {
-            for (let dc = -1; dc <= 1; dc++) {
-              if (dr === 0 && dc === 0) continue;
-              const valor = atual[(r + dr) * cols + c + dc];
-              if (valor !== NODATA) vizinhos.push(valor);
-            }
-          }
-          if (vizinhos.length < 5) continue;
-
-          vizinhos.sort((a, b) => a - b);
-          proxima[idx] = vizinhos[Math.floor(vizinhos.length / 2)];
-          preenchidos++;
-        }
-      }
-      if (preenchidos === 0) break;
-      atual = proxima;
-    }
-    return atual;
-  };
-
-  const mediana3x3 = (src: Int16Array) => {
-    const out = new Int16Array(src.length);
-    const viz = new Int16Array(9);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const idx = r * cols + c;
-        const v0 = src[idx];
-        if (v0 === NODATA) {
-          out[idx] = NODATA;
-          continue;
-        }
-        let n = 0;
-        for (let dr = -1; dr <= 1; dr++) {
-          const rr = r + dr;
-          if (rr < 0 || rr >= rows) continue;
-          for (let dc = -1; dc <= 1; dc++) {
-            const cc = c + dc;
-            if (cc < 0 || cc >= cols) continue;
-            const val = src[rr * cols + cc];
-            if (val !== NODATA) viz[n++] = val;
-          }
-        }
-        if (n === 0) {
-          out[idx] = v0;
-        } else {
-          // Insertion sort rápido em até 9 elementos
-          for (let i = 1; i < n; i++) {
-            const k = viz[i];
-            let j = i - 1;
-            while (j >= 0 && viz[j] > k) {
-              viz[j + 1] = viz[j];
-              j--;
-            }
-            viz[j + 1] = k;
-          }
-          out[idx] = viz[n >> 1];
-        }
-      }
-    }
-    return out;
-  };
-
-  // Duas passadas de mediana eliminam postes e espinhos sem arredondar quinas de telhado
-  const semEspinhos = mediana3x3(mediana3x3(preencherFalhasLocais(bruto)));
-
-  // Suavização bilateral leve (limiar 12 dm = 1,2 m) para alisar pistas e telhados
-  const limpo = new Int16Array(semEspinhos.length);
-  const LIMIAR_DM = 12;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const idx = r * cols + c;
-      const v0 = semEspinhos[idx];
-      if (v0 === NODATA) {
-        limpo[idx] = NODATA;
-        continue;
-      }
-      let soma = 0;
-      let peso = 0;
-      for (let dr = -1; dr <= 1; dr++) {
-        const rr = r + dr;
-        if (rr < 0 || rr >= rows) continue;
-        for (let dc = -1; dc <= 1; dc++) {
-          const cc = c + dc;
-          if (cc < 0 || cc >= cols) continue;
-          const val = semEspinhos[rr * cols + cc];
-          if (val !== NODATA && Math.abs(val - v0) <= LIMIAR_DM) {
-            const w = dr === 0 && dc === 0 ? 2 : 1;
-            soma += val * w;
-            peso += w;
-          }
-        }
-      }
-      limpo[idx] = peso > 0 ? Math.round(soma / peso) : v0;
-    }
-  }
-  return limpo;
-}
-
-function amostrarAlturaMalha(
-  elev: Int16Array | null,
-  cols: number,
-  rows: number,
-  raio: number,
-  passo: number,
-  xm: number,
-  ym: number,
-): number {
-  if (!elev) return 0;
-  const c = Math.round((xm + raio) / passo);
-  const r = Math.round((raio - ym) / passo);
-  if (c < 0 || c >= cols || r < 0 || r >= rows) return 0;
-  const v = elev[r * cols + c];
-  return v === -32768 ? 0 : v / 10;
-}
-
-function pontoDentroPoligono(x: number, y: number, poligono: number[][]) {
-  let dentro = false;
-  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
-    const xi = Number(poligono[i]?.[0]);
-    const yi = Number(poligono[i]?.[1]);
-    const xj = Number(poligono[j]?.[0]);
-    const yj = Number(poligono[j]?.[1]);
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
-      dentro = !dentro;
-    }
-  }
-  return dentro;
-}
-
 function areaPoligonoXY(poligono: number[][]) {
   if (poligono.length < 3) return 0;
   let area = 0;
   for (let i = 0; i < poligono.length; i++) {
-    const atual = poligono[i];
-    const proximo = poligono[(i + 1) % poligono.length];
-    area +=
-      Number(atual?.[0]) * Number(proximo?.[1]) -
-      Number(proximo?.[0]) * Number(atual?.[1]);
+    const a = poligono[i];
+    const b = poligono[(i + 1) % poligono.length];
+    area += Number(a?.[0]) * Number(b?.[1]) - Number(b?.[0]) * Number(a?.[1]);
   }
   return Math.abs(area) / 2;
 }
 
-function liberar(obj: THREE.Object3D) {
-  obj.traverse((o: any) => {
-    o.geometry?.dispose?.();
-    const m = o.material;
-    if (m) {
-      (Array.isArray(m) ? m : [m]).forEach((mm: any) => {
-        mm.map?.dispose?.();
-        mm.alphaMap?.dispose?.();
-        mm.dispose?.();
-      });
+/** Envoltória convexa 2D (Andrew's monotone chain) para projetar a sombra real do polígono. */
+function convexHull2D(pts: Array<[number, number]>): Array<[number, number]> {
+  if (pts.length <= 3) return pts;
+  const sorted = [...pts].sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]));
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+  const lower: Array<[number, number]> = [];
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop();
     }
-  });
-}
-
-function limpar(grupo: THREE.Group) {
-  while (grupo.children.length) {
-    const c = grupo.children[0];
-    grupo.remove(c);
-    liberar(c);
+    lower.push(p);
   }
+  const upper: Array<[number, number]> = [];
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const p = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
 }
 
-function criarBrilhoSol() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d")!;
-  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-  gr.addColorStop(0, "rgba(255,250,210,1)");
-  gr.addColorStop(0.3, "rgba(253,224,71,0.7)");
-  gr.addColorStop(0.68, "rgba(245,158,11,0.18)");
-  gr.addColorStop(1, "rgba(245,158,11,0)");
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }),
-  );
-  s.scale.set(24, 24, 1);
-  return s;
+/** Projeta a sombra de um polígono (em coords SVG: x = +E, y = -N) para o vetor (dx, dy). */
+function projetarSombraPoligono(
+  poligonoSvg: Array<[number, number]>,
+  dxSvg: number,
+  dySvg: number,
+): Array<[number, number]> {
+  if (poligonoSvg.length < 3) return [];
+  const combinados: Array<[number, number]> = [
+    ...poligonoSvg,
+    ...poligonoSvg.map(([x, y]): [number, number] => [x + dxSvg, y + dySvg]),
+  ];
+  return convexHull2D(combinados);
 }
 
-function rotuloCardeal(txt: string, cor: string) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d")!;
-  g.beginPath();
-  g.arc(32, 32, 24, 0, Math.PI * 2);
-  g.fillStyle = "rgba(15, 23, 42, 0.78)";
-  g.fill();
-  g.font = "bold 28px sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillStyle = cor;
-  g.fillText(txt, 32, 33);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }),
-  );
-  s.scale.set(4.2, 4.2, 1);
-  return s;
+function classificarTipoObstaculo(obs: PerfilHorizonteItem): TipoObstaculo {
+  const txt = `${obs?.tipo ?? ""} ${obs?.classe ?? ""} ${obs?.categoria ?? ""}`
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (txt.includes("edif") || txt.includes("pred") || txt.includes("constru") || txt.includes("building")) {
+    return "edificacao";
+  }
+  if (txt.includes("veg") || txt.includes("arv") || txt.includes("tree") || txt.includes("copa")) {
+    return "vegetacao";
+  }
+  if (obs?.ponto?.mascara === 1) return "edificacao";
+  if (obs?.ponto?.mascara === 0) return "vegetacao";
+  return "indefinido";
 }
 
 /* ────────────────────────────────────────────────────────────────────────
-   ENTORNO REALISTA: árvores, casas com telhado, prédios com janelas,
-   rua com calçadas, postes e raio solar animado.
-   Determinístico (mesma semente = mesmo entorno).
-──────────────────────────────────────────────────────────────────────── */
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const VERDES = ["#4F8A4B", "#5E9B52", "#3F7A45", "#6BA85A", "#4A8247"];
-
-function criarArvore(
-  rng: () => number,
-  altura = 7,
-  tipo?: "copa" | "pinus",
-) {
-  const g = new THREE.Group();
-  const t = tipo ?? (rng() < 0.75 ? "copa" : "pinus");
-  const alturaTronco = altura * (t === "copa" ? 0.38 : 0.25);
-  const tronco = new THREE.Mesh(
-    new THREE.CylinderGeometry(altura * 0.025, altura * 0.04, alturaTronco, 7),
-    new THREE.MeshStandardMaterial({ color: "#7A5A3C", roughness: 1 }),
-  );
-  tronco.position.y = alturaTronco / 2;
-  tronco.castShadow = true;
-  g.add(tronco);
-
-  const matCopa = new THREE.MeshStandardMaterial({
-    color: VERDES[Math.floor(rng() * VERDES.length)],
-    roughness: 0.95,
-    flatShading: true,
-  });
-
-  if (t === "copa") {
-    const n = 3 + Math.floor(rng() * 2);
-    for (let i = 0; i < n; i++) {
-      const r = altura * (0.2 + rng() * 0.08);
-      const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), matCopa);
-      blob.position.set(
-        (rng() - 0.5) * altura * 0.28,
-        alturaTronco + r * 0.9 + rng() * altura * 0.22,
-        (rng() - 0.5) * altura * 0.28,
-      );
-      blob.scale.y = 0.88;
-      blob.rotation.set(rng() * 3, rng() * 3, rng() * 3);
-      blob.castShadow = true;
-      blob.receiveShadow = true;
-      g.add(blob);
-    }
-  } else {
-    for (let i = 0; i < 3; i++) {
-      const r = altura * (0.24 - i * 0.05);
-      const h = altura * 0.42;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), matCopa);
-      cone.position.y = alturaTronco + h * 0.45 + i * h * 0.5;
-      cone.castShadow = true;
-      g.add(cone);
-    }
-  }
-  g.scale.setScalar(0.9 + rng() * 0.25);
-  return g;
-}
-
-const PAREDES = ["#F1E6D3", "#EBD9C0", "#E4E8DC", "#F4EDE0", "#E8D5C4", "#DDE6E8"];
-const TELHADOS = ["#B5543A", "#A64B35", "#8E4A3A", "#9C5B45"];
-
-function criarCasa(rng: () => number, w: number, d: number, h: number) {
-  const g = new THREE.Group();
-  const parede = new THREE.Mesh(
-    new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({
-      color: PAREDES[Math.floor(rng() * PAREDES.length)],
-      roughness: 0.92,
-    }),
-  );
-  parede.position.y = h / 2;
-  parede.castShadow = true;
-  parede.receiveShadow = true;
-  g.add(parede);
-
-  const hTel = Math.min(w, d) * 0.3 + 0.6;
-  const beiral = 0.5;
-  const shape = new THREE.Shape();
-  shape.moveTo(-w / 2 - beiral, 0);
-  shape.lineTo(w / 2 + beiral, 0);
-  shape.lineTo(0, hTel);
-  shape.closePath();
-  const geoTel = new THREE.ExtrudeGeometry(shape, {
-    depth: d + beiral * 2,
-    bevelEnabled: false,
-  });
-  geoTel.translate(0, 0, -(d + beiral * 2) / 2);
-  const telhado = new THREE.Mesh(
-    geoTel,
-    new THREE.MeshStandardMaterial({
-      color: TELHADOS[Math.floor(rng() * TELHADOS.length)],
-      roughness: 0.85,
-      flatShading: true,
-    }),
-  );
-  telhado.position.y = h;
-  telhado.castShadow = true;
-  telhado.receiveShadow = true;
-  g.add(telhado);
-
-  const matVidro = new THREE.MeshStandardMaterial({
-    color: "#7FA3B8",
-    roughness: 0.2,
-    metalness: 0.3,
-  });
-  const porta = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 2.1, 0.08),
-    new THREE.MeshStandardMaterial({ color: "#6B4A33", roughness: 0.8 }),
-  );
-  porta.position.set(-w * 0.18, 1.05, d / 2 + 0.03);
-  g.add(porta);
-  for (const fx of [0.22, 0.38]) {
-    const jan = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 0.08), matVidro);
-    jan.position.set(w * fx, h * 0.55, d / 2 + 0.03);
-    g.add(jan);
-  }
-  return g;
-}
-
-let texJanelas: THREE.CanvasTexture | null = null;
-function texturaJanelas() {
-  if (texJanelas) return texJanelas;
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#D9DEDB";
-  g.fillRect(0, 0, 64, 64);
-  g.fillStyle = "#6F8FA3";
-  g.fillRect(10, 14, 44, 30);
-  g.fillStyle = "rgba(255,255,255,0.35)";
-  g.fillRect(10, 14, 44, 8);
-  g.fillStyle = "#B8C0BC";
-  g.fillRect(8, 46, 48, 4);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  texJanelas = tex;
-  return tex;
-}
-
-function criarPredio(w: number, h: number, d: number) {
-  const andares = Math.max(1, Math.round(h / 3));
-  const lado = (rx: number) => {
-    const t = texturaJanelas().clone();
-    t.needsUpdate = true;
-    t.repeat.set(Math.max(1, Math.round(rx / 3)), andares);
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 });
-  };
-  const topo = new THREE.MeshStandardMaterial({ color: "#BFC7C3", roughness: 0.95 });
-  const mats = [lado(d), lado(d), topo, topo, lado(w), lado(w)];
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
-  m.position.y = h / 2;
-  m.castShadow = true;
-  m.receiveShadow = true;
-  const g = new THREE.Group();
-  g.add(m);
-  const cx = new THREE.Mesh(
-    new THREE.BoxGeometry(w * 0.3, 1.6, d * 0.3),
-    new THREE.MeshStandardMaterial({ color: "#A9B2AE", roughness: 0.9 }),
-  );
-  cx.position.y = h + 0.8;
-  cx.castShadow = true;
-  g.add(cx);
-  return g;
-}
-
-function criarRua(comprimento: number, largura = 7) {
-  const g = new THREE.Group();
-  const asfalto = new THREE.Mesh(
-    new THREE.PlaneGeometry(comprimento, largura),
-    new THREE.MeshStandardMaterial({ color: "#5C6468", roughness: 0.95 }),
-  );
-  asfalto.rotation.x = -Math.PI / 2;
-  asfalto.position.y = 0.03;
-  asfalto.receiveShadow = true;
-  g.add(asfalto);
-
-  for (const sinal of [-1, 1]) {
-    const calcada = new THREE.Mesh(
-      new THREE.PlaneGeometry(comprimento, 2.2),
-      new THREE.MeshStandardMaterial({ color: "#C9CDC8", roughness: 1 }),
-    );
-    calcada.rotation.x = -Math.PI / 2;
-    calcada.position.set(0, 0.06, sinal * (largura / 2 + 1.1));
-    calcada.receiveShadow = true;
-    g.add(calcada);
-  }
-  const matFaixa = new THREE.MeshBasicMaterial({ color: "#F2E7A6" });
-  for (let x = -comprimento / 2 + 3; x < comprimento / 2 - 2; x += 5) {
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.18), matFaixa);
-    f.rotation.x = -Math.PI / 2;
-    f.position.set(x, 0.045, 0);
-    g.add(f);
-  }
-  return g;
-}
-
-function criarPoste() {
-  const g = new THREE.Group();
-  const haste = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.1, 6, 6),
-    new THREE.MeshStandardMaterial({
-      color: "#6B7280",
-      roughness: 0.6,
-      metalness: 0.4,
-    }),
-  );
-  haste.position.y = 3;
-  haste.castShadow = true;
-  g.add(haste);
-  return g;
-}
-
-function criarEntornoRealista(op: {
-  raio: number;
-  centro: THREE.Vector3;
-  direcaoFachada: THREE.Vector3;
-  poligonoXY: number[][];
-  evitar?: { x: number; z: number; r: number }[];
-  semente?: number;
-}) {
-  const rng = mulberry32(op.semente ?? 20240);
-  const raiz = new THREE.Group();
-  const f = op.direcaoFachada.clone().setY(0).normalize();
-  const u = new THREE.Vector3(-f.z, 0, f.x);
-  const theta = Math.atan2(-u.z, u.x);
-
-  let proj = 8;
-  if (op.poligonoXY.length >= 3) {
-    proj = Math.max(
-      ...op.poligonoXY.map(
-        ([x, y]) =>
-          (Number(x) - op.centro.x) * f.x + (-Number(y) - op.centro.z) * f.z,
-      ),
-    );
-  }
-  const dRua = Math.max(11, proj + 7);
-  const rua = criarRua(
-    Math.max(
-      10,
-      2 * Math.sqrt(Math.max(0, op.raio ** 2 - dRua ** 2)) * 0.97,
-    ),
-  );
-  rua.position.set(
-    op.centro.x + f.x * dRua,
-    0,
-    op.centro.z + f.z * dRua,
-  );
-  rua.rotation.y = theta;
-  raiz.add(rua);
-
-  const proibido = (x: number, z: number, folga: number) => {
-    if (op.poligonoXY.length >= 3) {
-      const testes = [
-        [0, 0],
-        [folga, 0],
-        [-folga, 0],
-        [0, folga],
-        [0, -folga],
-      ];
-      for (const [dx, dz] of testes) {
-        if (pontoDentroPoligono(x + dx, -(z + dz), op.poligonoXY)) return true;
-      }
-    }
-    if (Math.hypot(x - op.centro.x, z - op.centro.z) < 8 + folga * 0.5) {
-      return true;
-    }
-    return (op.evitar ?? []).some(
-      (o) => Math.hypot(x - o.x, z - o.z) < o.r + folga,
-    );
-  };
-  const dentroTerreno = (x: number, z: number, m = 4) =>
-    Math.hypot(x - op.centro.x, z - op.centro.z) < op.raio - m;
-  const noLocal = (s: number, t: number) =>
-    new THREE.Vector3(
-      op.centro.x + u.x * s + f.x * t,
-      0,
-      op.centro.z + u.z * s + f.z * t,
-    );
-
-  const fileiras = [
-    { t: dRua + 4 + 7, olha: -1 },
-    { t: dRua - 4 - 8, olha: +1 },
-    { t: -(proj + 14), olha: -1 },
-  ];
-  for (const fi of fileiras) {
-    let s = -op.raio;
-    while (s < op.raio) {
-      const w = 7 + rng() * 5;
-      const d = 8 + rng() * 4;
-      s += w / 2 + 2 + rng() * 3;
-      const p = noLocal(s, fi.t);
-      const ehPredio = fi.t > dRua && rng() < 0.12 && Math.abs(fi.t) > 25;
-      const h = ehPredio ? 9 + rng() * 8 : 3 + rng() * 2.6;
-      const sCentro = s;
-      s += w / 2;
-      if (
-        !dentroTerreno(p.x, p.z, 6) ||
-        proibido(p.x, p.z, Math.max(w, d) * 0.7)
-      ) {
-        continue;
-      }
-      const casa = ehPredio
-        ? criarPredio(w, h, d)
-        : criarCasa(rng, w, d, h);
-      casa.position.set(p.x, 0, p.z);
-      casa.rotation.y =
-        theta +
-        (fi.olha === -1 ? Math.PI / 2 : -Math.PI / 2) +
-        (rng() - 0.5) * 0.03;
-      raiz.add(casa);
-
-      if (rng() < 0.55) {
-        const q = noLocal(
-          sCentro + (rng() - 0.5) * w,
-          fi.t - fi.olha * (d / 2 + 3.5),
-        );
-        if (dentroTerreno(q.x, q.z, 3) && !proibido(q.x, q.z, 2)) {
-          const arv = criarArvore(rng, 5 + rng() * 3);
-          arv.position.set(q.x, 0, q.z);
-          raiz.add(arv);
-        }
-      }
-    }
-  }
-
-  for (const lado of [-1, 1]) {
-    const t = dRua + lado * 4.9;
-    let idx = 0;
-    for (let s = -op.raio; s < op.raio; s += 9 + rng() * 3) {
-      const p = noLocal(s, t);
-      if (!dentroTerreno(p.x, p.z, 3) || proibido(p.x, p.z, 1.5)) continue;
-      if (idx++ % 3 === 2) {
-        const poste = criarPoste();
-        poste.position.set(p.x, 0, p.z);
-        raiz.add(poste);
-      } else {
-        const arv = criarArvore(rng, 5.5 + rng() * 2.5, "copa");
-        arv.position.set(p.x, 0, p.z);
-        raiz.add(arv);
-      }
-    }
-  }
-
-  let tentativas = 0;
-  let colocadas = 0;
-  while (colocadas < 36 && tentativas < 400) {
-    tentativas++;
-    const ang = rng() * Math.PI * 2;
-    const r = 10 + rng() * Math.max(1, op.raio - 14);
-    const x = op.centro.x + Math.cos(ang) * r;
-    const z = op.centro.z + Math.sin(ang) * r;
-    if (!dentroTerreno(x, z, 3) || proibido(x, z, 3)) continue;
-    const tLocal = (x - op.centro.x) * f.x + (z - op.centro.z) * f.z;
-    if (Math.abs(tLocal - dRua) < 6.5) continue;
-    const arv = criarArvore(rng, 5 + rng() * 5);
-    arv.position.set(x, 0, z);
-    raiz.add(arv);
-    colocadas++;
-  }
-
-  return raiz;
-}
-
-/**
- * Raio solar animado: feixe translúcido (aditivo) + partículas de luz
- * viajando do sol até a janela. Se bloqueado, as partículas morrem no meio.
- */
-function criarRaioSolar(
-  origem: THREE.Vector3,
-  destino: THREE.Vector3,
-  cor: string,
-  bloqueado: boolean,
-) {
-  const g = new THREE.Group();
-  const dir = destino.clone().sub(origem);
-  const comp = dir.length();
-  const unit = dir.clone().normalize();
-  const quat = new THREE.Quaternion().setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    unit,
-  );
-  const meio = origem.clone().add(destino).multiplyScalar(0.5);
-  const corThree = new THREE.Color(cor);
-
-  [
-    { r0: 0.35, r1: 1.4, op: 0.16 },
-    { r0: 0.18, r1: 0.7, op: 0.22 },
-  ].forEach((c) => {
-    const feixe = new THREE.Mesh(
-      new THREE.CylinderGeometry(c.r0, c.r1, comp, 20, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: corThree,
-        transparent: true,
-        opacity: bloqueado ? c.op * 0.55 : c.op,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    feixe.position.copy(meio);
-    feixe.quaternion.copy(quat);
-    feixe.rotateZ(Math.PI); // lado fino no sol, largo na janela
-    g.add(feixe);
-  });
-
-  const N = 38;
-  const pos = new Float32Array(N * 3);
-  const fase = Float32Array.from({ length: N }, () => Math.random());
-  const off = Array.from({ length: N }, () => [
-    (Math.random() - 0.5) * 1.6,
-    (Math.random() - 0.5) * 1.6,
-  ]);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const pts = new THREE.Points(
-    geo,
-    new THREE.PointsMaterial({
-      color: corThree,
-      size: 4,
-      sizeAttenuation: false,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  pts.frustumCulled = false;
-  g.add(pts);
-
-  const lado1 = new THREE.Vector3()
-    .crossVectors(unit, new THREE.Vector3(0, 1, 0))
-    .normalize();
-  if (lado1.lengthSq() < 0.01) lado1.set(1, 0, 0);
-  const lado2 = new THREE.Vector3().crossVectors(unit, lado1).normalize();
-
-  const animar = (tempo: number) => {
-    for (let i = 0; i < N; i++) {
-      const k = (fase[i] + tempo * 0.12) % 1;
-      const kk = bloqueado ? k * 0.6 : k;
-      const alarg = 0.2 + kk * 1.0;
-      pos[i * 3] =
-        origem.x + dir.x * kk + (lado1.x * off[i][0] + lado2.x * off[i][1]) * alarg;
-      pos[i * 3 + 1] =
-        origem.y + dir.y * kk + (lado1.y * off[i][0] + lado2.y * off[i][1]) * alarg;
-      pos[i * 3 + 2] =
-        origem.z + dir.z * kk + (lado1.z * off[i][0] + lado2.z * off[i][1]) * alarg;
-    }
-    (geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-  };
-  animar(0);
-  return { group: g, animar };
-}
-
-function caixaOrientada(pts: { x: number; z: number }[]) {
-  let melhor: {
-    area: number;
-    cx: number;
-    cz: number;
-    cu: number;
-    cv: number;
-    ux: number;
-    uz: number;
-    vx: number;
-    vz: number;
-  } | null = null;
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    if (len < 0.01) continue;
-    const ux = (b.x - a.x) / len;
-    const uz = (b.z - a.z) / len;
-    const vx = -uz;
-    const vz = ux;
-    let minU = Infinity,
-      maxU = -Infinity,
-      minV = Infinity,
-      maxV = -Infinity;
-    pts.forEach((p) => {
-      const u = p.x * ux + p.z * uz;
-      const v = p.x * vx + p.z * vz;
-      minU = Math.min(minU, u);
-      maxU = Math.max(maxU, u);
-      minV = Math.min(minV, v);
-      maxV = Math.max(maxV, v);
-    });
-    const area = (maxU - minU) * (maxV - minV);
-    if (!melhor || area < melhor.area) {
-      const mu = (minU + maxU) / 2;
-      const mv = (minV + maxV) / 2;
-      melhor = {
-        area,
-        cx: ux * mu + vx * mv,
-        cz: uz * mu + vz * mv,
-        cu: maxU - minU,
-        cv: maxV - minV,
-        ux,
-        uz,
-        vx,
-        vz,
-      };
-    }
-  }
-  if (!melhor) return null;
-  const longoEmU = melhor.cu >= melhor.cv;
-  return {
-    cx: melhor.cx,
-    cz: melhor.cz,
-    L: Math.max(melhor.cu, melhor.cv),
-    W: Math.min(melhor.cu, melhor.cv),
-    dirX: longoEmU ? melhor.ux : melhor.vx,
-    dirZ: longoEmU ? melhor.uz : melhor.vz,
-  };
-}
-
-/** Imóvel analisado: paredes no polígono real + telhado de duas águas. */
-function criarCasaImovel(poligonoXY: number[][], alturaParede: number) {
-  const g = new THREE.Group();
-
-  const shape = new THREE.Shape();
-  shape.moveTo(Number(poligonoXY[0][0]), Number(poligonoXY[0][1]));
-  for (let i = 1; i < poligonoXY.length; i++) {
-    shape.lineTo(Number(poligonoXY[i][0]), Number(poligonoXY[i][1]));
-  }
-  shape.closePath();
-
-  const geoParede = new THREE.ExtrudeGeometry(shape, {
-    depth: alturaParede,
-    bevelEnabled: false,
-  });
-  geoParede.rotateX(-Math.PI / 2);
-  const paredes = new THREE.Mesh(
-    geoParede,
-    new THREE.MeshStandardMaterial({ color: "#F4EBDC", roughness: 0.92 }),
-  );
-  paredes.castShadow = true;
-  paredes.receiveShadow = true;
-  g.add(paredes);
-
-  const pts = poligonoXY.map(([x, y]) => ({ x: Number(x), z: -Number(y) }));
-  const caixa = caixaOrientada(pts);
-  let alturaTelhado = 0;
-
-  if (caixa) {
-    const { cx, cz, L, W, dirX, dirZ } = caixa;
-    const beiral = 0.45;
-    alturaTelhado = Math.min(2.4, Math.max(1.2, W * 0.28));
-
-    const tri = new THREE.Shape();
-    tri.moveTo(-W / 2 - beiral, 0);
-    tri.lineTo(W / 2 + beiral, 0);
-    tri.lineTo(0, alturaTelhado);
-    tri.closePath();
-    const geoTel = new THREE.ExtrudeGeometry(tri, {
-      depth: L + beiral * 2,
-      bevelEnabled: false,
-    });
-    geoTel.translate(0, 0, -(L + beiral * 2) / 2);
-
-    const telhado = new THREE.Mesh(
-      geoTel,
-      new THREE.MeshStandardMaterial({
-        color: "#B5543A",
-        roughness: 0.85,
-        flatShading: true,
-        side: THREE.DoubleSide,
-      }),
-    );
-    telhado.position.set(cx, alturaParede, cz);
-    telhado.rotation.y = Math.atan2(dirX, dirZ);
-    telhado.castShadow = true;
-    telhado.receiveShadow = true;
-    g.add(telhado);
-  }
-
-  return { group: g, alturaTotal: alturaParede + alturaTelhado };
-}
-
-/** Piso claro do lote, para o imóvel se destacar do entorno. */
-function criarLote(poligonoXY: number[][]) {
-  const shape = new THREE.Shape();
-  shape.moveTo(Number(poligonoXY[0][0]), Number(poligonoXY[0][1]));
-  for (let i = 1; i < poligonoXY.length; i++) {
-    shape.lineTo(Number(poligonoXY[i][0]), Number(poligonoXY[i][1]));
-  }
-  shape.closePath();
-  const geo = new THREE.ShapeGeometry(shape);
-  geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({ color: "#EADFC8", roughness: 1 }),
-  );
-  m.position.y = 0.05;
-  m.receiveShadow = true;
-  return m;
-}
-
-type PerfilHorizonteItem = {
-  referenciaNaoEncontrada?: boolean;
-  azimute?: number;
-  ponto?: { x?: number; y?: number };
-  distanciaObstaculoMetros?: number;
-  alturaObstaculoAcimaDoSoloMetros?: number;
-  anguloObstrucaoGraus?: number;
-  tipo?: string;
-  classe?: string;
-  categoria?: string;
-};
-
-type AmostraSolar = {
-  hora: number;
-  azimute: number;
-  elevacao: number;
-  obstruidoReal?: boolean;
-  status?: string;
-};
-
-type TipoObstaculo = "edificacao" | "vegetacao" | "indefinido";
-
-type ObstaculoClassificado = {
-  origem: PerfilHorizonteItem;
-  tipo: TipoObstaculo;
-  x: number;
-  y: number;
-  altura: number;
-  largura: number;
-  profundidade: number;
-  raioCopa: number;
-};
-
-const ROTULO_TIPO: Record<TipoObstaculo, string> = {
-  edificacao: "Edificação",
-  vegetacao: "Vegetação",
-  indefinido: "Obstáculo",
-};
-
-const COR_TIPO: Record<TipoObstaculo, string> = {
-  edificacao: "#BE123C",
-  vegetacao: "#15803D",
-  indefinido: "#EA580C",
-};
-
-const LEGENDA_MAQUETE = [
-  { rotulo: "Imóvel", cor: "#F59E0B" },
-  { rotulo: "Edificação", cor: COR_TIPO.edificacao },
-  { rotulo: "Vegetação", cor: COR_TIPO.vegetacao },
-  { rotulo: "Obstáculo", cor: COR_TIPO.indefinido },
-];
-
-function regiaoConectada(
-  inicio: number,
-  aceita: (i: number) => boolean,
-  cols: number,
-  rows: number,
-  max = 6000,
-) {
-  if (
-    !Number.isInteger(inicio) ||
-    inicio < 0 ||
-    inicio >= cols * rows ||
-    cols < 1 ||
-    rows < 1 ||
-    !aceita(inicio)
-  ) {
-    return [];
-  }
-
-  const visto = new Set<number>([inicio]);
-  const pilha = [inicio];
-  const out: number[] = [];
-  const vizinhos: ReadonlyArray<readonly [number, number]> = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ];
-
-  while (pilha.length > 0 && out.length < max) {
-    const i = pilha.pop()!;
-    out.push(i);
-    const r = Math.floor(i / cols);
-    const c = i % cols;
-    for (const [dr, dc] of vizinhos) {
-      const rr = r + dr;
-      const cc = c + dc;
-      if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) continue;
-      const j = rr * cols + cc;
-      if (visto.has(j) || !aceita(j)) continue;
-      visto.add(j);
-      pilha.push(j);
-    }
-  }
-  return out;
-}
-
-function classificarObstaculoDSM(
-  obs: PerfilHorizonteItem,
-  ctx: {
-    elev: Int16Array | null;
-    mascara: Uint8Array | null;
-    cols: number;
-    rows: number;
-    raio: number;
-    passo: number;
-    janela: THREE.Vector3;
-    alturaJanela: number;
-  },
-): ObstaculoClassificado | null {
-  const { elev, mascara, cols, rows, raio, passo, janela, alturaJanela } = ctx;
-  const NODATA = -32768;
-  const az = Number(obs?.azimute);
-  const dist = Number(obs?.distanciaObstaculoMetros);
-  if (!Number.isFinite(az) || !Number.isFinite(dist) || dist <= 0) return null;
-
-  let x = Number(obs?.ponto?.x);
-  let y = Number(obs?.ponto?.y);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    const d = dirAz(az);
-    x = janela.x + d.x * dist;
-    y = -(janela.z + d.z * dist);
-  }
-
-  const altBruta = obs?.alturaObstaculoAcimaDoSoloMetros;
-  const ang = Number(obs?.anguloObstrucaoGraus) || 0;
-  let altura =
-    altBruta !== null &&
-    altBruta !== undefined &&
-    Number.isFinite(Number(altBruta))
-      ? Number(altBruta)
-      : alturaJanela + Math.tan(rad(ang)) * dist;
-  altura = Math.max(1, Math.min(45, altura));
-
-  let tipo: TipoObstaculo = "indefinido";
-  let largura = 6;
-  let profundidade = 6;
-  let raioCopa = Math.min(6, Math.max(2, altura * 0.3));
-  let cx = x;
-  let cy = y;
-
-  const dica = [obs?.tipo, obs?.classe, obs?.categoria]
-    .find((valor) => typeof valor === "string" && valor.trim())
-    ?.toLowerCase() ?? "";
-  const tipoInformado = dica.length > 0;
-  if (/veg|arvor|árvor|tree/.test(dica)) tipo = "vegetacao";
-  else if (/edif|build|pred/.test(dica)) tipo = "edificacao";
-
-  const mascaraValida =
-    elev &&
-    mascara &&
-    mascara.length === elev.length &&
-    elev.length === cols * rows
-      ? mascara
-      : null;
-
-  if (elev && elev.length === cols * rows && cols > 1 && rows > 1) {
-    const c0 = Math.round((x + raio) / passo);
-    const r0 = Math.round((raio - y) / passo);
-    const janelaBusca = Math.max(1, Math.round(2.5 / passo));
-    let validos = 0;
-    let emMascara = 0;
-    let topoVeg = -1;
-    let topoVegH = -Infinity;
-    let topoEdif = -1;
-    let topoEdifH = -Infinity;
-    const amostrasSolo: number[] = [];
-    let rugosidadeTotal = 0;
-    let paresRugosidade = 0;
-
-    for (let dr = -janelaBusca; dr <= janelaBusca; dr++) {
-      for (let dc = -janelaBusca; dc <= janelaBusca; dc++) {
-        const r = r0 + dr;
-        const c = c0 + dc;
-        if (r < 0 || r >= rows - 1 || c < 0 || c >= cols - 1) continue;
-        const i = r * cols + c;
-        const v = elev[i];
-        if (v === NODATA) continue;
-        validos++;
-
-        const ehEdificio = !!mascaraValida?.[i];
-        const distanciaLocal = Math.hypot(dc * passo, dr * passo);
-        if (
-          !ehEdificio &&
-          distanciaLocal >= Math.max(1.5, passo) &&
-          distanciaLocal <= 2.5
-        ) {
-          amostrasSolo.push(v);
-        }
-        if (ehEdificio) {
-          emMascara++;
-          if (v > topoEdifH) {
-            topoEdifH = v;
-            topoEdif = i;
-          }
-        } else if (v > topoVegH) {
-          topoVegH = v;
-          topoVeg = i;
-        }
-
-        if (elev[i + 1] !== NODATA) {
-          rugosidadeTotal += Math.abs(elev[i + 1] - v) / 10;
-          paresRugosidade++;
-        }
-        if (elev[i + cols] !== NODATA) {
-          rugosidadeTotal += Math.abs(elev[i + cols] - v) / 10;
-          paresRugosidade++;
-        }
-      }
-    }
-
-    const alturaAcimaDoSolo = (topo: number) => {
-      if (amostrasSolo.length < 3) return null;
-      const ordenadas = [...amostrasSolo].sort((a, b) => a - b);
-      const solo = ordenadas[Math.floor((ordenadas.length - 1) * 0.25)];
-      const medida = (topo - solo) / 10;
-      return medida > 1 ? medida : null;
-    };
-
-    if (validos > 0 && !tipoInformado && tipo === "indefinido") {
-      if (mascaraValida) {
-        tipo = emMascara / validos >= 0.4 ? "edificacao" : "vegetacao";
-      } else {
-        const rugosidade = paresRugosidade
-          ? rugosidadeTotal / paresRugosidade
-          : 0;
-        if (rugosidade >= 0.35 && altura <= 25) tipo = "vegetacao";
-      }
-    }
-
-    const celulaParaXY = (i: number) => ({
-      x: -raio + (i % cols) * passo,
-      y: raio - Math.floor(i / cols) * passo,
-    });
-
-    if (tipo === "edificacao" && mascaraValida && topoEdif >= 0) {
-      const p0 = celulaParaXY(topoEdif);
-      const regiao = regiaoConectada(
-        topoEdif,
-        (i) => {
-          if (!mascaraValida[i] || elev[i] === NODATA) return false;
-          const p = celulaParaXY(i);
-          return Math.hypot(p.x - p0.x, p.y - p0.y) <= 25;
-        },
-        cols,
-        rows,
-      );
-      let minC = Infinity;
-      let maxC = -Infinity;
-      let minR = Infinity;
-      let maxR = -Infinity;
-      regiao.forEach((i) => {
-        const c = i % cols;
-        const r = Math.floor(i / cols);
-        minC = Math.min(minC, c);
-        maxC = Math.max(maxC, c);
-        minR = Math.min(minR, r);
-        maxR = Math.max(maxR, r);
-      });
-
-      if (regiao.length > 0) {
-        largura = Math.max(4, Math.min(40, (maxC - minC + 1) * passo));
-        profundidade = Math.max(4, Math.min(40, (maxR - minR + 1) * passo));
-        cx = -raio + ((minC + maxC) / 2) * passo;
-        cy = raio - ((minR + maxR) / 2) * passo;
-        const alturaDsm = alturaAcimaDoSolo(topoEdifH);
-        if (alturaDsm !== null) altura = Math.min(45, alturaDsm);
-      }
-    } else if (tipo === "vegetacao" && topoVeg >= 0) {
-      const limiar = topoVegH * 0.55;
-      const p0 = celulaParaXY(topoVeg);
-      const regiao = regiaoConectada(
-        topoVeg,
-        (i) => {
-          if (elev[i] === NODATA || elev[i] < limiar) return false;
-          if (mascaraValida?.[i]) return false;
-          const p = celulaParaXY(i);
-          return Math.hypot(p.x - p0.x, p.y - p0.y) <= 9;
-        },
-        cols,
-        rows,
-        2500,
-      );
-
-      if (regiao.length >= 3) {
-        let sx = 0;
-        let sy = 0;
-        regiao.forEach((i) => {
-          const p = celulaParaXY(i);
-          sx += p.x;
-          sy += p.y;
-        });
-        cx = sx / regiao.length;
-        cy = sy / regiao.length;
-        raioCopa = Math.max(
-          1.5,
-          Math.min(8, Math.sqrt((regiao.length * passo * passo) / Math.PI)),
-        );
-      }
-      const alturaDsm = alturaAcimaDoSolo(topoVegH);
-      if (alturaDsm !== null) altura = Math.min(35, alturaDsm);
-    }
-  }
-
-  return {
-    origem: obs,
-    tipo,
-    x: cx,
-    y: cy,
-    altura,
-    largura,
-    profundidade,
-    raioCopa,
-  };
-}
-
-/** Árvore com copa dimensionada pela região de elevação do DSM. */
-function criarArvoreDSM(altura: number, raioCopa: number, semente: number) {
-  const rng = mulberry32(semente);
-  const g = new THREE.Group();
-  const hTronco = Math.max(1.2, altura * 0.32);
-  const rTronco = Math.max(0.15, Math.min(0.45, raioCopa * 0.1));
-
-  const tronco = new THREE.Mesh(
-    new THREE.CylinderGeometry(rTronco * 0.75, rTronco, hTronco, 8),
-    new THREE.MeshStandardMaterial({ color: "#6F5136", roughness: 1 }),
-  );
-  tronco.position.y = hTronco / 2;
-  tronco.castShadow = true;
-  g.add(tronco);
-
-  const verde = VERDES[Math.floor(rng() * VERDES.length)];
-  const materialCopa = new THREE.MeshStandardMaterial({
-    color: verde,
-    roughness: 0.95,
-    flatShading: true,
-  });
-  const meiaCopa = Math.max(0.8, (altura - hTronco) / 2);
-  const centroY = hTronco + meiaCopa * 0.95;
-
-  const principal = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), materialCopa);
-  principal.scale.set(raioCopa, meiaCopa, raioCopa);
-  principal.position.y = centroY;
-  principal.castShadow = true;
-  principal.receiveShadow = true;
-  g.add(principal);
-
-  for (let i = 0; i < 4; i++) {
-    const ang = rng() * Math.PI * 2;
-    const escala = 0.45 + rng() * 0.25;
-    const copa = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), materialCopa);
-    copa.scale.set(raioCopa * 0.55, meiaCopa * 0.55, raioCopa * 0.55);
-    copa.position.set(
-      Math.cos(ang) * raioCopa * escala,
-      centroY + (rng() - 0.4) * meiaCopa * 0.6,
-      Math.sin(ang) * raioCopa * escala,
-    );
-    copa.rotation.set(rng() * 3, rng() * 3, rng() * 3);
-    copa.castShadow = true;
-    g.add(copa);
-  }
-  return g;
-}
-
-/** Volume translúcido quando o tipo do obstáculo não pôde ser identificado. */
-function criarGabarito(w: number, h: number, d: number, cor: string) {
-  const g = new THREE.Group();
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const caixa = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({
-      color: cor,
-      transparent: true,
-      opacity: 0.35,
-      roughness: 0.8,
-    }),
-  );
-  caixa.position.y = h / 2;
-  caixa.castShadow = true;
-  const borda = new THREE.LineSegments(
-    new THREE.EdgesGeometry(geo),
-    new THREE.LineBasicMaterial({ color: cor }),
-  );
-  borda.position.y = h / 2;
-  g.add(caixa, borda);
-  return g;
-}
-
-function rotuloObstaculo(txt: string, cor: string) {
-  const c = document.createElement("canvas");
-  c.width = 320;
-  c.height = 72;
-  const ctx = c.getContext("2d");
-  if (!ctx) return new THREE.Group();
-  ctx.fillStyle = "rgba(15,23,42,0.85)";
-  ctx.beginPath();
-  ctx.roundRect(4, 8, 312, 52, 14);
-  ctx.fill();
-  ctx.fillStyle = cor;
-  ctx.fillRect(4, 8, 8, 52);
-  ctx.font = "bold 26px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillText(txt, 166, 35);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }),
-  );
-  sprite.scale.set(10, 2.3, 1);
-  return sprite;
-}
-
-/* ────────────────────────────────────────────────────────────────────────
-   GRÁFICO SEMICIRCULAR DE OBSTRUÇÃO DO HORIZONTE (SVG PURO · CARTA 180°)
+   GRÁFICO SEMICIRCULAR DE OBSTRUÇÃO DO HORIZONTE (CARTA 180°)
 ──────────────────────────────────────────────────────────────────────── */
 function GraficoHorizonteSemicircular({
   perfil,
@@ -1582,6 +253,7 @@ function GraficoHorizonteSemicircular({
   estadoHorario,
   principal,
   tipoPrincipal,
+  obstrucaoSolar,
 }: {
   perfil?: PerfilHorizonteItem[] | null;
   azReal: number;
@@ -1593,6 +265,12 @@ function GraficoHorizonteSemicircular({
   estadoHorario?: EstadoPonto;
   principal: PerfilHorizonteItem | null;
   tipoPrincipal?: TipoObstaculo | null;
+  obstrucaoSolar?: {
+    distanciaMetros?: number;
+    anguloObstrucaoGraus?: number;
+    direcao?: string;
+    mascara?: number | null;
+  } | null;
 }) {
   const cx = 140;
   const cy = 122;
@@ -1620,69 +298,58 @@ function GraficoHorizonteSemicircular({
         }
         return { az: p.azimute, off, ang };
       })
-      .filter((p) => Math.abs(p.off) <= 91)
+      .filter((p) => Math.abs(p.off) <= 92)
       .sort((a, b) => a.off - b.off);
   }, [perfil, azReal, alturaJanelaM, alturaBaseM]);
 
-  const toXY = (offDeg: number, elevDeg: number) => {
-    const r = R * (1 - Math.min(90, Math.max(0, elevDeg)) / 90);
-    const a = rad(offDeg);
-    return { x: cx + r * Math.sin(a), y: cy - r * Math.cos(a) };
+  const polar = (offDeg: number, elevDeg: number) => {
+    const r = Math.max(4, R * (1 - Math.min(90, Math.max(0, elevDeg)) / 90));
+    const a = rad(offDeg - 90);
+    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
   };
 
   const pathObstrucao = useMemo(() => {
     if (pontosFrontais.length < 2) return "";
-    const arcoExterno = pontosFrontais.map((p) => toXY(p.off, 0));
-    const curvaInterna = [...pontosFrontais]
-      .reverse()
-      .map((p) => toXY(p.off, p.ang));
-    const pts = [...arcoExterno, ...curvaInterna];
+    const pts = pontosFrontais.map((p) => polar(p.off, p.ang));
+    const ini = polar(-90, 0);
+    const fim = polar(90, 0);
     return (
-      `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)} ` +
-      pts
-        .slice(1)
-        .map((q) => `L ${q.x.toFixed(1)} ${q.y.toFixed(1)}`)
-        .join(" ") +
-      " Z"
+      `M ${ini.x.toFixed(1)} ${ini.y.toFixed(1)} ` +
+      pts.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ") +
+      ` L ${fim.x.toFixed(1)} ${fim.y.toFixed(1)}` +
+      ` A ${R} ${R} 0 0 0 ${ini.x.toFixed(1)} ${ini.y.toFixed(1)} Z`
     );
   }, [pontosFrontais]);
 
-  const trajetoriaFrontal = useMemo(() => {
-    const lista = Array.isArray(amostrasEstacao) ? amostrasEstacao : [];
-    const segmentos: Array<Array<{ x: number; y: number; hora: number }>> = [];
-    let atual: Array<{ x: number; y: number; hora: number }> = [];
+  const segmentosArco = useMemo(() => {
+    const lista = (amostrasEstacao || [])
+      .map((am) => {
+        const off = ((Number(am.azimute) - azReal + 540) % 360) - 180;
+        const el = Number(am.elevacao) || 0;
+        return { hora: am.hora, off, el };
+      })
+      .filter((p) => p.el > 0 && Math.abs(p.off) <= 90);
 
-    lista.forEach((am) => {
-      const az = Number(am.azimute);
-      const el = Number(am.elevacao);
-      if (!Number.isFinite(az) || !Number.isFinite(el) || el <= 0) {
-        if (atual.length > 0) {
-          segmentos.push(atual);
-          atual = [];
-        }
-        return;
-      }
-      const off = ((az - azReal + 540) % 360) - 180;
-      if (Math.abs(off) <= 90) {
-        const pt = toXY(off, el);
-        atual.push({ ...pt, hora: am.hora });
-      } else if (atual.length > 0) {
-        segmentos.push(atual);
-        atual = [];
+    const grupos: Array<Array<{ x: number; y: number; hora: number }>> = [];
+    let atual: Array<{ x: number; y: number; hora: number }> = [];
+    lista.forEach((p, idx) => {
+      const pt = { ...polar(p.off, p.el), hora: p.hora };
+      if (idx > 0 && Math.abs(p.off - lista[idx - 1].off) > 40) {
+        if (atual.length) grupos.push(atual);
+        atual = [pt];
+      } else {
+        atual.push(pt);
       }
     });
-    if (atual.length > 0) segmentos.push(atual);
-    return segmentos;
+    if (atual.length) grupos.push(atual);
+    return grupos;
   }, [amostrasEstacao, azReal]);
 
   const solPos = useMemo(() => {
     if (!pontoSolAtual) return null;
-    const az = Number(pontoSolAtual.azimute);
-    const el = Number(pontoSolAtual.elevacao);
-    if (!Number.isFinite(az) || !Number.isFinite(el) || el <= 0) return null;
-    const off = ((az - azReal + 540) % 360) - 180;
-    if (Math.abs(off) > 90) return null;
-    return toXY(off, el);
+    const off = ((pontoSolAtual.azimute - azReal + 540) % 360) - 180;
+    if (Math.abs(off) > 90 || pontoSolAtual.elevacao <= 0) return null;
+    return polar(off, pontoSolAtual.elevacao);
   }, [pontoSolAtual, azReal]);
 
   const corArco = (estacao && CORES_ESTACAO[estacao]) || "#F59E0B";
@@ -1693,44 +360,98 @@ function GraficoHorizonteSemicircular({
         ? "#F59E0B"
         : "#64748B";
 
+  const picoAng = pontosFrontais.reduce((m, p) => Math.max(m, p.ang), 0);
+  const pctCeuLivre = useMemo(() => {
+    if (!pontosFrontais.length) return 100;
+    const mediaAng =
+      pontosFrontais.reduce((s, p) => s + Math.min(90, p.ang), 0) /
+      pontosFrontais.length;
+    return Math.max(0, Math.min(100, Math.round((1 - mediaAng / 90) * 100)));
+  }, [pontosFrontais]);
+
+  const uid = useMemo(() => `hz-${Math.round(azReal)}`, [azReal]);
+
   return (
-    <div className="rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-2xs">
+    <div className="rounded-xl border border-[#DCE4DF] bg-white p-3">
       <div className="flex items-center justify-between gap-2 mb-1">
-        <span className="text-[10px] font-black uppercase tracking-wider text-[#18221F] flex items-center gap-1.5">
-          <Compass className="size-3 text-[#255841]" />
-          Horizonte Solar (180°)
-        </span>
-        {principal ? (
-          <span className="rounded-md bg-[#0F172A] px-2 py-0.5 text-[9px] font-mono font-bold text-rose-300 truncate">
-            Máx. {formatarNumero(principal.anguloObstrucaoGraus, 1)}° ·{" "}
-            {formatarNumero(principal.distanciaObstaculoMetros, 0)}m
-            {tipoPrincipal ? ` · ${ROTULO_TIPO[tipoPrincipal]}` : ""}
+        <p className="text-[9.5px] font-black uppercase tracking-wider text-[#255841] flex items-center gap-1.5">
+          <Compass className="size-3.5 text-[#3A7D5E]" />
+          Máscara de Céu (180° Frontal)
+        </p>
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/20 px-1.5 py-0.5 text-[8.5px] font-mono font-bold text-[#255841]">
+            {pctCeuLivre}% céu livre
           </span>
-        ) : (
-          <span className="rounded-md bg-[#EBF3EE] px-2 py-0.5 text-[9px] font-mono font-bold text-[#255841]">
-            Horizonte livre
+          <span
+            title="Maior elevação de obstáculo no campo visual frontal de 180° nesta altura da janela (pode estar fora do trajeto solar)."
+            className="text-[8.5px] font-mono font-bold text-rose-700 underline decoration-dotted cursor-help"
+          >
+            Pico 180°: {formatarNumero(picoAng, 1)}°
           </span>
-        )}
+        </div>
       </div>
 
-      <svg viewBox="0 0 280 140" className="w-full h-auto">
+      {(() => {
+        const naCotaOriginal = Math.abs(alturaJanelaM - alturaBaseM) < 0.25;
+        if (naCotaOriginal && obstrucaoSolar && typeof obstrucaoSolar.anguloObstrucaoGraus === "number") {
+          const tipoSol =
+            obstrucaoSolar.mascara === 1
+              ? "Edificação"
+              : obstrucaoSolar.mascara === 0
+                ? "Vegetação"
+                : "Obstáculo";
+          return (
+            <p className="text-[9.5px] text-[#52605B] mb-1.5">
+              Bloqueio no trajeto solar:{" "}
+              <strong className="text-[#18221F]">{tipoSol}</strong> a{" "}
+              {formatarNumero(obstrucaoSolar.distanciaMetros, 0)}m (
+              {formatarNumero(obstrucaoSolar.anguloObstrucaoGraus, 1)}°)
+            </p>
+          );
+        }
+        if (principal) {
+          const dist = Number(principal.distanciaObstaculoMetros) || 0;
+          const altSolo = Number(principal.alturaObstaculoAcimaDoSoloMetros);
+          let angAjustado = Number(principal.anguloObstrucaoGraus) || 0;
+          if (dist > 0 && Number.isFinite(altSolo)) {
+            const dif = altSolo - alturaJanelaM;
+            angAjustado = dif > 0 ? (Math.atan(dif / dist) * 180) / Math.PI : 0;
+          }
+          return (
+            <p className="text-[9.5px] text-[#52605B] mb-1.5">
+              Maior obstáculo frontal:{" "}
+              <strong className="text-[#18221F]">
+                {tipoPrincipal ? ROTULO_TIPO[tipoPrincipal] : "Obstáculo"}
+              </strong>{" "}
+              a {formatarNumero(principal.distanciaObstaculoMetros, 0)}m (
+              {formatarNumero(angAjustado, 1)}°)
+            </p>
+          );
+        }
+        return null;
+      })()}
+
+      <svg
+        viewBox="0 0 280 142"
+        className="w-full h-auto block"
+        role="img"
+        aria-label="Carta semicircular de obstrução do horizonte na fachada"
+      >
         <defs>
-          <radialGradient id="vxSkyDomeGrad" cx="50%" cy="100%" r="100%">
+          <radialGradient id={`${uid}-sky`} cx="50%" cy="100%" r="100%">
             <stop offset="0%" stopColor="#F5FAF7" />
-            <stop offset="65%" stopColor="#E6F3EB" />
-            <stop offset="100%" stopColor="#D6E9DF" />
+            <stop offset="100%" stopColor="#DCECE3" />
           </radialGradient>
-          <linearGradient id="vxObsGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FB7185" stopOpacity="0.62" />
-            <stop offset="100%" stopColor="#BE123C" stopOpacity="0.44" />
-          </linearGradient>
+          <clipPath id={`${uid}-clip`}>
+            <path d={`M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy} Z`} />
+          </clipPath>
         </defs>
 
         <path
           d={`M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy} Z`}
-          fill="url(#vxSkyDomeGrad)"
-          stroke="#B9CEC2"
-          strokeWidth="1.1"
+          fill={`url(#${uid}-sky)`}
+          stroke="#CBD5E1"
+          strokeWidth="1.2"
         />
 
         {[30, 60].map((el) => {
@@ -1740,28 +461,38 @@ function GraficoHorizonteSemicircular({
               <path
                 d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
                 fill="none"
-                stroke="#B9CEC2"
-                strokeDasharray="3 3"
-                strokeWidth="0.85"
+                stroke="#94A3B8"
+                strokeWidth="0.7"
+                strokeDasharray="2.5 2.5"
+                strokeOpacity="0.65"
               />
-              <text x={cx + 3} y={cy - r + 9} fontSize="7.5" fill="#52605B" fontWeight="700">
+              <text
+                x={cx + 3}
+                y={cy - r + 8}
+                fontSize="7"
+                fill="#64748B"
+                fontFamily="monospace"
+                fontWeight="700"
+              >
                 {el}°
               </text>
             </g>
           );
         })}
 
-        {[-60, -30, 0, 30, 60].map((off) => {
-          const p = toXY(off, 0);
+        {[-60, -30, 0, 30, 60].map((ang) => {
+          const p = polar(ang, 0);
           return (
             <line
-              key={off}
+              key={ang}
               x1={cx}
               y1={cy}
               x2={p.x}
               y2={p.y}
-              stroke={off === 0 ? "#8AB29D" : "#C9DBD0"}
-              strokeWidth={off === 0 ? "1.1" : "0.75"}
+              stroke={ang === 0 ? "#255841" : "#94A3B8"}
+              strokeWidth={ang === 0 ? "1" : "0.6"}
+              strokeDasharray={ang === 0 ? "3 2" : "2 3"}
+              strokeOpacity={ang === 0 ? "0.55" : "0.45"}
             />
           );
         })}
@@ -1769,34 +500,23 @@ function GraficoHorizonteSemicircular({
         {pathObstrucao && (
           <path
             d={pathObstrucao}
-            fill="url(#vxObsGrad)"
-            stroke="#E11D48"
-            strokeWidth="1.25"
-            strokeLinejoin="round"
+            clipPath={`url(#${uid}-clip)`}
+            fill="#F43F5E"
+            fillOpacity="0.34"
+            stroke="#BE123C"
+            strokeWidth="1.4"
           />
         )}
 
-        {/* Trajetória solar da estação dentro do campo visual da fachada */}
-        {trajetoriaFrontal.map((seg, idx) => {
-          if (seg.length === 1) {
-            return (
-              <circle
-                key={idx}
-                cx={seg[0].x}
-                cy={seg[0].y}
-                r="2.2"
-                fill={corArco}
-                fillOpacity="0.8"
-              />
-            );
-          }
-          const d = seg
+        {segmentosArco.map((seg, sIdx) => {
+          if (seg.length < 2) return null;
+          const dPath = seg
             .map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
             .join(" ");
           return (
-            <g key={idx}>
+            <g key={sIdx}>
               <path
-                d={d}
+                d={dPath}
                 fill="none"
                 stroke={corArco}
                 strokeWidth="1.8"
@@ -1840,15 +560,17 @@ function GraficoHorizonteSemicircular({
               width="108"
               height="16"
               rx="8"
-              fill="#0F172A"
-              fillOpacity="0.78"
+              fill="#FFFFFF"
+              fillOpacity="0.92"
+              stroke="#CBD5E1"
+              strokeWidth="0.8"
             />
             <text
               x={cx}
               y={cy - 13.5}
               textAnchor="middle"
               fontSize="7.5"
-              fill="#E2E8F0"
+              fill="#334155"
               fontWeight="700"
             >
               Sol atrás da fachada
@@ -1878,10 +600,7 @@ function GraficoHorizonteSemicircular({
           Obstrução DSM
         </span>
         <span className="flex items-center gap-1">
-          <i
-            className="w-3 h-0.5 rounded-full"
-            style={{ backgroundColor: corArco }}
-          />
+          <i className="w-3 h-0.5 rounded-full" style={{ backgroundColor: corArco }} />
           Arco {estacao ? ROTULO_ESTACAO[estacao] : "solar"}
         </span>
         <span className="flex items-center gap-1">
@@ -1893,54 +612,69 @@ function GraficoHorizonteSemicircular({
   );
 }
 
-export type CapturaSimulador3D = {
-  dataUrl: string;
-  estacao: string;
-  hora: string;
-  alturaJanelaM: number;
-  modoVisual: "dsm" | "maquete";
-  texturaSatelite: boolean;
-  mapaFluxoSolar?: boolean;
-  orientacao: string;
-  azimute: number;
-  status: EstadoPonto;
-  statusLabel: string;
-  azimuteSolar: number | null;
-  elevacaoSolar: number | null;
-};
-
 /* ────────────────────────────────────────────────────────────────────────
-   SIMULADOR 3D COM MALHA DSM LIMPA + SATÉLITE 3D + ENTORNO REALISTA
+   ESTÚDIO SOLAR INTERATIVO — ESTILO SUNCALC / GOOGLE SOLAR
+   Mapa aéreo nítido em tela cheia + projeção real de sombras + arcos vetoriais
 ──────────────────────────────────────────────────────────────────────── */
 export default function SimuladorSombreamento3D({
   calculoSolar,
   obstrucao,
   fachadaAtual,
+  latitude,
+  longitude,
+  uf,
   perfilHorizonte,
   azimuteFachadaUsado,
   alturaJanela,
   horizonte,
   onEnviarParaLaudo,
 }: any) {
+  const latNum = Number(latitude);
+  const lngNum = Number(longitude);
+  const temGoogle3D =
+    Boolean(GOOGLE_MAPS_API_KEY) &&
+    Number.isFinite(latNum) &&
+    Number.isFinite(lngNum) &&
+    (Math.abs(latNum) > 0.001 || Math.abs(lngNum) > 0.001);
+
   const [estacao, setEstacao] = useState<
     "Verao" | "Outono" | "Inverno" | "Primavera"
   >("Verao");
   const [horaSlider, setHoraSlider] = useState<number>(10);
   const [reproduzindo, setReproduzindo] = useState(false);
   const [velocidadeAnim, setVelocidadeAnim] = useState<0.5 | 1 | 2>(1);
-  const [mostrarRaios, setMostrarRaios] = useState(false);
-  const [mostrarEntorno, setMostrarEntorno] = useState(true);
-  const [mostrarArcos, setMostrarArcos] = useState(true);
-  const [texturaDSM, setTexturaDSM] = useState<"satelite" | "fluxo" | "relevo">(
+  const [camadaMapa, setCamadaMapa] = useState<CamadaMapa>(
+    temGoogle3D ? "google3d" : "satelite",
+  );
+  const [camada2D, setCamada2D] = useState<"satelite" | "fluxo" | "tecnico">(
     "satelite",
   );
-  const [mostrarLegenda, setMostrarLegenda] = useState(true);
+  const [ladoALado, setLadoALado] = useState(false);
+  const [google3DMontado, setGoogle3DMontado] = useState<boolean>(temGoogle3D);
+  const [mostrarArcos, setMostrarArcos] = useState(true);
+  const [mostrarSombras, setMostrarSombras] = useState(true);
+  const [mostrarRaios, setMostrarRaios] = useState(false);
   const [telaCheia, setTelaCheia] = useState(false);
-  const [modoVisual, setModoVisual] = useState<"dsm" | "maquete">("maquete");
-  const [vistaAtiva, setVistaAtiva] = useState<
-    "perspectiva" | "fachada" | "planta" | "janela"
-  >("perspectiva");
-  const [cenaPronta, setCenaPronta] = useState(0);
+  const [enquadramento, setEnquadramento] = useState<Enquadramento>("quadra");
+  const [vista3DAtiva, setVista3DAtiva] =
+    useState<VistaGoogle3D>("perspectiva");
+
+  const google3DRef = useRef<PalcoGoogle3DHandle | null>(null);
+
+  // Controle interativo de zoom e pan no mapa aéreo
+  const [zoom, setZoom] = useState<number>(1.35);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const arrastandoRef = useRef<{
+    ativo: boolean;
+    startClientX: number;
+    startClientY: number;
+    startPanX: number;
+    startPanY: number;
+  }>({ ativo: false, startClientX: 0, startClientY: 0, startPanX: 0, startPanY: 0 });
+  const [arrastando, setArrastando] = useState(false);
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   const alturaBaseInicial = Math.max(
     1.5,
@@ -1953,10 +687,6 @@ export default function SimuladorSombreamento3D({
     setAlturaJanelaSim(alturaBaseInicial);
   }, [alturaBaseInicial]);
 
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const three = useRef<any>(null);
-
   const chaveFachada = String(fachadaAtual ?? "sul")
     .toLowerCase()
     .normalize("NFD")
@@ -1967,9 +697,11 @@ export default function SimuladorSombreamento3D({
       : AZ_NOMINAL[chaveFachada] ?? 180;
   const nomeOrient = nomeOrientacao(azReal);
 
+  // Dados geoespaciais do microsserviço DSM
   const respostaHorizonte = Array.isArray(horizonte) ? horizonte[0] : horizonte;
   const mapaHorizonte = respostaHorizonte?.mapa;
   const modelo3D = respostaHorizonte?.modelo3D ?? mapaHorizonte?.modelo3D;
+
   const imagemMapaAerea =
     typeof mapaHorizonte?.imagem === "string" &&
     mapaHorizonte.imagem.startsWith("data:image")
@@ -1984,31 +716,43 @@ export default function SimuladorSombreamento3D({
     minKwhKw: 450,
     maxKwhKw: 1750,
   };
-  const raioImagemAerea = Number(mapaHorizonte?.raioMetros) || 60;
+  const raioMapa = Number(mapaHorizonte?.raioMetros ?? modelo3D?.raioMetros) || 60;
   const temSateliteRGB = Boolean(imagemMapaAerea);
   const temFluxoSolar = Boolean(imagemFluxoSolar);
-  const texturaDSMEfetiva: "satelite" | "fluxo" | "relevo" =
-    texturaDSM === "fluxo" && temFluxoSolar
+
+  const camadaEfetiva: CamadaMapa =
+    camadaMapa === "google3d" && temGoogle3D
+      ? "google3d"
+      : camadaMapa === "fluxo" && temFluxoSolar
+        ? "fluxo"
+        : camadaMapa === "satelite" && temSateliteRGB
+          ? "satelite"
+          : "tecnico";
+  const ehGoogle3D = camadaEfetiva === "google3d";
+  const modoLadoALado = ladoALado && temGoogle3D;
+  const mostrarPainel3D = ehGoogle3D || modoLadoALado;
+  const mostrarPainel2D = !ehGoogle3D || modoLadoALado;
+  const camadaSvgAtiva: "satelite" | "fluxo" | "tecnico" = modoLadoALado
+    ? camada2D === "fluxo" && temFluxoSolar
       ? "fluxo"
-      : texturaDSM === "satelite" && temSateliteRGB
+      : camada2D === "tecnico"
+        ? "tecnico"
+        : temSateliteRGB
+          ? "satelite"
+          : "tecnico"
+    : camadaEfetiva === "fluxo"
+      ? "fluxo"
+      : camadaEfetiva === "satelite"
         ? "satelite"
-        : "relevo";
+        : "tecnico";
 
-  const raioMapa = Number(modelo3D?.raioMetros ?? mapaHorizonte?.raioMetros) || 60;
-  const passoMalha = Number(modelo3D?.passoMetros) || 0.75;
-  const colsMalha = Number(modelo3D?.largura) || 0;
-  const rowsMalha = Number(modelo3D?.altura) || 0;
+  useEffect(() => {
+    if (mostrarPainel3D && temGoogle3D) {
+      setGoogle3DMontado(true);
+    }
+  }, [mostrarPainel3D, temGoogle3D]);
 
-  const elevacoes = useMemo(() => {
-    const bruto = decodificarElevacoes(modelo3D);
-    return limparElevacoesDSM(bruto, colsMalha, rowsMalha);
-  }, [modelo3D, colsMalha, rowsMalha]);
-  const mascaraEdificios = useMemo(
-    () => decodificarMascaraEdificios(modelo3D, colsMalha * rowsMalha),
-    [modelo3D, colsMalha, rowsMalha],
-  );
-  const temMalha3D = elevacoes !== null;
-
+  // Polígono do imóvel (metros: x = Leste, y = Norte)
   const poligonoXY: number[][] = useMemo(
     () =>
       Array.isArray(mapaHorizonte?.poligonoXY)
@@ -2019,85 +763,49 @@ export default function SimuladorSombreamento3D({
         : [],
     [mapaHorizonte?.poligonoXY],
   );
-  const areaImovelM2 = useMemo(
-    () => areaPoligonoXY(poligonoXY),
+  const poligonoSvg: Array<[number, number]> = useMemo(
+    () => poligonoXY.map(([x, y]) => [Number(x), -Number(y)]),
     [poligonoXY],
   );
-  const alturaImovelM = useMemo(() => {
+  const areaImovelM2 = useMemo(() => areaPoligonoXY(poligonoXY), [poligonoXY]);
+
+  const alturaPredioM = useMemo(() => {
     const informada = Number(
       modelo3D?.alturaPredioMetros ?? mapaHorizonte?.alturaPredioMetros,
     );
-    if (Number.isFinite(informada) && informada > 0) return informada;
-    if (!elevacoes || poligonoXY.length < 3) return null;
-
-    const alturasTelhado: number[] = [];
-    const alturasImovel: number[] = [];
-    for (let r = 0; r < rowsMalha; r++) {
-      const y = raioMapa - r * passoMalha;
-      for (let c = 0; c < colsMalha; c++) {
-        const x = -raioMapa + c * passoMalha;
-        if (!pontoDentroPoligono(x, y, poligonoXY)) continue;
-        const idx = r * colsMalha + c;
-        const decimetros = elevacoes[idx];
-        if (decimetros === -32768) continue;
-        const altura = decimetros / 10;
-        alturasImovel.push(altura);
-        if (mascaraEdificios?.[idx]) alturasTelhado.push(altura);
-      }
+    if (Number.isFinite(informada) && informada >= 2.5) {
+      return Math.min(45, informada);
     }
+    return Math.max(4.5, alturaJanelaSim + 2.5);
+  }, [modelo3D?.alturaPredioMetros, mapaHorizonte?.alturaPredioMetros, alturaJanelaSim]);
 
-    const amostras =
-      alturasTelhado.length >= 3 ? alturasTelhado : alturasImovel;
-    if (amostras.length === 0) return null;
-    amostras.sort((a, b) => a - b);
-    const mediana = amostras[Math.floor(amostras.length / 2)];
-    return mediana > 0.5 ? Math.min(mediana, 30) : null;
-  }, [
-    modelo3D,
-    mapaHorizonte?.alturaPredioMetros,
-    elevacoes,
-    poligonoXY,
-    mascaraEdificios,
-    colsMalha,
-    rowsMalha,
-    raioMapa,
-    passoMalha,
-  ]);
-  const alturaImovelEstimada = !(alturaImovelM && alturaImovelM >= 2.6);
-  const alturaParedeCasa = alturaImovelEstimada
-    ? 2.8
-    : Math.max(2.7, (alturaImovelM as number) * 0.85);
-
-  const centroPredio = useMemo(() => {
-    if (poligonoXY.length >= 3) {
-      const mx =
-        poligonoXY.reduce((s, q) => s + Number(q[0] || 0), 0) /
-        poligonoXY.length;
-      const my =
-        poligonoXY.reduce((s, q) => s + Number(q[1] || 0), 0) /
-        poligonoXY.length;
-      return new THREE.Vector3(mx, 0, -my);
+  // Centro do imóvel e posição da janela em coordenadas SVG (x = +E, y = -N)
+  const centroSvg = useMemo(() => {
+    if (poligonoSvg.length >= 3) {
+      const mx = poligonoSvg.reduce((s, p) => s + p[0], 0) / poligonoSvg.length;
+      const my = poligonoSvg.reduce((s, p) => s + p[1], 0) / poligonoSvg.length;
+      return { x: mx, y: my };
     }
     const orig = mapaHorizonte?.origem;
     if (orig && Number.isFinite(orig.x) && Number.isFinite(orig.y)) {
-      return new THREE.Vector3(orig.x, 0, -orig.y);
+      return { x: Number(orig.x), y: -Number(orig.y) };
     }
-    return new THREE.Vector3(0, 0, 0);
-  }, [poligonoXY, mapaHorizonte?.origem]);
+    return { x: 0, y: 0 };
+  }, [poligonoSvg, mapaHorizonte?.origem]);
 
-  const janelaPonto = useMemo(() => {
+  const obsSvg = useMemo(() => {
     const obs = mapaHorizonte?.observador;
     if (obs && Number.isFinite(obs.x) && Number.isFinite(obs.y)) {
-      return new THREE.Vector3(obs.x, alturaJanelaSim, -obs.y);
+      return { x: Number(obs.x), y: -Number(obs.y) };
     }
-    const d = dirAz(azReal);
-    return new THREE.Vector3(
-      centroPredio.x + d.x * 6,
-      alturaJanelaSim,
-      centroPredio.z + d.z * 6,
-    );
-  }, [mapaHorizonte?.observador, alturaJanelaSim, azReal, centroPredio]);
+    const a = rad(azReal);
+    return {
+      x: centroSvg.x + Math.sin(a) * 6,
+      y: centroSvg.y - Math.cos(a) * 6,
+    };
+  }, [mapaHorizonte?.observador, centroSvg, azReal]);
 
+  // Amostras solares por estação
   const amostrasPorEstacao = useMemo(() => {
     const mapa: Record<"Verao" | "Outono" | "Inverno" | "Primavera", AmostraSolar[]> = {
       Verao: [],
@@ -2124,199 +832,183 @@ export default function SimuladorSombreamento3D({
     if (!amostrasEstacao.length) return;
     const minH = amostrasEstacao[0].hora;
     const maxH = amostrasEstacao[amostrasEstacao.length - 1].hora;
-    if (horaSlider < minH || horaSlider > maxH) {
-      setHoraSlider(
-        amostrasEstacao[Math.floor(amostrasEstacao.length / 2)]?.hora ?? minH,
-      );
-    }
+    setHoraSlider((h) => (h < minH || h > maxH ? Math.round((minH + maxH) / 2) : h));
   }, [amostrasEstacao]);
 
   useEffect(() => {
-    if (!reproduzindo || amostrasEstacao.length < 2) return;
+    if (!reproduzindo || !amostrasEstacao.length) return;
     const minH = amostrasEstacao[0].hora;
     const maxH = amostrasEstacao[amostrasEstacao.length - 1].hora;
-    const passoHora = velocidadeAnim === 2 ? 0.16 : velocidadeAnim === 0.5 ? 0.05 : 0.08;
-    const timer = setInterval(() => {
-      setHoraSlider((h) =>
-        h + passoHora > maxH ? minH : Number((h + passoHora).toFixed(2)),
-      );
-    }, 55);
-    return () => clearInterval(timer);
+    const stepMs = Math.round(140 / velocidadeAnim);
+    const id = setInterval(() => {
+      setHoraSlider((h) => {
+        const next = Number((h + 0.15).toFixed(2));
+        return next > maxH ? minH : next;
+      });
+    }, stepMs);
+    return () => clearInterval(id);
   }, [reproduzindo, amostrasEstacao, velocidadeAnim]);
 
-  const pontoAtual = useMemo(() => {
-    if (!amostrasEstacao.length) return null;
-    return amostrasEstacao.reduce((prev, curr) =>
-      Math.abs(curr.hora - horaSlider) < Math.abs(prev.hora - horaSlider)
-        ? curr
-        : prev,
-    );
-  }, [amostrasEstacao, horaSlider]);
-
+  // Posição solar interpolada continuamente
   const solInterpolado = useMemo(() => {
     if (!amostrasEstacao.length) return null;
-    if (amostrasEstacao.length === 1) {
+    if (horaSlider <= amostrasEstacao[0].hora) {
       return {
-        hora: amostrasEstacao[0].hora,
+        hora: horaSlider,
         azimute: Number(amostrasEstacao[0].azimute) || 0,
         elevacao: Number(amostrasEstacao[0].elevacao) || 0,
       };
     }
-    const h = Math.max(
-      amostrasEstacao[0].hora,
-      Math.min(amostrasEstacao[amostrasEstacao.length - 1].hora, horaSlider),
-    );
-    let idx = 0;
-    while (idx < amostrasEstacao.length - 2 && amostrasEstacao[idx + 1].hora < h) {
-      idx++;
+    const last = amostrasEstacao[amostrasEstacao.length - 1];
+    if (horaSlider >= last.hora) {
+      return {
+        hora: horaSlider,
+        azimute: Number(last.azimute) || 0,
+        elevacao: Number(last.elevacao) || 0,
+      };
     }
-    const a = amostrasEstacao[idx];
-    const b = amostrasEstacao[idx + 1];
-    const span = b.hora - a.hora || 1;
-    const t = Math.max(0, Math.min(1, (h - a.hora) / span));
-    return {
-      hora: h,
-      azimute: interpolarAzimute(Number(a.azimute) || 0, Number(b.azimute) || 0, t),
-      elevacao:
-        (Number(a.elevacao) || 0) +
-        ((Number(b.elevacao) || 0) - (Number(a.elevacao) || 0)) * t,
-    };
+    for (let i = 0; i < amostrasEstacao.length - 1; i++) {
+      const a = amostrasEstacao[i];
+      const b = amostrasEstacao[i + 1];
+      if (horaSlider >= a.hora && horaSlider <= b.hora) {
+        const span = Math.max(0.0001, b.hora - a.hora);
+        const t = (horaSlider - a.hora) / span;
+        return {
+          hora: horaSlider,
+          azimute: interpolarAzimute(Number(a.azimute) || 0, Number(b.azimute) || 0, t),
+          elevacao:
+            (Number(a.elevacao) || 0) +
+            ((Number(b.elevacao) || 0) - (Number(a.elevacao) || 0)) * t,
+        };
+      }
+    }
+    return null;
   }, [amostrasEstacao, horaSlider]);
 
-  const obstaculos3D = useMemo(() => {
+  const pontoAtual = useMemo(() => {
+    if (!amostrasEstacao.length) return null;
+    return amostrasEstacao.reduce((melhor, cur) =>
+      Math.abs(cur.hora - horaSlider) < Math.abs(melhor.hora - horaSlider)
+        ? cur
+        : melhor,
+    );
+  }, [amostrasEstacao, horaSlider]);
+
+  // Obstáculos reais do DSM na frente da fachada (agrupados para não poluir o mapa)
+  const obstaculosReais = useMemo<ObstaculoMapa[]>(() => {
     const lista: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
       ? perfilHorizonte
       : [];
     const candidatos = lista
       .filter(
         (p) =>
-          !p?.referenciaNaoEncontrada &&
-          typeof p?.anguloObstrucaoGraus === "number" &&
-          Number(p.anguloObstrucaoGraus) >= 3 &&
-          Number(p.distanciaObstaculoMetros) > 3 &&
-          diffAngular(Number(p.azimute), azReal) <= 95,
+          p &&
+          !p.referenciaNaoEncontrada &&
+          typeof p.azimute === "number" &&
+          typeof p.anguloObstrucaoGraus === "number" &&
+          p.anguloObstrucaoGraus >= 4 &&
+          diffAngular(p.azimute, azReal) <= 95,
       )
-      .sort(
-        (a, b) =>
-          Number(b.anguloObstrucaoGraus) - Number(a.anguloObstrucaoGraus),
-      );
+      .sort((a, b) => (b.anguloObstrucaoGraus ?? 0) - (a.anguloObstrucaoGraus ?? 0));
 
-    const agrupados: PerfilHorizonteItem[] = [];
-    candidatos.forEach((p) => {
-      if (agrupados.length >= 4) return;
-      const px = Number(p?.ponto?.x);
-      const py = Number(p?.ponto?.y);
-      const temPonto = Number.isFinite(px) && Number.isFinite(py);
-      const repetido = agrupados.some((q) => {
-        const qx = Number(q?.ponto?.x);
-        const qy = Number(q?.ponto?.y);
-        if (temPonto && Number.isFinite(qx) && Number.isFinite(qy)) {
-          return Math.hypot(px - qx, py - qy) < 10;
-        }
-        return diffAngular(Number(p.azimute), Number(q.azimute)) < 20;
-      });
-      if (!repetido) agrupados.push(p);
-    });
-    return agrupados;
-  }, [perfilHorizonte, azReal]);
+    const selecionados: ObstaculoMapa[] = [];
+    for (const obs of candidatos) {
+      const az = Number(obs.azimute);
+      const dist = Number(obs.distanciaObstaculoMetros) || 20;
+      const ang = Number(obs.anguloObstrucaoGraus) || 0;
+      const px = Number.isFinite(Number(obs?.ponto?.x))
+        ? Number(obs.ponto!.x)
+        : obsSvg.x + Math.sin(rad(az)) * dist;
+      const py = Number.isFinite(Number(obs?.ponto?.y))
+        ? Number(obs.ponto!.y)
+        : -obsSvg.y + Math.cos(rad(az)) * dist;
 
-  const obstaculoPrincipal = obstaculos3D[0] ?? null;
-
-  const obstaculosClassificados = useMemo(
-    () =>
-      obstaculos3D
-        .map((obstaculo) =>
-          classificarObstaculoDSM(obstaculo, {
-            elev: elevacoes,
-            mascara: mascaraEdificios,
-            cols: colsMalha,
-            rows: rowsMalha,
-            raio: raioMapa,
-            passo: passoMalha,
-            janela: janelaPonto,
-            alturaJanela: alturaJanelaSim,
-          }),
-        )
-        .filter(
-          (obstaculo): obstaculo is ObstaculoClassificado =>
-            obstaculo !== null,
-        ),
-    [
-      obstaculos3D,
-      elevacoes,
-      mascaraEdificios,
-      colsMalha,
-      rowsMalha,
-      raioMapa,
-      passoMalha,
-      janelaPonto,
-      alturaJanelaSim,
-    ],
-  );
-  const tipoPrincipal = obstaculosClassificados[0]?.tipo ?? null;
-
-  const resumoDSM = useMemo(() => {
-    const pontos = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
-    const frontais = pontos.filter(
-      (p) =>
-        typeof p?.anguloObstrucaoGraus === "number" &&
-        diffAngular(Number(p.azimute), azReal) <= 90,
-    );
-    const obstruidos = frontais.filter((p) => {
-      const dist = Number(p.distanciaObstaculoMetros) || 0;
-      const altSolo = Number(p.alturaObstaculoAcimaDoSoloMetros);
-      if (dist > 0 && Number.isFinite(altSolo)) {
-        const ang =
-          altSolo > alturaJanelaSim
-            ? (Math.atan((altSolo - alturaJanelaSim) / dist) * 180) / Math.PI
-            : 0;
-        return ang >= 4;
+      if (selecionados.some((s) => Math.hypot(s.x - px, s.y - py) < 8)) {
+        continue;
       }
-      return p.anguloObstrucaoGraus >= 4;
-    });
-    return {
-      total: frontais.length,
-      bloqueios: obstruidos.length,
-      percentualObstrucao: frontais.length
-        ? Math.round((obstruidos.length / frontais.length) * 100)
-        : 0,
-    };
-  }, [perfilHorizonte, azReal, alturaJanelaSim]);
 
+      const altBruta = Number(obs.alturaObstaculoAcimaDoSoloMetros);
+      const altura = Number.isFinite(altBruta)
+        ? Math.max(2, Math.min(45, altBruta))
+        : Math.max(2, Math.min(45, alturaBaseInicial + Math.tan(rad(ang)) * dist));
+      const tipo = classificarTipoObstaculo(obs);
+
+      selecionados.push({
+        origem: obs,
+        tipo,
+        x: px,
+        y: py,
+        altura,
+        raioM: tipo === "vegetacao" ? 4.2 : 5.6,
+        azimute: az,
+        distancia: dist,
+        angulo: ang,
+      });
+      if (selecionados.length >= 6) break;
+    }
+    return selecionados;
+  }, [perfilHorizonte, azReal, obsSvg, alturaBaseInicial]);
+
+  const principalObs = obstaculosReais[0] ?? null;
+
+  // Avaliação física do estado solar na janela
   const avaliarEstadoNoInstante = useCallback(
     (azSol: number, elSol: number, amostraRef?: AmostraSolar | null): EstadoPonto => {
-      const naFrente = diffAngular(azSol, azReal) < 88 && elSol > 0;
-      if (!naFrente) return "sem";
+      if (elSol <= 0) return "sem";
 
-      const perfil: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
+      // Na cota original analisada pelo backend, respeita exatamente o status calculado (evita divergência com a tabela)
+      if (
+        amostraRef?.status &&
+        Math.abs(alturaJanelaSim - alturaBaseInicial) < 0.25
+      ) {
+        if (
+          amostraRef.status === "Pleno Sol" ||
+          amostraRef.status === "Meia Sombra"
+        ) {
+          return "sol";
+        }
+        const s = amostraRef.status.toLowerCase();
+        if (
+          amostraRef.obstruidoReal ||
+          s.includes("obstru") ||
+          s.includes("vegeta")
+        ) {
+          return "bloqueado";
+        }
+        return "sem";
+      }
+
+      if (diffAngular(azSol, azReal) > 90) return "sem";
+
+      const lista: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
         ? perfilHorizonte
         : [];
-      const setorProximo = perfil.find(
-        (p) =>
-          typeof p?.azimute === "number" &&
-          diffAngular(p.azimute, azSol) <= 10 &&
-          typeof p?.anguloObstrucaoGraus === "number",
-      );
-
-      if (setorProximo) {
-        const dist = Number(setorProximo.distanciaObstaculoMetros) || 0;
-        const altSolo = Number(setorProximo.alturaObstaculoAcimaDoSoloMetros);
-        let angObs = Number(setorProximo.anguloObstrucaoGraus) || 0;
-        if (dist > 0 && Number.isFinite(altSolo)) {
-          angObs =
-            altSolo > alturaJanelaSim
-              ? (Math.atan((altSolo - alturaJanelaSim) / dist) * 180) / Math.PI
-              : 0;
+      let melhorP: PerfilHorizonteItem | null = null;
+      let melhorDiff = 8.5;
+      for (const p of lista) {
+        if (p?.referenciaNaoEncontrada || typeof p?.azimute !== "number") continue;
+        const d = diffAngular(p.azimute, azSol);
+        if (d < melhorDiff) {
+          melhorDiff = d;
+          melhorP = p;
         }
-        if (angObs >= elSol) return "bloqueado";
-      } else if (
-        amostraRef &&
-        alturaJanelaSim <= alturaBaseInicial + 0.5 &&
-        (amostraRef.obstruidoReal === true ||
-          String(amostraRef.status || "").includes("obstru"))
-      ) {
-        return "bloqueado";
       }
+
+      if (melhorP) {
+        const dist = Number(melhorP.distanciaObstaculoMetros) || 0;
+        const altSolo = Number(melhorP.alturaObstaculoAcimaDoSoloMetros);
+        let angObs = Math.max(0, Number(melhorP.anguloObstrucaoGraus) || 0);
+        if (dist > 0 && Number.isFinite(altSolo)) {
+          const dif = altSolo - alturaJanelaSim;
+          angObs = dif > 0 ? (Math.atan(dif / dist) * 180) / Math.PI : 0;
+        } else if (dist > 0 && angObs > 0) {
+          const altEst = alturaBaseInicial + Math.tan(rad(angObs)) * dist;
+          const dif = altEst - alturaJanelaSim;
+          angObs = dif > 0 ? (Math.atan(dif / dist) * 180) / Math.PI : 0;
+        }
+        return elSol <= angObs ? "bloqueado" : "sol";
+      }
+
       return "sol";
     },
     [azReal, perfilHorizonte, alturaJanelaSim, alturaBaseInicial],
@@ -2330,6 +1022,16 @@ export default function SimuladorSombreamento3D({
       pontoAtual,
     );
   }, [solInterpolado, pontoAtual, avaliarEstadoNoInstante]);
+
+  const obstaculoDirecional = useMemo(() => {
+    if (!solInterpolado) return null;
+    return (
+      obstaculosReais.find((o) => diffAngular(o.azimute, solInterpolado.azimute) <= 16) ??
+      null
+    );
+  }, [obstaculosReais, solInterpolado]);
+
+  const tipoBloqueador = obstaculoDirecional?.tipo ?? principalObs?.tipo ?? null;
 
   const timelineHoras = useMemo(
     () =>
@@ -2374,187 +1076,301 @@ export default function SimuladorSombreamento3D({
     return out;
   }, [amostrasPorEstacao, avaliarEstadoNoInstante]);
 
-  const obstaculoDirecional = useMemo(() => {
-    if (!solInterpolado) return null;
-    return (
-      obstaculosClassificados.find(
-        (obstaculo) =>
-          diffAngular(
-            Number(obstaculo.origem.azimute),
-            Number(solInterpolado.azimute),
-          ) <= 12,
-      ) ?? null
-    );
-  }, [obstaculosClassificados, solInterpolado]);
-  const tipoBloqueador = obstaculoDirecional?.tipo ?? tipoPrincipal;
+  // ── Enquadramento e Pan/Zoom no mapa aéreo (viewBox dinâmico em metros) ──
+  const aplicarEnquadramento = useCallback((alvo: Enquadramento) => {
+    setEnquadramento(alvo);
+    setPan({ x: 0, y: 0 });
+    if (alvo === "imovel") setZoom(2.05);
+    else if (alvo === "quadra") setZoom(1.35);
+    else setZoom(0.96);
+  }, []);
 
-  // ───────────── Vistas de câmera com transição suave ─────────────
-  const irPara = useCallback(
-    (tipo: "perspectiva" | "fachada" | "planta" | "janela", imediato = false) => {
-      setVistaAtiva(tipo);
-      const t = three.current;
-      if (!t) return;
-      const d = dirAz(azReal);
-      const endPos = new THREE.Vector3();
-      const endTarget = new THREE.Vector3();
+  const zoomar = useCallback((fator: number) => {
+    setZoom((z) => Math.max(0.85, Math.min(3.6, Number((z * fator).toFixed(2)))));
+  }, []);
 
-      if (tipo === "planta") {
-        endPos.set(centroPredio.x, 96, centroPredio.z + 0.01);
-        endTarget.set(centroPredio.x, 2, centroPredio.z);
-      } else if (tipo === "janela") {
-        endPos.copy(janelaPonto).addScaledVector(d, 0.85);
-        endTarget.copy(janelaPonto).addScaledVector(d, 20);
-      } else if (tipo === "fachada") {
-        endPos.set(
-          centroPredio.x + d.x * 34,
-          Math.max(10, alturaJanelaSim + 6),
-          centroPredio.z + d.z * 34,
-        );
-        endTarget.set(centroPredio.x, Math.max(2.5, alturaJanelaSim * 0.75), centroPredio.z);
-      } else {
-        const dd = dirAz(azReal + 28);
-        endPos.set(
-          centroPredio.x + dd.x * 38,
-          26,
-          centroPredio.z + dd.z * 38,
-        );
-        endTarget.set(centroPredio.x, 2.5, centroPredio.z);
-      }
+  const aspectoPalco = 16 / 10.5;
+  const viewH = (raioMapa * 1.92) / zoom;
+  const viewW = viewH * aspectoPalco;
+  const viewX = centroSvg.x + pan.x - viewW / 2;
+  const viewY = centroSvg.y + pan.y - viewH / 2;
+  // Unidade proporcional ao viewBox para traços e textos sempre nítidos em qualquer zoom
+  const u = viewW / 100;
 
-      if (imediato) {
-        t.camAnim = null;
-        t.camera.position.copy(endPos);
-        t.controls.target.copy(endTarget);
-        t.controls.update();
-      } else {
-        t.camAnim = {
-          startPos: t.camera.position.clone(),
-          endPos,
-          startTarget: t.controls.target.clone(),
-          endTarget,
-          startTime: performance.now(),
-          duration: 520,
-        };
-      }
-    },
-    [azReal, centroPredio, janelaPonto, alturaJanelaSim],
-  );
-
-  const zoomar = (fator: number) => {
-    const t = three.current;
-    if (!t) return;
-    t.camAnim = null;
-    t.camera.position
-      .sub(t.controls.target)
-      .multiplyScalar(fator)
-      .add(t.controls.target);
-    t.controls.update();
+  const onPointerDownMapa = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    arrastandoRef.current = {
+      ativo: true,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startPanX: pan.x,
+      startPanY: pan.y,
+    };
+    setArrastando(true);
   };
 
-  const alternarTelaCheia = useCallback(async () => {
-    const el = rootRef.current;
-    if (!el) return;
-    try {
-      if (!document.fullscreenElement) {
-        await el.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
+  const onPointerMoveMapa = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!arrastandoRef.current.ativo || !svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dx = ((e.clientX - arrastandoRef.current.startClientX) / rect.width) * viewW;
+    const dy = ((e.clientY - arrastandoRef.current.startClientY) / rect.height) * viewH;
+    const lim = raioMapa * 0.72;
+    setPan({
+      x: Math.max(-lim, Math.min(lim, arrastandoRef.current.startPanX - dx)),
+      y: Math.max(-lim, Math.min(lim, arrastandoRef.current.startPanY - dy)),
+    });
+  };
+
+  const onPointerUpMapa = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (arrastandoRef.current.ativo) {
+      arrastandoRef.current.ativo = false;
+      setArrastando(false);
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
       }
-    } catch {
-      toast.error("Não foi possível alternar para tela cheia neste navegador.");
     }
-  }, []);
+  };
 
-  useEffect(() => {
-    const onFsChange = () => {
-      setTelaCheia(document.fullscreenElement === rootRef.current);
-    };
-    document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
-  }, []);
+  const onWheelMapa = (e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    zoomar(e.deltaY < 0 ? 1.14 : 0.88);
+  };
 
-  const capturarImagem = useCallback(() => {
-    const t = three.current;
-    if (!t) return;
+  // ── Projeção física de sombras reais no mapa aéreo ──
+  const sombraImovelPontos = useMemo(() => {
+    if (!mostrarSombras || !solInterpolado || solInterpolado.elevacao <= 1 || poligonoSvg.length < 3) {
+      return "";
+    }
+    const azSombra = rad(norm360(solInterpolado.azimute + 180));
+    const elClamped = Math.max(7, solInterpolado.elevacao);
+    const comp = Math.min(44, alturaPredioM / Math.tan(rad(elClamped)));
+    const dx = Math.sin(azSombra) * comp;
+    const dy = -Math.cos(azSombra) * comp;
+    const hull = projetarSombraPoligono(poligonoSvg, dx, dy);
+    return hull.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
+  }, [mostrarSombras, solInterpolado, poligonoSvg, alturaPredioM]);
+
+  const sombrasObstaculos = useMemo(() => {
+    if (!mostrarSombras || !solInterpolado || solInterpolado.elevacao <= 1) return [];
+    const azSombra = rad(norm360(solInterpolado.azimute + 180));
+    const elClamped = Math.max(8, solInterpolado.elevacao);
+    return obstaculosReais.map((obs) => {
+      const comp = Math.min(42, obs.altura / Math.tan(rad(elClamped)));
+      const ox = obs.x;
+      const oy = -obs.y;
+      const r = obs.raioM;
+      const base: Array<[number, number]> = [
+        [ox - r, oy - r],
+        [ox + r, oy - r],
+        [ox + r, oy + r],
+        [ox - r, oy + r],
+      ];
+      const dx = Math.sin(azSombra) * comp;
+      const dy = -Math.cos(azSombra) * comp;
+      const hull = projetarSombraPoligono(base, dx, dy);
+      return {
+        key: `${obs.azimute}-${obs.distancia}`,
+        points: hull.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" "),
+      };
+    });
+  }, [mostrarSombras, solInterpolado, obstaculosReais]);
+
+  // ── Geometria SunCalc (anel solar, arcos sazonais, raios nascer/pôr/sol atual) ──
+  const raioBussola = Math.min(raioMapa * 0.72, Math.max(22, viewH * 0.36));
+  const pontoNoAnel = useCallback(
+    (az: number, r = raioBussola) => ({
+      x: obsSvg.x + Math.sin(rad(az)) * r,
+      y: obsSvg.y - Math.cos(rad(az)) * r,
+    }),
+    [obsSvg, raioBussola],
+  );
+
+  // Curva SunCalc projetada em estereografia suave no anel (sol mais alto = mais perto do centro)
+  const pontoArcoSunCalc = useCallback(
+    (az: number, el: number) => {
+      const fator = 0.34 + 0.66 * Math.cos(rad(Math.max(0, Math.min(90, el))));
+      const r = raioBussola * fator;
+      return {
+        x: obsSvg.x + Math.sin(rad(az)) * r,
+        y: obsSvg.y - Math.cos(rad(az)) * r,
+      };
+    },
+    [obsSvg, raioBussola],
+  );
+
+  const arcoEstacaoPath = useMemo(() => {
+    if (amostrasEstacao.length < 2) return "";
+    return amostrasEstacao
+      .map((am, i) => {
+        const pt = pontoArcoSunCalc(Number(am.azimute) || 0, Number(am.elevacao) || 0);
+        return `${i === 0 ? "M" : "L"} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`;
+      })
+      .join(" ");
+  }, [amostrasEstacao, pontoArcoSunCalc]);
+
+  const coneFachadaPath = useMemo(() => {
+    const r = raioBussola * 0.88;
+    const a1 = rad(azReal - 90);
+    const a2 = rad(azReal + 90);
+    return `M ${obsSvg.x} ${obsSvg.y} L ${(obsSvg.x + r * Math.sin(a1)).toFixed(2)} ${(obsSvg.y - r * Math.cos(a1)).toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(obsSvg.x + r * Math.sin(a2)).toFixed(2)} ${(obsSvg.y - r * Math.cos(a2)).toFixed(2)} Z`;
+  }, [obsSvg, azReal, raioBussola]);
+
+  const solPontoMapa = useMemo(() => {
+    if (!solInterpolado) return null;
+    return pontoArcoSunCalc(solInterpolado.azimute, solInterpolado.elevacao);
+  }, [solInterpolado, pontoArcoSunCalc]);
+
+  const solBordaMapa = useMemo(() => {
+    if (!solInterpolado) return null;
+    return pontoNoAnel(solInterpolado.azimute, raioBussola);
+  }, [solInterpolado, pontoNoAnel, raioBussola]);
+
+  const nascerSol = amostrasEstacao[0] ?? null;
+  const porSol = amostrasEstacao[amostrasEstacao.length - 1] ?? null;
+
+  // ── Rasterização nítida (Google 3D Canvas ou SVG SunCalc) para PNG / Laudo A4 ──
+  const renderizarMapaParaDataUrl = useCallback(
+    async (comRodape: boolean): Promise<string | null> => {
+      const desenharRodape = (
+        ctx: CanvasRenderingContext2D,
+        W: number,
+        H: number,
+        footerH: number,
+      ) => {
+        ctx.fillStyle = "#0F172A";
+        ctx.fillRect(0, H, W, footerH);
+        ctx.fillStyle = "#255841";
+        ctx.fillRect(0, H, 10, footerH);
+
+        const statusTexto =
+          estadoHorario === "sol"
+            ? "SOL DIRETO NA FACHADA"
+            : estadoHorario === "bloqueado"
+              ? `BLOQUEIO POR ${(tipoBloqueador ? ROTULO_TIPO[tipoBloqueador] : "ENTORNO").toUpperCase()}`
+              : "SOMBRA PRÓPRIA";
+
+        const modoLabel =
+          camadaEfetiva === "google3d"
+            ? "GOOGLE 3D FOTOREALÍSTICO + SOMBRAS REAIS"
+            : camadaEfetiva === "fluxo"
+              ? "MAPA DE FLUXO SOLAR ANUAL"
+              : camadaEfetiva === "satelite"
+                ? "SATÉLITE AÉREO + PROJEÇÃO DE SOMBRA"
+                : "PLANTA TÉCNICA SOLAR";
+
+        ctx.fillStyle = "#86EFAC";
+        ctx.font = "bold 16px sans-serif";
+        ctx.fillText(`VECTOR-X · ESTÚDIO SOLAR (${modoLabel})`, 28, H + 30);
+
+        ctx.fillStyle = "#F8FAFC";
+        ctx.font = "600 17px monospace";
+        ctx.fillText(
+          `${nomeOrient} (${Math.round(azReal)}°) · ${ROTULO_ESTACAO[estacao]} ${formatarHoraDecimal(horaSlider)}h · Janela ${formatarNumero(alturaJanelaSim, 1)}m · ${statusTexto}`,
+          28,
+          H + 56,
+        );
+      };
+
+      if (ehGoogle3D) {
+        const raw = google3DRef.current?.capturarDataUrl();
+        if (!raw) return null;
+        if (!comRodape) return raw;
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = raw;
+        });
+        const footerH = 76;
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width;
+        canvas.height = img.height + footerH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return null;
+        ctx.drawImage(img, 0, 0);
+        desenharRodape(ctx, img.width, img.height, footerH);
+        return canvas.toDataURL("image/png");
+      }
+
+      const svgEl = svgRef.current;
+      if (!svgEl) return null;
+
+      const clone = svgEl.cloneNode(true) as SVGSVGElement;
+      const W = 1600;
+      const H = 1050;
+      clone.setAttribute("width", String(W));
+      clone.setAttribute("height", String(H));
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+
+      const svgXml = new XMLSerializer().serializeToString(clone);
+      const blob = new Blob([svgXml], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = url;
+        });
+
+        const footerH = comRodape ? 76 : 0;
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H + footerH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return null;
+
+        ctx.fillStyle = "#F4F7F5";
+        ctx.fillRect(0, 0, W, H + footerH);
+        ctx.drawImage(img, 0, 0, W, H);
+
+        if (comRodape) {
+          desenharRodape(ctx, W, H, footerH);
+        }
+
+        return canvas.toDataURL("image/png");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    [
+      ehGoogle3D,
+      estadoHorario,
+      tipoBloqueador,
+      camadaEfetiva,
+      nomeOrient,
+      azReal,
+      estacao,
+      horaSlider,
+      alturaJanelaSim,
+    ],
+  );
+
+  const capturarImagem = useCallback(async () => {
     try {
-      t.renderer.render(t.scene, t.camera);
-      const srcCanvas = t.renderer.domElement as HTMLCanvasElement;
-      const out = document.createElement("canvas");
-      const footerH = 68;
-      out.width = srcCanvas.width;
-      out.height = srcCanvas.height + footerH;
-      const ctx = out.getContext("2d");
-      if (!ctx) return;
-
-      ctx.drawImage(srcCanvas, 0, 0);
-
-      // Faixa técnica executiva no rodapé da captura
-      ctx.fillStyle = "#0F172A";
-      ctx.fillRect(0, srcCanvas.height, out.width, footerH);
-      ctx.fillStyle = "#255841";
-      ctx.fillRect(0, srcCanvas.height, 8, footerH);
-
-      const statusTexto =
-        estadoHorario === "sol"
-          ? "SOL DIRETO NA FACHADA"
-          : estadoHorario === "bloqueado"
-            ? `BLOQUEIO POR ${(tipoBloqueador ? ROTULO_TIPO[tipoBloqueador] : "ENTORNO").toUpperCase()}`
-            : "SOMBRA PRÓPRIA";
-
-      const horaFmt = formatarHoraDecimal(horaSlider);
-      const modoStamp =
-        modoVisual === "maquete"
-          ? "MAQUETE ARQUITETÔNICA"
-          : texturaDSMEfetiva === "fluxo"
-            ? "MALHA DSM · FLUXO SOLAR ANUAL"
-            : texturaDSMEfetiva === "satelite"
-              ? "SATÉLITE 3D · MALHA DSM"
-              : "MALHA DSM · HIPSOMETRIA";
-      ctx.fillStyle = "#86EFAC";
-      ctx.font = "bold 14px sans-serif";
-      ctx.fillText(
-        `VECTOR-X · SIMULAÇÃO 3D (${modoStamp})`,
-        24,
-        srcCanvas.height + 26,
-      );
-
-      ctx.fillStyle = "#F8FAFC";
-      ctx.font = "600 15px monospace";
-      ctx.fillText(
-        `${nomeOrient} (${Math.round(azReal)}°) · ${ROTULO_ESTACAO[estacao]} ${horaFmt}h · Janela ${formatarNumero(alturaJanelaSim, 1)}m · ${statusTexto}`,
-        24,
-        srcCanvas.height + 50,
-      );
-
+      const dataUrl = await renderizarMapaParaDataUrl(true);
+      if (!dataUrl) throw new Error("canvas vazio");
       const link = document.createElement("a");
-      const slugEst = estacao.toLowerCase();
-      const slugHora = horaFmt.replace(":", "h");
-      link.download = `vectorx-simulador-3d-${slugEst}-${slugHora}.png`;
-      link.href = out.toDataURL("image/png");
+      const slugHora = formatarHoraDecimal(horaSlider).replace(":", "h");
+      link.download = `vectorx-estudo-solar-${estacao.toLowerCase()}-${slugHora}.png`;
+      link.href = dataUrl;
       link.click();
-      toast.success("Captura 3D salva em PNG de alta resolução.");
+      toast.success("Estudo solar salvo em PNG de alta resolução.");
     } catch {
-      toast.error("Não foi possível exportar a imagem da cena 3D.");
+      toast.error("Não foi possível exportar a imagem do estudo solar.");
     }
-  }, [
-    estadoHorario,
-    tipoBloqueador,
-    horaSlider,
-    modoVisual,
-    texturaDSMEfetiva,
-    nomeOrient,
-    azReal,
-    estacao,
-    alturaJanelaSim,
-  ]);
+  }, [renderizarMapaParaDataUrl, estacao, horaSlider]);
 
-  const enviarParaLaudo = useCallback(() => {
-    const t = three.current;
-    if (!t || typeof onEnviarParaLaudo !== "function") return;
+  const enviarParaLaudo = useCallback(async () => {
+    if (typeof onEnviarParaLaudo !== "function") return;
     try {
-      t.renderer.render(t.scene, t.camera);
-      const srcCanvas = t.renderer.domElement as HTMLCanvasElement;
-      const dataUrl = srcCanvas.toDataURL("image/png");
+      const dataUrl = await renderizarMapaParaDataUrl(false);
+      if (!dataUrl) throw new Error("canvas vazio");
       const statusLabel =
         estadoHorario === "sol"
           ? "Sol Direto na Fachada"
@@ -2569,9 +1385,10 @@ export default function SimuladorSombreamento3D({
         estacao: ROTULO_ESTACAO[estacao],
         hora: formatarHoraDecimal(horaSlider),
         alturaJanelaM: alturaJanelaSim,
-        modoVisual,
-        texturaSatelite: modoVisual === "dsm" && texturaDSMEfetiva === "satelite",
-        mapaFluxoSolar: modoVisual === "dsm" && texturaDSMEfetiva === "fluxo",
+        modoVisual: "dsm",
+        texturaSatelite:
+          camadaEfetiva === "satelite" || camadaEfetiva === "google3d",
+        mapaFluxoSolar: camadaEfetiva === "fluxo",
         orientacao: nomeOrient,
         azimute: Math.round(azReal),
         status: estadoHorario,
@@ -2580,25 +1397,42 @@ export default function SimuladorSombreamento3D({
         elevacaoSolar: solInterpolado ? solInterpolado.elevacao : null,
       };
       onEnviarParaLaudo(payload);
-      toast.success("Vista 3D adicionada ao Laudo A4! Já pronta para o PDF.");
+      toast.success("Estudo solar adicionado ao Laudo A4! Já pronto para o PDF.");
     } catch {
-      toast.error("Não foi possível capturar a vista 3D para o laudo.");
+      toast.error("Não foi possível incluir o estudo solar no laudo.");
     }
   }, [
     onEnviarParaLaudo,
+    renderizarMapaParaDataUrl,
     estadoHorario,
     tipoBloqueador,
     estacao,
     horaSlider,
     alturaJanelaSim,
-    modoVisual,
-    texturaDSMEfetiva,
+    camadaEfetiva,
     nomeOrient,
     azReal,
     solInterpolado,
   ]);
 
-  // Atalhos de teclado quando o simulador está em foco
+  const alternarTelaCheia = useCallback(async () => {
+    const el = rootRef.current;
+    if (!el) return;
+    try {
+      if (!document.fullscreenElement) await el.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch {
+      toast.error("Não foi possível alternar para tela cheia neste navegador.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () =>
+      setTelaCheia(document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
   const onKeyDownSimulador = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (
@@ -2621,860 +1455,17 @@ export default function SimuladorSombreamento3D({
         const minH = amostrasEstacao[0].hora;
         setHoraSlider((h) => Math.max(minH, Number((h - 0.25).toFixed(2))));
       } else if (e.key === "1") {
-        irPara("perspectiva");
+        aplicarEnquadramento("imovel");
       } else if (e.key === "2") {
-        irPara("fachada");
+        aplicarEnquadramento("quadra");
       } else if (e.key === "3") {
-        irPara("planta");
-      } else if (e.key === "4") {
-        irPara("janela");
+        aplicarEnquadramento("entorno");
       } else if (e.key.toLowerCase() === "f") {
         alternarTelaCheia();
       }
     },
-    [amostrasEstacao, irPara, alternarTelaCheia],
+    [amostrasEstacao, aplicarEnquadramento, alternarTelaCheia],
   );
-
-  // ───────────── 1. Renderer, Céu Dinâmico de Estúdio e Sombras Suaves ─────────────
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: "high-performance",
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.domElement.style.cssText =
-      "position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;";
-    el.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    const skyCanvas = document.createElement("canvas");
-    skyCanvas.width = 2;
-    skyCanvas.height = 256;
-    const initSky = atualizarCeuDinamico(skyCanvas, 42);
-    const sky = new THREE.CanvasTexture(skyCanvas);
-    sky.colorSpace = THREE.SRGBColorSpace;
-    scene.background = sky;
-    const fog = new THREE.Fog(initSky.fogColor, 155, 360);
-    scene.fog = fog;
-
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.3, 650);
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.075;
-    controls.maxPolarAngle = Math.PI / 2 - 0.05;
-    controls.minDistance = 7;
-    controls.maxDistance = 165;
-
-    const cancelarAnimCamera = () => {
-      if (three.current) three.current.camAnim = null;
-    };
-    controls.addEventListener("start", cancelarAnimCamera);
-
-    // Luz ambiente equilibrada: áreas sombreadas permanecem legíveis
-    const hemi = new THREE.HemisphereLight(initSky.skyHex, initSky.groundHex, 1.25);
-    scene.add(hemi);
-
-    const sol = new THREE.DirectionalLight(initSky.sunColor, 1.65);
-    sol.castShadow = true;
-    sol.shadow.mapSize.set(2048, 2048);
-    sol.shadow.radius = 2.8;
-    const sc = sol.shadow.camera;
-    sc.left = -74;
-    sc.right = 74;
-    sc.top = 74;
-    sc.bottom = -74;
-    sc.near = 5;
-    sc.far = 270;
-    sol.shadow.bias = -0.0008;
-    sol.shadow.normalBias = 0.28;
-    scene.add(sol, sol.target);
-
-    const grupoSolo = new THREE.Group();
-    const grupoCena = new THREE.Group();
-    const grupoSol = new THREE.Group();
-    scene.add(grupoSolo, grupoCena, grupoSol);
-
-    let lastW = 0;
-    let lastH = 0;
-    const redimensionar = () => {
-      const rect = el.getBoundingClientRect();
-      const w = Math.max(200, Math.round(rect.width));
-      const h = Math.max(200, Math.round(rect.height));
-      if (w === lastW && h === lastH) return;
-      lastW = w;
-      lastH = h;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    };
-    redimensionar();
-    const ro = new ResizeObserver(redimensionar);
-    ro.observe(el);
-
-    let raf = 0;
-    const loop = () => {
-      raf = requestAnimationFrame(loop);
-      const cur = three.current;
-      if (cur?.camAnim) {
-        const a = cur.camAnim;
-        const p = Math.min(1, (performance.now() - a.startTime) / a.duration);
-        const ease = 1 - Math.pow(1 - p, 3);
-        camera.position.lerpVectors(a.startPos, a.endPos, ease);
-        controls.target.lerpVectors(a.startTarget, a.endTarget, ease);
-        if (p >= 1) cur.camAnim = null;
-      }
-      controls.update();
-      cur?.animar?.(performance.now() / 1000);
-      renderer.render(scene, camera);
-    };
-    loop();
-
-    three.current = {
-      renderer,
-      scene,
-      camera,
-      controls,
-      sol,
-      hemi,
-      fog,
-      sky,
-      skyCanvas,
-      grupoSolo,
-      grupoCena,
-      grupoSol,
-      animar: null,
-      camAnim: null,
-    };
-    setCenaPronta((n) => n + 1);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      controls.removeEventListener("start", cancelarAnimCamera);
-      controls.dispose();
-      [grupoSolo, grupoCena, grupoSol].forEach(liberar);
-      sky.dispose();
-      renderer.dispose();
-      el.removeChild(renderer.domElement);
-      three.current = null;
-    };
-  }, []);
-
-  // ───────────── 2. Maquete 3D (terreno, imóvel, entorno realista) ─────────────
-  useEffect(() => {
-    const t = three.current;
-    if (!t) return;
-    limpar(t.grupoSolo);
-
-    const imagemTexturaDSM =
-      modoVisual === "dsm"
-        ? texturaDSMEfetiva === "fluxo"
-          ? imagemFluxoSolar
-          : texturaDSMEfetiva === "satelite"
-            ? imagemMapaAerea
-            : null
-        : null;
-    const texturaMapaAtiva = Boolean(imagemTexturaDSM);
-    const raioCorte = texturaMapaAtiva
-      ? Math.min(raioMapa * 0.96, raioImagemAerea * 0.98)
-      : raioMapa * 0.96;
-
-    const construirMaquete = () => {
-      if (!three.current) return;
-
-      let minH = 0;
-
-      if (modoVisual === "maquete") {
-        // gramado
-        const terreno = new THREE.Mesh(
-          new THREE.CircleGeometry(raioCorte, 96),
-          new THREE.MeshStandardMaterial({
-            color: "#CFE3C4",
-            roughness: 1,
-          }),
-        );
-        terreno.rotation.x = -Math.PI / 2;
-        terreno.position.y = -0.08;
-        terreno.receiveShadow = true;
-        t.grupoSolo.add(terreno);
-
-        for (let raio = 10; raio < raioCorte; raio += 10) {
-          const guia = new THREE.Mesh(
-            new THREE.RingGeometry(raio, raio + 0.07, 96),
-            new THREE.MeshBasicMaterial({
-              color: "#9FB89A",
-              transparent: true,
-              opacity: 0.4,
-              side: THREE.DoubleSide,
-            }),
-          );
-          guia.rotation.x = -Math.PI / 2;
-          guia.position.y = 0.015;
-          t.grupoSolo.add(guia);
-        }
-
-        if (poligonoXY.length >= 3) {
-          t.grupoSolo.add(criarLote(poligonoXY));
-          t.grupoSolo.add(
-            criarCasaImovel(poligonoXY, alturaParedeCasa).group,
-          );
-        }
-
-        // Obstáculos reais do DSM, diferenciados por tipo e dimensões.
-        const posicoesObstaculos: { x: number; z: number; r: number }[] = [];
-        obstaculosClassificados.forEach((obstaculo, idx) => {
-          const z = -obstaculo.y;
-          if (
-            Math.hypot(
-              obstaculo.x - centroPredio.x,
-              z - centroPredio.z,
-            ) > raioCorte
-          ) {
-            return;
-          }
-
-          let objeto: THREE.Object3D;
-          if (obstaculo.tipo === "vegetacao") {
-            objeto = criarArvoreDSM(
-              obstaculo.altura,
-              obstaculo.raioCopa,
-              1000 + idx,
-            );
-          } else if (obstaculo.tipo === "edificacao") {
-            objeto = criarPredio(
-              obstaculo.largura,
-              obstaculo.altura,
-              obstaculo.profundidade,
-            );
-          } else {
-            objeto = criarGabarito(
-              obstaculo.largura,
-              obstaculo.altura,
-              obstaculo.profundidade,
-              COR_TIPO.indefinido,
-            );
-          }
-          objeto.position.set(obstaculo.x, 0, z);
-          t.grupoSolo.add(objeto);
-
-          const etiqueta = rotuloObstaculo(
-            `${ROTULO_TIPO[obstaculo.tipo]} · ${formatarNumero(obstaculo.altura, 0)} m`,
-            COR_TIPO[obstaculo.tipo],
-          );
-          etiqueta.position.set(obstaculo.x, obstaculo.altura + 2.5, z);
-          t.grupoSolo.add(etiqueta);
-
-          posicoesObstaculos.push({
-            x: obstaculo.x,
-            z,
-            r: Math.max(
-              obstaculo.largura,
-              obstaculo.profundidade,
-              obstaculo.raioCopa * 2,
-            ),
-          });
-        });
-
-        // Entorno decorativo: casas, árvores, rua, postes
-        if (mostrarEntorno) {
-          t.grupoSolo.add(
-            criarEntornoRealista({
-              raio: raioCorte,
-              centro: centroPredio,
-              direcaoFachada: dirAz(azReal),
-              poligonoXY,
-              evitar: posicoesObstaculos,
-            }),
-          );
-        }
-      } else if (temMalha3D && elevacoes) {
-        const positions = new Float32Array(colsMalha * rowsMalha * 3);
-        const uvs = new Float32Array(colsMalha * rowsMalha * 2);
-
-        for (let r = 0; r < rowsMalha; r++) {
-          const ym = raioMapa - r * passoMalha;
-          for (let c = 0; c < colsMalha; c++) {
-            const xm = -raioMapa + c * passoMalha;
-            const i = r * colsMalha + c;
-            const hDec = elevacoes[i];
-            const hMetros = hDec === -32768 ? 0 : hDec / 10;
-
-            if (hDec !== -32768 && Math.hypot(xm, ym) <= raioCorte && hMetros < minH) {
-              minH = hMetros;
-            }
-
-            positions[i * 3] = xm;
-            positions[i * 3 + 1] = hMetros;
-            positions[i * 3 + 2] = -ym;
-
-            if (texturaMapaAtiva) {
-              uvs[i * 2] = Math.max(
-                0,
-                Math.min(1, (xm + raioImagemAerea) / (2 * raioImagemAerea)),
-              );
-              uvs[i * 2 + 1] = Math.max(
-                0,
-                Math.min(1, (ym + raioImagemAerea) / (2 * raioImagemAerea)),
-              );
-            } else {
-              uvs[i * 2] = c / (colsMalha - 1);
-              uvs[i * 2 + 1] = 1 - r / (rowsMalha - 1);
-            }
-          }
-        }
-
-        const indicesTopo: number[] = [];
-        const indicesParede: number[] = [];
-
-        const classificarTriangulo = (i0: number, i1: number, i2: number) => {
-          if (!mascaraEdificios) {
-            // Sem máscara explícita, evita inferir fachadas a partir de ruído do DSM.
-            indicesTopo.push(i0, i1, i2);
-            return;
-          }
-
-          const b0 = mascaraEdificios[i0] !== 0;
-          const b1 = mascaraEdificios[i1] !== 0;
-          const b2 = mascaraEdificios[i2] !== 0;
-          const mascaraMista = (b0 || b1 || b2) && !(b0 && b1 && b2);
-          const h0 = positions[i0 * 3 + 1];
-          const h1 = positions[i1 * 3 + 1];
-          const h2 = positions[i2 * 3 + 1];
-          const salto = Math.max(h0, h1, h2) - Math.min(h0, h1, h2);
-          if (mascaraMista && salto >= 1.5) {
-            indicesParede.push(i0, i1, i2);
-          } else {
-            indicesTopo.push(i0, i1, i2);
-          }
-        };
-
-        for (let r = 0; r < rowsMalha - 1; r++) {
-          const ym = raioMapa - (r + 0.5) * passoMalha;
-          for (let c = 0; c < colsMalha - 1; c++) {
-            const xm = -raioMapa + (c + 0.5) * passoMalha;
-            if (Math.hypot(xm, ym) > raioCorte) continue;
-
-            const a = r * colsMalha + c;
-            const b = a + 1;
-            const d1 = a + colsMalha;
-            const d2 = d1 + 1;
-            if (
-              elevacoes[a] === -32768 ||
-              elevacoes[b] === -32768 ||
-              elevacoes[d1] === -32768 ||
-              elevacoes[d2] === -32768
-            ) {
-              continue;
-            }
-            classificarTriangulo(a, d1, b);
-            classificarTriangulo(b, d1, d2);
-          }
-        }
-
-        // 1) Telhados e ruas com sombreado hipsométrico arquitetônico sutil
-        if (indicesTopo.length > 0) {
-          let maxH = minH + 1;
-          for (let i = 0; i < elevacoes.length; i++) {
-            const hDec = elevacoes[i];
-            if (hDec !== -32768) {
-              const hm = hDec / 10;
-              if (hm > maxH) maxH = hm;
-            }
-          }
-          const spanH = Math.max(4, maxH - minH);
-          const colors = new Float32Array(colsMalha * rowsMalha * 3);
-          const cSolo = new THREE.Color("#DCE6DF");
-          const cMedio = new THREE.Color("#EDF3EF");
-          const cAlto = new THREE.Color("#FAFBF9");
-          const cEdif = new THREE.Color("#EFECE4");
-          const tmp = new THREE.Color();
-
-          for (let i = 0; i < colsMalha * rowsMalha; i++) {
-            const h = positions[i * 3 + 1];
-            const t = Math.max(0, Math.min(1, (h - minH) / spanH));
-            if (mascaraEdificios?.[i]) {
-              tmp.copy(cEdif).lerp(cAlto, t * 0.55);
-            } else if (t < 0.35) {
-              tmp.copy(cSolo).lerp(cMedio, t / 0.35);
-            } else {
-              tmp.copy(cMedio).lerp(cAlto, (t - 0.35) / 0.65);
-            }
-            colors[i * 3] = tmp.r;
-            colors[i * 3 + 1] = tmp.g;
-            colors[i * 3 + 2] = tmp.b;
-          }
-
-          const geoTopo = new THREE.BufferGeometry();
-          geoTopo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-          geoTopo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-          if (!texturaMapaAtiva) {
-            geoTopo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-          }
-          geoTopo.setIndex(indicesTopo);
-          geoTopo.computeVertexNormals();
-
-          let matTopo: THREE.MeshStandardMaterial;
-          if (texturaMapaAtiva && imagemTexturaDSM) {
-            const texSat = new THREE.TextureLoader().load(imagemTexturaDSM);
-            texSat.colorSpace = THREE.SRGBColorSpace;
-            texSat.wrapS = THREE.ClampToEdgeWrapping;
-            texSat.wrapT = THREE.ClampToEdgeWrapping;
-            texSat.anisotropy = Math.min(8, t.renderer.capabilities.getMaxAnisotropy());
-            matTopo = new THREE.MeshStandardMaterial({
-              map: texSat,
-              color: "#FFFFFF",
-              roughness: texturaDSMEfetiva === "fluxo" ? 0.88 : 0.92,
-              metalness: 0.0,
-            });
-          } else {
-            matTopo = new THREE.MeshStandardMaterial({
-              vertexColors: true,
-              roughness: 0.86,
-              metalness: 0.0,
-            });
-          }
-
-          const meshTopo = new THREE.Mesh(geoTopo, matTopo);
-          meshTopo.castShadow = true;
-          meshTopo.receiveShadow = true;
-          t.grupoSolo.add(meshTopo);
-        }
-
-        // 2) Paredes verticais limpas
-        if (indicesParede.length > 0) {
-          const geoParede = new THREE.BufferGeometry();
-          geoParede.setAttribute(
-            "position",
-            new THREE.BufferAttribute(positions.slice(), 3),
-          );
-          geoParede.setIndex(indicesParede);
-          geoParede.computeVertexNormals();
-
-          const meshParede = new THREE.Mesh(
-            geoParede,
-            new THREE.MeshStandardMaterial({
-              color: "#D6DFDA",
-              roughness: 0.95,
-              metalness: 0.0,
-              flatShading: true,
-            }),
-          );
-          meshParede.castShadow = true;
-          meshParede.receiveShadow = true;
-          t.grupoSolo.add(meshParede);
-        }
-      } else {
-        const disco = new THREE.Mesh(
-          new THREE.CircleGeometry(raioCorte, 72),
-          new THREE.MeshStandardMaterial({
-            color: "#E6ECE9",
-            roughness: 0.95,
-          }),
-        );
-        disco.rotation.x = -Math.PI / 2;
-        disco.position.y = 0.02;
-        disco.receiveShadow = true;
-        t.grupoSolo.add(disco);
-      }
-
-      // Base circular de maquete abaixo da cota mais baixa
-      const plinto = new THREE.Mesh(
-        new THREE.CylinderGeometry(raioCorte + 0.5, raioCorte + 1.3, 2.8, 96),
-        new THREE.MeshStandardMaterial({
-          color: "#CBD5E1",
-          roughness: 0.88,
-          metalness: 0.04,
-        }),
-      );
-      plinto.position.y =
-        minH - (modoVisual === "maquete" ? 1.48 : 1.65);
-      plinto.receiveShadow = true;
-      t.grupoSolo.add(plinto);
-
-      // Anel técnico de bússola + vetor de orientação da fachada
-      t.grupoSolo.add(criarAnelBussola(raioCorte, azReal, minH));
-
-      // Pontos cardeais discretos na borda
-      [
-        { l: "N", az: 0, cor: "#F87171" },
-        { l: "L", az: 90, cor: "#E2E8F0" },
-        { l: "S", az: 180, cor: "#E2E8F0" },
-        { l: "O", az: 270, cor: "#E2E8F0" },
-      ].forEach((card) => {
-        const s = rotuloCardeal(card.l, card.cor);
-        const d = dirAz(card.az);
-        s.position.set(
-          d.x * (raioCorte + 3.4),
-          minH + 2.4,
-          d.z * (raioCorte + 3.4),
-        );
-        t.grupoSolo.add(s);
-      });
-    };
-
-    construirMaquete();
-  }, [
-    cenaPronta,
-    modoVisual,
-    mostrarEntorno,
-    azReal,
-    temMalha3D,
-    elevacoes,
-    mascaraEdificios,
-    poligonoXY,
-    alturaParedeCasa,
-    obstaculosClassificados,
-    janelaPonto,
-    centroPredio,
-    alturaJanelaSim,
-    colsMalha,
-    rowsMalha,
-    raioMapa,
-    passoMalha,
-    texturaDSMEfetiva,
-    imagemMapaAerea,
-    imagemFluxoSolar,
-    raioImagemAerea,
-  ]);
-
-  // ───────────── 3. Contorno do Imóvel + Raios Opcionais ─────────────
-  useEffect(() => {
-    const t = three.current;
-    if (!t) return;
-    limpar(t.grupoCena);
-    const g: THREE.Group = t.grupoCena;
-
-    // Contorno dourado acompanhando a altura real do telhado do imóvel
-    if (poligonoXY.length >= 3) {
-      const ptsContorno = poligonoXY.map(([x, y]) => {
-        const h = temMalha3D
-          ? amostrarAlturaMalha(
-              elevacoes,
-              colsMalha,
-              rowsMalha,
-              raioMapa,
-              passoMalha,
-              x,
-              y,
-            )
-          : 0.3;
-        return new THREE.Vector3(
-          x,
-          modoVisual === "maquete" ? 0.12 : h + 0.55,
-          -y,
-        );
-      });
-      ptsContorno.push(ptsContorno[0].clone());
-
-      g.add(
-        new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(ptsContorno),
-          new THREE.LineBasicMaterial({ color: "#F59E0B" }),
-        ),
-      );
-    }
-
-    // Marcadores nos obstáculos + leque de raios (só com "Raios DSM" ligado)
-    if (mostrarRaios) {
-      obstaculosClassificados.forEach((obstaculo, idx) => {
-        const px = obstaculo.x;
-        const py = obstaculo.y;
-        const hTopo = obstaculo.altura;
-
-        const ehPrincipal = idx === 0;
-        const cor = COR_TIPO[obstaculo.tipo];
-        const haste = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(px, hTopo, -py),
-            new THREE.Vector3(px, hTopo + 2.8, -py),
-          ]),
-          new THREE.LineBasicMaterial({ color: cor }),
-        );
-        const esfera = new THREE.Mesh(
-          new THREE.SphereGeometry(ehPrincipal ? 0.8 : 0.55, 16, 16),
-          new THREE.MeshBasicMaterial({ color: cor }),
-        );
-        esfera.position.set(px, hTopo + 3.0, -py);
-        g.add(haste, esfera);
-      });
-
-      const perfil: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
-        ? perfilHorizonte
-        : [];
-      const pos: number[] = [];
-      const cor: number[] = [];
-      const rosa = new THREE.Color("#F43F5E");
-      const verde = new THREE.Color("#10B981");
-
-      perfil.forEach((p) => {
-        const az = Number(p?.azimute);
-        if (!Number.isFinite(az) || diffAngular(az, azReal) > 90) return;
-        const dist = Number(p?.distanciaObstaculoMetros) || 0;
-        const altSolo = Number(p?.alturaObstaculoAcimaDoSoloMetros);
-        let ang = p?.referenciaNaoEncontrada
-          ? 0
-          : Math.max(0, Number(p?.anguloObstrucaoGraus) || 0);
-        if (dist > 0 && Number.isFinite(altSolo)) {
-          ang =
-            altSolo > alturaJanelaSim
-              ? (Math.atan((altSolo - alturaJanelaSim) / dist) * 180) / Math.PI
-              : 0;
-        }
-        const temObs = ang >= 3 && dist > 0;
-        const d = temObs ? Math.min(54, dist) : 24;
-        const dir = dirAz(az);
-        pos.push(
-          janelaPonto.x,
-          janelaPonto.y,
-          janelaPonto.z,
-          janelaPonto.x + dir.x * d,
-          Math.max(0.2, janelaPonto.y + Math.tan(rad(ang)) * d),
-          janelaPonto.z + dir.z * d,
-        );
-        const c = temObs ? rosa : verde;
-        cor.push(c.r, c.g, c.b, c.r, c.g, c.b);
-      });
-
-      if (pos.length) {
-        const geoRaios = new THREE.BufferGeometry();
-        geoRaios.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-        geoRaios.setAttribute("color", new THREE.Float32BufferAttribute(cor, 3));
-        g.add(
-          new THREE.LineSegments(
-            geoRaios,
-            new THREE.LineBasicMaterial({
-              vertexColors: true,
-              transparent: true,
-              opacity: 0.34,
-            }),
-          ),
-        );
-      }
-    }
-  }, [
-    cenaPronta,
-    poligonoXY,
-    temMalha3D,
-    elevacoes,
-    colsMalha,
-    rowsMalha,
-    raioMapa,
-    passoMalha,
-    mostrarRaios,
-    obstaculosClassificados,
-    perfilHorizonte,
-    azReal,
-    alturaJanelaSim,
-    janelaPonto,
-    modoVisual,
-  ]);
-
-  // ───────────── 4. Sol, Arco Sazonal, Pino da Janela, Raio Animado e Luz ─────────────
-  useEffect(() => {
-    const t = three.current;
-    if (!t) return;
-    limpar(t.grupoSol);
-    t.animar = null;
-    const g: THREE.Group = t.grupoSol;
-
-    const corJanela =
-      estadoHorario === "sol"
-        ? "#F59E0B"
-        : estadoHorario === "bloqueado"
-          ? "#E11D48"
-          : "#255841";
-
-    const pinoJanela = new THREE.Mesh(
-      new THREE.SphereGeometry(0.7, 18, 18),
-      new THREE.MeshBasicMaterial({ color: corJanela }),
-    );
-    pinoJanela.position.copy(janelaPonto);
-    g.add(pinoJanela);
-
-    const hasteJanela = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(janelaPonto.x, 0, janelaPonto.z),
-        janelaPonto.clone(),
-      ]),
-      new THREE.LineBasicMaterial({ color: "#FFFFFF" }),
-    );
-    g.add(hasteJanela);
-
-    const dFachada = dirAz(azReal);
-    const caixilho = new THREE.Mesh(
-      new THREE.BoxGeometry(1.8, 1.3, 0.15),
-      new THREE.MeshStandardMaterial({
-        color: "#7FA3B8",
-        roughness: 0.2,
-        metalness: 0.3,
-        transparent: true,
-        opacity: 0.85,
-      }),
-    );
-    caixilho.position.copy(janelaPonto);
-    caixilho.rotation.y = Math.atan2(dFachada.x, dFachada.z);
-    g.add(caixilho);
-
-    if (mostrarArcos) {
-      // Arcos comparativos sutis das demais estações (referência solstícios/equinócios)
-      (["Verao", "Inverno"] as const).forEach((estRef) => {
-        if (estRef === estacao) return;
-        const listaRef = amostrasPorEstacao[estRef];
-        if (listaRef.length < 2) return;
-        const ptsRef = listaRef.map((am) =>
-          posSol(
-            Number(am.azimute) || 0,
-            Number(am.elevacao) || 0,
-            66,
-            centroPredio.x,
-            centroPredio.z,
-          ),
-        );
-        const curvaRef = new THREE.CatmullRomCurve3(ptsRef);
-        g.add(
-          new THREE.Mesh(
-            new THREE.TubeGeometry(curvaRef, 40, 0.11, 6, false),
-            new THREE.MeshBasicMaterial({
-              color: CORES_ESTACAO[estRef],
-              transparent: true,
-              opacity: 0.22,
-            }),
-          ),
-        );
-      });
-
-      // Arco principal da estação ativa + marcadores de horário
-      if (amostrasEstacao.length > 1) {
-        const pts = amostrasEstacao.map((am) =>
-          posSol(
-            Number(am.azimute) || 0,
-            Number(am.elevacao) || 0,
-            66,
-            centroPredio.x,
-            centroPredio.z,
-          ),
-        );
-        const curva = new THREE.CatmullRomCurve3(pts);
-        const corEst = CORES_ESTACAO[estacao];
-        g.add(
-          new THREE.Mesh(
-            new THREE.TubeGeometry(curva, 56, 0.25, 8, false),
-            new THREE.MeshBasicMaterial({
-              color: corEst,
-              transparent: true,
-              opacity: 0.78,
-            }),
-          ),
-        );
-        g.add(
-          new THREE.Points(
-            new THREE.BufferGeometry().setFromPoints(pts),
-            new THREE.PointsMaterial({
-              color: "#FFFFFF",
-              size: 5.5,
-              sizeAttenuation: false,
-            }),
-          ),
-        );
-
-        // Etiquetas discretas nos horários chave (09h, 12h, 15h)
-        amostrasEstacao.forEach((am, idx) => {
-          if (am.hora === 9 || am.hora === 12 || am.hora === 15) {
-            const pHora = pts[idx];
-            const rot = criarRotuloHoraArco(`${String(am.hora).padStart(2, "0")}h`, corEst);
-            rot.position.set(pHora.x, pHora.y + 3.4, pHora.z);
-            g.add(rot);
-          }
-        });
-      }
-    }
-
-    if (solInterpolado) {
-      const azAtual = solInterpolado.azimute;
-      const elAtual = solInterpolado.elevacao;
-
-      // Atualiza atmosfera (céu, névoa e temperatura de cor da luz solar)
-      const atm = atualizarCeuDinamico(t.skyCanvas, elAtual);
-      t.sky.needsUpdate = true;
-      t.fog.color.copy(atm.fogColor);
-      t.hemi.color.setHex(atm.skyHex);
-      t.hemi.groundColor.setHex(atm.groundHex);
-      t.hemi.intensity = 1.05 + Math.min(0.32, Math.sin(rad(elAtual)) * 0.35);
-      t.sol.color.copy(atm.sunColor);
-
-      const p = posSol(azAtual, elAtual, 66, centroPredio.x, centroPredio.z);
-      const esfera = new THREE.Mesh(
-        new THREE.SphereGeometry(2.35, 24, 24),
-        new THREE.MeshBasicMaterial({ color: "#FEF08A" }),
-      );
-      esfera.position.copy(p);
-      const halo = criarBrilhoSol();
-      halo.position.copy(p);
-      g.add(esfera, halo);
-
-      // Raio solar animado (feixe + partículas)
-      const corRaio =
-        estadoHorario === "sol"
-          ? "#FBBF24"
-          : estadoHorario === "bloqueado"
-            ? COR_TIPO[tipoBloqueador ?? "indefinido"]
-            : "#94A3B8";
-      const { group: feixe, animar } = criarRaioSolar(
-        p,
-        janelaPonto,
-        corRaio,
-        estadoHorario === "bloqueado",
-      );
-      g.add(feixe);
-      t.animar = animar;
-
-      const pLuz = posSol(azAtual, elAtual, 128, centroPredio.x, centroPredio.z);
-      t.sol.position.copy(pLuz);
-      t.sol.target.position.copy(centroPredio);
-      t.sol.target.updateMatrixWorld();
-
-      const margemSombra = Math.max(66, raioMapa * 1.15);
-      const sc = t.sol.shadow.camera;
-      if (sc.right !== margemSombra) {
-        sc.left = -margemSombra;
-        sc.right = margemSombra;
-        sc.top = margemSombra;
-        sc.bottom = -margemSombra;
-        sc.updateProjectionMatrix();
-      }
-
-      t.sol.intensity = Math.max(
-        0.75,
-        Math.min(1.9, Math.sin(rad(elAtual)) * 2.15),
-      );
-    }
-  }, [
-    cenaPronta,
-    amostrasEstacao,
-    amostrasPorEstacao,
-    mostrarArcos,
-    solInterpolado,
-    estacao,
-    estadoHorario,
-    tipoBloqueador,
-    janelaPonto,
-    centroPredio,
-    raioMapa,
-    azReal,
-  ]);
-
-  useEffect(() => {
-    if (!cenaPronta) return;
-    irPara("perspectiva", true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cenaPronta, azReal, centroPredio.x, centroPredio.z]);
 
   const horaMin = amostrasEstacao[0]?.hora ?? 6;
   const horaMax = amostrasEstacao[amostrasEstacao.length - 1]?.hora ?? 18;
@@ -3485,12 +1476,21 @@ export default function SimuladorSombreamento3D({
   const resumoAtualEstacao = resumoEstacoes[estacao];
   const horaFormatada = formatarHoraDecimal(horaSlider);
   const pavimentoAtual = Math.max(1, Math.round(alturaJanelaSim / 3));
+  const corEstacaoAtiva = CORES_ESTACAO[estacao];
+  const escalaMetros = viewW > 85 ? 20 : viewW > 45 ? 10 : 5;
+  const ehMapaClaro = camadaSvgAtiva === "tecnico";
+  const corRaioSol =
+    estadoHorario === "sol"
+      ? "#F59E0B"
+      : estadoHorario === "bloqueado"
+        ? "#F43F5E"
+        : "#94A3B8";
 
-  const btnVista = (ativo: boolean) =>
+  const btnFoco = (ativo: boolean) =>
     `px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
       ativo
         ? "bg-[#255841] text-white shadow-xs"
-        : "text-[#18221F] hover:bg-white/90"
+        : "text-[#18221F] hover:bg-[#F4F7F3]"
     }`;
 
   return (
@@ -3509,51 +1509,615 @@ export default function SimuladorSombreamento3D({
           telaCheia ? "flex-1 min-h-0" : ""
         }`}
       >
-        {/* ── COLUNA ESQUERDA (8 cols): MAQUETE 3D + LINHA DO TEMPO INTELIGENTE ── */}
+        {/* ── COLUNA ESQUERDA (9 cols em XL): MAPA SOLAR SUNCALC / GOOGLE SOLAR + TIMELINE ── */}
         <div
-          className={`lg:col-span-8 bg-[#DCEAF5] flex flex-col overflow-hidden ${
+          className={`lg:col-span-8 xl:col-span-9 bg-[#0F172A] flex flex-col overflow-hidden ${
             telaCheia ? "h-full min-h-0" : ""
           }`}
         >
           <div
-            className={`relative w-full overflow-hidden ${
-              telaCheia ? "flex-1 min-h-[360px]" : "h-[460px] sm:h-[540px]"
+            className={`relative w-full overflow-hidden select-none ${
+              telaCheia ? "flex-1 min-h-[380px]" : "h-[410px] sm:h-[580px] xl:h-[650px]"
             }`}
           >
+            {/* Palco Principal: Google 3D (persistente, 1 sessão) + Mapa Aéreo SunCalc (ou Lado a Lado) */}
             <div
-              ref={containerRef}
-              className="absolute inset-0 cursor-grab active:cursor-grabbing"
-            />
+              className={`absolute inset-0 w-full h-full ${
+                modoLadoALado
+                  ? "grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/20"
+                  : "block"
+              }`}
+            >
+              {google3DMontado && temGoogle3D && (
+                <div
+                  className={
+                    mostrarPainel3D
+                      ? "relative w-full h-full min-h-0 overflow-hidden"
+                      : "hidden"
+                  }
+                >
+                  <PalcoGoogle3D
+                    ref={google3DRef}
+                    apiKey={GOOGLE_MAPS_API_KEY}
+                    latitude={latNum}
+                    longitude={lngNum}
+                    uf={uf}
+                    azimuteFachada={azReal}
+                    cotaBaseMetros={respostaHorizonte?.cotaBaseMetros ?? null}
+                    alturaPredioMetros={alturaPredioM}
+                    alturaJanelaMetros={alturaJanelaSim}
+                    estacao={estacao}
+                    horaSlider={horaSlider}
+                    solInterpolado={solInterpolado}
+                    amostrasEstacao={amostrasEstacao}
+                    estadoHorario={estadoHorario}
+                    corEstacao={corEstacaoAtiva}
+                    mostrarSombras={mostrarSombras}
+                    mostrarArcos={mostrarArcos}
+                    onFallbackSatelite={() => {
+                      const prox = temSateliteRGB ? "satelite" : "tecnico";
+                      setLadoALado(false);
+                      setCamada2D(prox);
+                      setCamadaMapa(prox);
+                    }}
+                  />
+                </div>
+              )}
 
-            {/* Barra superior flutuante (Telemetria + Controles de Estúdio) */}
-            <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 pointer-events-none">
-              <div className="max-w-[48%] bg-[#0F172A]/84 backdrop-blur-md border border-white/15 rounded-xl px-3 py-2 text-white shadow-md">
+              {mostrarPainel2D && (
+                <div className="relative w-full h-full min-h-0 overflow-hidden">
+                  <svg
+                    ref={svgRef}
+                    viewBox={`${viewX} ${viewY} ${viewW} ${viewH}`}
+                    preserveAspectRatio="xMidYMid slice"
+                    onPointerDown={onPointerDownMapa}
+                    onPointerMove={onPointerMoveMapa}
+                    onPointerUp={onPointerUpMapa}
+                    onPointerCancel={onPointerUpMapa}
+                    onWheel={onWheelMapa}
+                    className={`absolute inset-0 w-full h-full block touch-none ${
+                      arrastando ? "cursor-grabbing" : "cursor-grab"
+                    }`}
+                    role="img"
+                    aria-label="Simulador solar interativo sobre mapa aéreo com projeção de sombras em tempo real"
+                  >
+              <defs>
+                <radialGradient
+                  id="vx-fov-grad"
+                  gradientUnits="userSpaceOnUse"
+                  cx={obsSvg.x}
+                  cy={obsSvg.y}
+                  r={raioBussola * 0.9}
+                >
+                  <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+                  <stop offset="68%" stopColor="#10B981" stopOpacity="0.08" />
+                  <stop offset="100%" stopColor="#10B981" stopOpacity="0.01" />
+                </radialGradient>
+                <pattern
+                  id="vx-cad-grid"
+                  width="10"
+                  height="10"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <rect width="10" height="10" fill="#F6F8F6" />
+                  <path
+                    d="M 10 0 L 0 0 0 10"
+                    fill="none"
+                    stroke="#DCE4DF"
+                    strokeWidth="0.35"
+                  />
+                </pattern>
+                <filter id="vx-shadow-soft" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="0.55" />
+                </filter>
+                <radialGradient id="vx-sun-glow">
+                  <stop offset="0%" stopColor="#FEF08A" stopOpacity="1" />
+                  <stop offset="45%" stopColor="#F59E0B" stopOpacity="0.55" />
+                  <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              {/* 1. Fundo: Ortofoto Real, Mapa de Fluxo Solar ou Planta Técnica CAD */}
+              {camadaSvgAtiva === "tecnico" ? (
+                <rect
+                  x={-raioMapa * 2}
+                  y={-raioMapa * 2}
+                  width={raioMapa * 4}
+                  height={raioMapa * 4}
+                  fill="url(#vx-cad-grid)"
+                />
+              ) : (
+                <>
+                  <rect
+                    x={-raioMapa * 2}
+                    y={-raioMapa * 2}
+                    width={raioMapa * 4}
+                    height={raioMapa * 4}
+                    fill="#111827"
+                  />
+                  <image
+                    href={
+                      camadaSvgAtiva === "fluxo" && imagemFluxoSolar
+                        ? imagemFluxoSolar
+                        : imagemMapaAerea || ""
+                    }
+                    x={-raioMapa}
+                    y={-raioMapa}
+                    width={raioMapa * 2}
+                    height={raioMapa * 2}
+                    preserveAspectRatio="xMidYMid slice"
+                  />
+                </>
+              )}
+
+              {/* 2. Sombras projetadas em tempo real (imóvel + obstáculos DSM reais) */}
+              {mostrarSombras && (
+                <g filter="url(#vx-shadow-soft)">
+                  {sombrasObstaculos.map((s) => (
+                    <polygon
+                      key={s.key}
+                      points={s.points}
+                      fill="#0F172A"
+                      fillOpacity={ehMapaClaro ? 0.2 : 0.42}
+                    />
+                  ))}
+                  {sombraImovelPontos && (
+                    <polygon
+                      points={sombraImovelPontos}
+                      fill="#0F172A"
+                      fillOpacity={ehMapaClaro ? 0.24 : 0.46}
+                    />
+                  )}
+                </g>
+              )}
+
+              {/* 3. Setor de campo de visão da fachada (180°) */}
+              <path
+                d={coneFachadaPath}
+                fill="url(#vx-fov-grad)"
+                stroke="#10B981"
+                strokeOpacity="0.65"
+                strokeWidth={u * 0.22}
+                strokeDasharray={`${u * 0.9} ${u * 0.7}`}
+              />
+
+              {/* 4. Polígono real do imóvel */}
+              {poligonoSvg.length >= 3 && (
+                <g>
+                  <polygon
+                    points={poligonoSvg.map(([x, y]) => `${x},${y}`).join(" ")}
+                    fill={ehMapaClaro ? "#FFFFFF" : "#F59E0B"}
+                    fillOpacity={ehMapaClaro ? 0.92 : 0.16}
+                    stroke="#FFFFFF"
+                    strokeWidth={u * 0.58}
+                    strokeLinejoin="round"
+                  />
+                  <polygon
+                    points={poligonoSvg.map(([x, y]) => `${x},${y}`).join(" ")}
+                    fill="none"
+                    stroke="#F59E0B"
+                    strokeWidth={u * 0.3}
+                    strokeLinejoin="round"
+                  />
+                </g>
+              )}
+
+              {/* 5. Obstáculos reais do DSM + leque opcional de raios */}
+              {mostrarRaios &&
+                (Array.isArray(perfilHorizonte) ? perfilHorizonte : [])
+                  .filter(
+                    (p: PerfilHorizonteItem) =>
+                      typeof p?.azimute === "number" &&
+                      diffAngular(p.azimute, azReal) <= 90,
+                  )
+                  .map((p: PerfilHorizonteItem) => {
+                    const az = Number(p.azimute);
+                    const dist = Number(p.distanciaObstaculoMetros) || 26;
+                    const ang = Number(p.anguloObstrucaoGraus) || 0;
+                    const bloqueia = !p.referenciaNaoEncontrada && ang >= 4;
+                    const d = bloqueia ? Math.min(raioMapa * 0.9, dist) : 22;
+                    const x2 = obsSvg.x + Math.sin(rad(az)) * d;
+                    const y2 = obsSvg.y - Math.cos(rad(az)) * d;
+                    return (
+                      <line
+                        key={az}
+                        x1={obsSvg.x}
+                        y1={obsSvg.y}
+                        x2={x2}
+                        y2={y2}
+                        stroke={bloqueia ? "#F43F5E" : "#10B981"}
+                        strokeOpacity={bloqueia ? 0.55 : 0.28}
+                        strokeWidth={u * (bloqueia ? 0.22 : 0.14)}
+                      />
+                    );
+                  })}
+
+              {obstaculosReais.map((obs, idx) => {
+                const ox = obs.x;
+                const oy = -obs.y;
+                const ehPrincipal = idx === 0;
+                const ativoAgora =
+                  obstaculoDirecional &&
+                  obstaculoDirecional.azimute === obs.azimute &&
+                  estadoHorario === "bloqueado";
+                const cor = COR_TIPO[obs.tipo];
+                return (
+                  <g key={`${obs.azimute}-${idx}`}>
+                    {(ehPrincipal || ativoAgora || mostrarRaios) && (
+                      <line
+                        x1={obsSvg.x}
+                        y1={obsSvg.y}
+                        x2={ox}
+                        y2={oy}
+                        stroke={cor}
+                        strokeOpacity={ativoAgora ? 0.92 : 0.55}
+                        strokeWidth={u * (ativoAgora ? 0.36 : 0.2)}
+                        strokeDasharray={ativoAgora ? undefined : `${u * 0.6} ${u * 0.5}`}
+                      />
+                    )}
+                    <circle
+                      cx={ox}
+                      cy={oy}
+                      r={u * (ehPrincipal || ativoAgora ? 1.15 : 0.78)}
+                      fill={cor}
+                      stroke="#FFFFFF"
+                      strokeWidth={u * 0.3}
+                    />
+                  </g>
+                );
+              })}
+
+              {/* 6. Bússola Solar SunCalc + Arcos Sazonais + Nascer/Pôr do Sol */}
+              {mostrarArcos && (
+                <g>
+                  {/* Anel principal da bússola */}
+                  <circle
+                    cx={obsSvg.x}
+                    cy={obsSvg.y}
+                    r={raioBussola}
+                    fill="none"
+                    stroke={ehMapaClaro ? "#334155" : "#FFFFFF"}
+                    strokeOpacity={ehMapaClaro ? 0.35 : 0.55}
+                    strokeWidth={u * 0.24}
+                  />
+                  {/* Anel intermediário */}
+                  <circle
+                    cx={obsSvg.x}
+                    cy={obsSvg.y}
+                    r={raioBussola * 0.55}
+                    fill="none"
+                    stroke={ehMapaClaro ? "#64748B" : "#FFFFFF"}
+                    strokeOpacity={ehMapaClaro ? 0.22 : 0.28}
+                    strokeWidth={u * 0.15}
+                    strokeDasharray={`${u * 0.7} ${u * 0.7}`}
+                  />
+
+                  {/* Marcações de grau a cada 30° no anel */}
+                  {Array.from({ length: 12 }, (_, i) => i * 30).map((deg) => {
+                    const p1 = pontoNoAnel(deg, raioBussola - u * 0.9);
+                    const p2 = pontoNoAnel(deg, raioBussola + u * 0.6);
+                    return (
+                      <line
+                        key={deg}
+                        x1={p1.x}
+                        y1={p1.y}
+                        x2={p2.x}
+                        y2={p2.y}
+                        stroke={ehMapaClaro ? "#475569" : "#FFFFFF"}
+                        strokeOpacity="0.65"
+                        strokeWidth={u * (deg % 90 === 0 ? 0.32 : 0.16)}
+                      />
+                    );
+                  })}
+
+                  {/* Pontos cardeais limpos no anel */}
+                  {[
+                    { l: "N", az: 0, cor: "#DC2626" },
+                    { l: "L", az: 90, cor: "#255841" },
+                    { l: "S", az: 180, cor: "#255841" },
+                    { l: "O", az: 270, cor: "#255841" },
+                  ].map((c) => {
+                    const p = pontoNoAnel(c.az, raioBussola + u * 2.8);
+                    return (
+                      <g key={c.l} transform={`translate(${p.x}, ${p.y})`}>
+                        <circle
+                          r={u * 1.9}
+                          fill="#FFFFFF"
+                          fillOpacity="0.94"
+                          stroke="#CBD5E1"
+                          strokeWidth={u * 0.16}
+                        />
+                        <text
+                          y={u * 0.65}
+                          textAnchor="middle"
+                          fontSize={u * 1.85}
+                          fontFamily="monospace"
+                          fontWeight="800"
+                          fill={c.cor}
+                        >
+                          {c.l}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Linhas de Nascer e Pôr do Sol (assinatura SunCalc) */}
+                  {nascerSol && (() => {
+                    const p = pontoNoAnel(Number(nascerSol.azimute) || 90, raioBussola);
+                    return (
+                      <line
+                        x1={obsSvg.x}
+                        y1={obsSvg.y}
+                        x2={p.x}
+                        y2={p.y}
+                        stroke="#FBBF24"
+                        strokeOpacity="0.82"
+                        strokeWidth={u * 0.28}
+                        strokeDasharray={`${u * 0.9} ${u * 0.6}`}
+                      />
+                    );
+                  })()}
+                  {porSol && (() => {
+                    const p = pontoNoAnel(Number(porSol.azimute) || 270, raioBussola);
+                    return (
+                      <line
+                        x1={obsSvg.x}
+                        y1={obsSvg.y}
+                        x2={p.x}
+                        y2={p.y}
+                        stroke="#F97316"
+                        strokeOpacity="0.82"
+                        strokeWidth={u * 0.28}
+                        strokeDasharray={`${u * 0.9} ${u * 0.6}`}
+                      />
+                    );
+                  })()}
+
+                  {/* Arcos comparativos sutis (Verão / Inverno) */}
+                  {(["Verao", "Inverno"] as const).map((estRef) => {
+                    if (estRef === estacao) return null;
+                    const lista = amostrasPorEstacao[estRef];
+                    if (lista.length < 2) return null;
+                    const d = lista
+                      .map((am, i) => {
+                        const pt = pontoArcoSunCalc(
+                          Number(am.azimute) || 0,
+                          Number(am.elevacao) || 0,
+                        );
+                        return `${i === 0 ? "M" : "L"} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`;
+                      })
+                      .join(" ");
+                    return (
+                      <path
+                        key={estRef}
+                        d={d}
+                        fill="none"
+                        stroke={CORES_ESTACAO[estRef]}
+                        strokeOpacity="0.42"
+                        strokeWidth={u * 0.24}
+                        strokeDasharray={`${u * 0.8} ${u * 0.6}`}
+                      />
+                    );
+                  })}
+
+                  {/* Curva principal da estação ativa + etiquetas 09h / 12h / 15h */}
+                  {arcoEstacaoPath && (
+                    <>
+                      <path
+                        d={arcoEstacaoPath}
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeOpacity="0.65"
+                        strokeWidth={u * 0.72}
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d={arcoEstacaoPath}
+                        fill="none"
+                        stroke={corEstacaoAtiva}
+                        strokeOpacity="0.95"
+                        strokeWidth={u * 0.4}
+                        strokeLinecap="round"
+                      />
+                    </>
+                  )}
+                  {amostrasEstacao.map((am) => {
+                    const pt = pontoArcoSunCalc(Number(am.azimute) || 0, Number(am.elevacao) || 0);
+                    const destaque = am.hora === 9 || am.hora === 12 || am.hora === 15;
+                    return (
+                      <g key={am.hora}>
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={u * (destaque ? 0.55 : 0.35)}
+                          fill="#FFFFFF"
+                          stroke={corEstacaoAtiva}
+                          strokeWidth={u * 0.18}
+                        />
+                        {destaque && (
+                          <g transform={`translate(${pt.x}, ${pt.y - u * 2.1})`}>
+                            <rect
+                              x={-u * 2.3}
+                              y={-u * 1.25}
+                              width={u * 4.6}
+                              height={u * 2.3}
+                              rx={u * 1.1}
+                              fill="#FFFFFF"
+                              fillOpacity="0.92"
+                              stroke={corEstacaoAtiva}
+                              strokeWidth={u * 0.15}
+                            />
+                            <text
+                              y={u * 0.4}
+                              textAnchor="middle"
+                              fontSize={u * 1.35}
+                              fontFamily="monospace"
+                              fontWeight="800"
+                              fill="#18221F"
+                            >
+                              {`${String(am.hora).padStart(2, "0")}h`}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
+                </g>
+              )}
+
+              {/* 7. Raio Solar Ativo + Disco do Sol (em tempo real) */}
+              {solPontoMapa && solBordaMapa && (
+                <g>
+                  {/* Raio contínuo do sol até a janela */}
+                  <line
+                    x1={solBordaMapa.x}
+                    y1={solBordaMapa.y}
+                    x2={obsSvg.x}
+                    y2={obsSvg.y}
+                    stroke="#FFFFFF"
+                    strokeOpacity="0.7"
+                    strokeWidth={u * 0.72}
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1={solBordaMapa.x}
+                    y1={solBordaMapa.y}
+                    x2={obsSvg.x}
+                    y2={obsSvg.y}
+                    stroke={corRaioSol}
+                    strokeWidth={u * 0.42}
+                    strokeLinecap="round"
+                    strokeDasharray={estadoHorario === "sol" ? undefined : `${u * 1.1} ${u * 0.8}`}
+                  />
+
+                  {/* Disco solar luminoso sobre a curva da trajetória */}
+                  <circle
+                    cx={solPontoMapa.x}
+                    cy={solPontoMapa.y}
+                    r={u * 3.8}
+                    fill="url(#vx-sun-glow)"
+                  />
+                  <circle
+                    cx={solPontoMapa.x}
+                    cy={solPontoMapa.y}
+                    r={u * 1.65}
+                    fill="#FDE047"
+                    stroke="#FFFFFF"
+                    strokeWidth={u * 0.35}
+                  />
+                </g>
+              )}
+
+              {/* 8. Marcador da Fachada / Observador com seta de orientação */}
+              <g
+                transform={`translate(${obsSvg.x}, ${obsSvg.y}) rotate(${azReal})`}
+              >
+                <circle
+                  r={u * 2.15}
+                  fill="#FFFFFF"
+                  fillOpacity="0.96"
+                  stroke="#255841"
+                  strokeWidth={u * 0.25}
+                />
+                <circle
+                  r={u * 1.55}
+                  fill={
+                    estadoHorario === "sol"
+                      ? "#D97706"
+                      : estadoHorario === "bloqueado"
+                        ? "#E11D48"
+                        : "#255841"
+                  }
+                />
+                <polygon
+                  points={`0,${-u * 1.05} ${u * 0.72},${u * 0.62} 0,${u * 0.24} ${-u * 0.72},${u * 0.62}`}
+                  fill="#FFFFFF"
+                />
+              </g>
+
+              {/* 9. Rótulos de obstáculos SEMPRE por cima de todas as linhas e pontos */}
+              {obstaculosReais.map((obs, idx) => {
+                const ehPrincipal = idx === 0;
+                const ativoAgora =
+                  obstaculoDirecional &&
+                  obstaculoDirecional.azimute === obs.azimute &&
+                  estadoHorario === "bloqueado";
+                if (!ehPrincipal && !ativoAgora) return null;
+                const ox = obs.x;
+                const oy = -obs.y;
+                const cor = COR_TIPO[obs.tipo];
+                const deslocaEsquerda = ox > centroSvg.x + viewW * 0.2;
+                const tx = deslocaEsquerda ? ox - u * 18.2 : ox + u * 1.8;
+                const ty = oy - u * 2.2;
+                return (
+                  <g key={`lbl-${obs.azimute}-${idx}`} transform={`translate(${tx}, ${ty})`}>
+                    <rect
+                      x={0}
+                      y={-u * 1.8}
+                      width={u * 16.8}
+                      height={u * 3.6}
+                      rx={u * 1.0}
+                      fill="#FFFFFF"
+                      fillOpacity="0.98"
+                      stroke={cor}
+                      strokeWidth={u * 0.28}
+                    />
+                    <text
+                      x={u * 8.4}
+                      y={u * 0.55}
+                      textAnchor="middle"
+                      fontSize={u * 1.55}
+                      fontFamily="monospace"
+                      fontWeight="800"
+                      fill="#18221F"
+                    >
+                      {`${ROTULO_TIPO[obs.tipo].slice(0, 5)}. ${formatarNumero(obs.altura, 0)}m · ${formatarNumero(obs.angulo, 0)}°`}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+                </div>
+              )}
+            </div>
+
+            {/* Barra Superior Flutuante (Responsiva para Mobile + Desktop) */}
+            <div className="absolute inset-x-2.5 sm:inset-x-3 top-2.5 sm:top-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 pointer-events-none">
+              <div className="w-fit max-w-full sm:max-w-[44%] bg-white/94 backdrop-blur-md border border-[#DCE4DF] rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 text-[#18221F] shadow-md">
                 <div className="flex items-center gap-1.5">
                   <span
-                    className={`size-1.5 rounded-full shrink-0 ${
+                    className={`size-2 rounded-full shrink-0 ${
                       estadoHorario === "sol"
-                        ? "bg-amber-400"
+                        ? "bg-amber-500"
                         : estadoHorario === "bloqueado"
-                          ? "bg-rose-400"
+                          ? "bg-rose-500"
                           : "bg-slate-400"
                     }`}
                   />
-                  <span className="text-[9px] font-mono uppercase tracking-[0.14em] text-emerald-300 truncate">
-                    {modoVisual === "maquete"
-                      ? "MAQUETE 3D · MEDIDAS REAIS"
-                      : texturaDSMEfetiva === "fluxo"
-                        ? "FLUXO SOLAR 3D · RADIAÇÃO ANUAL"
-                        : texturaDSMEfetiva === "satelite"
-                          ? "SATÉLITE 3D · RELEVO DSM REAL"
-                          : "TERRENO DSM 3D · HIPSOMETRIA"}
+                  <span className="text-[8.5px] sm:text-[9px] font-mono font-bold uppercase tracking-[0.12em] text-[#255841] truncate">
+                    {modoLadoALado
+                      ? `LADO A LADO · 3D + ${
+                          camadaSvgAtiva === "fluxo"
+                            ? "FLUXO"
+                            : camadaSvgAtiva === "satelite"
+                              ? "SATÉLITE"
+                              : "TÉCNICO"
+                        }`
+                      : camadaEfetiva === "google3d"
+                        ? "GOOGLE 3D REAL · SOMBRAS"
+                        : camadaEfetiva === "fluxo"
+                          ? "ESTÚDIO SOLAR · FLUXO ANUAL"
+                          : camadaEfetiva === "satelite"
+                            ? "ESTÚDIO SOLAR · SATÉLITE"
+                            : "ESTÚDIO SOLAR · PLANTA TÉCNICA"}
                   </span>
                 </div>
-                <strong className="text-[11.5px] font-bold block truncate mt-0.5">
+                <strong className="text-[11px] sm:text-[11.5px] font-bold block truncate mt-0.5 text-[#18221F]">
                   {nomeOrient} ({Math.round(azReal)}°) · {ROTULO_ESTACAO[estacao]}{" "}
-                  <span className="font-mono text-amber-200">{horaFormatada}</span>
+                  <span className="font-mono text-[#D97706]">{horaFormatada}</span>
                 </strong>
                 {solInterpolado && (
-                  <span className="text-[9px] font-mono text-slate-300 block mt-0.5">
+                  <span className="hidden sm:block text-[9px] font-mono text-[#52605B] mt-0.5">
                     Az {formatarNumero(solInterpolado.azimute, 0)}° · El{" "}
                     {formatarNumero(solInterpolado.elevacao, 1)}° · Janela{" "}
                     {formatarNumero(alturaJanelaSim, 1)}m
@@ -3561,209 +2125,238 @@ export default function SimuladorSombreamento3D({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto">
-                {/* Seletor segmentado Maquete / DSM */}
-                <div className="inline-flex items-center rounded-xl bg-[#0F172A]/78 backdrop-blur-md border border-white/15 p-0.5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 pointer-events-auto max-w-full">
+                {/* Seletor de camada do mapa */}
+                <div className="inline-flex items-center max-w-full overflow-x-auto rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-0.5 shadow-md">
+                  {temGoogle3D && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLadoALado(false);
+                        setCamadaMapa("google3d");
+                      }}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                        !modoLadoALado && camadaEfetiva === "google3d"
+                          ? "bg-[#255841] text-white shadow-xs"
+                          : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
+                      }`}
+                      title="Cidade 3D fotorealística do Google com sol e sombras em tempo real"
+                    >
+                      <Globe className="size-3 shrink-0" />
+                      3D Real
+                    </button>
+                  )}
+                  {temGoogle3D && (
+                    <button
+                      type="button"
+                      onClick={() => setLadoALado((v) => !v)}
+                      className={`hidden md:flex px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all items-center gap-1 cursor-pointer ${
+                        modoLadoALado
+                          ? "bg-[#18221F] text-white shadow-xs"
+                          : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
+                      }`}
+                      title="Comparar 3D Real e Satélite/Fluxo sincronizados lado a lado sem consumir sessões extras"
+                    >
+                      <Columns2 className="size-3 shrink-0" />
+                      <span className="hidden xl:inline">Lado a Lado</span>
+                    </button>
+                  )}
+                  {temSateliteRGB && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCamada2D("satelite");
+                        if (!modoLadoALado) setCamadaMapa("satelite");
+                      }}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                        (modoLadoALado && camadaSvgAtiva === "satelite") ||
+                        (!modoLadoALado && camadaEfetiva === "satelite")
+                          ? "bg-[#255841] text-white shadow-xs"
+                          : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
+                      }`}
+                      title="Foto aérea real (ortofoto de satélite)"
+                    >
+                      <Satellite className="size-3 shrink-0" />
+                      Satélite
+                    </button>
+                  )}
+                  {temFluxoSolar && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCamada2D("fluxo");
+                        if (!modoLadoALado) setCamadaMapa("fluxo");
+                      }}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                        (modoLadoALado && camadaSvgAtiva === "fluxo") ||
+                        (!modoLadoALado && camadaEfetiva === "fluxo")
+                          ? "bg-amber-600 text-white shadow-xs"
+                          : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
+                      }`}
+                      title="Mapa térmico real de radiação solar anual (kWh/kW·ano)"
+                    >
+                      <Flame className="size-3 shrink-0" />
+                      Fluxo
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setModoVisual("maquete")}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                      modoVisual === "maquete"
+                    onClick={() => {
+                      setCamada2D("tecnico");
+                      if (!modoLadoALado) setCamadaMapa("tecnico");
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                      (modoLadoALado && camadaSvgAtiva === "tecnico") ||
+                      (!modoLadoALado && camadaEfetiva === "tecnico")
                         ? "bg-[#255841] text-white shadow-xs"
-                        : "text-slate-200 hover:text-white"
+                        : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
                     }`}
-                    title="Visualização arquitetônica com polígono real e entorno"
+                    title="Mapa técnico limpo com malha métrica CAD"
                   >
-                    <Building2 className="size-3" />
-                    Maquete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModoVisual("dsm")}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                      modoVisual === "dsm"
-                        ? "bg-[#255841] text-white shadow-xs"
-                        : "text-slate-200 hover:text-white"
-                    }`}
-                    title="Malha digital de superfície (DSM) por satélite"
-                  >
-                    <Layers className="size-3" />
-                    DSM
+                    <Layers className="size-3 shrink-0" />
+                    Técnico
                   </button>
                 </div>
 
-                {/* Camadas de visualização */}
-                <div className="inline-flex items-center gap-1 rounded-xl bg-white/90 backdrop-blur-md border border-white/80 p-0.5 shadow-sm">
-                  {modoVisual === "maquete" && (
-                    <button
-                      type="button"
-                      onClick={() => setMostrarEntorno((v) => !v)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                        mostrarEntorno
-                          ? "bg-emerald-700 text-white"
-                          : "text-[#52605B] hover:bg-slate-100"
-                      }`}
-                      title="Mostrar/ocultar entorno ilustrativo (casas, árvores e rua)"
-                    >
-                      <TreePine className="size-3" />
-                      <span className="hidden sm:inline">Entorno</span>
-                    </button>
-                  )}
-
-                  {modoVisual === "dsm" && temSateliteRGB && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTexturaDSM((cur) =>
-                          cur === "satelite" ? "relevo" : "satelite",
-                        )
-                      }
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                        texturaDSMEfetiva === "satelite"
-                          ? "bg-[#255841] text-white"
-                          : "text-[#52605B] hover:bg-slate-100"
-                      }`}
-                      title="Alternar foto aérea real (Satélite 3D) e relevo hipsométrico"
-                    >
-                      <Satellite className="size-3" />
-                      <span className="hidden sm:inline">Satélite</span>
-                    </button>
-                  )}
-
-                  {modoVisual === "dsm" && temFluxoSolar && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTexturaDSM((cur) =>
-                          cur === "fluxo"
-                            ? temSateliteRGB
-                              ? "satelite"
-                              : "relevo"
-                            : "fluxo",
-                        )
-                      }
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                        texturaDSMEfetiva === "fluxo"
-                          ? "bg-orange-600 text-white"
-                          : "text-[#52605B] hover:bg-slate-100"
-                      }`}
-                      title="Projetar mapa de radiação solar anual real (kWh/kW·ano) sobre o relevo 3D"
-                    >
-                      <Flame className="size-3" />
-                      <span className="hidden sm:inline">Fluxo Solar</span>
-                    </button>
-                  )}
-
+                {/* Camadas vetoriais */}
+                <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-0.5 shadow-md">
+                  <button
+                    type="button"
+                    onClick={() => setMostrarSombras((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                      mostrarSombras
+                        ? "bg-[#18221F] text-white"
+                        : "text-[#52605B] hover:bg-[#F4F7F3]"
+                    }`}
+                    title="Ativar/ocultar projeção de sombras em tempo real"
+                  >
+                    <SunDim className="size-3" />
+                    <span className="hidden sm:inline">Sombras</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setMostrarArcos((v) => !v)}
                     className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
                       mostrarArcos
                         ? "bg-amber-600 text-white"
-                        : "text-[#52605B] hover:bg-slate-100"
+                        : "text-[#52605B] hover:bg-[#F4F7F3]"
                     }`}
-                    title="Mostrar/ocultar arcos solares sazonais e horários"
+                    title="Mostrar/ocultar bússola e trajetórias solares"
                   >
                     <Orbit className="size-3" />
                     <span className="hidden sm:inline">Arcos</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setMostrarRaios((v) => !v)}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                      mostrarRaios
-                        ? "bg-rose-600 text-white"
-                        : "text-[#52605B] hover:bg-slate-100"
-                    }`}
-                    title="Mostrar/ocultar leque de raios de obstrução DSM"
-                  >
-                    <Eye className="size-3" />
-                    <span className="hidden sm:inline">Raios</span>
-                  </button>
-                </div>
-
-                {/* Ferramentas de câmera e exportação */}
-                <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/92 backdrop-blur-md border border-white/80 p-0.5 shadow-sm">
-                  <button
-                    type="button"
-                    onClick={() => zoomar(0.82)}
-                    className="p-1.5 rounded-lg text-[#18221F] hover:bg-slate-100 transition-colors cursor-pointer"
-                    title="Aproximar zoom"
-                  >
-                    <ZoomIn className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => zoomar(1.22)}
-                    className="p-1.5 rounded-lg text-[#18221F] hover:bg-slate-100 transition-colors cursor-pointer"
-                    title="Afastar zoom"
-                  >
-                    <ZoomOut className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irPara("perspectiva")}
-                    className="p-1.5 rounded-lg text-[#18221F] hover:bg-slate-100 transition-colors cursor-pointer"
-                    title="Resetar câmera"
-                  >
-                    <RotateCcw className="size-3.5" />
-                  </button>
-                  <span className="w-px h-4 bg-slate-200 mx-0.5" />
-                  <button
-                    type="button"
-                    onClick={capturarImagem}
-                    className="p-1.5 rounded-lg text-[#255841] hover:bg-[#EBF3EE] transition-colors cursor-pointer"
-                    title="Salvar captura PNG em alta resolução"
-                  >
-                    <Camera className="size-3.5" />
-                  </button>
-                  {typeof onEnviarParaLaudo === "function" && (
+                  {mostrarPainel2D && (
                     <button
                       type="button"
-                      onClick={enviarParaLaudo}
-                      className="px-2 py-1 rounded-lg bg-[#255841] text-white hover:bg-[#1D4633] text-[10.5px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Incluir esta vista 3D como página no Laudo A4 / PDF"
+                      onClick={() => setMostrarRaios((v) => !v)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                        mostrarRaios
+                          ? "bg-rose-600 text-white"
+                          : "text-[#52605B] hover:bg-[#F4F7F3]"
+                      }`}
+                      title="Mostrar/ocultar leque de raios de obstrução DSM"
                     >
-                      <FilePlus2 className="size-3" />
-                      <span className="hidden md:inline">+ Laudo</span>
+                      <Eye className="size-3" />
+                      <span className="hidden sm:inline">Raios</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={alternarTelaCheia}
-                    className="p-1.5 rounded-lg text-[#18221F] hover:bg-slate-100 transition-colors cursor-pointer"
-                    title={telaCheia ? "Sair da tela cheia (F)" : "Tela cheia (F)"}
-                  >
-                    {telaCheia ? (
-                      <Minimize2 className="size-3.5" />
-                    ) : (
-                      <Maximize2 className="size-3.5" />
-                    )}
-                  </button>
                 </div>
               </div>
             </div>
 
-            {/* Escala térmica quando Fluxo Solar 3D está ativo */}
-            {modoVisual === "dsm" && texturaDSMEfetiva === "fluxo" && (
-              <div className="absolute left-3 top-[88px] z-10 pointer-events-none">
-                <div className="rounded-lg border border-white/15 bg-[#0F172A]/82 backdrop-blur-md px-2.5 py-1.5 text-white shadow-sm">
-                  <p className="text-[8.5px] font-mono uppercase tracking-wider text-amber-200">
-                    Fluxo solar anual (kWh/kW·ano)
+            {/* Barra Lateral Vertical Direita: Zoom, Foto, + Laudo e Tela Cheia (libera o topo do mapa!) */}
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-1 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-1 shadow-md pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  if (mostrarPainel3D) google3DRef.current?.zoomar(1.25);
+                  if (mostrarPainel2D) zoomar(1.22);
+                }}
+                className="p-1.5 rounded-lg text-[#18221F] hover:bg-[#F4F7F3] transition-colors cursor-pointer"
+                title="Aproximar zoom"
+              >
+                <ZoomIn className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (mostrarPainel3D) google3DRef.current?.zoomar(0.8);
+                  if (mostrarPainel2D) zoomar(0.82);
+                }}
+                className="p-1.5 rounded-lg text-[#18221F] hover:bg-[#F4F7F3] transition-colors cursor-pointer"
+                title="Afastar zoom"
+              >
+                <ZoomOut className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (mostrarPainel3D) {
+                    setVista3DAtiva("perspectiva");
+                    google3DRef.current?.irParaVista("perspectiva");
+                  }
+                  if (mostrarPainel2D) {
+                    aplicarEnquadramento("quadra");
+                  }
+                }}
+                className="p-1.5 rounded-lg text-[#18221F] hover:bg-[#F4F7F3] transition-colors cursor-pointer"
+                title="Centralizar câmera"
+              >
+                <RotateCcw className="size-3.5" />
+              </button>
+              <span className="w-5 h-px bg-slate-200 my-0.5" />
+              <button
+                type="button"
+                onClick={capturarImagem}
+                className="p-1.5 rounded-lg text-[#255841] hover:bg-[#EBF3EE] transition-colors cursor-pointer"
+                title="Salvar imagem PNG em alta resolução"
+              >
+                <Camera className="size-3.5" />
+              </button>
+              {typeof onEnviarParaLaudo === "function" && (
+                <button
+                  type="button"
+                  onClick={enviarParaLaudo}
+                  className="p-1.5 rounded-lg bg-[#255841] text-white hover:bg-[#1D4633] transition-colors cursor-pointer"
+                  title="Anexar vista atual ao Laudo A4 / PDF"
+                >
+                  <FilePlus2 className="size-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={alternarTelaCheia}
+                className="p-1.5 rounded-lg text-[#18221F] hover:bg-[#F4F7F3] transition-colors cursor-pointer"
+                title={telaCheia ? "Sair da tela cheia (F)" : "Tela cheia (F)"}
+              >
+                {telaCheia ? (
+                  <Minimize2 className="size-3.5" />
+                ) : (
+                  <Maximize2 className="size-3.5" />
+                )}
+              </button>
+            </div>
+
+            {/* Escala térmica flutuante quando Fluxo Solar está ativo */}
+            {mostrarPainel2D && camadaSvgAtiva === "fluxo" && (
+              <div className="absolute left-3 top-[86px] z-10 pointer-events-none">
+                <div className="rounded-lg border border-[#DCE4DF] bg-white/94 backdrop-blur-md px-2.5 py-1.5 text-[#18221F] shadow-md">
+                  <p className="text-[8.5px] font-mono font-bold uppercase tracking-wider text-amber-800">
+                    Irradiação anual (kWh/kW·ano)
                   </p>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="text-[9px] font-mono text-slate-300">
+                    <span className="text-[9px] font-mono text-[#52605B]">
                       {formatarNumero(escalaFluxoSolar?.minKwhKw ?? 450, 0)}
                     </span>
                     <div
-                      className="h-2 w-28 rounded-full border border-white/20"
+                      className="h-2 w-28 rounded-full border border-black/15"
                       style={{
                         background:
                           "linear-gradient(90deg, #160B39 0%, #65156E 28%, #C73D4C 56%, #F68E23 80%, #FCEB58 100%)",
                       }}
                     />
-                    <span className="text-[9px] font-mono text-amber-200 font-bold">
+                    <span className="text-[9px] font-mono text-amber-700 font-bold">
                       {formatarNumero(escalaFluxoSolar?.maxKwhKw ?? 1750, 0)}
                     </span>
                   </div>
@@ -3771,109 +2364,83 @@ export default function SimuladorSombreamento3D({
               </div>
             )}
 
-            {/* Legenda compacta colapsável da maquete */}
-            {modoVisual === "maquete" && (
-              <div className="absolute left-3 top-[88px] z-10 pointer-events-auto">
-                {mostrarLegenda ? (
-                  <div
-                    role="group"
-                    aria-label="Legenda da maquete"
-                    className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-white/15 bg-[#0F172A]/78 backdrop-blur-md px-2.5 py-1.5 text-[9px] font-medium text-white shadow-sm"
-                  >
-                    {LEGENDA_MAQUETE.map((item) => (
-                      <span key={item.rotulo} className="flex items-center gap-1">
-                        <i
-                          className="size-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: item.cor }}
-                        />
-                        {item.rotulo}
-                      </span>
-                    ))}
+            {/* Barra Inferior Flutuante: Vistas 3D e/ou Enquadramento */}
+            <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+              {mostrarPainel3D && (
+                <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-1 shadow-md pointer-events-auto">
+                  {(
+                    [
+                      ["perspectiva", "3D Cidade"],
+                      ["fachada", "Fachada"],
+                      ["topo", "Topo"],
+                      ["vizinhanca", "Vizinhança"],
+                    ] as Array<[VistaGoogle3D, string]>
+                  ).map(([idVista, rotulo]) => (
                     <button
+                      key={idVista}
                       type="button"
-                      onClick={() => setMostrarLegenda(false)}
-                      className="ml-1 text-[9px] text-slate-300 hover:text-white font-bold cursor-pointer"
-                      title="Ocultar legenda"
+                      onClick={() => {
+                        setVista3DAtiva(idVista);
+                        google3DRef.current?.irParaVista(idVista);
+                      }}
+                      className={btnFoco(vista3DAtiva === idVista)}
                     >
-                      ×
+                      {rotulo}
                     </button>
-                  </div>
-                ) : (
+                  ))}
+                </div>
+              )}
+
+              {mostrarPainel2D && (
+                <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-1 shadow-md pointer-events-auto">
                   <button
                     type="button"
-                    onClick={() => setMostrarLegenda(true)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0F172A]/72 backdrop-blur-md px-2 py-1 text-[9px] font-bold text-slate-200 hover:text-white cursor-pointer"
+                    onClick={() => aplicarEnquadramento("imovel")}
+                    className={btnFoco(enquadramento === "imovel")}
+                    title="Foco próximo no imóvel (Tecla 1)"
                   >
-                    <Info className="size-3 text-emerald-300" />
-                    Legenda
+                    Imóvel
                   </button>
-                )}
-              </div>
-            )}
+                  <button
+                    type="button"
+                    onClick={() => aplicarEnquadramento("quadra")}
+                    className={btnFoco(enquadramento === "quadra")}
+                    title="Vista da quadra e vizinhos (Tecla 2)"
+                  >
+                    Quadra
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => aplicarEnquadramento("entorno")}
+                    className={btnFoco(enquadramento === "entorno")}
+                    title="Raio completo do levantamento DSM (Tecla 3)"
+                  >
+                    Entorno {Math.round(raioMapa)}m
+                  </button>
+                </div>
+              )}
 
-            {/* Barra inferior flutuante: Vistas de câmera + Selo técnico */}
-            <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
-              <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/88 backdrop-blur-md border border-white/80 p-1 shadow-sm pointer-events-auto">
-                <button
-                  type="button"
-                  onClick={() => irPara("perspectiva")}
-                  className={btnVista(vistaAtiva === "perspectiva")}
-                  title="Vista 3/4 arquitetônica (Tecla 1)"
-                >
-                  Perspectiva
-                </button>
-                <button
-                  type="button"
-                  onClick={() => irPara("fachada")}
-                  className={btnVista(vistaAtiva === "fachada")}
-                  title="Elevação frontal da fachada analisada (Tecla 2)"
-                >
-                  Fachada
-                </button>
-                <button
-                  type="button"
-                  onClick={() => irPara("planta")}
-                  className={btnVista(vistaAtiva === "planta")}
-                  title="Vista superior em planta (Tecla 3)"
-                >
-                  Planta
-                </button>
-                <button
-                  type="button"
-                  onClick={() => irPara("janela")}
-                  className={btnVista(vistaAtiva === "janela")}
-                  title="Visão do observador a partir da janela (Tecla 4)"
-                >
-                  Da janela
-                </button>
-              </div>
-
-              <div className="max-w-[54%] whitespace-normal bg-[#0F172A]/78 backdrop-blur-md border border-white/15 rounded-lg px-2.5 py-1.5 text-[8.5px] leading-tight font-mono text-slate-200 shadow-xs">
-                {modoVisual === "maquete" ? (
-                  <>
-                    <span>
-                      {alturaImovelEstimada
-                        ? "ALT. ESTIMADA"
-                        : `${formatarNumero(alturaImovelM as number, 1)}m`}{" "}
-                      ·{" "}
-                      {areaImovelM2 > 0
-                        ? `${formatarNumero(areaImovelM2, 0)}m²`
-                        : "ÁREA S/D"}{" "}
-                      · ANÉIS 10m
+              {!modoLadoALado && (
+                <div className="hidden sm:flex items-center gap-2.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] px-3 py-1.5 text-[9px] font-mono text-[#18221F] shadow-md">
+                  {ehGoogle3D ? (
+                    <span className="text-[#52605B]">
+                      Arraste: girar · Ctrl+arraste: inclinar · Roda: zoom
                     </span>
-                    <span className="block pt-0.5 text-slate-300">
-                      Obstáculos: DSM · Entorno: ilustrativo
-                    </span>
-                  </>
-                ) : temMalha3D ? (
-                  <span>
-                    DSM 3D ({formatarNumero(passoMalha, 2)}m/pixel) · Raio{" "}
-                    {Math.round(raioMapa)}m
-                  </span>
-                ) : (
-                  "DSM indisponível · terreno ilustrativo"
-                )}
-              </div>
+                  ) : (
+                    <>
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block h-1 w-7 rounded-full bg-[#255841]" />
+                        <strong>{escalaMetros} m</strong>
+                      </span>
+                      <span className="text-[#CBD5E1]">|</span>
+                      <span className="text-[#52605B]">
+                        {areaImovelM2 > 0 ? `${formatarNumero(areaImovelM2, 0)} m² · ` : ""}
+                        Alt. {formatarNumero(alturaPredioM, 1)} m · Arraste para mover
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -3916,7 +2483,6 @@ export default function SimuladorSombreamento3D({
                 </div>
               </div>
 
-              {/* Atalhos rápidos de período */}
               <div className="flex items-center gap-1">
                 {[
                   { label: "Manhã", hora: 9 },
@@ -3942,55 +2508,42 @@ export default function SimuladorSombreamento3D({
               </div>
             </div>
 
-            {/* Faixa colorida interativa de incidência solar por hora */}
             {timelineHoras.length > 0 && (
-              <div className="space-y-1.5">
-                <div
-                  className="grid gap-1"
-                  style={{
-                    gridTemplateColumns: `repeat(${timelineHoras.length}, minmax(0, 1fr))`,
-                  }}
-                >
+              <div className="space-y-1">
+                <div className="flex items-center gap-1">
                   {timelineHoras.map((item) => {
-                    const selecionada = Math.round(horaSlider) === item.hora;
+                    const selecionado = Math.abs(horaSlider - item.hora) < 0.5;
                     const corBarra =
                       item.estado === "sol"
-                        ? "bg-amber-400"
+                        ? "bg-amber-400 hover:bg-amber-500"
                         : item.estado === "bloqueado"
-                          ? "bg-rose-500"
-                          : "bg-slate-300";
-                    const rotuloEstado =
-                      item.estado === "sol"
-                        ? "Sol direto"
-                        : item.estado === "bloqueado"
-                          ? "Bloqueado pelo entorno"
-                          : "Sombra própria";
-
+                          ? "bg-rose-400 hover:bg-rose-500"
+                          : "bg-slate-200 hover:bg-slate-300";
                     return (
                       <button
                         key={item.hora}
                         type="button"
                         onClick={() => irParaHorario(item.hora)}
-                        title={`${item.hora}:00h · ${rotuloEstado} (El ${formatarNumero(item.elevacao, 0)}°)`}
-                        className={`group flex flex-col items-center gap-1 rounded-md py-1 px-0.5 transition-all cursor-pointer ${
-                          selecionada
-                            ? "bg-[#EBF3EE] ring-1 ring-[#255841]"
-                            : "hover:bg-[#F7FAF8]"
+                        title={`${item.hora}h · ${
+                          item.estado === "sol"
+                            ? "Sol direto na fachada"
+                            : item.estado === "bloqueado"
+                              ? "Bloqueado por entorno (DSM)"
+                              : "Sombra própria"
+                        }`}
+                        className={`flex-1 flex flex-col items-center gap-0.5 py-0.5 rounded transition-all cursor-pointer ${
+                          selecionado ? "ring-1 ring-[#255841] bg-[#EBF3EE]/70" : ""
                         }`}
                       >
+                        <span className={`w-full h-2 rounded-full ${corBarra}`} />
                         <span
-                          className={`w-full h-1.5 rounded-full transition-transform ${corBarra} ${
-                            selecionada ? "scale-y-125" : "opacity-85 group-hover:opacity-100"
-                          }`}
-                        />
-                        <span
-                          className={`text-[9px] font-mono leading-none tabular-nums ${
-                            selecionada
+                          className={`text-[8.5px] font-mono leading-none ${
+                            selecionado
                               ? "font-black text-[#255841]"
-                              : "font-medium text-[#7A8883]"
+                              : "text-[#7A8883]"
                           }`}
                         >
-                          {String(item.hora).padStart(2, "0")}h
+                          {item.hora % 2 === 0 || selecionado ? `${item.hora}h` : "·"}
                         </span>
                       </button>
                     );
@@ -4007,24 +2560,24 @@ export default function SimuladorSombreamento3D({
                     setReproduzindo(false);
                     setHoraSlider(Number(e.target.value));
                   }}
-                  aria-label="Horário solar"
-                  className="w-full h-1.5 accent-[#255841] cursor-pointer"
+                  aria-label="Horário da simulação solar"
+                  className="w-full accent-[#255841] cursor-pointer h-1.5"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] text-[#7A8883]">
                   <div className="flex items-center gap-3 font-medium">
-                    <span className="inline-flex items-center gap-1">
+                    <span className="flex items-center gap-1">
                       <i className="size-2 rounded-full bg-amber-400" /> Sol direto
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <i className="size-2 rounded-full bg-rose-500" /> Bloqueio DSM
+                    <span className="flex items-center gap-1">
+                      <i className="size-2 rounded-full bg-rose-400" /> Bloqueado (DSM)
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="flex items-center gap-1">
                       <i className="size-2 rounded-full bg-slate-300" /> Sombra própria
                     </span>
                   </div>
-                  <span className="hidden sm:inline font-mono text-[8.5px]">
-                    Espaço: animar · ←/→: 15 min · 1–4: câmeras · F: tela cheia
+                  <span className="font-mono hidden sm:inline">
+                    Espaço: play · ←/→: ±15min · 1–3: zoom · F: tela cheia
                   </span>
                 </div>
               </div>
@@ -4032,280 +2585,211 @@ export default function SimuladorSombreamento3D({
           </div>
         </div>
 
-        {/* ── COLUNA DIREITA (4 cols): PAINEL EXECUTIVO ── */}
+        {/* ── COLUNA DIREITA (3 cols em XL): CONTROLES E DIAGNÓSTICO EM TEMPO REAL ── */}
         <div
-          className={`lg:col-span-4 bg-[#F7FAF8] border-t lg:border-t-0 lg:border-l border-[#DCE4DF] p-4 flex flex-col justify-between gap-3 ${
+          className={`lg:col-span-4 xl:col-span-3 border-t lg:border-t-0 lg:border-l border-[#DCE4DF] bg-[#F7FAF8] p-4 flex flex-col gap-3 ${
             telaCheia ? "overflow-y-auto" : ""
           }`}
         >
-          <div className="space-y-3">
-            {/* Seletor de estações com resumo de horas de sol direto */}
-            <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-[#DCE4DF] shadow-2xs">
-              {(["Verao", "Outono", "Inverno", "Primavera"] as const).map(
-                (est) => {
-                  const ativo = estacao === est;
-                  const stats = resumoEstacoes[est];
-                  return (
-                    <button
-                      key={est}
-                      type="button"
-                      onClick={() => setEstacao(est)}
-                      className={`py-1.5 px-1 rounded-lg transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                        ativo
-                          ? "bg-[#255841] text-white shadow-xs"
-                          : "text-[#52605B] hover:bg-[#F7FAF8] hover:text-[#18221F]"
-                      }`}
-                    >
-                      <span className="flex items-center gap-1 text-[10.5px] font-bold leading-none">
+          {/* Seletor de Estação */}
+          <div className="rounded-xl border border-[#DCE4DF] bg-white p-3">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[9.5px] font-black uppercase tracking-wider text-[#52605B]">
+                Estação do Ano
+              </p>
+              <span className="text-[9.5px] font-mono font-bold text-[#255841]">
+                {resumoAtualEstacao.sol}h sol · {resumoAtualEstacao.bloqueado}h bloq.
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(["Verao", "Outono", "Inverno", "Primavera"] as const).map((est) => {
+                const ativo = estacao === est;
+                const res = resumoEstacoes[est];
+                return (
+                  <button
+                    key={est}
+                    type="button"
+                    onClick={() => setEstacao(est)}
+                    className={`px-2.5 py-2 rounded-lg text-left transition-all border cursor-pointer ${
+                      ativo
+                        ? "bg-[#255841] text-white border-[#255841] shadow-xs"
+                        : "bg-[#F7FAF8] text-[#18221F] border-[#DCE4DF] hover:bg-[#EBF3EE]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[11px] font-bold flex items-center gap-1.5">
                         <span
-                          className="size-1.5 rounded-full shrink-0"
-                          style={{
-                            backgroundColor: ativo
-                              ? "#FFFFFF"
-                              : CORES_ESTACAO[est],
-                          }}
+                          className="size-2 rounded-full shrink-0"
+                          style={{ backgroundColor: CORES_ESTACAO[est] }}
                         />
                         {ROTULO_ESTACAO[est]}
                       </span>
                       <span
-                        className={`text-[9px] font-mono leading-none ${
-                          ativo ? "text-emerald-200" : "text-[#7A8883]"
+                        className={`text-[9px] font-mono font-bold ${
+                          ativo ? "text-emerald-200" : "text-[#52605B]"
                         }`}
                       >
-                        {stats.sol}h sol
+                        {res.sol}h
                       </span>
-                    </button>
-                  );
-                },
-              )}
-            </div>
-
-            {/* Controle de Altura da Janela / Pavimento */}
-            <div className="rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-2xs">
-              <div className="flex items-center justify-between gap-2 text-xs mb-2">
-                <span className="font-bold text-[#18221F]">
-                  Altura da Janela
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAlturaJanelaSim((h) => Math.max(1.5, Number((h - 0.5).toFixed(1))))
-                    }
-                    className="size-6 rounded-md border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] flex items-center justify-center text-[#18221F] cursor-pointer"
-                    title="Reduzir 0,5 m"
-                  >
-                    <Minus className="size-3" />
+                    </div>
                   </button>
-                  <span className="font-mono font-black text-[#255841] bg-[#EBF3EE] px-2 py-0.5 rounded-md tabular-nums">
-                    {formatarNumero(alturaJanelaSim, 1)} m{" "}
-                    <span className="font-normal text-[10px] text-[#52605B]">
-                      (~{pavimentoAtual}º pav.)
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAlturaJanelaSim((h) => Math.min(24, Number((h + 0.5).toFixed(1))))
-                    }
-                    className="size-6 rounded-md border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] flex items-center justify-center text-[#18221F] cursor-pointer"
-                    title="Aumentar 0,5 m"
-                  >
-                    <Plus className="size-3" />
-                  </button>
-                </div>
-              </div>
-
-              <input
-                type="range"
-                min={1.5}
-                max={24}
-                step={0.5}
-                value={alturaJanelaSim}
-                onChange={(e) => setAlturaJanelaSim(Number(e.target.value))}
-                aria-label="Altura da janela em metros"
-                className="w-full accent-[#255841] cursor-pointer"
-              />
-
-              <div className="grid grid-cols-4 gap-1 mt-2">
-                {[
-                  { label: "Térreo", m: 1.5 },
-                  { label: "2º pav.", m: 6 },
-                  { label: "4º pav.", m: 12 },
-                  { label: "8º pav.", m: 24 },
-                ].map((pav) => {
-                  const ativo = Math.abs(alturaJanelaSim - pav.m) < 0.26;
-                  return (
-                    <button
-                      key={pav.label}
-                      type="button"
-                      onClick={() => setAlturaJanelaSim(pav.m)}
-                      className={`py-1 rounded-md text-[9.5px] font-mono font-bold border transition-colors cursor-pointer ${
-                        ativo
-                          ? "bg-[#255841] border-[#255841] text-white"
-                          : "bg-[#F7FAF8] border-[#DCE4DF] text-[#52605B] hover:bg-[#EBF3EE]"
-                      }`}
-                    >
-                      {pav.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Carta Semicircular 180° com Trajetória Solar + Obstrução DSM */}
-            <GraficoHorizonteSemicircular
-              perfil={perfilHorizonte}
-              azReal={azReal}
-              alturaJanelaM={alturaJanelaSim}
-              alturaBaseM={alturaBaseInicial}
-              pontoSolAtual={solInterpolado}
-              amostrasEstacao={amostrasEstacao}
-              estacao={estacao}
-              estadoHorario={estadoHorario}
-              principal={obstaculoPrincipal}
-              tipoPrincipal={tipoPrincipal}
-            />
-
-            {/* Card Executivo de Diagnóstico no Instante */}
-            <div
-              className={`rounded-xl border border-[#DCE4DF] border-l-4 bg-white p-3.5 space-y-2.5 shadow-2xs ${
-                estadoHorario === "sol"
-                  ? "border-l-amber-500"
-                  : estadoHorario === "bloqueado"
-                    ? tipoBloqueador === "vegetacao"
-                      ? "border-l-green-600"
-                      : tipoBloqueador === "indefinido"
-                        ? "border-l-orange-500"
-                        : "border-l-rose-600"
-                    : "border-l-slate-400"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                {estadoHorario === "sol" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-200 px-2.5 py-1 text-[10.5px] font-black text-amber-900">
-                    <Sun className="size-3.5 text-amber-600" />
-                    Sol Direto na Fachada
-                  </span>
-                ) : estadoHorario === "bloqueado" ? (
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-black ${
-                      tipoBloqueador === "vegetacao"
-                        ? "border-green-200 bg-green-100 text-green-900"
-                        : tipoBloqueador === "indefinido"
-                          ? "border-orange-200 bg-orange-100 text-orange-900"
-                          : "border-rose-200 bg-rose-100 text-rose-900"
-                    }`}
-                  >
-                    {tipoBloqueador === "vegetacao" ? (
-                      <TreePine className="size-3.5 text-green-700" />
-                    ) : tipoBloqueador === "indefinido" ? (
-                      <Cloud className="size-3.5 text-orange-700" />
-                    ) : (
-                      <Building2 className="size-3.5 text-rose-700" />
-                    )}
-                    {tipoBloqueador
-                      ? `Sombra por ${ROTULO_TIPO[tipoBloqueador]}`
-                      : "Sombra do Entorno (DSM)"}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-1 text-[10.5px] font-black text-slate-700">
-                    <Cloud className="size-3.5 text-slate-500" />
-                    Sombra Própria
-                  </span>
-                )}
-
-                <span className="text-[10px] font-mono font-bold text-[#7A8883]">
-                  {horaFormatada}h
-                </span>
-              </div>
-
-              <p className="text-[11px] text-[#52605B] leading-relaxed">
-                {estadoHorario === "sol"
-                  ? `Às ${horaFormatada}h (${ROTULO_ESTACAO[estacao]}), os raios solares atingem diretamente a fachada a ${formatarNumero(
-                      alturaJanelaSim,
-                      1,
-                    )} m de altura.`
-                  : estadoHorario === "bloqueado"
-                    ? tipoBloqueador === "vegetacao"
-                      ? `Às ${horaFormatada}h, o sol estaria de frente para a fachada, mas a copa de vegetação do entorno bloqueia a incidência nesta altura. Em espécies caducifólias, esse bloqueio diminui no inverno.`
-                      : `Às ${horaFormatada}h, o sol estaria de frente para a fachada, mas ${tipoBloqueador === "edificacao" ? "uma edificação" : "um obstáculo"} do entorno bloqueia a incidência nesta altura.`
-                    : `Às ${horaFormatada}h, o sol está atrás do plano da fachada (${formatarNumero(
-                        solInterpolado?.azimute,
-                        0,
-                      )}°), mantendo o ambiente protegido de sol direto.`}
-              </p>
-
-              {estadoHorario === "bloqueado" && obstaculoDirecional && (
-                <div className="rounded-lg bg-rose-50/80 border border-rose-200/80 px-2.5 py-1.5 text-[10px] font-mono text-rose-900 flex items-center justify-between">
-                  <span>{ROTULO_TIPO[obstaculoDirecional.tipo]} bloqueante</span>
-                  <strong>
-                    Alt. {formatarNumero(obstaculoDirecional.altura, 1)}m · Dist.{" "}
-                    {formatarNumero(
-                      obstaculoDirecional.origem.distanciaObstaculoMetros,
-                      0,
-                    )}
-                    m
-                  </strong>
-                </div>
-              )}
-
-              {/* Grid 2x2 de Telemetria */}
-              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#EEF3F0]">
-                <div className="rounded-lg bg-[#F7FAF8] border border-[#E6EFE9] px-2.5 py-1.5">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A8883] block">
-                    Azimute Solar
-                  </span>
-                  <strong className="text-xs font-mono font-black text-[#18221F] tabular-nums">
-                    {solInterpolado
-                      ? `${formatarNumero(solInterpolado.azimute, 1)}°`
-                      : "—"}
-                  </strong>
-                </div>
-                <div className="rounded-lg bg-[#F7FAF8] border border-[#E6EFE9] px-2.5 py-1.5">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A8883] block">
-                    Elevação Solar
-                  </span>
-                  <strong className="text-xs font-mono font-black text-[#18221F] tabular-nums">
-                    {solInterpolado
-                      ? `${formatarNumero(solInterpolado.elevacao, 1)}°`
-                      : "—"}
-                  </strong>
-                </div>
-                <div className="rounded-lg bg-[#F7FAF8] border border-[#E6EFE9] px-2.5 py-1.5">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A8883] block">
-                    Obstrução 180°
-                  </span>
-                  <strong className="text-xs font-mono font-black text-rose-700 tabular-nums">
-                    {resumoDSM.percentualObstrucao}%{" "}
-                    <span className="text-[9.5px] font-semibold text-[#7A8883]">
-                      ({resumoDSM.bloqueios}/{resumoDSM.total})
-                    </span>
-                  </strong>
-                </div>
-                <div className="rounded-lg bg-[#F7FAF8] border border-[#E6EFE9] px-2.5 py-1.5">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A8883] block">
-                    Dia ({ROTULO_ESTACAO[estacao]})
-                  </span>
-                  <strong className="text-xs font-mono font-black text-[#255841] tabular-nums">
-                    {resumoAtualEstacao.sol}h sol
-                    {resumoAtualEstacao.bloqueado > 0 && (
-                      <span className="text-[9.5px] font-bold text-rose-700">
-                        {" "}
-                        · {resumoAtualEstacao.bloqueado}h blq
-                      </span>
-                    )}
-                  </strong>
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
 
-          <p className="text-[10px] text-[#7A8883] leading-snug">
-            A maquete mostra o imóvel pela área e altura medidas. Casas,
-            árvores e ruas do entorno são <strong>ilustrativas</strong> e não
-            alteram o cálculo; só os obstáculos identificados no DSM contam.
-          </p>
+          {/* Simulador de Altura da Janela / Pavimento */}
+          <div className="rounded-xl border border-[#DCE4DF] bg-white p-3">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <p className="text-[9.5px] font-black uppercase tracking-wider text-[#52605B] flex items-center gap-1.5">
+                <Building2 className="size-3.5 text-[#3A7D5E]" />
+                Elevação da Janela
+              </p>
+              <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/20 px-2 py-0.5 text-[10px] font-mono font-black text-[#255841]">
+                {formatarNumero(alturaJanelaSim, 1)} m · ~{pavimentoAtual}º pav.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setAlturaJanelaSim((h) => Math.max(1.5, Number((h - 1.5).toFixed(1))))
+                }
+                className="p-1.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] text-[#18221F] cursor-pointer"
+                title="Descer altura da janela"
+              >
+                <Minus className="size-3" />
+              </button>
+              <input
+                type="range"
+                min={1.5}
+                max={36}
+                step={0.5}
+                value={alturaJanelaSim}
+                onChange={(e) => setAlturaJanelaSim(Number(e.target.value))}
+                aria-label="Altura da janela acima do solo em metros"
+                className="flex-1 accent-[#255841] cursor-pointer h-1.5"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setAlturaJanelaSim((h) => Math.min(36, Number((h + 1.5).toFixed(1))))
+                }
+                className="p-1.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] text-[#18221F] cursor-pointer"
+                title="Subir altura da janela"
+              >
+                <Plus className="size-3" />
+              </button>
+            </div>
+            {Math.abs(alturaJanelaSim - alturaBaseInicial) >= 0.4 && (
+              <div className="flex items-center justify-between mt-1.5 text-[9.5px]">
+                <span className="text-[#52605B]">
+                  Simulando outro andar (original: {formatarNumero(alturaBaseInicial, 1)}m)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAlturaJanelaSim(alturaBaseInicial)}
+                  className="font-bold text-[#255841] hover:underline cursor-pointer"
+                >
+                  Restaurar
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Diagnóstico do Instante Selecionado */}
+          <div
+            className={`rounded-xl border p-3 transition-colors ${
+              estadoHorario === "sol"
+                ? "bg-amber-50/90 border-amber-200"
+                : estadoHorario === "bloqueado"
+                  ? "bg-rose-50/90 border-rose-200"
+                  : "bg-white border-[#DCE4DF]"
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <div
+                className={`size-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  estadoHorario === "sol"
+                    ? "bg-amber-500 text-white"
+                    : estadoHorario === "bloqueado"
+                      ? "bg-rose-600 text-white"
+                      : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                {estadoHorario === "sol" ? (
+                  <Sun className="size-4" />
+                ) : estadoHorario === "bloqueado" ? (
+                  <Building2 className="size-4" />
+                ) : (
+                  <Cloud className="size-4" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11.5px] font-black text-[#18221F] leading-tight">
+                  {estadoHorario === "sol"
+                    ? "Sol Direto na Fachada"
+                    : estadoHorario === "bloqueado"
+                      ? tipoBloqueador
+                        ? `Sombra por ${ROTULO_TIPO[tipoBloqueador]}`
+                        : "Sombra do Entorno (DSM)"
+                      : "Sombra Própria"}
+                </p>
+                <p className="text-[10px] text-[#52605B] mt-0.5 leading-snug">
+                  {estadoHorario === "sol"
+                    ? `Incidência direta às ${horaFormatada}h na fachada ${nomeOrient.toLowerCase()}, superando a linha do horizonte.`
+                    : estadoHorario === "bloqueado"
+                      ? `O sol estaria na fachada às ${horaFormatada}h, mas é interceptado por obstáculo real a ${formatarNumero(obstaculoDirecional?.distancia ?? principalObs?.distancia, 0)}m.`
+                      : `Às ${horaFormatada}h o sol está atrás do plano da fachada (${Math.round(azReal)}°), entregando luz difusa.`}
+                </p>
+              </div>
+            </div>
+
+            {solInterpolado && (
+              <div className="grid grid-cols-3 gap-1.5 mt-2.5 pt-2 border-t border-black/5 text-center">
+                <div className="rounded-lg bg-white/80 px-1.5 py-1">
+                  <p className="text-[8px] font-bold uppercase text-[#7A8883]">Azimute</p>
+                  <p className="text-[11px] font-mono font-black text-[#18221F]">
+                    {formatarNumero(solInterpolado.azimute, 0)}°
+                  </p>
+                </div>
+                <div className="rounded-lg bg-white/80 px-1.5 py-1">
+                  <p className="text-[8px] font-bold uppercase text-[#7A8883]">Elevação</p>
+                  <p className="text-[11px] font-mono font-black text-[#18221F]">
+                    {formatarNumero(solInterpolado.elevacao, 1)}°
+                  </p>
+                </div>
+                <div
+                  className="rounded-lg bg-white/80 px-1.5 py-1"
+                  title={`Percentual de horas diurnas com sol direto na fachada especificamente no(a) ${ROTULO_ESTACAO[estacao]}.`}
+                >
+                  <p className="text-[8px] font-bold uppercase text-[#7A8883]">
+                    Sol ({ROTULO_ESTACAO[estacao]})
+                  </p>
+                  <p className="text-[11px] font-mono font-black text-[#255841]">
+                    {resumoAtualEstacao.total
+                      ? `${Math.round((resumoAtualEstacao.sol / resumoAtualEstacao.total) * 100)}%`
+                      : "—"}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Carta de Obstrução do Horizonte 180° */}
+          <GraficoHorizonteSemicircular
+            perfil={perfilHorizonte}
+            azReal={azReal}
+            alturaJanelaM={alturaJanelaSim}
+            alturaBaseM={alturaBaseInicial}
+            pontoSolAtual={solInterpolado}
+            amostrasEstacao={amostrasEstacao}
+            estacao={estacao}
+            estadoHorario={estadoHorario}
+            principal={principalObs?.origem ?? null}
+            tipoPrincipal={principalObs?.tipo ?? null}
+            obstrucaoSolar={obstrucao}
+          />
         </div>
       </div>
     </div>

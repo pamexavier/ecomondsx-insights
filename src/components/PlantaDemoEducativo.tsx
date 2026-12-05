@@ -401,18 +401,17 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
             </p>
           </div>
         </div>
-        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2">
           <Grupo rotulo="Cenário" valor={cenario} onChange={setCenario} opcoes={[["base", "Projeto Base (R00)"], ["prop", "Proposta Otimizada"]]} />
-          <details className="relative">
-            <summary className="cursor-pointer list-none rounded-xl border border-[#DCE4DF] bg-white px-3 py-2 text-center text-xs font-semibold text-[#52605B]">Mais opções</summary>
-            <div className="absolute right-0 z-20 mt-2 grid min-w-56 gap-2 rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-lg sm:right-0">
-              <Grupo rotulo="Visualização da planta" valor={vista} onChange={setVista} opcoes={[["2d", "2D"], ["3d", "3D"]]} />
-              <button type="button" onClick={() => setRfi(true)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${selo}`}>
-                Abrir checklist técnico (7 itens)
-              </button>
-              {editado && <button type="button" onClick={restaurar} className="rounded-xl border border-[#DCE4DF] bg-white px-3 py-2 text-xs font-semibold text-[#52605B] hover:bg-[#EEF5EF]">Restaurar exemplo</button>}
-            </div>
-          </details>
+          <Grupo rotulo="Visualização da planta" valor={vista} onChange={setVista} opcoes={[["2d", "Planta 2D"], ["3d", "Axonométrica 3D"]]} />
+          <button type="button" onClick={() => setRfi(true)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${selo}`}>
+            Checklist RFI (7)
+          </button>
+          {editado && (
+            <button type="button" onClick={restaurar} className="rounded-xl border border-[#DCE4DF] bg-white px-3 py-2 text-xs font-semibold text-[#52605B] hover:bg-[#EEF5EF] cursor-pointer">
+              Restaurar
+            </button>
+          )}
         </div>
       </header>
 
@@ -475,143 +474,266 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               </select>
             </label>
           </div>
-          <div className="overflow-hidden p-2 sm:p-5" style={{ backgroundColor: "#F3F4F1", backgroundImage: "linear-gradient(to right, rgba(17,24,39,.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,24,39,.045) 1px, transparent 1px)", backgroundSize: "24px 24px" }}>
-            <div className="mx-auto w-full max-w-[920px] py-2" style={{ perspective: "1450px" }}>
+          <div className="overflow-hidden p-2 sm:p-5" style={{ backgroundColor: "#F6F7F5", backgroundImage: "linear-gradient(to right, rgba(15,23,42,.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,.035) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
+            <div className="mx-auto w-full max-w-[920px] py-2" style={{ perspective: "1500px" }}>
               <div className="relative" style={{ transformStyle: "preserve-3d", transition: "transform .7s cubic-bezier(.22,1,.36,1)", transform: tresD ? `rotateX(${rotX}deg) rotateZ(${rotZ}deg) scale(.86)` : "none" }}>
-                <svg viewBox="0 0 920 580" className={`${planta} select-none`} style={{ filter: tresD ? "drop-shadow(-14px 22px 18px rgba(17,24,39,.16))" : "none" }} role="group" aria-label="Planta interativa do apartamento">
+                <svg viewBox="0 0 920 580" className={`${planta} select-none`} style={{ filter: tresD ? "drop-shadow(-14px 22px 20px rgba(15,23,42,.18))" : "none" }} role="group" aria-label="Planta técnica interativa do apartamento">
             <defs>
-              <pattern id="woodFloor" width="16" height="8" patternUnits="userSpaceOnUse">
-                <rect width="16" height="8" fill="#FAF9F5" />
-                <line x1="0" y1="8" x2="16" y2="8" stroke="#EAE7DF" strokeWidth="0.7" />
+              <pattern id="woodFloor" width="18" height="9" patternUnits="userSpaceOnUse">
+                <rect width="18" height="9" fill="#FBFAF7" />
+                <line x1="0" y1="9" x2="18" y2="9" stroke="#ECEAE4" strokeWidth="0.6" />
+              </pattern>
+              <pattern id="wetTile" width="14" height="14" patternUnits="userSpaceOnUse">
+                <rect width="14" height="14" fill="#F8FAFC" />
+                <path d="M 14 0 L 0 0 0 14" fill="none" stroke="#E8EDF2" strokeWidth="0.55" />
               </pattern>
             </defs>
-            <g role="button" tabIndex={0} aria-label={ROOMS.suite_master.name} aria-pressed={sel === "suite_master"} onClick={() => setSel("suite_master")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("suite_master"); } }} className="cursor-pointer">
-              <rect  x="40" y="50" width="210" height="190" fill="url(#woodFloor)" stroke={sel === "suite_master" ? "#255841" : "#111827"} strokeWidth={sel === "suite_master" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_master.disciplines.includes(camada) ? 1 : 0.28} />
-              <line x1="85" y1="50" x2="205" y2="50" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
-              <g fill="#F3F4F6" stroke="#9CA3AF" strokeWidth="1" pointerEvents="none">
-                <rect x="52" y="92" width="90" height="84" rx="4" />
-                <rect x="52" y="66" width="22" height="20" rx="2" />
-                <rect x="52" y="182" width="22" height="20" rx="2" />
-                <rect x="224" y="64" width="20" height="135" rx="2" fill="#E5E7EB" />
+
+            {/* Cotas externas CAD arquitetônicas */}
+            <g stroke="#64748B" strokeWidth="0.8" fontFamily="monospace" fontSize="9" fill="#475569" pointerEvents="none">
+              <line x1="40" y1="26" x2="830" y2="26" />
+              <line x1="40" y1="20" x2="40" y2="32" />
+              <line x1="830" y1="20" x2="830" y2="32" />
+              <rect x="404" y="18" width="62" height="15" fill="#F6F7F5" stroke="none" />
+              <text x="435" y="29" textAnchor="middle" fontWeight="700">12,80 m</text>
+
+              <line x1="20" y1="50" x2="20" y2="530" />
+              <line x1="14" y1="50" x2="26" y2="50" />
+              <line x1="14" y1="530" x2="26" y2="530" />
+              <text x="16" y="290" textAnchor="middle" transform="rotate(-90 16 290)" fontWeight="700">11,20 m</text>
+
+              {/* Escala gráfica CAD no canto inferior esquerdo */}
+              <g transform="translate(40, 554)">
+                <rect x="0" y="0" width="36" height="4" fill="#334155" stroke="none" />
+                <rect x="36" y="0" width="36" height="4" fill="#FFFFFF" stroke="#334155" strokeWidth="0.7" />
+                <rect x="72" y="0" width="36" height="4" fill="#334155" stroke="none" />
+                <text x="0" y="15" fontSize="8">0</text>
+                <text x="36" y="15" textAnchor="middle" fontSize="8">2m</text>
+                <text x="72" y="15" textAnchor="middle" fontSize="8">4m</text>
+                <text x="108" y="15" textAnchor="middle" fontSize="8">6m</text>
+                <text x="132" y="8" fontSize="8" fill="#7A8883">ESCALA GRÁFICA · PRANCHA BIOCLIMÁTICA</text>
               </g>
-              <text x="155" y="136" textAnchor="middle" fontSize="11.5" fill="#111827" fontWeight="700" pointerEvents="none">SUÍTE MASTER</text>
-              <text x="155" y="151" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_master"), 2)} m²</text>
+            </g>
+
+            {/* Contorno estrutural externo suave e limpo */}
+            <rect x="38" y="48" width="794" height="484" fill="none" stroke="#334155" strokeWidth="3.2" pointerEvents="none" />
+
+            <g role="button" tabIndex={0} aria-label={ROOMS.suite_master.name} aria-pressed={sel === "suite_master"} onClick={() => setSel("suite_master")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("suite_master"); } }} className="cursor-pointer">
+              <rect x="40" y="50" width="210" height="190" fill={sel === "suite_master" ? "#EEF6F1" : "url(#woodFloor)"} stroke={sel === "suite_master" ? "#255841" : "#334155"} strokeWidth={sel === "suite_master" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.suite_master.disciplines.includes(camada) ? 1 : 0.28} />
+              {/* Caixilho técnico (dupla linha de vidro) */}
+              <g pointerEvents="none">
+                <line x1="85" y1="50" x2="205" y2="50" stroke="#FFFFFF" strokeWidth="5" />
+                <line x1="85" y1="48.5" x2="205" y2="48.5" stroke="#0F766E" strokeWidth="1.2" />
+                <line x1="85" y1="51.5" x2="205" y2="51.5" stroke="#0F766E" strokeWidth="1.2" />
+              </g>
+              <g fill="#FFFFFF" fillOpacity="0.65" stroke="#94A3B8" strokeWidth="0.9" pointerEvents="none">
+                <rect x="52" y="92" width="90" height="84" rx="2" />
+                <rect x="56" y="100" width="18" height="30" rx="2" fill="#F1F5F9" />
+                <rect x="56" y="138" width="18" height="30" rx="2" fill="#F1F5F9" />
+                <line x1="82" y1="92" x2="82" y2="176" strokeDasharray="3 2" />
+                <rect x="52" y="66" width="20" height="18" rx="1" />
+                <rect x="52" y="182" width="20" height="18" rx="1" />
+                <rect x="224" y="64" width="20" height="135" fill="#F1F5F9" />
+                <line x1="234" y1="64" x2="234" y2="199" strokeDasharray="4 3" />
+              </g>
+              <text x="155" y="136" textAnchor="middle" fontSize="10.5" fill="#0F172A" fontWeight="700" letterSpacing="0.06em" pointerEvents="none">SUÍTE MASTER</text>
+              <text x="155" y="150" textAnchor="middle" fontSize="9" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_master"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.banho_master.name} aria-pressed={sel === "banho_master"} onClick={() => setSel("banho_master")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("banho_master"); } }} className="cursor-pointer">
-              <rect  x="250" y="50" width="120" height="190" fill="#F8FAFC" stroke={sel === "banho_master" ? "#255841" : "#111827"} strokeWidth={sel === "banho_master" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_master.disciplines.includes(camada) ? 1 : 0.28} />
-              <line x1="276" y1="50" x2="344" y2="50" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
-              <rect x="255" y="55" width="110" height="58" fill="#E0F2FE" fillOpacity="0.45" stroke="#94A3B8" strokeDasharray="3 2" pointerEvents="none" />
-              <rect x="256" y="132" width="26" height="84" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
-              <text x="315" y="168" textAnchor="middle" fontSize="10" fill="#111827" fontWeight="700" pointerEvents="none">BANHO</text>
-              <text x="315" y="180" textAnchor="middle" fontSize="10" fill="#111827" fontWeight="700" pointerEvents="none">MASTER</text>
-              <text x="315" y="194" textAnchor="middle" fontSize="9" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_master"), 2)} m²</text>
+              <rect x="250" y="50" width="120" height="190" fill={sel === "banho_master" ? "#EEF6F1" : "url(#wetTile)"} stroke={sel === "banho_master" ? "#255841" : "#334155"} strokeWidth={sel === "banho_master" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.banho_master.disciplines.includes(camada) ? 1 : 0.28} />
+              <g pointerEvents="none">
+                <line x1="276" y1="50" x2="344" y2="50" stroke="#FFFFFF" strokeWidth="5" />
+                <line x1="276" y1="48.5" x2="344" y2="48.5" stroke="#0F766E" strokeWidth="1.2" />
+                <line x1="276" y1="51.5" x2="344" y2="51.5" stroke="#0F766E" strokeWidth="1.2" />
+              </g>
+              <g fill="none" stroke="#94A3B8" strokeWidth="0.85" pointerEvents="none">
+                <rect x="255" y="55" width="110" height="58" fill="#E0F2FE" fillOpacity="0.28" strokeDasharray="3 2" />
+                <line x1="255" y1="55" x2="365" y2="113" strokeOpacity="0.35" />
+                <line x1="365" y1="55" x2="255" y2="113" strokeOpacity="0.35" />
+                <rect x="256" y="132" width="26" height="84" fill="#FFFFFF" />
+                <ellipse cx="269" cy="154" rx="7" ry="10" />
+                <ellipse cx="269" cy="192" rx="7" ry="10" />
+              </g>
+              <text x="315" y="168" textAnchor="middle" fontSize="9.5" fill="#0F172A" fontWeight="700" letterSpacing="0.05em" pointerEvents="none">BANHO</text>
+              <text x="315" y="180" textAnchor="middle" fontSize="9.5" fill="#0F172A" fontWeight="700" letterSpacing="0.05em" pointerEvents="none">MASTER</text>
+              <text x="315" y="193" textAnchor="middle" fontSize="8.8" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_master"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.suite_2.name} aria-pressed={sel === "suite_2"} onClick={() => setSel("suite_2")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("suite_2"); } }} className="cursor-pointer">
-              <rect  x="40" y="240" width="210" height="145" fill="url(#woodFloor)" stroke={sel === "suite_2" ? "#255841" : "#111827"} strokeWidth={sel === "suite_2" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_2.disciplines.includes(camada) ? 1 : 0.28} />
-              <line x1="40" y1="272" x2="40" y2="352" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
-              <g fill="#F3F4F6" stroke="#9CA3AF" strokeWidth="1" pointerEvents="none">
-                <rect x="54" y="252" width="115" height="24" rx="2" fill="#E5E7EB" />
-                <circle cx="110" cy="292" r="10" />
-                <rect x="54" y="346" width="110" height="30" rx="4" />
+              <rect x="40" y="240" width="210" height="145" fill={sel === "suite_2" ? "#EEF6F1" : "url(#woodFloor)"} stroke={sel === "suite_2" ? "#255841" : "#334155"} strokeWidth={sel === "suite_2" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.suite_2.disciplines.includes(camada) ? 1 : 0.28} />
+              <g pointerEvents="none">
+                <line x1="40" y1="272" x2="40" y2="352" stroke="#FFFFFF" strokeWidth="5" />
+                <line x1="38.5" y1="272" x2="38.5" y2="352" stroke="#0F766E" strokeWidth="1.2" />
+                <line x1="41.5" y1="272" x2="41.5" y2="352" stroke="#0F766E" strokeWidth="1.2" />
               </g>
-              <text x="160" y="314" textAnchor="middle" fontSize="10.5" fill="#111827" fontWeight="700" pointerEvents="none">SUÍTE 2 / OFFICE</text>
-              <text x="160" y="328" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_2"), 2)} m²</text>
+              <g fill="#FFFFFF" fillOpacity="0.65" stroke="#94A3B8" strokeWidth="0.9" pointerEvents="none">
+                <rect x="54" y="252" width="115" height="24" fill="#F1F5F9" />
+                <circle cx="110" cy="292" r="9.5" />
+                <rect x="54" y="346" width="110" height="30" rx="2" />
+              </g>
+              <text x="160" y="314" textAnchor="middle" fontSize="10" fill="#0F172A" fontWeight="700" letterSpacing="0.05em" pointerEvents="none">SUÍTE 2 / OFFICE</text>
+              <text x="160" y="328" textAnchor="middle" fontSize="9" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_2"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.banho_2.name} aria-pressed={sel === "banho_2"} onClick={() => setSel("banho_2")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("banho_2"); } }} className="cursor-pointer">
-              <rect  x="250" y="240" width="120" height="145" fill="#F8FAFC" stroke={sel === "banho_2" ? "#255841" : "#111827"} strokeWidth={sel === "banho_2" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_2.disciplines.includes(camada) ? 1 : 0.28} />
-              <rect x="255" y="245" width="52" height="58" fill="#E0F2FE" fillOpacity="0.45" stroke="#94A3B8" strokeDasharray="3 2" pointerEvents="none" />
-              <rect x="316" y="248" width="46" height="22" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
-              <text x="310" y="336" textAnchor="middle" fontSize="9.5" fill="#111827" fontWeight="700" pointerEvents="none">BANHO SUÍTE 2</text>
-              <text x="310" y="349" textAnchor="middle" fontSize="9" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_2"), 2)} m²</text>
+              <rect x="250" y="240" width="120" height="145" fill={sel === "banho_2" ? "#EEF6F1" : "url(#wetTile)"} stroke={sel === "banho_2" ? "#255841" : "#334155"} strokeWidth={sel === "banho_2" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.banho_2.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect x="255" y="245" width="52" height="58" fill="#E0F2FE" fillOpacity="0.28" stroke="#94A3B8" strokeWidth="0.85" strokeDasharray="3 2" pointerEvents="none" />
+              <rect x="316" y="248" width="46" height="22" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="0.85" pointerEvents="none" />
+              <text x="310" y="336" textAnchor="middle" fontSize="9" fill="#0F172A" fontWeight="700" letterSpacing="0.05em" pointerEvents="none">BANHO SUÍTE 2</text>
+              <text x="310" y="349" textAnchor="middle" fontSize="8.8" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_2"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.suite_3.name} aria-pressed={sel === "suite_3"} onClick={() => setSel("suite_3")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("suite_3"); } }} className="cursor-pointer">
-              <rect  x="40" y="385" width="210" height="145" fill="url(#woodFloor)" stroke={sel === "suite_3" ? "#255841" : "#111827"} strokeWidth={sel === "suite_3" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.suite_3.disciplines.includes(camada) ? 1 : 0.28} />
-              <line x1="85" y1="530" x2="195" y2="530" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
-              <rect x="54" y="396" width="80" height="72" rx="4" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
-              <rect x="224" y="400" width="20" height="112" rx="2" fill="#E5E7EB" stroke="#9CA3AF" pointerEvents="none" />
-              <text x="155" y="486" textAnchor="middle" fontSize="11" fill="#111827" fontWeight="700" pointerEvents="none">SUÍTE 3</text>
-              <text x="155" y="500" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_3"), 2)} m²</text>
+              <rect x="40" y="385" width="210" height="145" fill={sel === "suite_3" ? "#EEF6F1" : "url(#woodFloor)"} stroke={sel === "suite_3" ? "#255841" : "#334155"} strokeWidth={sel === "suite_3" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.suite_3.disciplines.includes(camada) ? 1 : 0.28} />
+              <g pointerEvents="none">
+                <line x1="85" y1="530" x2="195" y2="530" stroke="#FFFFFF" strokeWidth="5" />
+                <line x1="85" y1="528.5" x2="195" y2="528.5" stroke="#0F766E" strokeWidth="1.2" />
+                <line x1="85" y1="531.5" x2="195" y2="531.5" stroke="#0F766E" strokeWidth="1.2" />
+              </g>
+              <g fill="#FFFFFF" fillOpacity="0.65" stroke="#94A3B8" strokeWidth="0.9" pointerEvents="none">
+                <rect x="54" y="396" width="80" height="72" rx="2" />
+                <rect x="58" y="403" width="16" height="25" rx="2" fill="#F1F5F9" />
+                <rect x="58" y="435" width="16" height="25" rx="2" fill="#F1F5F9" />
+                <rect x="224" y="400" width="20" height="112" fill="#F1F5F9" />
+              </g>
+              <text x="155" y="486" textAnchor="middle" fontSize="10" fill="#0F172A" fontWeight="700" letterSpacing="0.06em" pointerEvents="none">SUÍTE 3</text>
+              <text x="155" y="500" textAnchor="middle" fontSize="9" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("suite_3"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.banho_3.name} aria-pressed={sel === "banho_3"} onClick={() => setSel("banho_3")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("banho_3"); } }} className="cursor-pointer">
-              <rect  x="250" y="385" width="120" height="145" fill="#F8FAFC" stroke={sel === "banho_3" ? "#255841" : "#111827"} strokeWidth={sel === "banho_3" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.banho_3.disciplines.includes(camada) ? 1 : 0.28} />
-              <line x1="276" y1="530" x2="344" y2="530" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
-              <rect x="255" y="468" width="52" height="57" fill="#E0F2FE" fillOpacity="0.45" stroke="#94A3B8" strokeDasharray="3 2" pointerEvents="none" />
-              <rect x="316" y="400" width="46" height="22" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
-              <text x="310" y="446" textAnchor="middle" fontSize="9.5" fill="#111827" fontWeight="700" pointerEvents="none">BANHO SUÍTE 3</text>
-              <text x="310" y="459" textAnchor="middle" fontSize="9" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_3"), 2)} m²</text>
+              <rect x="250" y="385" width="120" height="145" fill={sel === "banho_3" ? "#EEF6F1" : "url(#wetTile)"} stroke={sel === "banho_3" ? "#255841" : "#334155"} strokeWidth={sel === "banho_3" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.banho_3.disciplines.includes(camada) ? 1 : 0.28} />
+              <g pointerEvents="none">
+                <line x1="276" y1="530" x2="344" y2="530" stroke="#FFFFFF" strokeWidth="5" />
+                <line x1="276" y1="528.5" x2="344" y2="528.5" stroke="#0F766E" strokeWidth="1.2" />
+                <line x1="276" y1="531.5" x2="344" y2="531.5" stroke="#0F766E" strokeWidth="1.2" />
+              </g>
+              <rect x="255" y="468" width="52" height="57" fill="#E0F2FE" fillOpacity="0.28" stroke="#94A3B8" strokeWidth="0.85" strokeDasharray="3 2" pointerEvents="none" />
+              <rect x="316" y="400" width="46" height="22" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="0.85" pointerEvents="none" />
+              <text x="310" y="446" textAnchor="middle" fontSize="9" fill="#0F172A" fontWeight="700" letterSpacing="0.05em" pointerEvents="none">BANHO SUÍTE 3</text>
+              <text x="310" y="459" textAnchor="middle" fontSize="8.8" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("banho_3"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.circulacao.name} aria-pressed={sel === "circulacao"} onClick={() => setSel("circulacao")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("circulacao"); } }} className="cursor-pointer">
-              <rect  x="370" y="50" width="75" height="380" fill="url(#woodFloor)" stroke={sel === "circulacao" ? "#255841" : "#111827"} strokeWidth={sel === "circulacao" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.circulacao.disciplines.includes(camada) ? 1 : 0.28} />
-              <path d="M 370,190 A 26,26 0 0 1 396,216" fill="none" stroke="#9CA3AF" strokeWidth="1" strokeDasharray="3 2" pointerEvents="none" />
-              <path d="M 370,320 A 26,26 0 0 1 396,346" fill="none" stroke="#9CA3AF" strokeWidth="1" strokeDasharray="3 2" pointerEvents="none" />
-              <text x="408" y="240" textAnchor="middle" transform="rotate(-90 408 240)" fontSize="10" fill="#111827" fontWeight="700" pointerEvents="none">CIRCULAÇÃO ÍNTIMA · {n(areaDe("circulacao"), 2)} m²</text>
+              <rect x="370" y="50" width="75" height="380" fill={sel === "circulacao" ? "#EEF6F1" : "url(#woodFloor)"} stroke={sel === "circulacao" ? "#255841" : "#334155"} strokeWidth={sel === "circulacao" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.circulacao.disciplines.includes(camada) ? 1 : 0.28} />
+              <path d="M 370,190 A 26,26 0 0 1 396,216" fill="none" stroke="#94A3B8" strokeWidth="0.9" strokeDasharray="3 2" pointerEvents="none" />
+              <path d="M 370,320 A 26,26 0 0 1 396,346" fill="none" stroke="#94A3B8" strokeWidth="0.9" strokeDasharray="3 2" pointerEvents="none" />
+              <text x="408" y="240" textAnchor="middle" transform="rotate(-90 408 240)" fontSize="9.5" fill="#0F172A" fontWeight="700" letterSpacing="0.06em" pointerEvents="none">CIRCULAÇÃO ÍNTIMA · {n(areaDe("circulacao"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.lavabo.name} aria-pressed={sel === "lavabo"} onClick={() => setSel("lavabo")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("lavabo"); } }} className="cursor-pointer">
-              <rect  x="370" y="430" width="75" height="100" fill="#F8FAFC" stroke={sel === "lavabo" ? "#255841" : "#111827"} strokeWidth={sel === "lavabo" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.lavabo.disciplines.includes(camada) ? 1 : 0.28} />
-              <rect x="376" y="438" width="20" height="34" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
-              <text x="408" y="492" textAnchor="middle" fontSize="9.5" fill="#111827" fontWeight="700" pointerEvents="none">LAVABO</text>
-              <text x="408" y="504" textAnchor="middle" fontSize="8.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("lavabo"), 2)} m²</text>
+              <rect x="370" y="430" width="75" height="100" fill={sel === "lavabo" ? "#EEF6F1" : "url(#wetTile)"} stroke={sel === "lavabo" ? "#255841" : "#334155"} strokeWidth={sel === "lavabo" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.lavabo.disciplines.includes(camada) ? 1 : 0.28} />
+              <rect x="376" y="438" width="20" height="34" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="0.85" pointerEvents="none" />
+              <text x="408" y="492" textAnchor="middle" fontSize="9" fill="#0F172A" fontWeight="700" letterSpacing="0.05em" pointerEvents="none">LAVABO</text>
+              <text x="408" y="504" textAnchor="middle" fontSize="8.5" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("lavabo"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.sala.name} aria-pressed={sel === "sala"} onClick={() => setSel("sala")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("sala"); } }} className="cursor-pointer">
-              <rect  x="445" y="50" width="385" height="335" fill="#FFFFFF" stroke={sel === "sala" ? "#255841" : "#111827"} strokeWidth={sel === "sala" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.sala.disciplines.includes(camada) ? 1 : 0.28} />
-              <line x1="830" y1="50" x2="830" y2="385" stroke="#3B82F6" strokeWidth="6" opacity="0.8" pointerEvents="none" />
-              <g fill="#F3F4F6" stroke="#9CA3AF" strokeWidth="1.1" pointerEvents="none">
-                <rect x="451" y="96" width="22" height="132" rx="2" fill="#E5E7EB" />
-                <rect x="458" y="120" width="6" height="84" rx="1" fill="#111827" />
-                <rect x="520" y="90" width="168" height="145" rx="4" fill="#FAFAFA" stroke="#D1D5DB" strokeDasharray="4 3" />
-                <rect x="548" y="138" width="54" height="48" rx="4" fill="#E5E7EB" />
-                <rect x="646" y="100" width="44" height="126" rx="6" fill="#EDE9E0" />
-                <rect x="560" y="294" width="165" height="62" rx="6" fill="#EDE9E0" />
+              <rect x="445" y="50" width="385" height="335" fill={sel === "sala" ? "#F1F7F4" : "#FFFFFF"} stroke={sel === "sala" ? "#255841" : "#334155"} strokeWidth={sel === "sala" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.sala.disciplines.includes(camada) ? 1 : 0.28} />
+              {/* Pele de vidro panorâmica — representação CAD de fachada cortina */}
+              <g pointerEvents="none">
+                <line x1="830" y1="50" x2="830" y2="385" stroke="#FFFFFF" strokeWidth="6" />
+                <line x1="828" y1="50" x2="828" y2="385" stroke="#0F766E" strokeWidth="1.4" />
+                <line x1="832" y1="50" x2="832" y2="385" stroke="#0F766E" strokeWidth="1.4" />
               </g>
-              <text x="635" y="266" textAnchor="middle" fontSize="13" fill="#111827" fontWeight="700" pointerEvents="none">SALA INTEGRADA (ESTAR + JANTAR)</text>
-              <text x="635" y="281" textAnchor="middle" fontSize="10" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("sala"), 2)} m²</text>
+              <g fill="#FFFFFF" fillOpacity="0.7" stroke="#94A3B8" strokeWidth="0.9" pointerEvents="none">
+                <rect x="451" y="96" width="20" height="132" fill="#F1F5F9" />
+                <rect x="457" y="120" width="5" height="84" fill="#1E293B" stroke="none" />
+                <rect x="520" y="90" width="168" height="145" fill="none" stroke="#CBD5E1" strokeDasharray="4 3" />
+                <rect x="548" y="138" width="54" height="48" rx="2" fill="#F8FAFC" />
+                {/* Sofá CAD com modulação */}
+                <rect x="646" y="100" width="42" height="126" rx="2" fill="#F8FAFC" />
+                <line x1="655" y1="100" x2="655" y2="226" strokeOpacity="0.5" />
+                <line x1="646" y1="142" x2="688" y2="142" strokeOpacity="0.45" />
+                <line x1="646" y1="184" x2="688" y2="184" strokeOpacity="0.45" />
+                {/* Mesa de jantar + cadeiras CAD */}
+                <rect x="560" y="294" width="165" height="62" rx="2" fill="#F8FAFC" />
+                {[578, 616, 654, 692].map((cx) => (
+                  <g key={cx}>
+                    <rect x={cx - 10} y="284" width="20" height="8" rx="1.5" fill="#F1F5F9" />
+                    <rect x={cx - 10} y="358" width="20" height="8" rx="1.5" fill="#F1F5F9" />
+                  </g>
+                ))}
+              </g>
+              <text x="635" y="262" textAnchor="middle" fontSize="11.5" fill="#0F172A" fontWeight="700" letterSpacing="0.06em" pointerEvents="none">SALA INTEGRADA (ESTAR + JANTAR)</text>
+              <text x="635" y="276" textAnchor="middle" fontSize="9.5" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("sala"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.lavanderia.name} aria-pressed={sel === "lavanderia"} onClick={() => setSel("lavanderia")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("lavanderia"); } }} className="cursor-pointer">
-              <rect  x="445" y="385" width="150" height="145" fill="#FFFFFF" stroke={sel === "lavanderia" ? "#255841" : "#111827"} strokeWidth={sel === "lavanderia" ? 4 : 2.2} opacity={camada === "overview" || ROOMS.lavanderia.disciplines.includes(camada) ? 1 : 0.28} />
-              <line x1="475" y1="530" x2="565" y2="530" stroke="#3B82F6" strokeWidth="4.5" opacity="0.75" pointerEvents="none" />
-              <rect x="455" y="486" width="52" height="34" rx="2" fill="#E5E7EB" stroke="#9CA3AF" pointerEvents="none" />
-              <rect x="515" y="486" width="58" height="34" rx="2" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
-              <text x="520" y="444" textAnchor="middle" fontSize="10.5" fill="#111827" fontWeight="700" pointerEvents="none">LAVANDERIA</text>
-              <text x="520" y="458" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("lavanderia"), 2)} m²</text>
+              <rect x="445" y="385" width="150" height="145" fill={sel === "lavanderia" ? "#EEF6F1" : "url(#wetTile)"} stroke={sel === "lavanderia" ? "#255841" : "#334155"} strokeWidth={sel === "lavanderia" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.lavanderia.disciplines.includes(camada) ? 1 : 0.28} />
+              <g pointerEvents="none">
+                <line x1="475" y1="530" x2="565" y2="530" stroke="#FFFFFF" strokeWidth="5" />
+                <line x1="475" y1="528.5" x2="565" y2="528.5" stroke="#0F766E" strokeWidth="1.2" />
+                <line x1="475" y1="531.5" x2="565" y2="531.5" stroke="#0F766E" strokeWidth="1.2" />
+              </g>
+              <rect x="455" y="486" width="52" height="34" fill="#F1F5F9" stroke="#94A3B8" strokeWidth="0.85" pointerEvents="none" />
+              <rect x="515" y="486" width="58" height="34" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="0.85" pointerEvents="none" />
+              <text x="520" y="444" textAnchor="middle" fontSize="10" fill="#0F172A" fontWeight="700" letterSpacing="0.06em" pointerEvents="none">LAVANDERIA</text>
+              <text x="520" y="458" textAnchor="middle" fontSize="9" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("lavanderia"), 2)} m²</text>
             </g>
             <g role="button" tabIndex={0} aria-label={ROOMS.cozinha.name} aria-pressed={sel === "cozinha"} onClick={() => setSel("cozinha")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel("cozinha"); } }} className="cursor-pointer">
-              <rect  x="595" y="385" width="235" height="145" fill="#FFFFFF" stroke={sel === "cozinha" ? "#255841" : "#111827"} strokeWidth={sel === "cozinha" ? 4 : 2.4} opacity={camada === "overview" || ROOMS.cozinha.disciplines.includes(camada) ? 1 : 0.28} />
-              <line x1="830" y1="385" x2="830" y2="530" stroke="#3B82F6" strokeWidth="6" opacity="0.8" pointerEvents="none" />
-              <rect x="608" y="492" width="208" height="28" fill="#F3F4F6" stroke="#9CA3AF" pointerEvents="none" />
-              <rect x="688" y="497" width="34" height="18" rx="2" fill="#111827" pointerEvents="none" />
-              <rect x="632" y="398" width="150" height="30" rx="5" fill="#E5E7EB" stroke="#9CA3AF" pointerEvents="none" />
-              <text x="712" y="458" textAnchor="middle" fontSize="11" fill="#111827" fontWeight="700" pointerEvents="none">COZINHA INTEGRADA</text>
-              <text x="712" y="472" textAnchor="middle" fontSize="9.5" fill="#6B7280" fontFamily="monospace" pointerEvents="none">{n(areaDe("cozinha"), 2)} m²</text>
+              <rect x="595" y="385" width="235" height="145" fill={sel === "cozinha" ? "#EEF6F1" : "url(#wetTile)"} stroke={sel === "cozinha" ? "#255841" : "#334155"} strokeWidth={sel === "cozinha" ? 3 : 1.6} opacity={camada === "overview" || ROOMS.cozinha.disciplines.includes(camada) ? 1 : 0.28} />
+              <g pointerEvents="none">
+                <line x1="830" y1="385" x2="830" y2="530" stroke="#FFFFFF" strokeWidth="6" />
+                <line x1="828" y1="385" x2="828" y2="530" stroke="#0F766E" strokeWidth="1.4" />
+                <line x1="832" y1="385" x2="832" y2="530" stroke="#0F766E" strokeWidth="1.4" />
+              </g>
+              <g fill="#FFFFFF" stroke="#94A3B8" strokeWidth="0.85" pointerEvents="none">
+                <rect x="608" y="492" width="208" height="28" />
+                <rect x="688" y="497" width="34" height="18" rx="1.5" fill="#1E293B" stroke="none" />
+                <circle cx="696" cy="503" r="2.2" fill="none" stroke="#94A3B8" strokeWidth="0.7" />
+                <circle cx="714" cy="503" r="2.2" fill="none" stroke="#94A3B8" strokeWidth="0.7" />
+                <circle cx="696" cy="510" r="2.2" fill="none" stroke="#94A3B8" strokeWidth="0.7" />
+                <circle cx="714" cy="510" r="2.2" fill="none" stroke="#94A3B8" strokeWidth="0.7" />
+                <rect x="632" y="398" width="150" height="30" rx="2" fill="#F1F5F9" />
+              </g>
+              <text x="712" y="458" textAnchor="middle" fontSize="10.5" fill="#0F172A" fontWeight="700" letterSpacing="0.06em" pointerEvents="none">COZINHA INTEGRADA</text>
+              <text x="712" y="472" textAnchor="middle" fontSize="9" fill="#64748B" fontFamily="monospace" pointerEvents="none">{n(areaDe("cozinha"), 2)} m²</text>
             </g>
           
                 </svg>
-                {[10, 20].map((z) => (
+                {[5, 10, 15, 20].map((z) => (
                   <svg key={z} viewBox="0 0 920 580" aria-hidden="true" className={`${planta} pointer-events-none absolute inset-0`} style={{ ...camada3d(z), opacity: tresD ? 1 : 0 }}>
-                    {PAREDES.map(([x, y, w, h]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={h} fill="none" stroke={z === 20 ? "#111827" : "#4B5563"} strokeWidth={z === 20 ? 2.2 : 3.2} />)}
+                    {PAREDES.map(([x, y, w, h]) => (
+                      <rect
+                        key={`${x}-${y}`}
+                        x={x}
+                        y={y}
+                        width={w}
+                        height={h}
+                        fill="none"
+                        stroke={z === 20 ? "#1E293B" : "#64748B"}
+                        strokeOpacity={z === 20 ? 0.92 : 0.42}
+                        strokeWidth={z === 20 ? 2.1 : 2.6}
+                      />
+                    ))}
                   </svg>
                 ))}
                 <svg viewBox="0 0 920 580" aria-hidden="true" className={`${planta} pointer-events-none absolute inset-0`} style={camada3d(24)}>
                   <g transform="translate(876, 76)" fontFamily="monospace" fontWeight="700" textAnchor="middle">
-                    <circle r="28" fill={semNorte ? "#FFF7ED" : "#F0FDFA"} stroke={semNorte ? A : T} strokeWidth="1.8" strokeDasharray={semNorte ? "4 3" : undefined} />
-                    {fachada === null ? <><text y="-1" fontSize="13" fill={A}>N?</text><text y="12" fontSize="7.5" fill={A}>Ausente</text></> : (
+                    <circle r="26" fill={semNorte ? "#FFF7ED" : "#FFFFFF"} stroke={semNorte ? A : "#255841"} strokeWidth="1.5" strokeDasharray={semNorte ? "4 3" : undefined} />
+                    {fachada === null ? <><text y="-1" fontSize="12" fill={A}>N?</text><text y="11" fontSize="7" fill={A}>AUSENTE</text></> : (
                       // Rumo da direita da planta = fachada; logo o Norte fica a (90° − fachada) do topo.
                       <g transform={`rotate(${90 - fachada})`}>
-                        <polygon points="0,-13 6,6 0,2 -6,6" fill={T} />
-                        <text y="-16" fontSize="11" fill={T}>N</text>
+                        <polygon points="0,-12 5,5 0,1.5 -5,5" fill="#255841" />
+                        <text y="-15" fontSize="10" fill="#255841">N</text>
                       </g>
                     )}
                   </g>
-                  {!semNorte && <line x1="830" y1="50" x2="830" y2="530" stroke={T} strokeWidth="6.5" />}
-                  <text x="854" y="315" textAnchor="middle" transform="rotate(90 854 315)" fill={semNorte ? A : T} fontSize="10" fontFamily="monospace" fontWeight="700">{semNorte ? "Pele de Vidro · Orientação não informada" : `FACHADA ${textoFachada.toUpperCase()}`}</text>
-                  {camada === "thermal" && <rect x="255" y="120" width="110" height="110" fill={base ? W : T} opacity="0.2" rx="4" />}
+                  {!semNorte && <line x1="834" y1="50" x2="834" y2="530" stroke="#255841" strokeWidth="2.5" strokeDasharray="6 3" />}
+                  <text x="858" y="315" textAnchor="middle" transform="rotate(90 858 315)" fill={semNorte ? A : "#255841"} fontSize="9.5" fontFamily="monospace" fontWeight="700" letterSpacing="0.08em">{semNorte ? "PELE DE VIDRO · ORIENTAÇÃO NÃO INFORMADA" : `FACHADA ${textoFachada.toUpperCase()}`}</text>
+                  {camada === "thermal" && <rect x="255" y="120" width="110" height="110" fill={base ? W : T} opacity="0.16" rx="2" />}
                   {PINS[camada][cenario].map(([x, y, original, cor, pulsa]) => {
                     const texto = !semNorte && /Norte Ausente/.test(original) ? original.replace(/(RFI #01: )?Norte Ausente/, textoFachada) : original.replace("Oeste 270°", textoFachada || "Oeste 270°");
-                    const w = Math.max(88, texto.length * 6.1 + 16);
+                    const w = Math.max(96, texto.length * 5.8 + 24);
                     return (
                       <g key={texto} transform={`translate(${x}, ${y})`}>
-                        {pulsa && <circle r="18" fill={cor} opacity="0.2" className="animate-pulse" />}
-                        <rect x={-w / 2} y="-11" width={w} height="22" rx="6" fill={cor} stroke="#fff" strokeWidth="1.2" />
-                        <text y="3.5" textAnchor="middle" fill="#fff" fontSize="9.2" fontFamily="monospace" fontWeight="700">{texto}</text>
+                        <rect
+                          x={-w / 2}
+                          y="-10.5"
+                          width={w}
+                          height="21"
+                          rx="6"
+                          fill="#FFFFFF"
+                          fillOpacity="0.96"
+                          stroke={cor}
+                          strokeWidth={pulsa ? "1.5" : "1.1"}
+                        />
+                        <circle cx={-w / 2 + 9} cy="0" r="3.2" fill={cor} />
+                        <text x="5" y="3.2" textAnchor="middle" fill="#18221F" fontSize="8.8" fontFamily="monospace" fontWeight="700">
+                          {texto}
+                        </text>
                       </g>
                     );
                   })}

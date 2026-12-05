@@ -61,6 +61,7 @@ export default function CapaLaudo({
   cotaBaseMetros,
   fluxoSolar,
   totalPaginas = 5,
+  marcaLaudo,
 }: any) {
   const valorBruto =
     typeof nota === "number"
@@ -132,6 +133,16 @@ export default function CapaLaudo({
         ? "Equilibrado"
         : "Atenção bioclimática";
   const dataEmissao = new Date().toLocaleDateString("pt-BR");
+  const anoAtual = new Date().getFullYear();
+  const anoImagemDsm = Number(imageryDate?.year);
+  const imagemDsmAntiga =
+    Number.isFinite(anoImagemDsm) && anoImagemDsm > 1990 && anoAtual - anoImagemDsm >= 5;
+  const temTempProjeto =
+    clima?.tempProjetoInverno != null && clima?.tempProjetoVerao != null;
+  const nomeMarca = marcaLaudo?.nomeEscritorio?.trim() || "";
+  const registroMarca = marcaLaudo?.registroProfissional?.trim() || "";
+  const logoMarca = marcaLaudo?.logoDataUrl || "";
+  const temWhiteLabel = Boolean(nomeMarca || logoMarca);
 
   return (
     <div
@@ -143,12 +154,22 @@ export default function CapaLaudo({
 
       <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-1 shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="size-7 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[11px] shadow-2xs">
-            VX
-          </div>
+          {logoMarca ? (
+            <img
+              src={logoMarca}
+              alt={nomeMarca || "Logo do escritório"}
+              className="h-8 max-w-[110px] object-contain rounded-sm"
+            />
+          ) : (
+            <div className="size-7 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[11px] shadow-2xs">
+              {nomeMarca ? nomeMarca.slice(0, 2).toUpperCase() : "VX"}
+            </div>
+          )}
           <div>
             <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
-              VECTOR-X · DIAGNÓSTICO BIOCLIMÁTICO
+              {temWhiteLabel
+                ? `${(nomeMarca || "DIAGNÓSTICO BIOCLIMÁTICO").toUpperCase()}${registroMarca ? ` · ${registroMarca}` : ""}`
+                : "VECTOR-X · DIAGNÓSTICO BIOCLIMÁTICO"}
             </p>
             <p className="text-[11px] font-semibold text-[#18221F] mt-0.5">
               {nomeProjeto || "Laudo de Viabilidade"}
@@ -224,13 +245,28 @@ export default function CapaLaudo({
             </div>
           </div>
 
-          <div className="mt-3 pt-2.5 border-t border-[#DCE4DF]">
+          <div className="mt-3 pt-2.5 border-t border-[#DCE4DF] space-y-1">
             <p className="text-[11px] text-[#18221F] leading-relaxed font-medium">
               {resumoScore ||
                 `Imóvel localizado na Zona Bioclimática ${zona}${subzona}, com fachada analisada voltada para ${fachada}.`}
             </p>
+            {temNota && (
+              <p className="text-[8.5px] text-[#7A8883] leading-snug">
+                <strong className="text-[#52605B]">Como a nota é calculada:</strong> índice sintético (0–{escala10 ? "10" : "100"}) ponderando insolação direta anual da fachada, nível de obstrução solar do entorno (DSM) e adequação à Zona Bioclimática {zona}{subzona}.
+              </p>
+            )}
           </div>
         </section>
+
+        {imagemDsmAntiga && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 flex items-start gap-2 text-[9px] text-amber-950 leading-snug">
+            <AlertTriangle className="size-3.5 text-amber-700 shrink-0 mt-0.5" />
+            <span>
+              <strong>Atenção sobre a data do relevo DSM ({anoImagemDsm}):</strong>{" "}
+              os cálculos de obstrução usam o DSM disponível de {anoImagemDsm}; edificações ou árvores alteradas após essa data podem mudar o sombreamento real. Utilize o <strong>Simulador 3D Real</strong> (malha urbana mais recente) para conferência visual e confirme em vistoria.
+            </span>
+          </div>
+        )}
 
         <section>
           <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#52605B] mb-2 flex items-center gap-1.5">
@@ -246,12 +282,17 @@ export default function CapaLaudo({
                 sub: "Média anual INMET",
               },
               {
-                label: "Mínima e máxima",
-                valor:
-                  clima?.tempMin != null && clima?.tempMax != null
+                label: temTempProjeto
+                  ? "Projeto (Inv. / Ver.)"
+                  : "Faixa média subzona",
+                valor: temTempProjeto
+                  ? `${formatarNumero(clima.tempProjetoInverno, 0)} a ${formatarNumero(clima.tempProjetoVerao, 0)} °C`
+                  : clima?.tempMin != null && clima?.tempMax != null
                     ? `${formatarNumero(clima.tempMin, 0)} a ${formatarNumero(clima.tempMax, 0)} °C`
                     : "Referência bioclimática",
-                sub: "Amplitude de bulbo seco",
+                sub: temTempProjeto
+                  ? "Temperaturas de projeto NBR"
+                  : "TBS média anual (critério NBR 15220)",
               },
               {
                 label: "Umidade média",
@@ -337,17 +378,20 @@ export default function CapaLaudo({
 
                 <p className="text-2xl font-black text-[#C25E00] tabular-nums mt-1.5">
                   {kwhAno ? formatarNumero(kwhAno, 0) : "—"}{" "}
-                  <span className="text-xs font-bold text-[#52605B]">kWh/ano estimados</span>
+                  <span className="text-xs font-bold text-[#52605B]">kWh AC/ano (cobertura total)</span>
                 </p>
 
                 <p className="text-[10px] text-[#52605B] mt-1">
-                  {qtdPaineis ? `${qtdPaineis} painéis` : "Painéis não informados"}
+                  {qtdPaineis ? `Até ${qtdPaineis} painéis` : "Painéis não informados"}
                   {areaPaineisM2 ? ` · ${formatarNumero(areaPaineisM2, 0)} m² úteis` : ""}
-                  {kwhMes ? ` · ~${formatarNumero(kwhMes, 0)} kWh/mês` : ""}
+                  {kwhMes ? ` · ~${formatarNumero(kwhMes, 0)} kWh AC/mês` : ""}
                 </p>
 
                 <p className="text-[8.5px] text-[#7A8883] mt-1 leading-snug">
-                  Base elétrica informada pela fonte: {potencialFotovoltaico?.baseEnergiaKwh || "não especificada (AC/DC)"}.
+                  Energia líquida AC (PR {Math.round((potencialFotovoltaico?.fatorDcParaAcAplicado ?? 0.85) * 100)}% sobre base {potencialFotovoltaico?.baseOriginalFonte || "DC"}).
+                  {potencialFotovoltaico?.rendimentoEspecificoKwhKwp
+                    ? ` Rendimento líquido estimado: ~${formatarNumero(potencialFotovoltaico.rendimentoEspecificoKwhKwp, 0)} kWh AC/kWp·ano.`
+                    : ""}
                 </p>
 
                 {potencialFotovoltaico?.alerta && (
@@ -361,11 +405,11 @@ export default function CapaLaudo({
                   <div className="mt-2 pt-1.5 border-t border-amber-200/70">
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-[7.5px] font-bold uppercase tracking-wider text-amber-900/90">
-                        Sazonalidade real do telhado
+                        Irradiação bruta no telhado (sazonalidade)
                       </span>
                       {mediaAnualFluxo != null && (
                         <span className="text-[7.5px] font-mono font-bold text-[#C25E00]">
-                          {formatarNumero(mediaAnualFluxo, 0)} kWh/kW·ano
+                          {formatarNumero(mediaAnualFluxo, 0)} kWh/kW·ano (incidente)
                         </span>
                       )}
                     </div>
@@ -486,7 +530,10 @@ export default function CapaLaudo({
 
       <footer className="pt-2.5 border-t border-[#DCE4DF] flex items-center justify-between gap-2 text-[8px] text-[#7A8883] shrink-0">
         <span className="truncate">
-          Vector-X · Fonte solar: {fonteSolar || "Trajetória + DSM"}
+          {temWhiteLabel
+            ? `${nomeMarca || "Estudo Bioclimático"}${registroMarca ? ` (${registroMarca})` : ""}`
+            : "Vector-X"}{" "}
+          · Fonte solar: {fonteSolar || "Trajetória + DSM"}
           {imageryDate?.year
             ? ` · Satélite ${imageryDate.month ? `${String(imageryDate.month).padStart(2, "0")}/` : ""}${imageryDate.year}`
             : ""}

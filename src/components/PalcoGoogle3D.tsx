@@ -1,0 +1,827 @@
+import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from "react";
+import { Loader2, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
+
+const CESIUM_VERSION = "1.124";
+const CESIUM_BASE = `https://cesium.com/downloads/cesiumjs/releases/${CESIUM_VERSION}/Build/Cesium/`;
+
+let cesiumLoadPromise: Promise<any> | null = null;
+
+function carregarCesium(): Promise<any> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Cesium requer ambiente de navegador."));
+  }
+  if ((window as any).Cesium) {
+    return Promise.resolve((window as any).Cesium);
+  }
+  if (!cesiumLoadPromise) {
+    cesiumLoadPromise = new Promise((resolve, reject) => {
+      (window as any).CESIUM_BASE_URL = CESIUM_BASE;
+
+      if (!document.querySelector(`link[data-cesium-css="${CESIUM_VERSION}"]`)) {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = `${CESIUM_BASE}Widgets/widgets.css`;
+        link.dataset.cesiumCss = CESIUM_VERSION;
+        document.head.appendChild(link);
+      }
+
+      const existing = document.querySelector(
+        `script[data-cesium-js="${CESIUM_VERSION}"]`,
+      ) as HTMLScriptElement | null;
+      if (existing) {
+        existing.addEventListener("load", () => resolve((window as any).Cesium));
+        existing.addEventListener("error", () =>
+          reject(new Error("Falha ao carregar CesiumJS.")),
+        );
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src = `${CESIUM_BASE}Cesium.js`;
+      script.async = true;
+      script.dataset.cesiumJs = CESIUM_VERSION;
+      script.onload = () => {
+        if ((window as any).Cesium) resolve((window as any).Cesium);
+        else reject(new Error("CesiumJS não inicializou corretamente."));
+      };
+      script.onerror = () =>
+        reject(new Error("Não foi possível baixar o motor 3D CesiumJS."));
+      document.head.appendChild(script);
+    });
+  }
+  return cesiumLoadPromise;
+}
+
+export type VistaGoogle3D = "perspectiva" | "fachada" | "topo" | "vizinhanca";
+
+export type PalcoGoogle3DHandle = {
+  irParaVista: (vista: VistaGoogle3D) => void;
+  zoomar: (fator: number) => void;
+  capturarDataUrl: () => string | null;
+};
+
+type AmostraArco = {
+  hora: number;
+  azimute: number;
+  elevacao: number;
+};
+
+type Props = {
+  apiKey: string;
+  latitude: number;
+  longitude: number;
+  uf?: string;
+  azimuteFachada: number;
+  cotaBaseMetros?: number | null;
+  alturaPredioMetros?: number;
+  alturaJanelaMetros?: number;
+  estacao: "Verao" | "Outono" | "Inverno" | "Primavera";
+  horaSlider: number;
+  solInterpolado: { hora: number; azimute: number; elevacao: number } | null;
+  amostrasEstacao: AmostraArco[];
+  estadoHorario: "sol" | "bloqueado" | "sem";
+  corEstacao: string;
+  mostrarSombras: boolean;
+  mostrarArcos: boolean;
+  onFallbackSatelite?: () => void;
+};
+
+const DATA_ESTACAO: Record<Props["estacao"], [number, number, number]> = {
+  Verao: [2026, 12, 21],
+  Outono: [2026, 3, 20],
+  Inverno: [2026, 6, 21],
+  Primavera: [2026, 9, 22],
+};
+
+const norm360 = (g: number) => ((g % 360) + 360) % 360;
+const rad = (g: number) => (g * Math.PI) / 180;
+
+const FUSO_POR_UF: Record<string, number> = {
+  AC: -5,
+  AM: -4,
+  RR: -4,
+  RO: -4,
+  MT: -4,
+  MS: -4,
+};
+
+function obterFusoHorarioCivil(longitude: number, uf?: string): number {
+  const sigla = String(uf || "").trim().toUpperCase();
+  if (sigla && sigla in FUSO_POR_UF) return FUSO_POR_UF[sigla];
+  // Brasil (horário de Brasília UTC-3 cobre todo o Sul, Sudeste, Nordeste, DF, GO, TO, PA, AP)
+  if (longitude >= -60 && longitude <= -32) return -3;
+  return Math.round(longitude / 15);
+}
+
+function criarDataJuliana(
+  Cesium: any,
+  estacao: Props["estacao"],
+  horaLocal: number,
+  longitude: number,
+  uf?: string,
+) {
+  const [ano, mes, dia] = DATA_ESTACAO[estacao];
+  const fusoHoras = obterFusoHorarioCivil(longitude, uf);
+  const horaUtcDecimal = horaLocal - fusoHoras;
+  const totalMin = Math.round(horaUtcDecimal * 60);
+  const dt = new Date(Date.UTC(ano, mes - 1, dia, 0, totalMin, 0));
+  return Cesium.JulianDate.fromDate(dt);
+}
+
+const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
+  function PalcoGoogle3D(
+    {
+      apiKey,
+      latitude,
+      longitude,
+      uf,
+      azimuteFachada,
+      cotaBaseMetros,
+      alturaPredioMetros = 10,
+      alturaJanelaMetros = 3,
+      estacao,
+      horaSlider,
+      solInterpolado,
+      amostrasEstacao,
+      estadoHorario,
+      corEstacao,
+      mostrarSombras,
+      mostrarArcos,
+      onFallbackSatelite,
+    },
+    ref,
+  ) {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const viewerRef = useRef<any>(null);
+    const tilesetRef = useRef<any>(null);
+    const cesiumRef = useRef<any>(null);
+    const alturaAlvoRef = useRef<number>(
+      Number.isFinite(Number(cotaBaseMetros)) ? Number(cotaBaseMetros) + 8 : 35,
+    );
+    const staticEntitiesRef = useRef<any[]>([]);
+    const sunEntitiesRef = useRef<any[]>([]);
+    const pinoEntityRef = useRef<any>(null);
+
+    const [status, setStatus] = useState<"carregando" | "pronto" | "erro">(
+      "carregando",
+    );
+    const [erroInfo, setErroInfo] = useState<{
+      titulo: string;
+      detalhe: string;
+      ehPermissao?: boolean;
+      origemAtual?: string;
+      erroTecnico?: string;
+    } | null>(null);
+    const [tentativa, setTentativa] = useState(0);
+    const [alturaVersion, setAlturaVersion] = useState(0);
+
+    const solicitarRender = (viewer: any) => {
+      if (!viewer || viewer.isDestroyed()) return;
+      viewer.scene.requestRender();
+      window.requestAnimationFrame(() => {
+        if (!viewer.isDestroyed()) {
+          viewer.scene.requestRender();
+        }
+      });
+    };
+
+    const posicionarCamera = (vista: VistaGoogle3D, animado = true) => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (!viewer || viewer.isDestroyed() || !Cesium) return;
+
+      const hAlvo = alturaAlvoRef.current;
+      const alvo = Cesium.Cartesian3.fromDegrees(longitude, latitude, hAlvo);
+
+      let headingDeg = norm360(azimuteFachada + 180 + 32);
+      let pitchDeg = -34;
+      let range = 115;
+
+      if (vista === "fachada") {
+        headingDeg = norm360(azimuteFachada + 180);
+        pitchDeg = -22;
+        range = 86;
+      } else if (vista === "topo") {
+        headingDeg = 0;
+        pitchDeg = -85;
+        range = 140;
+      } else if (vista === "vizinhanca") {
+        headingDeg = norm360(azimuteFachada + 180 - 38);
+        pitchDeg = -35;
+        range = 195;
+      }
+
+      const offset = new Cesium.HeadingPitchRange(
+        Cesium.Math.toRadians(headingDeg),
+        Cesium.Math.toRadians(pitchDeg),
+        range,
+      );
+
+      if (animado) {
+        const bs = new Cesium.BoundingSphere(alvo, 12);
+        viewer.camera.flyToBoundingSphere(bs, {
+          offset,
+          duration: 0.75,
+        });
+      } else {
+        viewer.camera.lookAt(alvo, offset);
+        viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+      }
+      solicitarRender(viewer);
+    };
+
+    useImperativeHandle(ref, () => ({
+      irParaVista: (vista: VistaGoogle3D) => posicionarCamera(vista, true),
+      zoomar: (fator: number) => {
+        const viewer = viewerRef.current;
+        if (!viewer || viewer.isDestroyed()) return;
+        const dist = viewer.camera.positionCartographic?.height || 100;
+        const passo = Math.max(8, Math.min(80, dist * 0.24));
+        if (fator > 1) viewer.camera.zoomIn(passo);
+        else viewer.camera.zoomOut(passo);
+        solicitarRender(viewer);
+      },
+      capturarDataUrl: () => {
+        const viewer = viewerRef.current;
+        if (!viewer || viewer.isDestroyed()) return null;
+        try {
+          viewer.render();
+          return viewer.canvas.toDataURL("image/png");
+        } catch {
+          return null;
+        }
+      },
+    }));
+
+    // 1. Inicialização do Viewer Cesium + Google Photorealistic 3D Tiles
+    useEffect(() => {
+      let cancelado = false;
+      const el = containerRef.current;
+      if (!el) return;
+
+      if (!apiKey) {
+        setStatus("erro");
+        setErroInfo({
+          titulo: "Chave do Google 3D Tiles não configurada",
+          detalhe:
+            "Configure VITE_GOOGLE_3D_TILES_KEY (ou VITE_GOOGLE_MAPS_API_KEY) para ativar o 3D fotorealístico do Google.",
+          ehPermissao: false,
+        });
+        return;
+      }
+
+      setStatus("carregando");
+      setErroInfo(null);
+
+      let t1: number | undefined;
+      let t2: number | undefined;
+      let removerAllLoaded: (() => void) | undefined;
+      let removerTileLoad: (() => void) | undefined;
+      let removerLoadProgress: (() => void) | undefined;
+      let removerRenderError: (() => void) | undefined;
+      let resizeObserver: ResizeObserver | undefined;
+
+      (async () => {
+        try {
+          const Cesium = await carregarCesium();
+          if (cancelado) return;
+          cesiumRef.current = Cesium;
+          Cesium.GoogleMaps.defaultApiKey = apiKey;
+
+          const viewer = new Cesium.Viewer(el, {
+            globe: false,
+            skyBox: false,
+            geocoder: false,
+            homeButton: false,
+            sceneModePicker: false,
+            baseLayerPicker: false,
+            navigationHelpButton: false,
+            animation: false,
+            timeline: false,
+            fullscreenButton: false,
+            infoBox: false,
+            selectionIndicator: false,
+            shadows: mostrarSombras,
+            terrainShadows: Cesium.ShadowMode.ENABLED,
+            requestRenderMode: true,
+            maximumRenderTimeChange: Infinity,
+            useBrowserRecommendedResolution: false,
+            contextOptions: {
+              webgl: {
+                alpha: false,
+                antialias: true,
+                powerPreference: "high-performance",
+                preserveDrawingBuffer: true,
+              },
+            },
+          });
+
+          if (cancelado) {
+            viewer.destroy();
+            return;
+          }
+
+          viewerRef.current = viewer;
+
+          // Nitidez equilibrada em telas HiDPI (125%/150%) sem sobrecarregar a GPU
+          viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
+
+          // Proteção contra erro de renderização WebGL (evita congelar em tela preta)
+          removerRenderError = viewer.scene.renderError.addEventListener(
+            (_scene: any, renderErr: any) => {
+              console.warn("[PalcoGoogle3D] Erro de renderização Cesium:", renderErr);
+              if (!viewer.isDestroyed() && viewer.shadows) {
+                viewer.shadows = false;
+                if (viewer.shadowMap) viewer.shadowMap.enabled = false;
+                if (tilesetRef.current) {
+                  tilesetRef.current.shadows = Cesium.ShadowMode.DISABLED;
+                }
+                viewer.useDefaultRenderLoop = true;
+                solicitarRender(viewer);
+              }
+            },
+          );
+
+          // Atmosfera diurna luminosa + sombras solares nativas sem CustomShader PBR
+          viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#DCEAF5");
+          viewer.scene.skyAtmosphere = new Cesium.SkyAtmosphere();
+          viewer.scene.skyAtmosphere.show = true;
+          viewer.scene.skyAtmosphere.brightnessShift = 0.16;
+          viewer.scene.sun = new Cesium.Sun();
+          viewer.scene.sun.show = true;
+          viewer.scene.moon = new Cesium.Moon();
+          viewer.scene.moon.show = false;
+          viewer.scene.highDynamicRange = false;
+
+          viewer.shadows = mostrarSombras;
+          viewer.shadowMap.enabled = mostrarSombras;
+          viewer.shadowMap.softShadows = false;
+          viewer.shadowMap.size = 2048;
+          viewer.shadowMap.darkness = 0.55;
+          viewer.shadowMap.maximumDistance = 300;
+
+          viewer.clock.currentTime = criarDataJuliana(
+            Cesium,
+            estacao,
+            horaSlider,
+            longitude,
+            uf,
+          );
+          viewer.clock.shouldAnimate = false;
+
+          // Carrega o Google Photorealistic 3D Tileset com LOD dinâmico e cache econômico
+          // Sem CustomShader PBR: preserva cores originais vivas do Google e evita tela preta
+          // ao alternar sombras (ShadowMap projeta sombras diretamente sobre os tiles).
+          const tileset = await Cesium.createGooglePhotorealistic3DTileset(
+            { key: apiKey },
+            {
+              showCreditsOnScreen: true,
+              maximumScreenSpaceError: 12,
+              dynamicScreenSpaceError: true,
+              dynamicScreenSpaceErrorDensity: 0.00278,
+              dynamicScreenSpaceErrorFactor: 4.0,
+              dynamicScreenSpaceErrorHeightFalloff: 0.25,
+              foveatedScreenSpaceError: false,
+              cullRequestsWhileMoving: true,
+              cullRequestsWhileMovingMultiplier: 60,
+              cacheBytes: 512 * 1024 * 1024,
+              maximumCacheOverflowBytes: 256 * 1024 * 1024,
+            },
+          );
+
+          if (cancelado) {
+            viewer.destroy();
+            return;
+          }
+
+          tileset.shadows = mostrarSombras
+            ? Cesium.ShadowMode.ENABLED
+            : Cesium.ShadowMode.DISABLED;
+
+          viewer.scene.primitives.add(tileset);
+          tilesetRef.current = tileset;
+
+          // Redimensiona automaticamente ao alternar abas, tela cheia ou Lado a Lado
+          if (typeof ResizeObserver !== "undefined") {
+            resizeObserver = new ResizeObserver(() => {
+              const v = viewerRef.current;
+              if (!v || v.isDestroyed()) return;
+              if (el.clientWidth > 0 && el.clientHeight > 0) {
+                v.resize();
+                solicitarRender(v);
+              }
+            });
+            resizeObserver.observe(el);
+          }
+
+          // Posiciona inicialmente próximo ao endereço
+          posicionarCamera("perspectiva", false);
+
+          // Ajusta a altitude real do telhado assim que os tiles 3D carregarem
+          let ajustado = false;
+          const tentarAmostrarAltura = () => {
+            const v = viewerRef.current;
+            if (cancelado || ajustado || !v || v.isDestroyed()) return;
+            try {
+              const carto = Cesium.Cartographic.fromDegrees(longitude, latitude);
+              const h = v.scene.sampleHeight(carto);
+              if (typeof h === "number" && Number.isFinite(h) && h > -100 && h < 4500) {
+                ajustado = true;
+                alturaAlvoRef.current = h;
+                setAlturaVersion((n) => n + 1);
+                posicionarCamera("perspectiva", true);
+              }
+            } catch {
+              // aguarda próximo carregamento de tile
+            }
+          };
+
+          if (typeof tileset.tileLoad?.addEventListener === "function") {
+            removerTileLoad = tileset.tileLoad.addEventListener(() => {
+              if (!cancelado && viewerRef.current && !viewerRef.current.isDestroyed()) {
+                viewerRef.current.scene.requestRender();
+              }
+            });
+          }
+          if (typeof tileset.loadProgress?.addEventListener === "function") {
+            removerLoadProgress = tileset.loadProgress.addEventListener(() => {
+              if (!cancelado && viewerRef.current && !viewerRef.current.isDestroyed()) {
+                viewerRef.current.scene.requestRender();
+              }
+            });
+          }
+          if (typeof tileset.allTilesLoaded?.addEventListener === "function") {
+            removerAllLoaded = tileset.allTilesLoaded.addEventListener(() => {
+              tentarAmostrarAltura();
+              solicitarRender(viewerRef.current);
+            });
+          }
+          t1 = window.setTimeout(tentarAmostrarAltura, 1800);
+          t2 = window.setTimeout(tentarAmostrarAltura, 3600);
+
+          solicitarRender(viewer);
+          setStatus("pronto");
+        } catch (err: any) {
+          if (cancelado) return;
+          const statusCode = Number(err?.statusCode);
+          const msg = String(err?.message || err || "");
+          const eh403 =
+            statusCode === 403 ||
+            msg.includes("403") ||
+            msg.toLowerCase().includes("permission") ||
+            msg.toLowerCase().includes("denied") ||
+            msg.toLowerCase().includes("forbidden") ||
+            msg.toLowerCase().includes("key");
+          const origemAtual =
+            typeof window !== "undefined" ? window.location.origin : "";
+          const erroTecnico = statusCode
+            ? `HTTP ${statusCode}${msg ? ` · ${msg}` : ""}`
+            : msg || undefined;
+
+          setStatus("erro");
+          setErroInfo({
+            titulo: eh403
+              ? "Acesso negado (403) na Map Tiles API"
+              : "3D fotorealístico indisponível neste ponto",
+            detalhe: eh403
+              ? "A Google recusou o carregamento de Photorealistic 3D Tiles. Verifique se a 'Map Tiles API' está ativa na chave e se o domínio atual está liberado nas restrições de site (HTTP Referrer)."
+              : "Não foi possível carregar a malha 3D fotorealística do Google para este endereço agora. Você pode usar a aba Satélite + Sombras ou Fluxo Solar normalmente.",
+            ehPermissao: eh403,
+            origemAtual,
+            erroTecnico,
+          });
+        }
+      })();
+
+      return () => {
+        cancelado = true;
+        if (t1 !== undefined) window.clearTimeout(t1);
+        if (t2 !== undefined) window.clearTimeout(t2);
+        try {
+          removerAllLoaded?.();
+          removerTileLoad?.();
+          removerLoadProgress?.();
+          removerRenderError?.();
+        } catch {
+          // ignore
+        }
+        try {
+          resizeObserver?.disconnect();
+        } catch {
+          // ignore
+        }
+        staticEntitiesRef.current = [];
+        sunEntitiesRef.current = [];
+        pinoEntityRef.current = null;
+        tilesetRef.current = null;
+        if (viewerRef.current) {
+          try {
+            viewerRef.current.destroy();
+          } catch {
+            // ignore
+          }
+          viewerRef.current = null;
+        }
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [apiKey, latitude, longitude, tentativa]);
+
+    // 2. Atualiza relógio solar (estação + hora) e modo de sombras em tempo real
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const tileset = tilesetRef.current;
+      const Cesium = cesiumRef.current;
+      if (!viewer || viewer.isDestroyed() || !Cesium) return;
+
+      viewer.clock.currentTime = criarDataJuliana(
+        Cesium,
+        estacao,
+        horaSlider,
+        longitude,
+        uf,
+      );
+
+      viewer.shadows = mostrarSombras;
+      if (viewer.shadowMap) {
+        viewer.shadowMap.enabled = mostrarSombras;
+      }
+      if (tileset) {
+        tileset.shadows = mostrarSombras
+          ? Cesium.ShadowMode.ENABLED
+          : Cesium.ShadowMode.DISABLED;
+      }
+      solicitarRender(viewer);
+    }, [estacao, horaSlider, longitude, uf, mostrarSombras]);
+
+    // 3a. Marcadores estáticos 3D (pino do imóvel, seta da fachada e arco solar da estação)
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (!viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
+
+      for (const ent of staticEntitiesRef.current) {
+        viewer.entities.remove(ent);
+      }
+      staticEntitiesRef.current = [];
+      pinoEntityRef.current = null;
+
+      const hTopo = alturaAlvoRef.current;
+      const hMarcador = hTopo + 2.5;
+      const origem = Cesium.Cartesian3.fromDegrees(longitude, latitude, hMarcador);
+      const enu = Cesium.Transforms.eastNorthUpToFixedFrame(origem);
+
+      const enuParaMundo = (e: number, n: number, u: number) =>
+        Cesium.Matrix4.multiplyByPoint(
+          enu,
+          new Cesium.Cartesian3(e, n, u),
+          new Cesium.Cartesian3(),
+        );
+
+      const pino = viewer.entities.add({
+        position: origem,
+        point: {
+          pixelSize: 12,
+          color: Cesium.Color.fromCssColorString("#F59E0B"),
+          outlineColor: Cesium.Color.WHITE,
+          outlineWidth: 3,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+        label: {
+          text: `IMÓVEL · ${Math.round(azimuteFachada)}°`,
+          font: "700 11px monospace",
+          fillColor: Cesium.Color.fromCssColorString("#18221F"),
+          showBackground: true,
+          backgroundColor: Cesium.Color.WHITE.withAlpha(0.92),
+          backgroundPadding: new Cesium.Cartesian2(8, 5),
+          pixelOffset: new Cesium.Cartesian2(0, -22),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      });
+      pinoEntityRef.current = pino;
+      staticEntitiesRef.current.push(pino);
+
+      const azF = rad(azimuteFachada);
+      const pFachadaFim = enuParaMundo(Math.sin(azF) * 18, Math.cos(azF) * 18, 0);
+      const setaFachada = viewer.entities.add({
+        polyline: {
+          positions: [origem, pFachadaFim],
+          width: 4,
+          material: new Cesium.PolylineArrowMaterialProperty(
+            Cesium.Color.fromCssColorString("#10B981"),
+          ),
+          depthFailMaterial: new Cesium.PolylineArrowMaterialProperty(
+            Cesium.Color.fromCssColorString("#10B981").withAlpha(0.45),
+          ),
+        },
+      });
+      staticEntitiesRef.current.push(setaFachada);
+
+      if (mostrarArcos && amostrasEstacao.length >= 2) {
+        const R = 52;
+        const ptsArco = amostrasEstacao.map((am) => {
+          const az = rad(Number(am.azimute) || 0);
+          const el = rad(Math.max(2, Number(am.elevacao) || 0));
+          return enuParaMundo(
+            R * Math.cos(el) * Math.sin(az),
+            R * Math.cos(el) * Math.cos(az),
+            R * Math.sin(el),
+          );
+        });
+        const arco = viewer.entities.add({
+          polyline: {
+            positions: ptsArco,
+            width: 3,
+            material: Cesium.Color.fromCssColorString(corEstacao).withAlpha(0.88),
+          },
+        });
+        staticEntitiesRef.current.push(arco);
+      }
+
+      viewer.scene.requestRender();
+    }, [
+      status,
+      latitude,
+      longitude,
+      azimuteFachada,
+      amostrasEstacao,
+      corEstacao,
+      mostrarArcos,
+      alturaVersion,
+    ]);
+
+    // 3b. Vetor solar dinâmico (disco do sol + raio + cor do pino sem recriar o restante)
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (!viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
+
+      for (const ent of sunEntitiesRef.current) {
+        viewer.entities.remove(ent);
+      }
+      sunEntitiesRef.current = [];
+
+      const corStatus =
+        estadoHorario === "sol"
+          ? Cesium.Color.fromCssColorString("#F59E0B")
+          : estadoHorario === "bloqueado"
+            ? Cesium.Color.fromCssColorString("#E11D48")
+            : Cesium.Color.fromCssColorString("#255841");
+
+      if (pinoEntityRef.current?.point) {
+        pinoEntityRef.current.point.color = corStatus;
+      }
+
+      if (solInterpolado && solInterpolado.elevacao > 0) {
+        const hTopo = alturaAlvoRef.current;
+        const deltaJanela = Math.max(0, alturaPredioMetros - alturaJanelaMetros);
+        const hMarcador = hTopo + 2.5;
+        const origem = Cesium.Cartesian3.fromDegrees(longitude, latitude, hMarcador);
+        const enu = Cesium.Transforms.eastNorthUpToFixedFrame(origem);
+        const enuParaMundo = (e: number, n: number, u: number) =>
+          Cesium.Matrix4.multiplyByPoint(
+            enu,
+            new Cesium.Cartesian3(e, n, u),
+            new Cesium.Cartesian3(),
+          );
+
+        const R = 52;
+        const az = rad(solInterpolado.azimute);
+        const el = rad(solInterpolado.elevacao);
+        const pSol = enuParaMundo(
+          R * Math.cos(el) * Math.sin(az),
+          R * Math.cos(el) * Math.cos(az),
+          R * Math.sin(el),
+        );
+
+        const solEnt = viewer.entities.add({
+          position: pSol,
+          point: {
+            pixelSize: 16,
+            color: Cesium.Color.fromCssColorString("#FDE047"),
+            outlineColor: Cesium.Color.fromCssColorString("#F59E0B"),
+            outlineWidth: 3,
+          },
+        });
+        const raioEnt = viewer.entities.add({
+          polyline: {
+            positions: [pSol, enuParaMundo(0, 0, -Math.min(deltaJanela, 4))],
+            width: estadoHorario === "sol" ? 3.5 : 2.5,
+            material:
+              estadoHorario === "sol"
+                ? new Cesium.PolylineArrowMaterialProperty(
+                    Cesium.Color.fromCssColorString("#F59E0B"),
+                  )
+                : new Cesium.PolylineDashMaterialProperty({
+                    color: corStatus.withAlpha(0.8),
+                    dashLength: 12,
+                  }),
+          },
+        });
+        sunEntitiesRef.current.push(solEnt, raioEnt);
+      }
+
+      viewer.scene.requestRender();
+    }, [
+      status,
+      latitude,
+      longitude,
+      alturaPredioMetros,
+      alturaJanelaMetros,
+      solInterpolado,
+      estadoHorario,
+      alturaVersion,
+    ]);
+
+    return (
+      <div className="relative w-full h-full bg-[#DCEAF5] overflow-hidden">
+        <div
+          ref={containerRef}
+          className="absolute inset-0 w-full h-full [&_.cesium-viewer-bottom]:!left-auto [&_.cesium-viewer-bottom]:!right-2 [&_.cesium-viewer-bottom]:!bottom-11 [&_.cesium-viewer-bottom]:!max-w-[340px] [&_.cesium-widget-credits]:!m-0 [&_.cesium-widget-credits]:!opacity-75 [&_.cesium-widget-credits]:!scale-75 [&_.cesium-widget-credits]:!origin-bottom-right"
+        />
+
+        {status === "carregando" && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#EAF4FB]/90 backdrop-blur-xs text-[#18221F] px-6 text-center">
+            <Loader2 className="size-7 text-[#255841] animate-spin mb-2.5" />
+            <p className="text-sm font-bold">
+              Carregando cidade 3D fotorealística do Google…
+            </p>
+            <p className="text-xs text-[#52605B] mt-1">
+              Transmitindo edificações reais e preparando sombras solares em tempo real.
+            </p>
+          </div>
+        )}
+
+        {status === "erro" && erroInfo && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#F4F7F3]/95 backdrop-blur-sm p-6">
+            <div className="max-w-md rounded-2xl border border-[#DCE4DF] bg-white p-5 shadow-md text-left space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="size-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="size-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-black text-[#18221F]">
+                    {erroInfo.titulo}
+                  </h4>
+                  <p className="text-xs text-[#52605B] mt-1 leading-relaxed">
+                    {erroInfo.detalhe}
+                  </p>
+                </div>
+              </div>
+
+              {erroInfo.ehPermissao && (
+                <div className="rounded-xl bg-[#F7FAF8] border border-[#DCE4DF] p-3 text-[11px] text-[#52605B] space-y-1">
+                  <p className="font-bold text-[#255841]">Como liberar no Google Cloud Console:</p>
+                  <p>1. Em <strong>APIs e serviços → Biblioteca</strong>, confirme que a <strong>Map Tiles API</strong> está ativa.</p>
+                  <p>2. Em <strong>Credenciais</strong>, inclua <strong>Map Tiles API</strong> nas restrições de API da chave.</p>
+                  <p>
+                    3. Em <strong>Restrições de aplicativo → Sites</strong>, libere esta origem:{" "}
+                    <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] text-[#18221F] border border-[#DCE4DF]">
+                      {erroInfo.origemAtual ? `${erroInfo.origemAtual}/*` : "https://ecomindsx.com.br/*"}
+                    </code>
+                  </p>
+                </div>
+              )}
+
+              {erroInfo.erroTecnico && (
+                <p className="text-[10px] font-mono text-[#64748B] break-all">
+                  Detalhe técnico: {erroInfo.erroTecnico}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {erroInfo.ehPermissao && (
+                  <a
+                    href="https://console.cloud.google.com/apis/library/tile.googleapis.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#255841] hover:bg-[#1D4633] px-3 py-1.5 text-xs font-bold text-white transition-colors"
+                  >
+                    Abrir Map Tiles API <ExternalLink className="size-3.5" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setTentativa((n) => n + 1)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] px-3 py-1.5 text-xs font-bold text-[#18221F] cursor-pointer"
+                >
+                  <RefreshCw className="size-3.5" /> Tentar novamente
+                </button>
+                {onFallbackSatelite && (
+                  <button
+                    type="button"
+                    onClick={onFallbackSatelite}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4DF] bg-white hover:bg-[#F7FAF8] px-3 py-1.5 text-xs font-semibold text-[#52605B] cursor-pointer"
+                  >
+                    Usar Satélite + Sombras
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  },
+);
+
+export default PalcoGoogle3D;

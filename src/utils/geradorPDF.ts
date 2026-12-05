@@ -83,6 +83,23 @@ export const gerarPDFPaginado = async (
       await (document as Document & { fonts: FontFaceSet }).fonts.ready;
     }
 
+    // Garante que todas as imagens (inclusive base64/logo) estejam decodificadas antes de rasterizar
+    const imgs = Array.from(containerRef.current.querySelectorAll("img"));
+    await Promise.all(
+      imgs.map((img) =>
+        img.complete
+          ? typeof img.decode === "function"
+            ? img.decode().catch(() => {})
+            : Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+              window.setTimeout(resolve, 1500);
+            }),
+      ),
+    );
+    await new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
+
     const paginas =
       containerRef.current.querySelectorAll<HTMLElement>(".pdf-page");
     if (paginas.length === 0) {
@@ -112,8 +129,10 @@ export const gerarPDFPaginado = async (
         { id: toastId },
       );
 
-      // Pequeno respiro para o navegador atualizar o toast entre páginas
-      await new Promise((r) => window.requestAnimationFrame(r));
+      // Dois frames de respiro para o navegador estabilizar layout/pintura entre páginas
+      await new Promise((r) =>
+        window.requestAnimationFrame(() => window.requestAnimationFrame(r)),
+      );
 
       const pagina = paginas[i];
       const rect = pagina.getBoundingClientRect();
@@ -122,8 +141,9 @@ export const gerarPDFPaginado = async (
 
       const dataUrl = await toPng(pagina, {
         quality: 1,
-        pixelRatio: 2.65,
-        cacheBust: true,
+        pixelRatio: 2,
+        cacheBust: false,
+        skipAutoScale: true,
         backgroundColor: "#ffffff",
         width: larguraReal,
         height: alturaReal,
