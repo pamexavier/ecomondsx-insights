@@ -56,6 +56,10 @@ export default function CapaLaudo({
   potencialFotovoltaico,
   areaTelhado,
   chuvaMilimetros,
+  imageryDate,
+  coberturaMascara,
+  cotaBaseMetros,
+  fluxoSolar,
   totalPaginas = 5,
 }: any) {
   const valorBruto =
@@ -92,6 +96,26 @@ export default function CapaLaudo({
   const coberturaAguaPct: number | null = economiaAgua?.coberturaDemandaPct ?? null;
 
   const guia = guiaRapidoFachada(fachada);
+  const mesesFluxo: number[] | null =
+    Array.isArray(fluxoSolar?.fluxoMensalKwhKw) &&
+    fluxoSolar.fluxoMensalKwhKw.length === 12 &&
+    fluxoSolar.fluxoMensalKwhKw.some((v: unknown) => typeof v === "number" && v > 0)
+      ? fluxoSolar.fluxoMensalKwhKw.map((v: unknown) =>
+          typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : 0,
+        )
+      : null;
+  const maxMesFluxo = mesesFluxo ? Math.max(...mesesFluxo, 1) : 1;
+  const mediaAnualFluxo: number | null =
+    typeof fluxoSolar?.mediaAnualKwhKw === "number" &&
+    Number.isFinite(fluxoSolar.mediaAnualKwhKw)
+      ? fluxoSolar.mediaAnualKwhKw
+      : null;
+  const p90AnualFluxo: number | null =
+    typeof fluxoSolar?.p90AnualKwhKw === "number" &&
+    Number.isFinite(fluxoSolar.p90AnualKwhKw)
+      ? fluxoSolar.p90AnualKwhKw
+      : null;
+  const LETRAS_MES = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
   const totalPagFmt = String(totalPaginas).padStart(2, "0");
   const corScore = !temNota
     ? "#255841"
@@ -332,6 +356,58 @@ export default function CapaLaudo({
                     <span>{potencialFotovoltaico.alerta}</span>
                   </p>
                 )}
+
+                {mesesFluxo ? (
+                  <div className="mt-2 pt-1.5 border-t border-amber-200/70">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-[7.5px] font-bold uppercase tracking-wider text-amber-900/90">
+                        Sazonalidade real do telhado
+                      </span>
+                      {mediaAnualFluxo != null && (
+                        <span className="text-[7.5px] font-mono font-bold text-[#C25E00]">
+                          {formatarNumero(mediaAnualFluxo, 0)} kWh/kW·ano
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-12 gap-1 items-end h-6">
+                      {mesesFluxo.map((val, idx) => {
+                        const pct = Math.max(14, Math.round((val / maxMesFluxo) * 100));
+                        const pico = val >= maxMesFluxo * 0.92;
+                        return (
+                          <div
+                            key={idx}
+                            className="flex flex-col items-center justify-end h-full"
+                            title={`${LETRAS_MES[idx]}: ${formatarNumero(val, 0)} kWh/kW`}
+                          >
+                            <div
+                              className={`w-full rounded-t-[2px] ${
+                                pico ? "bg-[#D97706]" : "bg-amber-400/85"
+                              }`}
+                              style={{ height: `${pct}%` }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-12 gap-1 mt-0.5 text-center">
+                      {LETRAS_MES.map((m, idx) => (
+                        <span
+                          key={idx}
+                          className="text-[6.5px] font-mono font-semibold text-[#7A8883] leading-none"
+                        >
+                          {m}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : mediaAnualFluxo != null ? (
+                  <p className="mt-1.5 text-[8px] font-mono font-semibold text-amber-900">
+                    Irradiação real no telhado: {formatarNumero(mediaAnualFluxo, 0)} kWh/kW·ano
+                    {p90AnualFluxo != null
+                      ? ` (P90: ${formatarNumero(p90AnualFluxo, 0)})`
+                      : ""}
+                  </p>
+                ) : null}
               </div>
 
               <div className="mt-2.5 pt-2 border-t border-amber-200/80 space-y-1">
@@ -408,9 +484,20 @@ export default function CapaLaudo({
         </aside>
       </div>
 
-      <footer className="pt-2.5 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">
-        <span>Vector-X · Fonte solar: {fonteSolar || "Trajetória + DSM"}</span>
-        <span className="font-mono font-semibold">{new Date().toLocaleDateString("pt-BR")}</span>
+      <footer className="pt-2.5 border-t border-[#DCE4DF] flex items-center justify-between gap-2 text-[8px] text-[#7A8883] shrink-0">
+        <span className="truncate">
+          Vector-X · Fonte solar: {fonteSolar || "Trajetória + DSM"}
+          {imageryDate?.year
+            ? ` · Satélite ${imageryDate.month ? `${String(imageryDate.month).padStart(2, "0")}/` : ""}${imageryDate.year}`
+            : ""}
+          {typeof coberturaMascara === "number" && Number.isFinite(coberturaMascara)
+            ? ` · Cobertura DSM ${Math.round(coberturaMascara * 100)}%`
+            : ""}
+          {typeof cotaBaseMetros === "number" && Number.isFinite(cotaBaseMetros)
+            ? ` · Cota solo ${formatarNumero(cotaBaseMetros, 0)} m`
+            : ""}
+        </span>
+        <span className="font-mono font-semibold shrink-0">{dataEmissao}</span>
       </footer>
     </div>
   );

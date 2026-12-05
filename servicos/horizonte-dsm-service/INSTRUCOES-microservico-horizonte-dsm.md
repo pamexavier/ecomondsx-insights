@@ -105,6 +105,7 @@ inválida, sem cobertura da Solar API pro endereço, etc).
      cotaOlhoMetros: h.cotaOlhoMetros ?? null,
      horizonteMapa: h.disponivel ? (h.mapa ?? null) : null,
      horizonteModelo3D: h.disponivel ? (h.modelo3D ?? null) : null,
+     horizonteFluxoSolar: h.disponivel ? (h.fluxoSolar ?? null) : null,
      horizonteConfiabilidade: falhaFachada
        ? { analiseConfiavel: false, motivo: h.codigoErro, mensagem: h.erro }
        : null,
@@ -116,10 +117,15 @@ inválida, sem cobertura da Solar API pro endereço, etc).
    ligação direta que existia antes com "3 - Organizar Dados").
 
 No node que prepara a resposta final, preserve `horizonteModelo3D` dentro de
-`sombreamento_real.modelo3D` e `horizonteMapa` dentro de `sombreamento_real.mapa`.
-O simulador usa esses campos para desenhar o relevo 3D com a imagem aérea alinhada.
-O modelo aumenta a resposta em algumas centenas de KB; por isso só é gerado quando
-`incluirModelo3D` é enviado como `true`.
+`sombreamento_real.modelo3D`, `horizonteMapa` dentro de `sombreamento_real.mapa`
+e (opcionalmente) `horizonteFluxoSolar` em `sombreamento_real.fluxoSolar`.
+O microsserviço usa `view=FULL_LAYERS` na Google Solar API (sem custo adicional
+por requisição) para devolver também o mapa térmico de radiação solar anual
+(`mapa.imagemFluxoSolar`) e a série de sazonalidade mensal do telhado
+(`fluxoSolar.fluxoMensalKwhKw` — também replicada em `mapa.fluxoSolar` para
+compatibilidade automática com workflows existentes).
+O simulador 3D e o Laudo A4 consomem esses dados automaticamente quando
+presentes, e degradam de forma transparente caso não estejam disponíveis.
 
 O node 6 já está preparado pra usar `horizontePerfil` automaticamente
 quando ele existir — não precisa mexer em mais nada lá.

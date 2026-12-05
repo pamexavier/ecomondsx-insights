@@ -390,49 +390,52 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-display text-base font-bold leading-tight sm:text-lg text-[#18221F]">
-                Auditoria Wellness & Eficiência — Apt. Modelo 1402
+                Explore a planta do apartamento
               </h3>
               <span className="rounded-full border border-[#DCE4DF] bg-[#F7FAF8] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#52605B]">
                 Exemplo editável
               </span>
             </div>
             <p className="mt-0.5 text-xs text-[#52605B]">
-              Compare o Projeto Base (R00) com a Proposta otimizada e clique nos ambientes para inspecionar ou editar.
+              1. Escolha um ambiente. 2. Veja o diagnóstico. 3. Ajuste se quiser.
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
           <Grupo rotulo="Cenário" valor={cenario} onChange={setCenario} opcoes={[["base", "Projeto Base (R00)"], ["prop", "Proposta Otimizada"]]} />
-          <Grupo rotulo="Visualização" valor={vista} onChange={setVista} opcoes={[["2d", "2D"], ["3d", "3D"]]} />
-          <button type="button" onClick={() => setRfi(true)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${selo}`}>
-            RFI & Checklist (7)
-          </button>
-          {editado && (
-            <button type="button" onClick={restaurar} className="rounded-xl border border-[#DCE4DF] bg-white px-3 py-2 text-xs font-semibold text-[#52605B] hover:bg-[#EEF5EF] hover:text-[#18221F] transition-colors cursor-pointer">
-              Restaurar exemplo
-            </button>
-          )}
+          <details className="relative">
+            <summary className="cursor-pointer list-none rounded-xl border border-[#DCE4DF] bg-white px-3 py-2 text-center text-xs font-semibold text-[#52605B]">Mais opções</summary>
+            <div className="absolute right-0 z-20 mt-2 grid min-w-56 gap-2 rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-lg sm:right-0">
+              <Grupo rotulo="Visualização da planta" valor={vista} onChange={setVista} opcoes={[["2d", "2D"], ["3d", "3D"]]} />
+              <button type="button" onClick={() => setRfi(true)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${selo}`}>
+                Abrir checklist técnico (7 itens)
+              </button>
+              {editado && <button type="button" onClick={restaurar} className="rounded-xl border border-[#DCE4DF] bg-white px-3 py-2 text-xs font-semibold text-[#52605B] hover:bg-[#EEF5EF]">Restaurar exemplo</button>}
+            </div>
+          </details>
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
-        {kpis.map(([t, v, s, cor]) => (
-          <div key={t} className="rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-2xs">
-            <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">{t}</div>
-            <div className={`mt-1 font-mono text-[15px] font-bold tabular-nums ${cor}`}>{v}</div>
-            <div className="mt-0.5 text-[11px] text-[#52605B]">{s}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE4DF] bg-white p-2 shadow-2xs">
-        <div className="flex flex-wrap gap-1.5">
-          {CAMADAS.map(([k, t, ponto]) => (
-            <button key={k} type="button" aria-pressed={camada === k} onClick={() => setCamada(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${camada === k ? "bg-[#255841] text-white shadow-2xs" : "text-[#52605B] hover:bg-[#EEF5EF] hover:text-[#18221F]"}`}>
-              {ponto && <span className={`h-2 w-2 rounded-full ${camada === k ? "bg-white" : ponto}`} />}{t}
-            </button>
+      <details className="rounded-xl border border-[#DCE4DF] bg-white px-3.5 py-2.5">
+        <summary className="cursor-pointer text-xs font-semibold text-[#52605B]">Ver indicadores do exemplo</summary>
+        <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
+          {kpis.map(([t, v, s, cor]) => (
+            <div key={t} className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3">
+              <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">{t}</div>
+              <div className={`mt-1 font-mono text-[15px] font-bold tabular-nums ${cor}`}>{v}</div>
+              <div className="mt-0.5 text-[11px] text-[#52605B]">{s}</div>
+            </div>
           ))}
         </div>
+      </details>
+
+      <div className="flex flex-col gap-2 rounded-xl border border-[#DCE4DF] bg-white p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <label className="flex items-center gap-2 text-xs font-semibold text-[#52605B]">
+          Mostrar na planta
+          <select value={camada} onChange={(e) => setCamada(e.currentTarget.value as Camada)} className="h-9 min-w-0 flex-1 rounded-lg border border-[#DCE4DF] bg-white px-2 text-xs text-[#18221F] sm:flex-none">
+            {CAMADAS.map(([key, nome]) => <option key={key} value={key}>{nome}</option>)}
+          </select>
+        </label>
         {tresD && (
           <div className="flex flex-wrap gap-3 text-xs text-[#52605B] px-1">
             <label className="flex items-center gap-1.5">Rotação<input type="range" min="-60" max="25" value={rotZ} onChange={(e) => setRotZ(Number(e.currentTarget.value))} className="w-24 accent-[#255841]" /></label>
@@ -447,20 +450,33 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
             <strong>{semNorte ? "Norte geográfico ausente na prancha base" : `Fachada de vidro voltada para ${textoFachada}`}</strong>
             {semNorte ? " — orientação solar não declarada, crítica para conforto térmico e carga de ar-condicionado." : norte === null ? " — premissa validada na proposta." : " — orientação definida por você."}
           </div>
-          <div className="flex flex-col gap-2 border-b border-[#E2EAE3] bg-[#F7FAF8] px-4 py-2.5 text-xs sm:flex-row sm:items-center">
-            <label className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-              <span className="shrink-0 font-semibold text-[#18221F]">Orientação (Norte)</span>
-              <select value={fachada ?? ""} onChange={(e) => setNorte(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))} aria-label="Orientação da fachada de vidro" className="h-8 rounded-lg border border-[#DCE4DF] bg-white px-2 text-xs text-[#18221F]">
-                <option value="">{base ? "Não informado (exemplo)" : "Usar o exemplo (Oeste)"}</option>
-                {DIRECOES.map((d, i) => <option key={d} value={i * 45}>Fachada a {d} ({i * 45}°)</option>)}
-                {fachada !== null && fachada % 45 !== 0 && <option value={fachada}>Fachada a {fachada}°</option>}
-              </select>
-              <input type="range" min="0" max="359" value={fachada ?? 270} onChange={(e) => setNorte(Number(e.currentTarget.value))} aria-label="Ajuste fino da orientação em graus" className="w-full accent-[#255841]" />
-            </label>
-            <span className="text-[10.5px] font-mono text-[#7A8883]">Lado direito da planta</span>
+          <div className="border-b border-[#E2EAE3] bg-[#F7FAF8] px-4 py-2.5">
+            <details>
+              <summary className="cursor-pointer text-xs font-semibold text-[#52605B]">Ajustar orientação da fachada <span className="font-mono font-normal">· {semNorte ? "não informada" : textoFachada}</span></summary>
+              <div className="mt-3 flex flex-col gap-2 text-xs sm:flex-row sm:items-center">
+                <label className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                  <span className="shrink-0 font-semibold text-[#18221F]">Orientação</span>
+                  <select value={fachada ?? ""} onChange={(e) => setNorte(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))} aria-label="Orientação da fachada de vidro" className="h-9 rounded-lg border border-[#DCE4DF] bg-white px-2 text-xs text-[#18221F]">
+                    <option value="">{base ? "Não informado (exemplo)" : "Usar o exemplo (Oeste)"}</option>
+                    {DIRECOES.map((d, i) => <option key={d} value={i * 45}>Fachada a {d} ({i * 45}°)</option>)}
+                    {fachada !== null && fachada % 45 !== 0 && <option value={fachada}>Fachada a {fachada}°</option>}
+                  </select>
+                  <input type="range" min="0" max="359" value={fachada ?? 270} onChange={(e) => setNorte(Number(e.currentTarget.value))} aria-label="Ajuste fino da orientação em graus" className="w-full accent-[#255841]" />
+                </label>
+                <span className="text-[10.5px] font-mono text-[#7A8883]">Lado direito da planta</span>
+              </div>
+            </details>
           </div>
-          <div className="overflow-x-auto p-3 sm:p-5" style={{ backgroundColor: "#F3F4F1", backgroundImage: "linear-gradient(to right, rgba(17,24,39,.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,24,39,.045) 1px, transparent 1px)", backgroundSize: "24px 24px" }}>
-            <div className="mx-auto min-w-[600px] max-w-[920px] py-2" style={{ perspective: "1450px" }}>
+          <div className="border-b border-[#E2EAE3] bg-white p-3 lg:hidden">
+            <label className="block text-xs font-bold text-[#18221F]">
+              1. Escolha um ambiente
+              <select value={sel} onChange={(e) => setSel(e.currentTarget.value as RoomId)} className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 text-sm font-medium text-[#18221F]">
+                {IDS.map((id) => <option key={id} value={id}>{ROOMS[id].name} · {n(areaDe(id), 1)} m²</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="overflow-hidden p-2 sm:p-5" style={{ backgroundColor: "#F3F4F1", backgroundImage: "linear-gradient(to right, rgba(17,24,39,.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,24,39,.045) 1px, transparent 1px)", backgroundSize: "24px 24px" }}>
+            <div className="mx-auto w-full max-w-[920px] py-2" style={{ perspective: "1450px" }}>
               <div className="relative" style={{ transformStyle: "preserve-3d", transition: "transform .7s cubic-bezier(.22,1,.36,1)", transform: tresD ? `rotateX(${rotX}deg) rotateZ(${rotZ}deg) scale(.86)` : "none" }}>
                 <svg viewBox="0 0 920 580" className={`${planta} select-none`} style={{ filter: tresD ? "drop-shadow(-14px 22px 18px rgba(17,24,39,.16))" : "none" }} role="group" aria-label="Planta interativa do apartamento">
             <defs>
@@ -614,8 +630,13 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
             <div className="shrink-0 text-right font-mono"><div className="text-sm font-bold text-[#18221F]">{n(areaDe(sel), 2)} m²</div><span className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${selo}`}>{base ? "Alerta no Base" : "Otimizado"}</span></div>
           </div>
           <div className="rounded-xl border border-amber-200/90 border-l-4 border-l-amber-500 bg-amber-50/70 p-3 text-xs leading-relaxed"><strong className="text-amber-900">Diagnóstico — Projeto Base (R00)</strong><p className="mt-1 text-[#2E3532]">{sala.base}</p></div>
-          <div className="rounded-xl border border-[#3A7D5E]/25 border-l-4 border-l-[#255841] bg-[#EBF3EE]/70 p-3 text-xs leading-relaxed"><strong className="text-[#255841]">✓ Solução — Proposta Wellness</strong><p className="mt-1 text-[#18221F]">{sala.proposed}</p></div>
-          <div className="rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] p-3 text-xs leading-relaxed"><strong className="text-[#18221F]">Impacto & Métricas</strong><p className="mt-1 text-[#52605B]">{sala.metrics}</p></div>
+          <details className="rounded-xl border border-[#DCE4DF] bg-white p-3">
+            <summary className="cursor-pointer text-xs font-bold text-[#255841]">Ver proposta e impacto</summary>
+            <div className="mt-3 space-y-2.5 text-xs leading-relaxed">
+              <div className="rounded-xl border border-[#3A7D5E]/25 border-l-4 border-l-[#255841] bg-[#EBF3EE]/70 p-3"><strong className="text-[#255841]">Solução — Proposta Wellness</strong><p className="mt-1 text-[#18221F]">{sala.proposed}</p></div>
+              <div className="rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] p-3"><strong className="text-[#18221F]">Impacto & Métricas</strong><p className="mt-1 text-[#52605B]">{sala.metrics}</p></div>
+            </div>
+          </details>
 
           <details className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8]/60 p-3">
             <summary className="cursor-pointer text-xs font-bold text-[#255841] flex items-center justify-between">
@@ -646,7 +667,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
             </div>
           </details>
 
-          <div className="border-t border-[#E2EAE3] pt-3">
+          <div className="hidden border-t border-[#E2EAE3] pt-3 lg:block">
             <div className={`${ROTULO} mb-2 text-[#7A8883]`}>Ambientes (11)</div>
             <div className="flex flex-wrap gap-1.5">
               {IDS.map((id) => <button key={id} type="button" aria-pressed={sel === id} onClick={() => setSel(id)} className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${sel === id ? "border-[#255841] bg-[#255841] text-white shadow-2xs" : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B] hover:border-[#3A7D5E]/40 hover:text-[#18221F]"}`}>{ROOMS[id].name.split(" (")[0]}</button>)}
@@ -655,7 +676,10 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
         </aside>
       </div>
 
-      <div className="grid gap-3.5 xl:grid-cols-2">
+      <details className="rounded-2xl border border-[#DCE4DF] bg-white p-3.5 sm:p-4">
+        <summary className="cursor-pointer text-sm font-bold text-[#255841]">Simuladores complementares <span className="font-normal text-[#52605B]">· materiais e iluminação</span></summary>
+        <p className="mt-1 text-xs text-[#52605B]">Abra apenas se quiser explorar esses cálculos em mais detalhe.</p>
+        <div className="mt-3 grid gap-3.5 xl:grid-cols-2">
         <div className={`${CARTAO} p-4 sm:p-5`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -716,7 +740,8 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
           </div>
           <p className="mt-3 rounded-xl border border-[#3A7D5E]/25 bg-[#EBF3EE] p-2.5 text-center font-mono text-xs font-semibold text-[#255841]">Total teto Sala: {n(totalW)} W · Referência base: {n(spotsBaseW)} W nos {sim.spotsSala} spots</p>
         </div>
-      </div>
+        </div>
+      </details>
 
       <p className="text-center text-[11px] text-[#7A8883]"><strong>EcomindsX · Estudo Demonstrativo</strong> · Planta fictícia para aprendizado interativo; não substitui projeto executivo nem medição local.</p>
 

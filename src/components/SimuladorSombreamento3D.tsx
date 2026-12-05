@@ -23,6 +23,9 @@ import {
   Plus,
   Clock,
   Info,
+  Satellite,
+  FilePlus2,
+  Flame,
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
 
@@ -1890,8 +1893,24 @@ function GraficoHorizonteSemicircular({
   );
 }
 
+export type CapturaSimulador3D = {
+  dataUrl: string;
+  estacao: string;
+  hora: string;
+  alturaJanelaM: number;
+  modoVisual: "dsm" | "maquete";
+  texturaSatelite: boolean;
+  mapaFluxoSolar?: boolean;
+  orientacao: string;
+  azimute: number;
+  status: EstadoPonto;
+  statusLabel: string;
+  azimuteSolar: number | null;
+  elevacaoSolar: number | null;
+};
+
 /* ────────────────────────────────────────────────────────────────────────
-   SIMULADOR 3D COM MALHA DSM LIMPA + ENTORNO REALISTA
+   SIMULADOR 3D COM MALHA DSM LIMPA + SATÉLITE 3D + ENTORNO REALISTA
 ──────────────────────────────────────────────────────────────────────── */
 export default function SimuladorSombreamento3D({
   calculoSolar,
@@ -1901,6 +1920,7 @@ export default function SimuladorSombreamento3D({
   azimuteFachadaUsado,
   alturaJanela,
   horizonte,
+  onEnviarParaLaudo,
 }: any) {
   const [estacao, setEstacao] = useState<
     "Verao" | "Outono" | "Inverno" | "Primavera"
@@ -1911,6 +1931,9 @@ export default function SimuladorSombreamento3D({
   const [mostrarRaios, setMostrarRaios] = useState(false);
   const [mostrarEntorno, setMostrarEntorno] = useState(true);
   const [mostrarArcos, setMostrarArcos] = useState(true);
+  const [texturaDSM, setTexturaDSM] = useState<"satelite" | "fluxo" | "relevo">(
+    "satelite",
+  );
   const [mostrarLegenda, setMostrarLegenda] = useState(true);
   const [telaCheia, setTelaCheia] = useState(false);
   const [modoVisual, setModoVisual] = useState<"dsm" | "maquete">("maquete");
@@ -1947,6 +1970,29 @@ export default function SimuladorSombreamento3D({
   const respostaHorizonte = Array.isArray(horizonte) ? horizonte[0] : horizonte;
   const mapaHorizonte = respostaHorizonte?.mapa;
   const modelo3D = respostaHorizonte?.modelo3D ?? mapaHorizonte?.modelo3D;
+  const imagemMapaAerea =
+    typeof mapaHorizonte?.imagem === "string" &&
+    mapaHorizonte.imagem.startsWith("data:image")
+      ? (mapaHorizonte.imagem as string)
+      : null;
+  const imagemFluxoSolar =
+    typeof mapaHorizonte?.imagemFluxoSolar === "string" &&
+    mapaHorizonte.imagemFluxoSolar.startsWith("data:image")
+      ? (mapaHorizonte.imagemFluxoSolar as string)
+      : null;
+  const escalaFluxoSolar = mapaHorizonte?.escalaFluxoSolar ?? {
+    minKwhKw: 450,
+    maxKwhKw: 1750,
+  };
+  const raioImagemAerea = Number(mapaHorizonte?.raioMetros) || 60;
+  const temSateliteRGB = Boolean(imagemMapaAerea);
+  const temFluxoSolar = Boolean(imagemFluxoSolar);
+  const texturaDSMEfetiva: "satelite" | "fluxo" | "relevo" =
+    texturaDSM === "fluxo" && temFluxoSolar
+      ? "fluxo"
+      : texturaDSM === "satelite" && temSateliteRGB
+        ? "satelite"
+        : "relevo";
 
   const raioMapa = Number(modelo3D?.raioMetros ?? mapaHorizonte?.raioMetros) || 60;
   const passoMalha = Number(modelo3D?.passoMetros) || 0.75;
@@ -2456,10 +2502,18 @@ export default function SimuladorSombreamento3D({
             : "SOMBRA PRÓPRIA";
 
       const horaFmt = formatarHoraDecimal(horaSlider);
+      const modoStamp =
+        modoVisual === "maquete"
+          ? "MAQUETE ARQUITETÔNICA"
+          : texturaDSMEfetiva === "fluxo"
+            ? "MALHA DSM · FLUXO SOLAR ANUAL"
+            : texturaDSMEfetiva === "satelite"
+              ? "SATÉLITE 3D · MALHA DSM"
+              : "MALHA DSM · HIPSOMETRIA";
       ctx.fillStyle = "#86EFAC";
       ctx.font = "bold 14px sans-serif";
       ctx.fillText(
-        `VECTOR-X · SIMULAÇÃO 3D (${modoVisual === "maquete" ? "MAQUETE ARQUITETÔNICA" : "MALHA DSM"})`,
+        `VECTOR-X · SIMULAÇÃO 3D (${modoStamp})`,
         24,
         srcCanvas.height + 26,
       );
@@ -2487,10 +2541,61 @@ export default function SimuladorSombreamento3D({
     tipoBloqueador,
     horaSlider,
     modoVisual,
+    texturaDSMEfetiva,
     nomeOrient,
     azReal,
     estacao,
     alturaJanelaSim,
+  ]);
+
+  const enviarParaLaudo = useCallback(() => {
+    const t = three.current;
+    if (!t || typeof onEnviarParaLaudo !== "function") return;
+    try {
+      t.renderer.render(t.scene, t.camera);
+      const srcCanvas = t.renderer.domElement as HTMLCanvasElement;
+      const dataUrl = srcCanvas.toDataURL("image/png");
+      const statusLabel =
+        estadoHorario === "sol"
+          ? "Sol Direto na Fachada"
+          : estadoHorario === "bloqueado"
+            ? tipoBloqueador
+              ? `Sombra por ${ROTULO_TIPO[tipoBloqueador]}`
+              : "Sombra do Entorno (DSM)"
+            : "Sombra Própria";
+
+      const payload: CapturaSimulador3D = {
+        dataUrl,
+        estacao: ROTULO_ESTACAO[estacao],
+        hora: formatarHoraDecimal(horaSlider),
+        alturaJanelaM: alturaJanelaSim,
+        modoVisual,
+        texturaSatelite: modoVisual === "dsm" && texturaDSMEfetiva === "satelite",
+        mapaFluxoSolar: modoVisual === "dsm" && texturaDSMEfetiva === "fluxo",
+        orientacao: nomeOrient,
+        azimute: Math.round(azReal),
+        status: estadoHorario,
+        statusLabel,
+        azimuteSolar: solInterpolado ? solInterpolado.azimute : null,
+        elevacaoSolar: solInterpolado ? solInterpolado.elevacao : null,
+      };
+      onEnviarParaLaudo(payload);
+      toast.success("Vista 3D adicionada ao Laudo A4! Já pronta para o PDF.");
+    } catch {
+      toast.error("Não foi possível capturar a vista 3D para o laudo.");
+    }
+  }, [
+    onEnviarParaLaudo,
+    estadoHorario,
+    tipoBloqueador,
+    estacao,
+    horaSlider,
+    alturaJanelaSim,
+    modoVisual,
+    texturaDSMEfetiva,
+    nomeOrient,
+    azReal,
+    solInterpolado,
   ]);
 
   // Atalhos de teclado quando o simulador está em foco
@@ -2668,7 +2773,18 @@ export default function SimuladorSombreamento3D({
     if (!t) return;
     limpar(t.grupoSolo);
 
-    const raioCorte = raioMapa * 0.96;
+    const imagemTexturaDSM =
+      modoVisual === "dsm"
+        ? texturaDSMEfetiva === "fluxo"
+          ? imagemFluxoSolar
+          : texturaDSMEfetiva === "satelite"
+            ? imagemMapaAerea
+            : null
+        : null;
+    const texturaMapaAtiva = Boolean(imagemTexturaDSM);
+    const raioCorte = texturaMapaAtiva
+      ? Math.min(raioMapa * 0.96, raioImagemAerea * 0.98)
+      : raioMapa * 0.96;
 
     const construirMaquete = () => {
       if (!three.current) return;
@@ -2798,8 +2914,19 @@ export default function SimuladorSombreamento3D({
             positions[i * 3 + 1] = hMetros;
             positions[i * 3 + 2] = -ym;
 
-            uvs[i * 2] = c / (colsMalha - 1);
-            uvs[i * 2 + 1] = 1 - r / (rowsMalha - 1);
+            if (texturaMapaAtiva) {
+              uvs[i * 2] = Math.max(
+                0,
+                Math.min(1, (xm + raioImagemAerea) / (2 * raioImagemAerea)),
+              );
+              uvs[i * 2 + 1] = Math.max(
+                0,
+                Math.min(1, (ym + raioImagemAerea) / (2 * raioImagemAerea)),
+              );
+            } else {
+              uvs[i * 2] = c / (colsMalha - 1);
+              uvs[i * 2 + 1] = 1 - r / (rowsMalha - 1);
+            }
           }
         }
 
@@ -2887,18 +3014,34 @@ export default function SimuladorSombreamento3D({
           const geoTopo = new THREE.BufferGeometry();
           geoTopo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
           geoTopo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-          geoTopo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+          if (!texturaMapaAtiva) {
+            geoTopo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+          }
           geoTopo.setIndex(indicesTopo);
           geoTopo.computeVertexNormals();
 
-          const meshTopo = new THREE.Mesh(
-            geoTopo,
-            new THREE.MeshStandardMaterial({
+          let matTopo: THREE.MeshStandardMaterial;
+          if (texturaMapaAtiva && imagemTexturaDSM) {
+            const texSat = new THREE.TextureLoader().load(imagemTexturaDSM);
+            texSat.colorSpace = THREE.SRGBColorSpace;
+            texSat.wrapS = THREE.ClampToEdgeWrapping;
+            texSat.wrapT = THREE.ClampToEdgeWrapping;
+            texSat.anisotropy = Math.min(8, t.renderer.capabilities.getMaxAnisotropy());
+            matTopo = new THREE.MeshStandardMaterial({
+              map: texSat,
+              color: "#FFFFFF",
+              roughness: texturaDSMEfetiva === "fluxo" ? 0.88 : 0.92,
+              metalness: 0.0,
+            });
+          } else {
+            matTopo = new THREE.MeshStandardMaterial({
               vertexColors: true,
               roughness: 0.86,
               metalness: 0.0,
-            }),
-          );
+            });
+          }
+
+          const meshTopo = new THREE.Mesh(geoTopo, matTopo);
           meshTopo.castShadow = true;
           meshTopo.receiveShadow = true;
           t.grupoSolo.add(meshTopo);
@@ -2995,6 +3138,10 @@ export default function SimuladorSombreamento3D({
     rowsMalha,
     raioMapa,
     passoMalha,
+    texturaDSMEfetiva,
+    imagemMapaAerea,
+    imagemFluxoSolar,
+    raioImagemAerea,
   ]);
 
   // ───────────── 3. Contorno do Imóvel + Raios Opcionais ─────────────
@@ -3394,7 +3541,11 @@ export default function SimuladorSombreamento3D({
                   <span className="text-[9px] font-mono uppercase tracking-[0.14em] text-emerald-300 truncate">
                     {modoVisual === "maquete"
                       ? "MAQUETE 3D · MEDIDAS REAIS"
-                      : "TERRENO DSM 3D · HIPSOMETRIA"}
+                      : texturaDSMEfetiva === "fluxo"
+                        ? "FLUXO SOLAR 3D · RADIAÇÃO ANUAL"
+                        : texturaDSMEfetiva === "satelite"
+                          ? "SATÉLITE 3D · RELEVO DSM REAL"
+                          : "TERRENO DSM 3D · HIPSOMETRIA"}
                   </span>
                 </div>
                 <strong className="text-[11.5px] font-bold block truncate mt-0.5">
@@ -3456,6 +3607,50 @@ export default function SimuladorSombreamento3D({
                     >
                       <TreePine className="size-3" />
                       <span className="hidden sm:inline">Entorno</span>
+                    </button>
+                  )}
+
+                  {modoVisual === "dsm" && temSateliteRGB && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTexturaDSM((cur) =>
+                          cur === "satelite" ? "relevo" : "satelite",
+                        )
+                      }
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                        texturaDSMEfetiva === "satelite"
+                          ? "bg-[#255841] text-white"
+                          : "text-[#52605B] hover:bg-slate-100"
+                      }`}
+                      title="Alternar foto aérea real (Satélite 3D) e relevo hipsométrico"
+                    >
+                      <Satellite className="size-3" />
+                      <span className="hidden sm:inline">Satélite</span>
+                    </button>
+                  )}
+
+                  {modoVisual === "dsm" && temFluxoSolar && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTexturaDSM((cur) =>
+                          cur === "fluxo"
+                            ? temSateliteRGB
+                              ? "satelite"
+                              : "relevo"
+                            : "fluxo",
+                        )
+                      }
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                        texturaDSMEfetiva === "fluxo"
+                          ? "bg-orange-600 text-white"
+                          : "text-[#52605B] hover:bg-slate-100"
+                      }`}
+                      title="Projetar mapa de radiação solar anual real (kWh/kW·ano) sobre o relevo 3D"
+                    >
+                      <Flame className="size-3" />
+                      <span className="hidden sm:inline">Fluxo Solar</span>
                     </button>
                   )}
 
@@ -3523,6 +3718,17 @@ export default function SimuladorSombreamento3D({
                   >
                     <Camera className="size-3.5" />
                   </button>
+                  {typeof onEnviarParaLaudo === "function" && (
+                    <button
+                      type="button"
+                      onClick={enviarParaLaudo}
+                      className="px-2 py-1 rounded-lg bg-[#255841] text-white hover:bg-[#1D4633] text-[10.5px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      title="Incluir esta vista 3D como página no Laudo A4 / PDF"
+                    >
+                      <FilePlus2 className="size-3" />
+                      <span className="hidden md:inline">+ Laudo</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={alternarTelaCheia}
@@ -3538,6 +3744,32 @@ export default function SimuladorSombreamento3D({
                 </div>
               </div>
             </div>
+
+            {/* Escala térmica quando Fluxo Solar 3D está ativo */}
+            {modoVisual === "dsm" && texturaDSMEfetiva === "fluxo" && (
+              <div className="absolute left-3 top-[88px] z-10 pointer-events-none">
+                <div className="rounded-lg border border-white/15 bg-[#0F172A]/82 backdrop-blur-md px-2.5 py-1.5 text-white shadow-sm">
+                  <p className="text-[8.5px] font-mono uppercase tracking-wider text-amber-200">
+                    Fluxo solar anual (kWh/kW·ano)
+                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="text-[9px] font-mono text-slate-300">
+                      {formatarNumero(escalaFluxoSolar?.minKwhKw ?? 450, 0)}
+                    </span>
+                    <div
+                      className="h-2 w-28 rounded-full border border-white/20"
+                      style={{
+                        background:
+                          "linear-gradient(90deg, #160B39 0%, #65156E 28%, #C73D4C 56%, #F68E23 80%, #FCEB58 100%)",
+                      }}
+                    />
+                    <span className="text-[9px] font-mono text-amber-200 font-bold">
+                      {formatarNumero(escalaFluxoSolar?.maxKwhKw ?? 1750, 0)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Legenda compacta colapsável da maquete */}
             {modoVisual === "maquete" && (

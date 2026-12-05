@@ -591,7 +591,16 @@ function calcularHorizonte(amostrar, { alturaJanela = 1.5, azimuteFachada, azimu
   if (dentro) {
     avisos.push(`${dentro} direção(ões) apontam para dentro do prédio; ficam sem dado.`);
   }
-  return { ok: true, perfil, meta, avisos, observador: { x: ox, y: oy }, origem: { x: origem.x, y: origem.y }, poligonoXY: poligono };
+  return {
+    ok: true,
+    perfil,
+    meta,
+    avisos,
+    observador: { x: ox, y: oy },
+    origem: { x: origem.x, y: origem.y },
+    poligonoXY: poligono,
+    celulasProprio: cfg?.ehProprio?.celulas ?? null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -786,6 +795,147 @@ function gerarImagemMapa(amostrar, _base, R = 60, STEP = 0.25, amostrarRgb = nul
   };
 }
 
+function corFluxoSolar(valor, minRef = 500, maxRef = 1750) {
+  const t = Math.max(0, Math.min(1, (valor - minRef) / Math.max(100, maxRef - minRef)));
+  // Paleta científica solar: sombra índigo → magenta → laranja → ouro → pico solar
+  const paradas = [
+    [0.0, [30, 27, 75]],
+    [0.25, [126, 34, 206]],
+    [0.5, [225, 29, 72]],
+    [0.75, [245, 158, 11]],
+    [0.92, [253, 224, 71]],
+    [1.0, [254, 249, 195]],
+  ];
+  for (let i = 0; i < paradas.length - 1; i++) {
+    const [t0, c0] = paradas[i];
+    const [t1, c1] = paradas[i + 1];
+    if (t >= t0 && t <= t1) {
+      const k = (t - t0) / (t1 - t0);
+      return [
+        Math.round(c0[0] + (c1[0] - c0[0]) * k),
+        Math.round(c0[1] + (c1[1] - c0[1]) * k),
+        Math.round(c0[2] + (c1[2] - c0[2]) * k),
+      ];
+    }
+  }
+  return [254, 249, 195];
+}
+
+function gerarMapaFluxoSolarPng(amostrarFluxoAnual, amostrar, R = 60, STEP = 0.25) {
+  if (!amostrarFluxoAnual) return null;
+  const N = Math.round((2 * R) / STEP);
+  const png = new PNG({ width: N, height: N });
+  const minRef = 450;
+  const maxRef = 1750;
+
+  for (let r = 0; r < N; r++) {
+    const ym = R - (r + 0.5) * STEP;
+    for (let c = 0; c < N; c++) {
+      const xm = -R + (c + 0.5) * STEP;
+      const fluxo = amostrarFluxoAnual(xm, ym);
+      let cr = 226, cg = 232, cb = 229;
+
+      if (fluxo !== null && fluxo > 0) {
+        const [rr, gg, bb] = corFluxoSolar(fluxo, minRef, maxRef);
+        // Destaca sutilmente pixels fora de telhado para preservar leitura urbana
+        const p = amostrar ? amostrar(xm, ym) : null;
+        const fator = p && !p.tel ? 0.88 : 1.0;
+        cr = Math.round(rr * fator);
+        cg = Math.round(gg * fator);
+        cb = Math.round(bb * fator);
+      }
+
+      const i = (r * N + c) * 4;
+      png.data[i] = cr;
+      png.data[i + 1] = cg;
+      png.data[i + 2] = cb;
+      png.data[i + 3] = 255;
+    }
+  }
+
+  return {
+    dataUrl: "data:image/png;base64," + PNG.sync.write(png).toString("base64"),
+    escalaMinKwhKw: minRef,
+    escalaMaxKwhKw: maxRef,
+  };
+}
+
+function calcularFluxoSolarPredio(amostrarFluxoAnual, amostrarFluxoMensal, celulasProprio, origem) {
+  if (!amostrarFluxoAnual && !amostrarFluxoMensal) return null;
+
+  const pontos = [];
+  if (celulasProprio && celulasProprio.size >= 4) {
+    for (const k of celulasProprio) {
+      const [i, j] = k.split(",").map(Number);
+      pontos.push([i * PARAMS.PASSO_M, j * PARAMS.PASSO_M]);
+    }
+  } else if (origem && Number.isFinite(origem.x) && Number.isFinite(origem.y)) {
+    for (let dx = -5; dx <= 5; dx += 1) {
+      for (let dy = -5; dy <= 5; dy += 1) {
+        if (Math.hypot(dx, dy) <= 5) pontos.push([origem.x + dx, origem.y + dy]);
+      }
+    }
+  }
+  if (!pontos.length) return null;
+
+  const anuais = [];
+  const somasMensais = new Array(12).fill(0);
+  const contMensais = new Array(12).fill(0);
+
+  for (const [x, y] of pontos) {
+    if (amostrarFluxoAnual) {
+      const v = amostrarFluxoAnual(x, y);
+      if (v !== null && v > 0) anuais.push(v);
+    }
+    if (amostrarFluxoMensal) {
+      const m = amostrarFluxoMensal(x, y);
+      if (m && m.length === 12) {
+        for (let b = 0; b < 12; b++) {
+          if (m[b] !== null && m[b] >= 0) {
+            somasMensais[b] += m[b];
+            contMensais[b]++;
+          }
+        }
+      }
+    }
+  }
+
+  if (!anuais.length && contMensais.every((c) => c === 0)) return null;
+
+  anuais.sort((a, b) => a - b);
+  const mediaAnualKwhKw = anuais.length
+    ? Math.round(anuais.reduce((s, v) => s + v, 0) / anuais.length)
+    : null;
+  const maxAnualKwhKw = anuais.length ? Math.round(anuais[anuais.length - 1]) : null;
+  const minAnualKwhKw = anuais.length ? Math.round(anuais[0]) : null;
+  const p90AnualKwhKw = anuais.length
+    ? Math.round(anuais[Math.floor((anuais.length - 1) * 0.9)])
+    : null;
+
+  const temMensal = contMensais.every((c) => c > 0);
+  const fluxoMensalKwhKw = temMensal
+    ? somasMensais.map((s, b) => Math.round((s / contMensais[b]) * 10) / 10)
+    : null;
+  const somaMensal = fluxoMensalKwhKw
+    ? fluxoMensalKwhKw.reduce((acc, v) => acc + v, 0)
+    : 0;
+  const percentuaisMensais =
+    fluxoMensalKwhKw && somaMensal > 0
+      ? fluxoMensalKwhKw.map((v) => Math.round((v / somaMensal) * 1000) / 10)
+      : null;
+
+  return {
+    fonte: "Google Solar API (FULL_LAYERS)",
+    amostrasTelhado: anuais.length || Math.max(...contMensais),
+    mediaAnualKwhKw,
+    p90AnualKwhKw,
+    maxAnualKwhKw,
+    minAnualKwhKw,
+    fluxoMensalKwhKw,
+    percentuaisMensais,
+  };
+}
+
 function gerarModelo3D(amostrar, base = 0, R = 60, STEP = 0.75) {
   const N = Math.round((2 * R) / STEP) + 1;
   const elev = new Int16Array(N * N);
@@ -911,6 +1061,12 @@ function montarResposta(body, dados) {
 
     const r = calcularHorizonte(amostrar, { ...comum, alturaJanela, azimuteFachada: azSolo, azimutes });
   if (!r.ok) return { disponivel: false, codigoErro: r.codigo, erro: r.erro };
+  const fluxoSolarPredio = calcularFluxoSolarPredio(
+    dados.amostrarFluxoAnual || null,
+    dados.amostrarFluxoMensal || null,
+    r.celulasProprio,
+    r.origem,
+  );
   return {
     ...base,
     alturaJanelaUsada: alturaJanela,
@@ -918,6 +1074,7 @@ function montarResposta(body, dados) {
     ...r.meta,
     avisos: [...r.avisos, ...gerais],
     perfil: r.perfil,
+    ...(fluxoSolarPredio ? { fluxoSolar: fluxoSolarPredio } : {}),
     ...(body.incluirMapa
       ? (() => {
           const baseSolo = r.meta.cotaBaseMetros ?? 0;
@@ -928,10 +1085,26 @@ function montarResposta(body, dados) {
             0.2,
             dados.amostrarRgb || null,
           );
+          const mapaFluxo = gerarMapaFluxoSolarPng(
+            dados.amostrarFluxoAnual || null,
+            amostrar,
+            60,
+            0.25,
+          );
           return {
             mapa: {
               imagem: mapaGerado.dataUrl,
               tipo: mapaGerado.tipo,
+              ...(mapaFluxo
+                ? {
+                    imagemFluxoSolar: mapaFluxo.dataUrl,
+                    escalaFluxoSolar: {
+                      minKwhKw: mapaFluxo.escalaMinKwhKw,
+                      maxKwhKw: mapaFluxo.escalaMaxKwhKw,
+                    },
+                  }
+                : {}),
+              ...(fluxoSolarPredio ? { fluxoSolar: fluxoSolarPredio } : {}),
               imagemAno: imageryDate?.year ?? null,
               raioMetros: 60,
               observador: r.observador,
@@ -1064,15 +1237,14 @@ function paginaDebugMapa(dados, { lat, lng, alturaJanela = 1.5, azimute, poligon
 // SERVIDOR
 // ===========================================================================
 // ---------------------------------------------------------------------------
-// 1. URLs do DSM e da Mask
-//    IMAGERY_LAYERS já inclui dsmUrl e maskUrl (sem as camadas de fluxo solar).
+// 1. URLs do DSM, Mask, RGB e Fluxo Solar (FULL_LAYERS tem o mesmo preço de SKU que IMAGERY_LAYERS)
 // ---------------------------------------------------------------------------
 async function buscarUrls(lat, lng, radiusMeters, pixelSizeMeters) {
   const url = new URL("https://solar.googleapis.com/v1/dataLayers:get");
   url.searchParams.set("location.latitude", lat);
   url.searchParams.set("location.longitude", lng);
   url.searchParams.set("radiusMeters", radiusMeters);
-  url.searchParams.set("view", "IMAGERY_LAYERS");
+  url.searchParams.set("view", "FULL_LAYERS");
   url.searchParams.set("pixelSizeMeters", pixelSizeMeters); // 0.1 | 0.25 | 0.5 | 1.0
   url.searchParams.set("key", API_KEY);
 
@@ -1210,6 +1382,90 @@ async function garantirRgb(dados, lat, lng) {
   }
 }
 
+async function carregarAmostradorFluxoAnual(annualFluxUrl, lat, lng) {
+  const { image, raster } = await lerTiff(annualFluxUrl);
+  const W = image.getWidth();
+  const H = image.getHeight();
+  const bbox = image.getBoundingBox();
+  const [minX, , , maxY] = bbox;
+  const resX = (bbox[2] - bbox[0]) / W;
+  const resY = (bbox[3] - bbox[1]) / H;
+  const pino = projetarParaCrsDoTiff(image, lat, lng, bbox);
+
+  return (xm, ym) => {
+    const col = Math.floor((pino.x + xm - minX) / resX);
+    const row = Math.floor((maxY - (pino.y + ym)) / resY);
+    if (col < 0 || col >= W || row < 0 || row >= H) return null;
+    const v = raster[row * W + col];
+    if (!Number.isFinite(v) || v <= -999 || v < 0) return null;
+    return v;
+  };
+}
+
+async function carregarAmostradorFluxoMensal(monthlyFluxUrl, lat, lng) {
+  const resp = await fetch(`${monthlyFluxUrl}&key=${API_KEY}`, {
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!resp.ok) {
+    throw new Error(`Download do MonthlyFlux GeoTIFF falhou (HTTP ${resp.status}).`);
+  }
+  const tiff = await GeoTIFF.fromArrayBuffer(await resp.arrayBuffer());
+  const image = await tiff.getImage();
+  const rasters = await image.readRasters();
+  if (!rasters || rasters.length < 12) {
+    throw new Error("MonthlyFlux GeoTIFF com menos de 12 bandas mensais.");
+  }
+  const W = image.getWidth();
+  const H = image.getHeight();
+  const bbox = image.getBoundingBox();
+  const [minX, , , maxY] = bbox;
+  const resX = (bbox[2] - bbox[0]) / W;
+  const resY = (bbox[3] - bbox[1]) / H;
+  const pino = projetarParaCrsDoTiff(image, lat, lng, bbox);
+
+  return (xm, ym) => {
+    const col = Math.floor((pino.x + xm - minX) / resX);
+    const row = Math.floor((maxY - (pino.y + ym)) / resY);
+    if (col < 0 || col >= W || row < 0 || row >= H) return null;
+    const idx = row * W + col;
+    const meses = new Array(12);
+    for (let b = 0; b < 12; b++) {
+      const v = rasters[b][idx];
+      meses[b] = Number.isFinite(v) && v > -999 && v >= 0 ? v : null;
+    }
+    return meses;
+  };
+}
+
+async function garantirFluxoSolar(dados, lat, lng) {
+  const tarefas = [];
+  if (!dados.amostrarFluxoAnual && dados.annualFluxUrl) {
+    tarefas.push(
+      carregarAmostradorFluxoAnual(dados.annualFluxUrl, lat, lng)
+        .then((fn) => {
+          dados.amostrarFluxoAnual = fn;
+        })
+        .catch((err) => {
+          console.warn("[horizonte] AnnualFlux indisponível:", err.message);
+          dados.amostrarFluxoAnual = null;
+        }),
+    );
+  }
+  if (!dados.amostrarFluxoMensal && dados.monthlyFluxUrl) {
+    tarefas.push(
+      carregarAmostradorFluxoMensal(dados.monthlyFluxUrl, lat, lng)
+        .then((fn) => {
+          dados.amostrarFluxoMensal = fn;
+        })
+        .catch((err) => {
+          console.warn("[horizonte] MonthlyFlux indisponível:", err.message);
+          dados.amostrarFluxoMensal = null;
+        }),
+    );
+  }
+  if (tarefas.length) await Promise.all(tarefas);
+}
+
 // ---------------------------------------------------------------------------
 // 4. Cache simples (evita baixar 2 TIFFs a cada chamada do n8n para o mesmo ponto)
 //    As URLs da Google expiram, então o TTL é curto.
@@ -1225,7 +1481,16 @@ async function obterDados(lat, lng, radiusMeters, pixelSizeMeters) {
 
   const urls = await buscarUrls(lat, lng, radiusMeters, pixelSizeMeters);
   const base = await carregarAmostrador(urls.dsmUrl, urls.maskUrl, lat, lng);
-  const dados = { ...base, imageryDate: urls.imageryDate, rgbUrl: urls.rgbUrl || null, amostrarRgb: null };
+  const dados = {
+    ...base,
+    imageryDate: urls.imageryDate,
+    rgbUrl: urls.rgbUrl || null,
+    annualFluxUrl: urls.annualFluxUrl || null,
+    monthlyFluxUrl: urls.monthlyFluxUrl || null,
+    amostrarRgb: null,
+    amostrarFluxoAnual: null,
+    amostrarFluxoMensal: null,
+  };
 
   if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value);
   CACHE.set(chave, { expira: Date.now() + CACHE_TTL_MS, dados });
@@ -1264,7 +1529,11 @@ app.post("/horizonte", async (req, res) => {
     }
 
     const dados = await obterDados(ponto.lat, ponto.lng, ponto.radiusMeters, ponto.pixelSizeMeters);
-    if (req.body.incluirMapa) await garantirRgb(dados, ponto.lat, ponto.lng);
+    const querFluxo = req.body.incluirFluxoSolar !== false && (req.body.incluirMapa || req.body.incluirFluxoSolar);
+    await Promise.all([
+      req.body.incluirMapa ? garantirRgb(dados, ponto.lat, ponto.lng) : Promise.resolve(),
+      querFluxo ? garantirFluxoSolar(dados, ponto.lat, ponto.lng) : Promise.resolve(),
+    ]);
     const resposta = montarResposta(req.body, dados);
     if (req.body.debug) console.log("[horizonte debug]", JSON.stringify(resposta)); // cole esta linha para análise
     res.json(resposta);

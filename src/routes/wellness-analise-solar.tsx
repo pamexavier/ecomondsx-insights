@@ -43,7 +43,9 @@ import {
 } from "@/utils/calculosBioclimaticos";
 import { gerarPDFPaginado } from "@/utils/geradorPDF";
 
-import SimuladorSombreamento3D from "@/components/SimuladorSombreamento3D";
+import SimuladorSombreamento3D, {
+  type CapturaSimulador3D,
+} from "@/components/SimuladorSombreamento3D";
 import { SolarAnalysisDemo } from "@/components/SolarAnalysisDemo";
 import CapaLaudo from "./CapaLaudo";
 import { ResumoEntorno } from "./ResumoEntorno";
@@ -1035,17 +1037,24 @@ function MapaEntorno({
   perfil,
   azimuteFachada,
   calculoSolar,
+  modoMapa = "rgb",
 }: {
   mapa: any;
   perfil: any[];
   azimuteFachada: number | null;
   calculoSolar?: any;
+  modoMapa?: "rgb" | "fluxo";
 }) {
   if (!mapa?.imagem || !mapa?.observador) return null;
   const R: number = mapa.raioMetros ?? 60;
   const obs = mapa.observador;
-  const ehRgb = mapa.tipo === "rgb" || !mapa.tipo;
-  const ehHillshade = mapa.tipo === "hillshade";
+  const temFluxo =
+    typeof mapa?.imagemFluxoSolar === "string" &&
+    mapa.imagemFluxoSolar.startsWith("data:image");
+  const mostrarFluxo = modoMapa === "fluxo" && temFluxo;
+  const escalaFluxo = mapa?.escalaFluxoSolar ?? { minKwhKw: 450, maxKwhKw: 1750 };
+  const ehRgb = !mostrarFluxo && (mapa.tipo === "rgb" || !mapa.tipo);
+  const ehHillshade = !mostrarFluxo && mapa.tipo === "hillshade";
   const ehLegadoDsm = false;
 
   const pontosBrutos = (perfil || []).filter(
@@ -1210,7 +1219,7 @@ function MapaEntorno({
 
           <g clipPath={`url(#${clipId})`}>
             <image
-              href={mapa.imagem}
+              href={mostrarFluxo ? mapa.imagemFluxoSolar : mapa.imagem}
               x={-R}
               y={-R}
               width={2 * R}
@@ -1479,13 +1488,15 @@ function MapaEntorno({
                 textAnchor="middle"
                 fontSize={u * 1.5}
                 fontWeight="700"
-                fill="#E2E8F0"
+                fill={mostrarFluxo ? "#FDE68A" : "#E2E8F0"}
               >
-                {ehRgb
-                  ? `ORTOFOTO ${mapa.imagemAno || "DSM"}`
-                  : ehHillshade
-                    ? `RELEVO DSM ${mapa.imagemAno || ""}`
-                    : `DSM ${mapa.imagemAno || "SATÉLITE"}`}
+                {mostrarFluxo
+                  ? "FLUXO SOLAR ANUAL"
+                  : ehRgb
+                    ? `ORTOFOTO ${mapa.imagemAno || "DSM"}`
+                    : ehHillshade
+                      ? `RELEVO DSM ${mapa.imagemAno || ""}`
+                      : `DSM ${mapa.imagemAno || "SATÉLITE"}`}
               </text>
             </g>
 
@@ -1563,6 +1574,19 @@ function MapaEntorno({
           <i className="inline-block h-0.5 w-4 rounded-full bg-rose-600" />
           Principal obstáculo
         </li>
+        {mostrarFluxo && (
+          <li className="flex items-center gap-1.5 ml-auto font-mono text-[8px] text-[#18221F]">
+            <span>{formatarNumero(escalaFluxo?.minKwhKw ?? 450, 0)}</span>
+            <i
+              className="inline-block h-2 w-16 rounded-full border border-black/15"
+              style={{
+                background:
+                  "linear-gradient(90deg, #160B39 0%, #65156E 28%, #C73D4C 56%, #F68E23 80%, #FCEB58 100%)",
+              }}
+            />
+            <span>{formatarNumero(escalaFluxo?.maxKwhKw ?? 1750, 0)} kWh/kW·ano</span>
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -2043,6 +2067,12 @@ export default function VectorZoneamento() {
   const [paredeSelecionadaAz, setParedeSelecionadaAz] = useState<number | null>(
     null,
   );
+  const [vista3DLaudo, setVista3DLaudo] = useState<CapturaSimulador3D | null>(
+    null,
+  );
+  const [modoMapaEntorno, setModoMapaEntorno] = useState<"rgb" | "fluxo">(
+    "rgb",
+  );
 
   useEffect(() => {
     if (form.lat === null || form.lng === null) {
@@ -2425,7 +2455,31 @@ export default function VectorZoneamento() {
     return () => window.removeEventListener("keydown", onKey);
   }, [formAberto]);
 
-  const totalPaginas = leituraSolar.pontosComDado > 0 ? 5 : 4;
+  const temPaginaEntorno = leituraSolar.pontosComDado > 0;
+  const totalPaginas =
+    4 + (temPaginaEntorno ? 1 : 0) + (vista3DLaudo ? 1 : 0);
+  const numPagina3D = totalPaginas;
+  const imageryDateResumo =
+    sombreamentoReal?.imageryDate ??
+    dadosBioclimaticos?.horizonteImageryDate ??
+    (sombreamentoReal?.mapa?.imagemAno
+      ? { year: sombreamentoReal.mapa.imagemAno }
+      : null);
+  const coberturaMascaraResumo =
+    sombreamentoReal?.identificacaoPredio?.coberturaMascara ?? null;
+  const cotaBaseResumo = sombreamentoReal?.cotaBaseMetros ?? null;
+  const fluxoSolarReal =
+    sombreamentoReal?.fluxoSolar ??
+    sombreamentoReal?.mapa?.fluxoSolar ??
+    dadosBioclimaticos?.horizonteFluxoSolar ??
+    dadosBioclimaticos?.horizonteMapa?.fluxoSolar ??
+    null;
+  const mapaEntornoAtual =
+    sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa ?? null;
+  const temMapaFluxoSolar = Boolean(
+    typeof mapaEntornoAtual?.imagemFluxoSolar === "string" &&
+      mapaEntornoAtual.imagemFluxoSolar.startsWith("data:image"),
+  );
   const raioEntornoMetros = Number(sombreamentoReal?.mapa?.raioMetros ?? 60);
   const rotuloRaioEntorno =
     Number.isFinite(raioEntornoMetros) && raioEntornoMetros > 0
@@ -3039,8 +3093,16 @@ export default function VectorZoneamento() {
                     { id: "pdf-page-2", label: "02. Clima & Zona" },
                     { id: "pdf-page-3", label: "03. Carta Solar" },
                     { id: "pdf-page-4", label: "04. Cômodos & Materiais" },
-                    ...(totalPaginas > 4
+                    ...(temPaginaEntorno
                       ? [{ id: "pdf-page-5", label: "05. Entorno" }]
+                      : []),
+                    ...(vista3DLaudo
+                      ? [
+                          {
+                            id: "pdf-page-3d",
+                            label: `0${numPagina3D}. Vista 3D`,
+                          },
+                        ]
                       : []),
                   ].map((p) => (
                     <button
@@ -3052,6 +3114,44 @@ export default function VectorZoneamento() {
                       {p.label}
                     </button>
                   ))}
+                  {temPaginaEntorno && temMapaFluxoSolar && (
+                    <div className="inline-flex items-center rounded-md border border-[#DCE4DF] bg-[#F7FAF8] p-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setModoMapaEntorno("rgb")}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                          modoMapaEntorno === "rgb"
+                            ? "bg-[#255841] text-white"
+                            : "text-[#52605B] hover:text-[#18221F]"
+                        }`}
+                        title="Exibir foto aérea RGB na Página 05"
+                      >
+                        Satélite
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setModoMapaEntorno("fluxo")}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                          modoMapaEntorno === "fluxo"
+                            ? "bg-orange-600 text-white"
+                            : "text-[#52605B] hover:text-[#18221F]"
+                        }`}
+                        title="Exibir Mapa de Fluxo Solar Anual na Página 05 (também sai no PDF)"
+                      >
+                        Fluxo Solar
+                      </button>
+                    </div>
+                  )}
+                  {vista3DLaudo && (
+                    <button
+                      type="button"
+                      onClick={() => setVista3DLaudo(null)}
+                      className="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-800 font-semibold border border-rose-200 shrink-0"
+                      title="Remover página da Vista 3D do laudo"
+                    >
+                      × Remover 3D
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -3105,6 +3205,10 @@ export default function VectorZoneamento() {
                   potencialFotovoltaico={potencialFotovoltaico}
                   areaTelhado={areaTelhado}
                   chuvaMilimetros={chuvaMilimetros}
+                  imageryDate={imageryDateResumo}
+                  coberturaMascara={coberturaMascaraResumo}
+                  cotaBaseMetros={cotaBaseResumo}
+                  fluxoSolar={fluxoSolarReal}
                   totalPaginas={totalPaginas}
                 />
 
@@ -3526,7 +3630,7 @@ export default function VectorZoneamento() {
                     return (
                       <>
                         <div>
-                          <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 mb-3.5">
+                          <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2 mb-2.5 pt-0.5">
                             <div className="flex items-center gap-2.5">
                               <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
                                 VX
@@ -3546,7 +3650,7 @@ export default function VectorZoneamento() {
                             </span>
                           </header>
 
-                          <p className="mb-3.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-2 text-[9px] leading-relaxed text-[#52605B]">
+                          <p className="mb-2.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1.5 text-[8.5px] leading-snug text-[#52605B]">
                             Orientações preliminares baseadas na orientação da
                             fachada e nos dados climáticos disponíveis. Confirme
                             dimensões, desempenho e especificações no projeto
@@ -3554,7 +3658,7 @@ export default function VectorZoneamento() {
                           </p>
 
                           {/* 1. TABELA DO SOL POR TURNO */}
-                          <section className="mb-3.5">
+                          <section className="mb-2.5">
                             <div className="flex items-center justify-between mb-1.5">
                               <h3 className="text-[10px] font-black uppercase tracking-[0.14em] text-[#18221F] flex items-center gap-1.5">
                                 <Sun className="size-3.5 text-amber-500" /> 1.
@@ -3620,19 +3724,19 @@ export default function VectorZoneamento() {
 
                                     return (
                                       <tr key={r.estacao} className="bg-white">
-                                        <td className="py-2 px-2.5 font-black text-[#18221F]">
+                                        <td className="py-1.5 px-2.5 font-black text-[#18221F]">
                                           {r.rotulo}
                                         </td>
-                                        <td className="py-2 px-2.5">
+                                        <td className="py-1.5 px-2.5">
                                           {badgeTurno(r.manha)}
                                         </td>
-                                        <td className="py-2 px-2.5">
+                                        <td className="py-1.5 px-2.5">
                                           {badgeTurno(r.meioDia)}
                                         </td>
-                                        <td className="py-2 px-2.5">
+                                        <td className="py-1.5 px-2.5">
                                           {badgeTurno(r.tarde)}
                                         </td>
-                                        <td className="py-2 px-2.5 font-medium text-[#255841]">
+                                        <td className="py-1.5 px-2.5 font-medium text-[#255841]">
                                           {r.janelaTexto}
                                         </td>
                                       </tr>
@@ -3641,22 +3745,81 @@ export default function VectorZoneamento() {
                                 </tbody>
                               </table>
                             </div>
+
+                            {/* Mapa de Calor Solar Anual (Matriz Estação × Hora 06h–18h) */}
+                            <div className="mt-2 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-2">
+                              <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <span className="text-[8px] font-black uppercase tracking-[0.14em] text-[#255841]">
+                                  Mapa de Calor Solar (06h–18h)
+                                </span>
+                                <div className="flex items-center gap-2.5 text-[7.5px] font-semibold text-[#52605B]">
+                                  <span className="inline-flex items-center gap-1">
+                                    <i className="size-2 rounded-xs bg-amber-400" /> Sol direto
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <i className="size-2 rounded-xs bg-rose-500" /> Bloqueio DSM
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <i className="size-2 rounded-xs bg-slate-200 border border-slate-300" /> Sombra
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-[56px_repeat(13,minmax(0,1fr))] gap-1 items-center text-[7.5px] font-mono">
+                                <span />
+                                {[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((h) => (
+                                  <span key={h} className="text-center text-[#7A8883] font-bold">
+                                    {String(h).padStart(2, "0")}
+                                  </span>
+                                ))}
+                                {ESTACOES_RELATORIO.map((est) => {
+                                  const horariosObj = calculoSolarAtual?.[est] || {};
+                                  return (
+                                    <div key={est} className="contents">
+                                      <span className="font-sans text-[8px] font-bold text-[#18221F]">
+                                        {ROTULO_ESTACAO[est]}
+                                      </span>
+                                      {[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((h) => {
+                                        const item =
+                                          horariosObj[`${h}h`] ??
+                                          horariosObj[`${String(h).padStart(2, "0")}h`];
+                                        const elev = Number(item?.elevacao) || 0;
+                                        const st = elev > 0 ? estadoDoPonto(item?.status) : "sem";
+                                        const corCelula =
+                                          st === "sol"
+                                            ? "bg-amber-400"
+                                            : st === "bloqueado"
+                                              ? "bg-rose-500"
+                                              : elev > 0
+                                                ? "bg-slate-200"
+                                                : "bg-slate-100 opacity-50";
+                                        return (
+                                          <span
+                                            key={h}
+                                            className={`h-2.5 rounded-xs ${corCelula}`}
+                                          />
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           </section>
 
                           {/* 2. CÔMODOS RECOMENDADOS */}
-                          <section className="mb-3.5">
-                            <div className="mb-1.5">
+                          <section className="mb-2.5">
+                            <div className="mb-1">
                               <h3 className="text-[10px] font-black uppercase tracking-[0.14em] text-[#18221F]">
                                 2. Cômodos Potencialmente Adequados à Fachada{" "}
                                 {orient.nome}
                               </h3>
-                              <p className="text-[9px] text-[#52605B]">
+                              <p className="text-[8.5px] text-[#52605B]">
                                 {vocacao.perfil}
                               </p>
                             </div>
 
-                            <div className="grid grid-cols-3 gap-2.5">
-                              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                            <div className="grid grid-cols-3 gap-2">
+                              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5">
                                 <span className="inline-block rounded bg-[#255841] px-2 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-white">
                                   ✓ Compatíveis com o perfil
                                 </span>
@@ -3714,7 +3877,7 @@ export default function VectorZoneamento() {
                               </span>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                               {(materiaisBackend.length > 0
                                 ? materiaisBackend.map(
                                     (m: any, idx: number) => ({
@@ -3742,7 +3905,7 @@ export default function VectorZoneamento() {
                               ).map((mat: { categoria: string; nome: string; especificacao: string; beneficio: string }, idx: number) => (
                                 <div
                                   key={idx}
-                                  className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-2.5 grid grid-cols-[155px_1fr] gap-3 items-center"
+                                  className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-2 grid grid-cols-[155px_1fr] gap-3 items-center"
                                 >
                                   <div className="border-r border-[#DCE4DF] pr-2.5">
                                     <span className="text-[7.5px] font-black uppercase tracking-wider text-[#255841] block">
@@ -3783,7 +3946,7 @@ export default function VectorZoneamento() {
                 </div>
 
                 {/* PÁGINA 5: O ENTORNO QUE INTERFERE */}
-                {leituraSolar.pontosComDado > 0 && (
+                {temPaginaEntorno && (
                   <div
                     id="pdf-page-5"
                     className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
@@ -3817,10 +3980,11 @@ export default function VectorZoneamento() {
 
                       <div>
                         <MapaEntorno
-                          mapa={sombreamentoReal?.mapa}
+                          mapa={mapaEntornoAtual}
                           perfil={perfilHorizonteReal}
                           azimuteFachada={azimuteFachadaAtual}
                           calculoSolar={calculoSolarAtual}
+                          modoMapa={modoMapaEntorno}
                         />
                       </div>
                     </div>
@@ -3829,6 +3993,117 @@ export default function VectorZoneamento() {
                       <span>
                         Mapeamento DSM por satélite · {rotuloRaioEntorno} a partir da
                         fachada
+                      </span>
+                      <span className="font-mono font-semibold">
+                        Vector-X · {new Date().toLocaleDateString("pt-BR")}
+                      </span>
+                    </footer>
+                  </div>
+                )}
+
+                {/* PÁGINA ADICIONAL: VISTA 3D CAPTURADA DO SIMULADOR */}
+                {vista3DLaudo && (
+                  <div
+                    id="pdf-page-3d"
+                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col justify-between"
+                  >
+                    <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                    <div className="flex-1 flex flex-col justify-start gap-3 py-2">
+                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-0.5 shrink-0">
+                        <div className="flex items-center gap-2.5">
+                          <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px] shadow-2xs">
+                            VX
+                          </div>
+                          <div>
+                            <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
+                              VECTOR-X · REGISTRO DA SIMULAÇÃO ESPACIAL 3D
+                            </p>
+                            <p className="text-[10.5px] font-semibold text-[#18221F] mt-0.5">
+                              {vista3DLaudo.modoVisual === "dsm"
+                                ? vista3DLaudo.mapaFluxoSolar
+                                  ? "Relevo DSM 3D · Mapa de Fluxo Solar Anual"
+                                  : vista3DLaudo.texturaSatelite
+                                    ? "Relevo DSM 3D com Foto Aérea Real (Satélite)"
+                                    : "Malha Digital de Superfície (DSM 3D)"
+                                : "Maquete Arquitetônica 3D · Medidas Reais"}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-1 text-[9px] font-mono font-bold text-[#255841]">
+                          PÁG. 0{numPagina3D} / 0{totalPaginas}
+                        </span>
+                      </header>
+
+                      <div className="rounded-2xl border border-[#DCE4DF] bg-[#0F172A] overflow-hidden shadow-xs">
+                        <img
+                          src={vista3DLaudo.dataUrl}
+                          alt="Vista capturada do Simulador Solar 3D"
+                          className="w-full h-auto max-h-[540px] object-contain block mx-auto"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-2.5">
+                        <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#F7FAF8] p-2.5">
+                          <p className="text-[7.8px] font-bold uppercase tracking-wider text-[#7A8883]">
+                            Estação & Horário
+                          </p>
+                          <p className="text-sm font-black font-mono text-[#18221F] mt-0.5">
+                            {vista3DLaudo.estacao} · {vista3DLaudo.hora}h
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#F7FAF8] p-2.5">
+                          <p className="text-[7.8px] font-bold uppercase tracking-wider text-[#7A8883]">
+                            Fachada & Janela
+                          </p>
+                          <p className="text-sm font-black font-mono text-[#18221F] mt-0.5">
+                            {vista3DLaudo.azimute}° · {formatarNumero(vista3DLaudo.alturaJanelaM, 1)} m
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#F7FAF8] p-2.5">
+                          <p className="text-[7.8px] font-bold uppercase tracking-wider text-[#7A8883]">
+                            Posição Solar
+                          </p>
+                          <p className="text-sm font-black font-mono text-[#18221F] mt-0.5">
+                            {vista3DLaudo.azimuteSolar != null && vista3DLaudo.elevacaoSolar != null
+                              ? `Az ${formatarNumero(vista3DLaudo.azimuteSolar, 0)}° · El ${formatarNumero(vista3DLaudo.elevacaoSolar, 1)}°`
+                              : "—"}
+                          </p>
+                        </div>
+                        <div
+                          className={`rounded-xl border border-t-2 p-2.5 ${
+                            vista3DLaudo.status === "sol"
+                              ? "border-amber-200 border-t-amber-500 bg-amber-50/70"
+                              : vista3DLaudo.status === "bloqueado"
+                                ? "border-rose-200 border-t-rose-600 bg-rose-50/70"
+                                : "border-[#DCE4DF] border-t-slate-400 bg-slate-50"
+                          }`}
+                        >
+                          <p className="text-[7.8px] font-bold uppercase tracking-wider text-[#52605B]">
+                            Condição na Janela
+                          </p>
+                          <p className="text-[11px] font-black text-[#18221F] mt-0.5 leading-tight">
+                            {vista3DLaudo.statusLabel}
+                          </p>
+                        </div>
+                      </div>
+
+                      <aside className="mt-auto rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3 text-[9px] leading-relaxed text-[#52605B]">
+                        Registro gerado diretamente do Estúdio Solar 3D Vector-X para a fachada{" "}
+                        <strong className="text-[#18221F]">
+                          {vista3DLaudo.orientacao} ({vista3DLaudo.azimute}°)
+                        </strong>{" "}
+                        com janela simulada a{" "}
+                        <strong className="text-[#18221F]">
+                          {formatarNumero(vista3DLaudo.alturaJanelaM, 1)} m
+                        </strong>{" "}
+                        do solo. A projeção de sombra reflete a posição solar calculada e os
+                        obstáculos mapeados no modelo digital de superfície (DSM).
+                      </aside>
+                    </div>
+
+                    <footer className="pt-2 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">
+                      <span>
+                        Anexo Visual 3D · {form.nomeProjeto || "Imóvel Analisado"}
                       </span>
                       <span className="font-mono font-semibold">
                         Vector-X · {new Date().toLocaleDateString("pt-BR")}
@@ -3884,6 +4159,11 @@ export default function VectorZoneamento() {
                   azimuteFachadaUsado={azimuteFachadaAtual}
                   avisoImageryAntiga={sombreamentoReal?.aviso_imagery_antiga}
                   azimutesBloqueantes={azimutesBloqueantes}
+                  onEnviarParaLaudo={(captura: CapturaSimulador3D) => {
+                    setVista3DLaudo(captura);
+                    setAbaAtiva("completo");
+                    window.setTimeout(() => irParaSecao("pdf-page-3d"), 120);
+                  }}
                 />
               </section>
             )}

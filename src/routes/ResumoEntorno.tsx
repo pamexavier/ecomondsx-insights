@@ -57,19 +57,21 @@ export function ResumoEntorno({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-[#255841] text-[8px] font-black uppercase tracking-wider text-white">
-              <th className="py-2 px-2.5">Direção</th>
-              <th className="py-2 px-2.5">Ângulo máximo</th>
-              <th className="py-2 px-2.5">Distância</th>
-              <th className="py-2 px-2.5">Altura sobre o terreno</th>
-              <th className="py-2 px-2.5">Efeito solar</th>
+              <th className="py-2 px-2">Direção</th>
+              <th className="py-2 px-2">Ângulo máx.</th>
+              <th className="py-2 px-2">Distância</th>
+              <th className="py-2 px-2">Altura</th>
+              <th className="py-2 px-2">Tipo (DSM)</th>
+              <th className="py-2 px-2">Efeito solar</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#DCE4DF] text-[8.8px]">
+          <tbody className="divide-y divide-[#DCE4DF] text-[8.5px]">
             {lista.map((s, idx) => {
               const ehPrincipal = direcaoPrincipal && s.direcao === direcaoPrincipal;
               const ang = s.pico?.anguloObstrucaoGraus;
               const dist = s.pico?.distanciaObstaculoMetros;
               const alt = s.pico?.alturaObstaculoAcimaDoSoloMetros;
+              const mascaraObs = s.pico?.ponto?.mascara;
               const barraPct = ang != null ? Math.min(100, Math.round((Number(ang) / 60) * 100)) : 0;
 
               return (
@@ -85,12 +87,12 @@ export function ResumoEntorno({
                           : "bg-white"
                   }
                 >
-                  <td className="py-1.5 px-2.5 font-bold text-[#18221F]">{s.direcao}</td>
-                  <td className="py-1.5 px-2.5 font-mono tabular-nums">
+                  <td className="py-1.5 px-2 font-bold text-[#18221F]">{s.direcao}</td>
+                  <td className="py-1.5 px-2 font-mono tabular-nums">
                     {ang != null ? (
                       <div className="flex items-center gap-1.5">
-                        <span className="w-9">{formatarNumero(ang, 1)}°</span>
-                        <span className="h-1.5 w-12 overflow-hidden rounded-full bg-[#E2EAE3] inline-block">
+                        <span className="w-8">{formatarNumero(ang, 1)}°</span>
+                        <span className="h-1.5 w-10 overflow-hidden rounded-full bg-[#E2EAE3] inline-block">
                           <span
                             className={`block h-full rounded-full ${ehPrincipal ? "bg-rose-600" : s.afetaFachada ? "bg-amber-500" : "bg-[#3A7D5E]"}`}
                             style={{ width: `${barraPct}%` }}
@@ -101,13 +103,26 @@ export function ResumoEntorno({
                       <span className="text-[#7A8883]">Sem dado</span>
                     )}
                   </td>
-                  <td className="py-1.5 px-2.5 font-mono tabular-nums">
-                    {dist != null ? `${formatarNumero(dist, 0)} m` : "Sem dado"}
+                  <td className="py-1.5 px-2 font-mono tabular-nums">
+                    {dist != null ? `${formatarNumero(dist, 0)} m` : "—"}
                   </td>
-                  <td className="py-1.5 px-2.5 font-mono tabular-nums">
-                    {alt != null ? `${formatarNumero(alt, 1)} m` : "Sem dado"}
+                  <td className="py-1.5 px-2 font-mono tabular-nums">
+                    {alt != null ? `${formatarNumero(alt, 1)} m` : "—"}
                   </td>
-                  <td className="py-1.5 px-2.5">
+                  <td className="py-1.5 px-2">
+                    {mascaraObs === 1 ? (
+                      <span className="inline-flex items-center rounded bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-[7.5px] font-bold text-slate-700">
+                        Edificação
+                      </span>
+                    ) : mascaraObs === 0 ? (
+                      <span className="inline-flex items-center rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[7.5px] font-bold text-emerald-800">
+                        Vegetação/Entorno
+                      </span>
+                    ) : (
+                      <span className="text-[8px] text-[#7A8883]">—</span>
+                    )}
+                  </td>
+                  <td className="py-1.5 px-2">
                     {ehPrincipal ? (
                       <span className="inline-flex items-center rounded bg-rose-100 border border-rose-200 px-1.5 py-0.5 text-[8px] font-bold uppercase text-rose-900">
                         Obstáculo Principal{" "}
