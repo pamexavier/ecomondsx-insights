@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Suspense, lazy, useEffect, useId, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import {
   ArrowRight,
   Award,
   BookOpen,
   CheckCircle2,
   Flame,
+  Images,
   LayoutGrid,
+  Lightbulb,
   Sliders,
   Sparkles,
   Target,
@@ -26,6 +28,14 @@ import {
   type TipoVidroKey,
 } from "@/data/wellness";
 import CenaBioclimatica from "@/components/CenaBioclimatica";
+import GaleriaCasosReais from "@/components/educativo/GaleriaCasosReais";
+import EstudioIluminacaoVisual from "@/components/educativo/EstudioIluminacaoVisual";
+import FisicaCondensacaoLab from "@/components/educativo/fisica/FisicaCondensacaoLab";
+import FisicaInerciaLab from "@/components/educativo/fisica/FisicaInerciaLab";
+import FisicaEspectroVidroLab from "@/components/educativo/fisica/FisicaEspectroVidroLab";
+import FisicaVentilacaoLab from "@/components/educativo/fisica/FisicaVentilacaoLab";
+import FisicaAcusticaLab from "@/components/educativo/fisica/FisicaAcusticaLab";
+import type { CasoEducativoId, DestinoPonteLab } from "@/data/casosEducativo";
 import PlantaDemoEducativo, {
   type AmbienteDemo,
   type ResultadoAmbienteDemo,
@@ -635,921 +645,6 @@ const GUIAS_MOFO: GuiaPraticoItem[] = [
   },
 ];
 
-function CenaMofoAnimada() {
-  const uid = useId().replace(/:/g, "");
-  const [modo, setModo] = useState<"problema" | "sem_obra" | "desumidificador" | "isolado">(
-    "problema",
-  );
-
-  const statusBanner =
-    modo === "problema"
-      ? {
-          bg: "#fef2f2",
-          border: "#ef4444",
-          titleColor: "#b91c1c",
-          title: "Parede: 14 °C · Ar úmido (75% UR)",
-          sub: "Orvalho a 16 °C: vapor encosta na parede e vira água.",
-        }
-      : modo === "sem_obra"
-        ? {
-            bg: "#eff6ff",
-            border: "#3b82f6",
-            titleColor: "#1d4ed8",
-            title: "Dia seco: móvel afastado + janela aberta",
-            sub: "A parede segue fria, mas o vento leva o vapor embora.",
-          }
-        : modo === "desumidificador"
-          ? {
-              bg: "#f0fdfa",
-              border: "#0d9488",
-              titleColor: "#0f766e",
-              title: "Desumidificador: ar cai para 50% UR",
-              sub: "Orvalho cai p/ 10 °C — parede (14 °C) para de suar!",
-            }
-          : {
-              bg: "#ecfdf5",
-              border: "#10b981",
-              titleColor: "#047857",
-              title: "Isolante interno: parede sobe p/ ~19,5 °C",
-              sub: "Superfície morna fica acima do orvalho — seca!",
-            };
-
-  const kpisMofo =
-    modo === "problema"
-      ? {
-          parede: "14,0 °C",
-          orvalho: "16,0 °C (75% UR)",
-          margem: "−2,0 °C · Condensa",
-          margemCor: "text-rose-700 bg-rose-50 border-rose-200",
-        }
-      : modo === "sem_obra"
-        ? {
-            parede: "14,0 °C",
-            orvalho: "12,5 °C (ventilado)",
-            margem: "+1,5 °C · Alívio em dia seco",
-            margemCor: "text-sky-800 bg-sky-50 border-sky-200",
-          }
-        : modo === "desumidificador"
-          ? {
-              parede: "14,0 °C",
-              orvalho: "10,0 °C (50% UR)",
-              margem: "+4,0 °C · Sem condensação",
-              margemCor: "text-teal-800 bg-teal-50 border-teal-200",
-            }
-          : {
-              parede: "19,5 °C",
-              orvalho: "16,0 °C (75% UR)",
-              margem: "+3,5 °C · Barreira definitiva",
-              margemCor: "text-[#255841] bg-[#EBF3EE] border-[#3A7D5E]/30",
-            };
-
-  return (
-    <div className="space-y-3.5">
-      {/* Grade 2x2 limpa no mobile / 4 colunas no desktop */}
-      <div
-        className="mx-auto grid w-full max-w-[920px] grid-cols-2 gap-1 rounded-xl border border-[#DCE4DF] bg-[#EEF5EF] p-1 sm:grid-cols-4"
-        role="group"
-        aria-label="Cenário de umidade e mofo"
-      >
-        {[
-          { id: "problema" as const, label: "1. Sem cuidados", dot: "bg-rose-500" },
-          { id: "sem_obra" as const, label: "2. Ventilar (dia seco)", dot: "bg-sky-500" },
-          { id: "desumidificador" as const, label: "3. Desumidificador", dot: "bg-teal-600" },
-          { id: "isolado" as const, label: "4. Isolante interno", dot: "bg-emerald-500" },
-        ].map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => setModo(opt.id)}
-            aria-pressed={modo === opt.id}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
-              modo === opt.id
-                ? "bg-[#255841] text-white shadow-xs"
-                : "text-[#52605B] hover:bg-white/70 hover:text-[#18221F]"
-            }`}
-          >
-            <span
-              className={`size-2 shrink-0 rounded-full ${modo === opt.id ? "bg-white" : opt.dot}`}
-              aria-hidden="true"
-            />
-            <span className="truncate">{opt.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Faixa executiva de telemetria física (Orvalho × Superfície) */}
-      <div className="mx-auto grid w-full max-w-[920px] grid-cols-1 gap-2 sm:grid-cols-3">
-        <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2.5">
-          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">
-            Superfície da parede
-          </span>
-          <strong className="mt-0.5 block font-mono text-sm font-black text-[#18221F] tabular-nums">
-            {kpisMofo.parede}
-          </strong>
-        </div>
-        <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2.5">
-          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">
-            Ponto de orvalho do ar
-          </span>
-          <strong className="mt-0.5 block font-mono text-sm font-black text-[#18221F] tabular-nums">
-            {kpisMofo.orvalho}
-          </strong>
-        </div>
-        <div className={`rounded-xl border px-3.5 py-2.5 ${kpisMofo.margemCor}`}>
-          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider opacity-80">
-            Margem térmica (Parede − Orvalho)
-          </span>
-          <strong className="mt-0.5 block font-mono text-sm font-black tabular-nums">
-            {kpisMofo.margem}
-          </strong>
-        </div>
-      </div>
-
-      {/* Ilustração Arquitetônica 100% desobstruída */}
-      <div className="mx-auto w-full max-w-[920px] overflow-hidden rounded-2xl border border-[#DCE4DF] bg-gradient-to-b from-[#F7FAF8] to-white p-2 sm:p-3.5 shadow-2xs print:print-color-adjust-exact">
-        <svg
-          viewBox="0 0 800 360"
-          className="block h-auto w-full"
-          role="img"
-          aria-label="Ilustração animada comparando um copo gelado suando com a parede de um quarto em quatro situações: sem cuidados, ventilando, com desumidificador elétrico e com placa isolante interna"
-        >
-          <defs>
-            <linearGradient id={`${uid}-skyCold`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={modo === "desumidificador" ? "#94a3b8" : "#bae6fd"} />
-              <stop offset="100%" stopColor={modo === "desumidificador" ? "#cbd5e1" : "#e0f2fe"} />
-            </linearGradient>
-            <linearGradient id={`${uid}-roomWall`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="100%" stopColor="#f8fafc" />
-            </linearGradient>
-            <linearGradient id={`${uid}-drink`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#38bdf8" />
-              <stop offset="100%" stopColor="#0284c7" />
-            </linearGradient>
-            <radialGradient id={`${uid}-moldSpot`} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#3f6212" stopOpacity="0.85" />
-              <stop offset="65%" stopColor="#65a30d" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#65a30d" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-
-          {/* BLOCO ESQUERDO: ANALOGIA DO COPO GELADO */}
-          <g transform="translate(14, 14)">
-            <rect
-              width="210"
-              height="332"
-              rx="16"
-              fill="#ffffff"
-              stroke="#cbd5e1"
-              strokeWidth="1.5"
-            />
-            <rect x="26" y="14" width="158" height="22" rx="11" fill="#e0f2fe" />
-            <text
-              x="105"
-              y="29"
-              textAnchor="middle"
-              fill="#0369a1"
-              fontSize="10"
-              fontFamily="monospace"
-              fontWeight="bold"
-            >
-              PENSE NO DIA A DIA
-            </text>
-            <text
-              x="105"
-              y="55"
-              textAnchor="middle"
-              fill="#0f172a"
-              fontSize="13.5"
-              fontWeight="bold"
-            >
-              O copo gelado "suando"
-            </text>
-
-            <rect x="24" y="226" width="162" height="10" rx="4" fill="#d6b48e" />
-            <ellipse cx="105" cy="226" rx="46" ry="5" fill="#7dd3fc" opacity="0.55" />
-
-            {[0, 1, 2].map((i) => (
-              <path
-                key={`cup-vap-${i}`}
-                d={`M ${22 + i * 4} ${128 + i * 24} Q 46 ${118 + i * 24} 62 ${134 + i * 24}`}
-                fill="none"
-                stroke="#0284c7"
-                strokeWidth="2"
-                strokeDasharray="4 4"
-                opacity="0.7"
-              >
-                <animate
-                  attributeName="stroke-dashoffset"
-                  from="16"
-                  to="0"
-                  dur="1.6s"
-                  repeatCount="indefinite"
-                />
-              </path>
-            ))}
-
-            <line
-              x1="118"
-              y1="80"
-              x2="108"
-              y2="132"
-              stroke="#f97316"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <polygon
-              points="66,104 144,104 134,224 76,224"
-              fill="#f0f9ff"
-              stroke="#64748b"
-              strokeWidth="2.2"
-            />
-            <polygon points="70,126 140,126 131,221 79,221" fill={`url(#${uid}-drink)`} />
-
-            <rect
-              x="80"
-              y="132"
-              width="20"
-              height="18"
-              rx="3"
-              fill="#e0f2fe"
-              stroke="#bae6fd"
-              strokeWidth="1.2"
-              transform="rotate(-12 90 141)"
-            />
-            <rect
-              x="105"
-              y="138"
-              width="19"
-              height="17"
-              rx="3"
-              fill="#e0f2fe"
-              stroke="#bae6fd"
-              strokeWidth="1.2"
-              transform="rotate(15 114 146)"
-            />
-
-            {[
-              { x: 64, y1: 126, y2: 214, dur: "2.2s", begin: "0s" },
-              { x: 145, y1: 134, y2: 216, dur: "2.6s", begin: "0.7s" },
-              { x: 70, y1: 158, y2: 220, dur: "2.0s", begin: "1.3s" },
-            ].map((drop, idx) => (
-              <circle key={`drop-cup-${idx}`} cx={drop.x} cy={drop.y1} r="3.6" fill="#0284c7">
-                <animate
-                  attributeName="cy"
-                  values={`${drop.y1};${drop.y2}`}
-                  dur={drop.dur}
-                  begin={drop.begin}
-                  repeatCount="indefinite"
-                />
-                <animate
-                  attributeName="opacity"
-                  values="0;1;1;0"
-                  dur={drop.dur}
-                  begin={drop.begin}
-                  repeatCount="indefinite"
-                />
-              </circle>
-            ))}
-
-            <text
-              x="105"
-              y="260"
-              textAnchor="middle"
-              fill="#0f172a"
-              fontSize="11.5"
-              fontWeight="bold"
-            >
-              O copo não tem vazamento
-            </text>
-            <text x="105" y="279" textAnchor="middle" fill="#475569" fontSize="10.2">
-              O vapor invisível do ar encosta
-            </text>
-            <text x="105" y="294" textAnchor="middle" fill="#475569" fontSize="10.2">
-              no vidro gelado e vira água.
-            </text>
-            <text
-              x="105"
-              y="314"
-              textAnchor="middle"
-              fill="#0369a1"
-              fontSize="10.2"
-              fontWeight="bold"
-            >
-              Com a parede acontece igual →
-            </text>
-          </g>
-
-          {/* BLOCO DIREITO: CORTE REAL DO QUARTO */}
-          <g transform="translate(238, 14)">
-            <rect
-              width="548"
-              height="332"
-              rx="16"
-              fill="#ffffff"
-              stroke="#cbd5e1"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M 16 1 H 124 V 331 H 16 A 15 15 0 0 1 1 316 V 16 A 15 15 0 0 1 16 1 Z"
-              fill={`url(#${uid}-skyCold)`}
-            />
-            <text
-              x="62"
-              y="28"
-              textAnchor="middle"
-              fill={modo === "desumidificador" ? "#1e293b" : "#0369a1"}
-              fontSize="9.5"
-              fontFamily="monospace"
-              fontWeight="bold"
-            >
-              {modo === "desumidificador" ? "CHUVA FORA (90%)" : "RUA FRIA (SUL)"}
-            </text>
-
-            <g transform="translate(32, 42)">
-              <rect width="60" height="28" rx="8" fill="#ffffff" stroke="#7dd3fc" strokeWidth="1.5" />
-              <text
-                x="30"
-                y="19"
-                textAnchor="middle"
-                fill="#0284c7"
-                fontSize="13"
-                fontFamily="monospace"
-                fontWeight="bold"
-              >
-                12 °C
-              </text>
-            </g>
-
-            {/* Nuvem externa + gotas de chuva no modo desumidificador */}
-            <g fill={modo === "desumidificador" ? "#64748b" : "#ffffff"} opacity="0.9">
-              <circle cx="42" cy="108" r="14" />
-              <circle cx="58" cy="102" r="17" />
-              <circle cx="76" cy="108" r="13" />
-            </g>
-            {modo === "desumidificador" &&
-              [34, 54, 74].map((rx, idx) => (
-                <line
-                  key={`rain-${idx}`}
-                  x1={rx}
-                  y1="126"
-                  x2={rx - 6}
-                  y2="146"
-                  stroke="#0284c7"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeDasharray="6 8"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="14"
-                    to="0"
-                    dur="0.8s"
-                    repeatCount="indefinite"
-                  />
-                </line>
-              ))}
-
-            {[164, 206, 248].map((y, idx) => (
-              <g key={`wind-cold-${idx}`}>
-                <line
-                  x1="18"
-                  y1={y}
-                  x2={modo === "isolado" ? "114" : "136"}
-                  y2={y}
-                  stroke="#0284c7"
-                  strokeWidth="2.4"
-                  strokeDasharray="6 5"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="22"
-                    to="0"
-                    dur="1.5s"
-                    repeatCount="indefinite"
-                  />
-                </line>
-                <polygon
-                  points={`${modo === "isolado" ? 118 : 142},${y} ${modo === "isolado" ? 110 : 134},${y - 4.5} ${modo === "isolado" ? 110 : 134},${y + 4.5}`}
-                  fill="#0284c7"
-                />
-              </g>
-            ))}
-
-            <rect x="124" y="2" width="422" height="284" fill={`url(#${uid}-roomWall)`} />
-            <path
-              d="M 124 286 H 546 V 316 A 15 15 0 0 1 531 331 H 124 Z"
-              fill="#e7d5be"
-              stroke="#cbd5e1"
-              strokeWidth="1"
-            />
-            <line x1="124" y1="286" x2="546" y2="286" stroke="#b08968" strokeWidth="2.5" />
-
-            {/* PAREDE 12 CM */}
-            <rect
-              x="124"
-              y="22"
-              width="34"
-              height="264"
-              fill="#94a3b8"
-              stroke="#475569"
-              strokeWidth="2"
-            />
-            <circle cx="136" cy="80" r="2" fill="#64748b" />
-            <circle cx="146" cy="145" r="2.2" fill="#64748b" />
-            <circle cx="134" cy="215" r="2" fill="#64748b" />
-
-            {modo !== "isolado" && (
-              <rect x="153" y="24" width="5" height="260" fill="#0284c7" opacity="0.75" />
-            )}
-
-            {/* CAMADA ISOLANTE INTERNA (Modo 4) */}
-            {modo === "isolado" && (
-              <g>
-                <rect
-                  x="158"
-                  y="22"
-                  width="22"
-                  height="264"
-                  fill="#fef08a"
-                  stroke="#ca8a04"
-                  strokeWidth="1.5"
-                />
-                <rect
-                  x="180"
-                  y="22"
-                  width="10"
-                  height="264"
-                  fill="#f8fafc"
-                  stroke="#64748b"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x="169"
-                  y="156"
-                  textAnchor="middle"
-                  fill="#854d0e"
-                  fontSize="8.8"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                  transform="rotate(-90 169 156)"
-                >
-                  ISOLANTE COLADO (4-5 cm)
-                </text>
-              </g>
-            )}
-
-            <text
-              x={modo === "isolado" ? "157" : "141"}
-              y="314"
-              textAnchor="middle"
-              fill={modo === "isolado" ? "#047857" : "#475569"}
-              fontSize="10"
-              fontFamily="monospace"
-              fontWeight="bold"
-            >
-              {modo === "isolado" ? "Parede + placa" : "Parede 12 cm"}
-            </text>
-
-            {/* BANNER SUPERIOR */}
-            <g transform="translate(202, 14)">
-              <rect
-                width="332"
-                height="54"
-                rx="12"
-                fill={statusBanner.bg}
-                stroke={statusBanner.border}
-                strokeWidth="1.5"
-              />
-              <text x="14" y="23" fill={statusBanner.titleColor} fontSize="11.2" fontWeight="bold">
-                {statusBanner.title}
-              </text>
-              <text x="14" y="41" fill="#334155" fontSize="9.8">
-                {statusBanner.sub}
-              </text>
-            </g>
-
-            {/* GUARDA-ROUPA */}
-            <g
-              transform={`translate(${
-                modo === "problema"
-                  ? 160
-                  : modo === "sem_obra" || modo === "desumidificador"
-                    ? 192
-                    : 206
-              }, 152)`}
-            >
-              <rect
-                x="0"
-                y="0"
-                width="94"
-                height="126"
-                rx="5"
-                fill="#b08968"
-                stroke="#6f4e37"
-                strokeWidth="2"
-              />
-              <line x1="47" y1="4" x2="47" y2="122" stroke="#6f4e37" strokeWidth="1.5" />
-              <rect x="39" y="54" width="4" height="16" rx="2" fill="#4a3525" />
-              <rect x="51" y="54" width="4" height="16" rx="2" fill="#4a3525" />
-              <rect x="8" y="126" width="8" height="8" fill="#6f4e37" />
-              <rect x="78" y="126" width="8" height="8" fill="#6f4e37" />
-              <rect x="10" y="14" width="74" height="22" rx="6" fill="#ffffff" fillOpacity="0.9" />
-              <text
-                x="47"
-                y="29"
-                textAnchor="middle"
-                fill="#4a3525"
-                fontSize="10.2"
-                fontWeight="bold"
-              >
-                Armário
-              </text>
-            </g>
-
-            {modo === "sem_obra" && (
-              <g>
-                <line x1="160" y1="142" x2="190" y2="142" stroke="#0284c7" strokeWidth="1.8" />
-                <line x1="160" y1="137" x2="160" y2="147" stroke="#0284c7" strokeWidth="1.8" />
-                <line x1="190" y1="137" x2="190" y2="147" stroke="#0284c7" strokeWidth="1.8" />
-                <text
-                  x="175"
-                  y="132"
-                  textAnchor="middle"
-                  fill="#0369a1"
-                  fontSize="10"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                >
-                  5 cm
-                </text>
-              </g>
-            )}
-
-            {/* DESUMIDIFICADOR ELÉTRICO (Modo 3) OU CAIXA DE VAPOR (demais modos) */}
-            {modo === "desumidificador" ? (
-              <g transform="translate(334, 178)">
-                {/* Corpo do aparelho desumidificador */}
-                <rect
-                  x="12"
-                  y="0"
-                  width="92"
-                  height="104"
-                  rx="10"
-                  fill="#ffffff"
-                  stroke="#0f766e"
-                  strokeWidth="2"
-                />
-                {/* Grade de saída de ar seco no topo */}
-                <rect x="24" y="10" width="68" height="10" rx="4" fill="#ccfbf1" stroke="#14b8a6" />
-                {/* Visor digital 50% UR */}
-                <rect x="30" y="28" width="56" height="24" rx="5" fill="#0f172a" />
-                <text
-                  x="58"
-                  y="44"
-                  textAnchor="middle"
-                  fill="#2dd4bf"
-                  fontSize="11.5"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                >
-                  50% UR
-                </text>
-                {/* Reservatório de água coletada embaixo */}
-                <rect x="22" y="62" width="72" height="32" rx="5" fill="#e0f2fe" stroke="#38bdf8" />
-                <rect x="24" y="76" width="68" height="16" rx="3" fill="#0ea5e9" opacity="0.7" />
-                <text
-                  x="58"
-                  y="88"
-                  textAnchor="middle"
-                  fill="#ffffff"
-                  fontSize="8.5"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                >
-                  Água no tanque
-                </text>
-                <text
-                  x="58"
-                  y="120"
-                  textAnchor="middle"
-                  fill="#0f766e"
-                  fontSize="9.5"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                >
-                  Desumidificador
-                </text>
-              </g>
-            ) : (
-              <g transform="translate(334, 218)">
-                <rect
-                  width="164"
-                  height="56"
-                  rx="12"
-                  fill="#f1f5f9"
-                  stroke="#cbd5e1"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x="82"
-                  y="20"
-                  textAnchor="middle"
-                  fill="#0f172a"
-                  fontSize="10.8"
-                  fontWeight="bold"
-                >
-                  Vapor do dia a dia
-                </text>
-                <text x="82" y="36" textAnchor="middle" fill="#475569" fontSize="9.5">
-                  Banho, respiração, cozinha
-                </text>
-                <text x="82" y="49" textAnchor="middle" fill="#475569" fontSize="9.5">
-                  e roupa secando dentro
-                </text>
-              </g>
-            )}
-
-            {/* JANELA NA PAREDE DIREITA */}
-            <g transform="translate(518, 122)">
-              <rect
-                x="0"
-                y="0"
-                width="26"
-                height="86"
-                rx="4"
-                fill={modo === "sem_obra" || modo === "isolado" ? "#d1fae5" : "#e2e8f0"}
-                stroke={modo === "sem_obra" || modo === "isolado" ? "#10b981" : "#64748b"}
-                strokeWidth="2"
-              />
-              {modo === "sem_obra" || modo === "isolado" ? (
-                <g
-                  fill="#047857"
-                  fontSize="9.5"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                  textAnchor="end"
-                >
-                  <text x="-8" y="36">
-                    Janela aberta
-                  </text>
-                  <text x="-8" y="49">
-                    15 min →
-                  </text>
-                </g>
-              ) : (
-                <g
-                  fill="#64748b"
-                  fontSize="9.5"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                  textAnchor="end"
-                >
-                  <text x="-8" y="38">
-                    Janela
-                  </text>
-                  <text x="-8" y="51">
-                    {modo === "desumidificador" ? "fechada (chuva)" : "fechada"}
-                  </text>
-                </g>
-              )}
-            </g>
-
-            {/* ANIMAÇÕES ESPECÍFICAS */}
-            {modo === "problema" && (
-              <g>
-                {[0, 1, 2, 3].map((i) => (
-                  <circle key={`vap-prob-${i}`} r="4.5" fill="#0284c7" opacity="0.75">
-                    <animateMotion
-                      dur={`${2.6 + i * 0.35}s`}
-                      repeatCount="indefinite"
-                      path={`M ${355 + i * 24},216 Q 260,${125 + i * 16} 162,${112 + i * 24}`}
-                    />
-                    <animate
-                      attributeName="opacity"
-                      values="0;0.9;0.9;0"
-                      dur={`${2.6 + i * 0.35}s`}
-                      repeatCount="indefinite"
-                    />
-                  </circle>
-                ))}
-
-                {[
-                  { y1: 108, y2: 198, dur: "2.2s", begin: "0s" },
-                  { y1: 132, y2: 238, dur: "2.6s", begin: "0.7s" },
-                  { y1: 164, y2: 268, dur: "2.3s", begin: "1.3s" },
-                ].map((d, i) => (
-                  <circle key={`drop-wall-${i}`} cx="161" cy={d.y1} r="3.6" fill="#0284c7">
-                    <animate
-                      attributeName="cy"
-                      values={`${d.y1};${d.y2}`}
-                      dur={d.dur}
-                      begin={d.begin}
-                      repeatCount="indefinite"
-                    />
-                    <animate
-                      attributeName="opacity"
-                      values="0;1;1;0"
-                      dur={d.dur}
-                      begin={d.begin}
-                      repeatCount="indefinite"
-                    />
-                  </circle>
-                ))}
-
-                <circle cx="168" cy="224" r="24" fill={`url(#${uid}-moldSpot)`}>
-                  <animate attributeName="r" values="18;26;18" dur="2.8s" repeatCount="indefinite" />
-                </circle>
-                <circle cx="164" cy="214" r="5" fill="#3f6212" />
-                <circle cx="171" cy="230" r="6.5" fill="#365314" />
-                <circle cx="163" cy="242" r="4" fill="#4d7c0f" />
-
-                <g transform="translate(202, 78)">
-                  <rect
-                    width="212"
-                    height="26"
-                    rx="13"
-                    fill="#fee2e2"
-                    stroke="#ef4444"
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="106"
-                    y="17"
-                    textAnchor="middle"
-                    fill="#b91c1c"
-                    fontSize="10.2"
-                    fontWeight="bold"
-                  >
-                    Água + ar parado = MOFO
-                  </text>
-                </g>
-              </g>
-            )}
-
-            {modo === "sem_obra" && (
-              <g>
-                {[0, 1, 2].map((i) => (
-                  <path
-                    key={`air-clean-${i}`}
-                    d={`M 176 ${262 - i * 30} C 176 154, 280 ${150 + i * 14}, 516 ${148 + i * 18}`}
-                    fill="none"
-                    stroke="#0ea5e9"
-                    strokeWidth="2.4"
-                    strokeDasharray="7 6"
-                  >
-                    <animate
-                      attributeName="stroke-dashoffset"
-                      from="26"
-                      to="0"
-                      dur="1.5s"
-                      repeatCount="indefinite"
-                    />
-                  </path>
-                ))}
-
-                <g transform="translate(202, 78)">
-                  <rect
-                    width="242"
-                    height="26"
-                    rx="13"
-                    fill="#dbeafe"
-                    stroke="#3b82f6"
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="121"
-                    y="17"
-                    textAnchor="middle"
-                    fill="#1d4ed8"
-                    fontSize="10.2"
-                    fontWeight="bold"
-                  >
-                    Ar circula atrás e seca o canto
-                  </text>
-                </g>
-              </g>
-            )}
-
-            {modo === "desumidificador" && (
-              <g>
-                {/* Vapor do quarto sendo puxado para dentro do desumidificador */}
-                {[0, 1].map((i) => (
-                  <path
-                    key={`dehum-pull-l-${i}`}
-                    d={`M 294 ${194 + i * 28} Q 320 ${192 + i * 24} 344 ${206 + i * 18}`}
-                    fill="none"
-                    stroke="#0ea5e9"
-                    strokeWidth="2.2"
-                    strokeDasharray="5 5"
-                  >
-                    <animate
-                      attributeName="stroke-dashoffset"
-                      from="20"
-                      to="0"
-                      dur="1.4s"
-                      repeatCount="indefinite"
-                    />
-                  </path>
-                ))}
-                {/* Ar seco saindo por cima do desumidificador */}
-                {[0, 1].map((i) => (
-                  <path
-                    key={`dehum-out-${i}`}
-                    d={`M ${376 + i * 32} 174 Q ${370 + i * 44} 134, ${332 + i * 96} 122`}
-                    fill="none"
-                    stroke="#0d9488"
-                    strokeWidth="2.2"
-                    strokeDasharray="6 5"
-                  >
-                    <animate
-                      attributeName="stroke-dashoffset"
-                      from="22"
-                      to="0"
-                      dur="1.5s"
-                      repeatCount="indefinite"
-                    />
-                  </path>
-                ))}
-
-                <g transform="translate(202, 78)">
-                  <rect
-                    width="268"
-                    height="26"
-                    rx="13"
-                    fill="#ccfbf1"
-                    stroke="#0d9488"
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="134"
-                    y="17"
-                    textAnchor="middle"
-                    fill="#0f766e"
-                    fontSize="10"
-                    fontWeight="bold"
-                  >
-                    Mesmo fria (14 °C), a parede fica seca
-                  </text>
-                </g>
-              </g>
-            )}
-
-            {modo === "isolado" && (
-              <g>
-                {[0, 1].map((i) => (
-                  <path
-                    key={`iso-air-${i}`}
-                    d={`M 380 214 Q 440 ${186 + i * 14} 516 ${160 + i * 20}`}
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="2.4"
-                    strokeDasharray="7 6"
-                  >
-                    <animate
-                      attributeName="stroke-dashoffset"
-                      from="26"
-                      to="0"
-                      dur="1.6s"
-                      repeatCount="indefinite"
-                    />
-                  </path>
-                ))}
-
-                <g transform="translate(202, 78)">
-                  <rect
-                    width="242"
-                    height="26"
-                    rx="13"
-                    fill="#d1fae5"
-                    stroke="#10b981"
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="121"
-                    y="17"
-                    textAnchor="middle"
-                    fill="#047857"
-                    fontSize="10.2"
-                    fontWeight="bold"
-                  >
-                    Face morna: não cria gotas
-                  </text>
-                </g>
-              </g>
-            )}
-          </g>
-        </svg>
-      </div>
-
-      <ListaOrientacoesPraticas
-        tituloSecao="Dúvidas práticas sobre mofo e desumidificador (toque para ler)"
-        itens={GUIAS_MOFO}
-      />
-    </div>
-  );
-}
-
 const GUIAS_PAREDE: GuiaPraticoItem[] = [
   {
     id: "parede-o-que-e-isolante",
@@ -1633,569 +728,6 @@ const GUIAS_PAREDE: GuiaPraticoItem[] = [
       "Assim que o ar externo refrescar à noite (após 20h), abra duas janelas opostas para lavar o calor acumulado das paredes.",
   },
 ];
-
-function CenaParedeAnimada() {
-  const [horario, setHorario] = useState<"tarde" | "noite">("tarde");
-  const [corExterna, setCorExterna] = useState<"escura" | "clara">("escura");
-
-  const tempSuperficieTarde = corExterna === "escura" ? "~54 °C" : "~39 °C";
-  const corTintaSvg = corExterna === "escura" ? "#334155" : "#f8fafc";
-
-  const paredes = [
-    {
-      titulo: "1. Concreto maciço — 12 cm",
-      analogia: "Como uma colher de metal na panela (conduz rápido)",
-      uLabel: "U = 3,70",
-      cor: "#dc2626",
-      bgTag: "#fef2f2",
-      larguraPx: 54,
-      tipo: "concreto" as const,
-      tardeStatus:
-        corExterna === "escura"
-          ? "Calor entra rápido → sala esquenta logo"
-          : "Tinta branca alivia, mas parede fina aquece",
-      noiteStatus:
-        corExterna === "escura"
-          ? "Devolve calor acumulado até de madrugada"
-          : "Acumulou menos sol → esfria mais rápido",
-      velocidade: corExterna === "escura" ? "1.3s" : "2.0s",
-      particulas: corExterna === "escura" ? 5 : 3,
-    },
-    {
-      titulo: "2. Bloco cerâmico — 18 cm",
-      analogia: "Furos de ar no tijolo freiam quase metade do calor",
-      uLabel: "U = 2,10",
-      cor: "#d97706",
-      bgTag: "#fffbeb",
-      larguraPx: 84,
-      tipo: "ceramica" as const,
-      tardeStatus:
-        corExterna === "escura"
-          ? "Furos de ar freiam e atrasam o calor"
-          : "Cor clara + furos de ar reduzem muito",
-      noiteStatus:
-        corExterna === "escura"
-          ? "Ainda libera calor morno à noite"
-          : "Noite bem mais fresca dentro do cômodo",
-      velocidade: corExterna === "escura" ? "2.4s" : "3.3s",
-      particulas: corExterna === "escura" ? 3 : 2,
-    },
-    {
-      titulo: "3. Parede + Isolante — 23 cm",
-      analogia: "Igual a uma caixa térmica (ar preso em microbolhas)",
-      uLabel: "U = 0,85",
-      cor: "#059669",
-      bgTag: "#ecfdf5",
-      larguraPx: 112,
-      tipo: "termica" as const,
-      tardeStatus: "Isolante segura o calor antes de entrar",
-      noiteStatus: "Interior estável e fresco para dormir",
-      velocidade: "4.8s",
-      particulas: 1,
-    },
-  ];
-
-  return (
-    <div className="space-y-3.5">
-      <div className="mx-auto flex w-full max-w-[920px] flex-wrap items-center justify-between gap-2">
-        <div
-          className="inline-flex w-full sm:w-auto rounded-xl border border-[#DCE4DF] bg-[#EEF5EF] p-1"
-          role="group"
-          aria-label="Horário do dia"
-        >
-          <button
-            type="button"
-            onClick={() => setHorario("tarde")}
-            aria-pressed={horario === "tarde"}
-            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              horario === "tarde"
-                ? "bg-[#255841] text-white shadow-xs"
-                : "text-[#52605B] hover:bg-white/70 hover:text-[#18221F]"
-            }`}
-          >
-            <span
-              className={`size-2 rounded-full ${horario === "tarde" ? "bg-amber-300" : "bg-amber-500"}`}
-              aria-hidden="true"
-            />
-            <span>14h · Sol forte (34 °C)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setHorario("noite")}
-            aria-pressed={horario === "noite"}
-            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              horario === "noite"
-                ? "bg-[#255841] text-white shadow-xs"
-                : "text-[#52605B] hover:bg-white/70 hover:text-[#18221F]"
-            }`}
-          >
-            <span
-              className={`size-2 rounded-full ${horario === "noite" ? "bg-indigo-300" : "bg-indigo-500"}`}
-              aria-hidden="true"
-            />
-            <span>22h · Noite (22 °C)</span>
-          </button>
-        </div>
-
-        <div
-          className="inline-flex w-full sm:w-auto rounded-xl border border-[#DCE4DF] bg-[#EEF5EF] p-1"
-          role="group"
-          aria-label="Cor da tinta externa"
-        >
-          <button
-            type="button"
-            onClick={() => setCorExterna("escura")}
-            aria-pressed={corExterna === "escura"}
-            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              corExterna === "escura"
-                ? "bg-[#255841] text-white shadow-xs"
-                : "text-[#52605B] hover:bg-white/70 hover:text-[#18221F]"
-            }`}
-          >
-            <span className="size-2.5 rounded-full bg-slate-700 ring-1 ring-white/40" aria-hidden="true" />
-            <span>Tinta grafite (α = 0,85)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCorExterna("clara")}
-            aria-pressed={corExterna === "clara"}
-            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              corExterna === "clara"
-                ? "bg-[#255841] text-white shadow-xs"
-                : "text-[#52605B] hover:bg-white/70 hover:text-[#18221F]"
-            }`}
-          >
-            <span
-              className="size-2.5 rounded-full border border-slate-400 bg-white"
-              aria-hidden="true"
-            />
-            <span>Tinta branca (α = 0,20)</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Faixa executiva de comparação térmica das 3 paredes */}
-      <div className="mx-auto grid w-full max-w-[920px] grid-cols-1 gap-2 sm:grid-cols-3">
-        <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2.5">
-          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">
-            Casca externa ao sol (14h)
-          </span>
-          <strong className="mt-0.5 block font-mono text-sm font-black text-[#18221F] tabular-nums">
-            {tempSuperficieTarde}{" "}
-            <span className="text-[11px] font-semibold text-[#3A7D5E]">
-              {corExterna === "clara" ? "(−15 °C vs. grafite)" : "(alta absorção)"}
-            </span>
-          </strong>
-        </div>
-        <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2.5">
-          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">
-            Redução com isolante (23 cm)
-          </span>
-          <strong className="mt-0.5 block font-mono text-sm font-black text-[#255841] tabular-nums">
-            −77% fluxo{" "}
-            <span className="text-[11px] font-semibold text-[#52605B]">(U 3,70 → 0,85)</span>
-          </strong>
-        </div>
-        <div className="rounded-xl border border-[#3A7D5E]/25 bg-[#EBF3EE] px-3.5 py-2.5">
-          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#255841]">
-            Comportamento {horario === "tarde" ? "à tarde (14h)" : "à noite (22h)"}
-          </span>
-          <strong className="mt-0.5 block text-xs font-bold text-[#18221F]">
-            {horario === "tarde"
-              ? "Calor avança conforme U e cor externa"
-              : "Paredes sem isolante irradiam calor até tarde"}
-          </strong>
-        </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-[920px] overflow-hidden rounded-2xl border border-[#DCE4DF] bg-gradient-to-b from-[#F7FAF8] to-white p-2 sm:p-3.5 shadow-2xs print:print-color-adjust-exact">
-        <svg
-          viewBox="0 0 800 365"
-          className="block h-auto w-full"
-          role="img"
-          aria-label="Comparação animada da passagem de calor em três paredes com espessuras reais de 12 cm, 18 cm e 23 cm"
-        >
-          <rect
-            x="12"
-            y="12"
-            width="138"
-            height="341"
-            rx="14"
-            fill={horario === "tarde" ? "#fef3c7" : "#1e293b"}
-            stroke={horario === "tarde" ? "#fcd34d" : "#334155"}
-            strokeWidth="1.5"
-          />
-
-          {horario === "tarde" ? (
-            <g transform="translate(81, 92)">
-              <circle r="34" fill="#f59e0b" opacity="0.2" />
-              <circle r="23" fill="#f59e0b">
-                <animate attributeName="r" values="21;24;21" dur="2.5s" repeatCount="indefinite" />
-              </circle>
-              <text
-                x="0"
-                y="56"
-                textAnchor="middle"
-                fill="#92400e"
-                fontSize="11.5"
-                fontFamily="monospace"
-                fontWeight="bold"
-              >
-                TARDE · 14h
-              </text>
-              <text x="0" y="74" textAnchor="middle" fill="#b45309" fontSize="10.5">
-                Ar na rua: 34 °C
-              </text>
-              <rect x="-56" y="88" width="112" height="52" rx="10" fill="#ffffff" stroke="#f59e0b" />
-              <text x="0" y="106" textAnchor="middle" fill="#64748b" fontSize="9.5">
-                Casca da parede:
-              </text>
-              <text
-                x="0"
-                y="128"
-                textAnchor="middle"
-                fill={corExterna === "escura" ? "#dc2626" : "#d97706"}
-                fontSize="15"
-                fontFamily="monospace"
-                fontWeight="bold"
-              >
-                {tempSuperficieTarde}
-              </text>
-              <text x="0" y="160" textAnchor="middle" fill="#78350f" fontSize="9.5">
-                {corExterna === "escura" ? "Camiseta preta no sol" : "Camiseta branca no sol"}
-              </text>
-            </g>
-          ) : (
-            <g transform="translate(81, 92)">
-              <circle r="20" fill="#f8fafc" />
-              <circle cx="8" cy="-4" r="18" fill="#1e293b" />
-              <text
-                x="0"
-                y="56"
-                textAnchor="middle"
-                fill="#e2e8f0"
-                fontSize="11.5"
-                fontFamily="monospace"
-                fontWeight="bold"
-              >
-                NOITE · 22h
-              </text>
-              <text x="0" y="74" textAnchor="middle" fill="#93c5fd" fontSize="10.5">
-                Rua fresca: 22 °C
-              </text>
-              <rect x="-56" y="88" width="112" height="56" rx="10" fill="#0f172a" stroke="#475569" />
-              <text x="0" y="107" textAnchor="middle" fill="#cbd5e1" fontSize="9.5">
-                Igual ao asfalto
-              </text>
-              <text x="0" y="121" textAnchor="middle" fill="#cbd5e1" fontSize="9.5">
-                quente depois que
-              </text>
-              <text
-                x="0"
-                y="135"
-                textAnchor="middle"
-                fill="#fbbf24"
-                fontSize="9.5"
-                fontWeight="bold"
-              >
-                o sol já se pôs
-              </text>
-            </g>
-          )}
-
-          <text
-            x="248"
-            y="26"
-            textAnchor="middle"
-            fill="#475569"
-            fontSize="10"
-            fontFamily="monospace"
-            fontWeight="bold"
-          >
-            CORTE DA PAREDE (ESPESSURA REAL)
-          </text>
-          <text
-            x="588"
-            y="26"
-            textAnchor="middle"
-            fill="#475569"
-            fontSize="10"
-            fontFamily="monospace"
-            fontWeight="bold"
-          >
-            O QUE ACONTECE DENTRO DE CASA
-          </text>
-
-          {paredes.map((p, idx) => {
-            const yBase = 40 + idx * 106;
-            const wallX = 186;
-            const wallEnd = wallX + p.larguraPx;
-
-            return (
-              <g key={p.titulo} transform={`translate(0, ${yBase})`}>
-                <rect
-                  x="160"
-                  y="0"
-                  width="628"
-                  height="96"
-                  rx="14"
-                  fill="#ffffff"
-                  stroke="#cbd5e1"
-                  strokeWidth="1.5"
-                />
-
-                {horario === "tarde" ? (
-                  <g>
-                    {[26, 46, 66].map((ly) => (
-                      <line
-                        key={`in-heat-${idx}-${ly}`}
-                        x1="150"
-                        y1={ly}
-                        x2={wallX - 4}
-                        y2={ly}
-                        stroke={corExterna === "escura" ? "#ea580c" : "#f59e0b"}
-                        strokeWidth="2.4"
-                        strokeDasharray="4 4"
-                      >
-                        <animate
-                          attributeName="stroke-dashoffset"
-                          from="16"
-                          to="0"
-                          dur="1s"
-                          repeatCount="indefinite"
-                        />
-                      </line>
-                    ))}
-
-                    {Array.from({ length: p.particulas }, (_, pi) => {
-                      const py = 24 + ((pi * 17) % 44);
-                      return (
-                        <circle key={`heat-dot-${idx}-${pi}`} r="4.5" fill={p.cor}>
-                          <animate
-                            attributeName="cx"
-                            values={`${wallX + 6};${wallEnd + 78}`}
-                            dur={p.velocidade}
-                            begin={`${pi * 0.35}s`}
-                            repeatCount="indefinite"
-                          />
-                          <animate
-                            attributeName="cy"
-                            values={`${py};${py + (pi % 2 === 0 ? 5 : -5)};${py}`}
-                            dur={p.velocidade}
-                            begin={`${pi * 0.35}s`}
-                            repeatCount="indefinite"
-                          />
-                          <animate
-                            attributeName="opacity"
-                            values="0.9;1;0"
-                            dur={p.velocidade}
-                            begin={`${pi * 0.35}s`}
-                            repeatCount="indefinite"
-                          />
-                        </circle>
-                      );
-                    })}
-                  </g>
-                ) : (
-                  <g>
-                    {p.tipo !== "termica" ? (
-                      Array.from({ length: p.tipo === "concreto" ? 4 : 2 }, (_, pi) => {
-                        const py = 24 + pi * 15;
-                        return (
-                          <path
-                            key={`night-wave-${idx}-${pi}`}
-                            d={`M ${wallEnd + 6} ${py} Q ${wallEnd + 24} ${py - 6}, ${wallEnd + 42} ${py} T ${wallEnd + 76} ${py}`}
-                            fill="none"
-                            stroke={p.cor}
-                            strokeWidth="2.4"
-                            strokeDasharray="6 5"
-                          >
-                            <animate
-                              attributeName="stroke-dashoffset"
-                              from="22"
-                              to="0"
-                              dur={p.tipo === "concreto" ? "1.3s" : "2.1s"}
-                              repeatCount="indefinite"
-                            />
-                          </path>
-                        );
-                      })
-                    ) : (
-                      <text x={wallEnd + 8} y="50" fill="#059669" fontSize="10" fontWeight="bold">
-                        Calor retido fora
-                      </text>
-                    )}
-                  </g>
-                )}
-
-                <rect
-                  x={wallX - 5}
-                  y="14"
-                  width="5"
-                  height="58"
-                  fill={corTintaSvg}
-                  stroke="#94a3b8"
-                  strokeWidth="0.8"
-                />
-
-                {p.tipo === "concreto" && (
-                  <g>
-                    <rect
-                      x={wallX}
-                      y="14"
-                      width={p.larguraPx}
-                      height="58"
-                      rx="2"
-                      fill={horario === "noite" && corExterna === "escura" ? "#fca5a5" : "#cbd5e1"}
-                      stroke="#475569"
-                      strokeWidth="1.5"
-                    />
-                    <circle cx={wallX + 14} cy="28" r="2.4" fill="#64748b" />
-                    <circle cx={wallX + 36} cy="40" r="2.6" fill="#475569" />
-                    <circle cx={wallX + 20} cy="54" r="2.2" fill="#64748b" />
-                    <circle cx={wallX + 42} cy="25" r="2" fill="#475569" />
-                  </g>
-                )}
-
-                {p.tipo === "ceramica" && (
-                  <g>
-                    <rect x={wallX} y="14" width="10" height="58" fill="#cbd5e1" stroke="#64748b" />
-                    <rect
-                      x={wallX + 10}
-                      y="14"
-                      width="64"
-                      height="58"
-                      fill="#ea580c"
-                      stroke="#9a3412"
-                      strokeWidth="1.2"
-                    />
-                    {[18, 37, 56].map((fx) => (
-                      <g key={`brick-hole-${fx}`}>
-                        <rect x={wallX + fx} y="21" width="12" height="17" rx="2" fill="#fff7ed" />
-                        <rect x={wallX + fx} y="46" width="12" height="17" rx="2" fill="#fff7ed" />
-                      </g>
-                    ))}
-                    <rect
-                      x={wallX + 74}
-                      y="14"
-                      width="10"
-                      height="58"
-                      fill="#cbd5e1"
-                      stroke="#64748b"
-                    />
-                  </g>
-                )}
-
-                {p.tipo === "termica" && (
-                  <g>
-                    <rect x={wallX} y="14" width="60" height="58" fill="#fdba74" stroke="#9a3412" />
-                    {[10, 32].map((fx) => (
-                      <g key={`iso-brick-${fx}`}>
-                        <rect x={wallX + fx} y="21" width="13" height="17" rx="2" fill="#fff7ed" />
-                        <rect x={wallX + fx} y="46" width="13" height="17" rx="2" fill="#fff7ed" />
-                      </g>
-                    ))}
-                    <rect
-                      x={wallX + 60}
-                      y="14"
-                      width="36"
-                      height="58"
-                      fill="#fef08a"
-                      stroke="#ca8a04"
-                      strokeWidth="1.5"
-                    />
-                    <text
-                      x={wallX + 78}
-                      y="40"
-                      textAnchor="middle"
-                      fill="#854d0e"
-                      fontSize="8.5"
-                      fontFamily="monospace"
-                      fontWeight="bold"
-                    >
-                      ISOL.
-                    </text>
-                    <text
-                      x={wallX + 78}
-                      y="52"
-                      textAnchor="middle"
-                      fill="#854d0e"
-                      fontSize="8"
-                      fontFamily="monospace"
-                    >
-                      5 cm
-                    </text>
-                    <rect
-                      x={wallX + 96}
-                      y="14"
-                      width="16"
-                      height="58"
-                      fill="#e2e8f0"
-                      stroke="#64748b"
-                    />
-                  </g>
-                )}
-
-                <line x1={wallX} y1="79" x2={wallEnd} y2="79" stroke={p.cor} strokeWidth="1.5" />
-                <text
-                  x={wallX + p.larguraPx / 2}
-                  y="90"
-                  textAnchor="middle"
-                  fill={p.cor}
-                  fontSize="9.5"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                >
-                  {p.tipo === "concreto" ? "12 cm" : p.tipo === "ceramica" ? "18 cm" : "23 cm"}
-                </text>
-
-                <g transform="translate(402, 14)">
-                  <text x="0" y="13" fill="#0f172a" fontSize="12" fontWeight="bold">
-                    {p.titulo}
-                  </text>
-                  <rect x="304" y="0" width="68" height="18" rx="9" fill={p.bgTag} stroke={p.cor} />
-                  <text
-                    x="338"
-                    y="12.5"
-                    textAnchor="middle"
-                    fill={p.cor}
-                    fontSize="9.5"
-                    fontFamily="monospace"
-                    fontWeight="bold"
-                  >
-                    {p.uLabel}
-                  </text>
-                  <text x="0" y="32" fill="#475569" fontSize="9.8">
-                    {p.analogia}
-                  </text>
-                  <rect
-                    x="0"
-                    y="42"
-                    width="372"
-                    height="28"
-                    rx="8"
-                    fill={p.bgTag}
-                    stroke={p.cor}
-                    strokeOpacity="0.45"
-                    strokeWidth="1.2"
-                  />
-                  <text x="12" y="60" fill={p.cor} fontSize="10.2" fontWeight="bold">
-                    {horario === "tarde" ? p.tardeStatus : p.noiteStatus}
-                  </text>
-                </g>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-
-      <ListaOrientacoesPraticas
-        tituloSecao="Dúvidas práticas sobre paredes e isolantes (toque para ler)"
-        itens={GUIAS_PAREDE}
-      />
-    </div>
-  );
-}
 
 const GUIAS_VIDRO: GuiaPraticoItem[] = [
   {
@@ -2281,638 +813,73 @@ const GUIAS_VIDRO: GuiaPraticoItem[] = [
   },
 ];
 
-function CenaVidroAnimada() {
-  const uid = useId().replace(/:/g, "");
-  const [protecao, setProtecao] = useState<"sem" | "cortina" | "pelicula" | "brise">("sem");
+/* ── Metadados dos 5 laboratórios da Trilha Física Descomplicada ── */
+type TemaFisicaId = "mofo" | "parede" | "estufa" | "ventilacao" | "acustica";
 
-  const config = {
-    sem: {
-      tempSala: "36 °C",
-      tempColor: "#dc2626",
-      calorBarPct: 87,
-      calorLabel: "~87% (Forno)",
-      sofaCor: "#b91c1c",
-      sofaTexto: "Sofá/piso fervendo",
-      boxBg: "#fef2f2",
-      boxBorder: "#ef4444",
-      boxTitleColor: "#b91c1c",
-      boxTitle: "Igual a um carro fechado no sol",
-      boxL1: "1. A luz atravessa o vidro comum fácil.",
-      boxL2: "2. Piso e móveis absorvem e viram calor.",
-      boxL3: "3. O calor fica preso dentro da sala.",
-    },
-    cortina: {
-      tempSala: "33 °C",
-      tempColor: "#d97706",
-      calorBarPct: 65,
-      calorLabel: "~65% (Ainda alto)",
-      sofaCor: "#b45309",
-      sofaTexto: "Sombra, mas abafado",
-      boxBg: "#fffbeb",
-      boxBorder: "#f59e0b",
-      boxTitleColor: "#b45309",
-      boxTitle: "Tira o brilho, mas não o calor",
-      boxL1: "O sol já atravessou o vidro para dentro.",
-      boxL2: "A cortina esquenta (ponha a mão atrás)",
-      boxL3: "e joga ar quente por cima para a sala.",
-    },
-    pelicula: {
-      tempSala: "29 °C",
-      tempColor: "#0284c7",
-      calorBarPct: 42,
-      calorLabel: "~42% (Alívio parcial)",
-      sofaCor: "#475569",
-      sofaTexto: "Bem mais confortável",
-      boxBg: "#eff6ff",
-      boxBorder: "#3b82f6",
-      boxTitleColor: "#1d4ed8",
-      boxTitle: "Saída prática para apartamentos",
-      boxL1: "Não altera a fachada do condomínio.",
-      boxL2: "Película solar + cortina face branca",
-      boxL3: "devolvem parte do sol para fora.",
-    },
-    brise: {
-      tempSala: "25 °C",
-      tempColor: "#059669",
-      calorBarPct: 15,
-      calorLabel: "~15% (Ideal)",
-      sofaCor: "#334155",
-      sofaTexto: "Sala clara e fresca",
-      boxBg: "#ecfdf5",
-      boxBorder: "#10b981",
-      boxTitleColor: "#047857",
-      boxTitle: "Luz entra, calor fica lá fora",
-      boxL1: "Brise ou toldo barra o sol ANTES do vidro.",
-      boxL2: "O vidro de controle solar filtra o resto,",
-      boxL3: "mantendo claridade natural sem estufa.",
-    },
-  }[protecao];
-
-  const deltaCalorVidro = Math.round(((87 - config.calorBarPct) / 87) * 100);
-
-  return (
-    <div className="space-y-3.5">
-      <div
-        className="mx-auto grid w-full max-w-[920px] grid-cols-2 gap-1 rounded-xl border border-[#DCE4DF] bg-[#EEF5EF] p-1 sm:grid-cols-4"
-        role="group"
-        aria-label="Tipo de proteção solar na janela"
-      >
-        {[
-          { id: "sem" as const, label: "1. Vidro comum", dot: "bg-rose-500" },
-          { id: "cortina" as const, label: "2. Só cortina", dot: "bg-amber-500" },
-          { id: "pelicula" as const, label: "3. Película (prédio)", dot: "bg-sky-500" },
-          { id: "brise" as const, label: "4. Brise externo", dot: "bg-emerald-500" },
-        ].map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => setProtecao(opt.id)}
-            aria-pressed={protecao === opt.id}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
-              protecao === opt.id
-                ? "bg-[#255841] text-white shadow-xs"
-                : "text-[#52605B] hover:bg-white/70 hover:text-[#18221F]"
-            }`}
-          >
-            <span
-              className={`size-2 shrink-0 rounded-full ${protecao === opt.id ? "bg-white" : opt.dot}`}
-              aria-hidden="true"
-            />
-            <span className="truncate">{opt.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Faixa executiva de impacto solar na janela */}
-      <div className="mx-auto grid w-full max-w-[920px] grid-cols-1 gap-2 sm:grid-cols-3">
-        <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2.5">
-          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">
-            Temperatura interna estimada
-          </span>
-          <strong
-            className="mt-0.5 block font-mono text-sm font-black tabular-nums"
-            style={{ color: config.tempColor }}
-          >
-            {config.tempSala}{" "}
-            {protecao !== "sem" && (
-              <span className="text-[11px] font-semibold text-[#52605B]">
-                (vs. 36 °C sem proteção)
-              </span>
-            )}
-          </strong>
-        </div>
-
-        <div className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">
-              Calor solar que entra
-            </span>
-            <strong
-              className="font-mono text-xs font-black tabular-nums"
-              style={{ color: config.tempColor }}
-            >
-              {config.calorBarPct}%
-            </strong>
-          </div>
-          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E2EAE3]">
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{ width: `${config.calorBarPct}%`, backgroundColor: config.tempColor }}
-            />
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-[#3A7D5E]/25 bg-[#EBF3EE] px-3.5 py-2.5">
-          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#255841]">
-            Redução frente ao vidro comum
-          </span>
-          <strong className="mt-0.5 block font-mono text-sm font-black text-[#255841] tabular-nums">
-            {deltaCalorVidro > 0 ? `−${deltaCalorVidro}% ganho solar` : "Referência base (0%)"}
-          </strong>
-        </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-[920px] overflow-hidden rounded-2xl border border-[#DCE4DF] bg-gradient-to-b from-[#F7FAF8] to-white p-2 sm:p-3.5 shadow-2xs print:print-color-adjust-exact">
-        <svg
-          viewBox="0 0 800 340"
-          className="block h-auto w-full"
-          role="img"
-          aria-label="Animação interativa comparando vidro comum, cortina interna, película para apartamento e brise externo"
-        >
-          <defs>
-            <linearGradient id={`${uid}-skyDay`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#7dd3fc" />
-              <stop offset="100%" stopColor="#e0f2fe" />
-            </linearGradient>
-            <linearGradient id={`${uid}-roomTint`} x1="0" y1="0" x2="1" y2="0">
-              <stop
-                offset="0%"
-                stopColor={
-                  protecao === "sem"
-                    ? "#fee2e2"
-                    : protecao === "cortina"
-                      ? "#fef3c7"
-                      : protecao === "pelicula"
-                        ? "#f0f9ff"
-                        : "#ecfdf5"
-                }
-              />
-              <stop offset="100%" stopColor="#ffffff" />
-            </linearGradient>
-          </defs>
-
-          <rect
-            x="12"
-            y="12"
-            width="234"
-            height="316"
-            rx="14"
-            fill={`url(#${uid}-skyDay)`}
-            stroke="#bae6fd"
-            strokeWidth="1.5"
-          />
-          <rect x="13" y="280" width="232" height="47" rx="12" fill="#86efac" opacity="0.6" />
-
-          <rect
-            x="246"
-            y="12"
-            width="542"
-            height="316"
-            rx="14"
-            fill={`url(#${uid}-roomTint)`}
-            stroke="#cbd5e1"
-            strokeWidth="1.5"
-          />
-          <rect x="247" y="276" width="540" height="51" rx="12" fill="#e7d5be" />
-          <line x1="247" y1="276" x2="787" y2="276" stroke="#b08968" strokeWidth="2.5" />
-
-          <g transform="translate(76, 74)">
-            <circle r="34" fill="#f59e0b" opacity="0.22" />
-            <circle r="23" fill="#f59e0b">
-              <animate attributeName="r" values="21;24;21" dur="2.5s" repeatCount="indefinite" />
-            </circle>
-            <text
-              x="0"
-              y="48"
-              textAnchor="middle"
-              fill="#92400e"
-              fontSize="10.5"
-              fontFamily="monospace"
-              fontWeight="bold"
-            >
-              SOL DA TARDE
-            </text>
-          </g>
-
-          <rect x="234" y="12" width="24" height="58" fill="#64748b" stroke="#475569" />
-          <rect x="234" y="230" width="24" height="98" fill="#64748b" stroke="#475569" />
-
-          {protecao === "brise" ? (
-            <g>
-              <rect x="240" y="70" width="5" height="160" fill="#0284c7" opacity="0.7" />
-              <rect x="248" y="70" width="5" height="160" fill="#38bdf8" opacity="0.6" />
-              {[82, 114, 146, 178, 210].map((y) => (
-                <line
-                  key={`brise-slat-${y}`}
-                  x1="202"
-                  y1={y + 12}
-                  x2="232"
-                  y2={y - 6}
-                  stroke="#059669"
-                  strokeWidth="6.5"
-                  strokeLinecap="round"
-                />
-              ))}
-              <rect x="144" y="246" width="86" height="22" rx="11" fill="#d1fae5" stroke="#10b981" />
-              <text
-                x="187"
-                y="260.5"
-                textAnchor="middle"
-                fill="#047857"
-                fontSize="9.5"
-                fontFamily="monospace"
-                fontWeight="bold"
-              >
-                BRISE FORA
-              </text>
-            </g>
-          ) : protecao === "pelicula" ? (
-            <g>
-              <rect x="242" y="70" width="8" height="160" fill="#38bdf8" opacity="0.7" />
-              <rect x="250" y="70" width="4" height="160" fill="#0369a1" />
-              <rect
-                x="282"
-                y="68"
-                width="10"
-                height="174"
-                rx="4"
-                fill="#ffffff"
-                stroke="#94a3b8"
-                strokeWidth="1.5"
-              />
-              <text
-                x="298"
-                y="260"
-                fill="#0369a1"
-                fontSize="9.5"
-                fontFamily="monospace"
-                fontWeight="bold"
-              >
-                Película + cortina clara
-              </text>
-            </g>
-          ) : (
-            <rect
-              x="242"
-              y="70"
-              width="9"
-              height="160"
-              fill="#7dd3fc"
-              stroke="#0284c7"
-              strokeWidth="1"
-            />
-          )}
-
-          {protecao === "cortina" && (
-            <g>
-              <rect
-                x="284"
-                y="68"
-                width="12"
-                height="176"
-                rx="4"
-                fill="#fcd34d"
-                stroke="#d97706"
-                strokeWidth="1.5"
-              />
-              <rect x="252" y="72" width="31" height="158" fill="#ef4444" opacity="0.24">
-                <animate
-                  attributeName="opacity"
-                  values="0.16;0.38;0.16"
-                  dur="1.8s"
-                  repeatCount="indefinite"
-                />
-              </rect>
-              <text
-                x="298"
-                y="260"
-                fill="#b45309"
-                fontSize="9.5"
-                fontFamily="monospace"
-                fontWeight="bold"
-              >
-                Cortina interna (esquenta)
-              </text>
-            </g>
-          )}
-
-          <g transform="translate(464, 212)">
-            <rect x="12" y="0" width="144" height="26" rx="7" fill={config.sofaCor} />
-            <rect
-              x="0"
-              y="22"
-              width="168"
-              height="36"
-              rx="8"
-              fill={config.sofaCor}
-              stroke="#1e293b"
-              strokeWidth="1.2"
-            />
-            <rect x="16" y="58" width="10" height="6" fill="#475569" />
-            <rect x="142" y="58" width="10" height="6" fill="#475569" />
-            <text x="84" y="44" textAnchor="middle" fill="#ffffff" fontSize="9.8" fontWeight="bold">
-              {config.sofaTexto}
-            </text>
-          </g>
-
-          <g transform="translate(664, 166)">
-            <rect
-              width="104"
-              height="60"
-              rx="12"
-              fill="#ffffff"
-              stroke={config.tempColor}
-              strokeWidth="1.8"
-            />
-            <text
-              x="52"
-              y="20"
-              textAnchor="middle"
-              fill="#64748b"
-              fontSize="9"
-              fontFamily="monospace"
-              fontWeight="bold"
-            >
-              SALA ÀS 16h
-            </text>
-            <text
-              x="52"
-              y="46"
-              textAnchor="middle"
-              fill={config.tempColor}
-              fontSize="20"
-              fontFamily="monospace"
-              fontWeight="bold"
-            >
-              {config.tempSala}
-            </text>
-          </g>
-
-          {protecao === "sem" && (
-            <g>
-              {[94, 134, 174].map((y, idx) => (
-                <line
-                  key={`ray-direct-${idx}`}
-                  x1="108"
-                  y1={y - 16}
-                  x2={474 + idx * 24}
-                  y2={214 + idx * 14}
-                  stroke="#f59e0b"
-                  strokeWidth="3.2"
-                  strokeDasharray="10 6"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="32"
-                    to="0"
-                    dur="1.1s"
-                    repeatCount="indefinite"
-                  />
-                </line>
-              ))}
-              {[0, 1, 2].map((i) => (
-                <path
-                  key={`trap-wave-${i}`}
-                  d={`M ${484 + i * 32} 208 C ${425 + i * 16} 150, 300 ${134 + i * 20}, 264 ${144 + i * 16} C 296 ${162 + i * 12}, 372 130, ${436 + i * 24} 116`}
-                  fill="none"
-                  stroke="#dc2626"
-                  strokeWidth="2.4"
-                  strokeDasharray="6 6"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="24"
-                    to="0"
-                    dur="1.7s"
-                    repeatCount="indefinite"
-                  />
-                </path>
-              ))}
-            </g>
-          )}
-
-          {protecao === "cortina" && (
-            <g>
-              {[94, 136, 178].map((y, idx) => (
-                <line
-                  key={`ray-cortina-${idx}`}
-                  x1="108"
-                  y1={y - 16}
-                  x2="282"
-                  y2={y + 20}
-                  stroke="#f59e0b"
-                  strokeWidth="3.2"
-                  strokeDasharray="10 6"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="32"
-                    to="0"
-                    dur="1.2s"
-                    repeatCount="indefinite"
-                  />
-                </line>
-              ))}
-              {[0, 1, 2].map((i) => (
-                <path
-                  key={`hot-plume-${i}`}
-                  d={`M 268 ${170 - i * 24} C 268 62, 318 48, ${392 + i * 38} ${102 + i * 20}`}
-                  fill="none"
-                  stroke="#ea580c"
-                  strokeWidth="2.6"
-                  strokeDasharray="7 6"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="26"
-                    to="0"
-                    dur="1.5s"
-                    repeatCount="indefinite"
-                  />
-                </path>
-              ))}
-            </g>
-          )}
-
-          {protecao === "pelicula" && (
-            <g>
-              {[94, 136, 178].map((y, idx) => (
-                <path
-                  key={`ray-pel-${idx}`}
-                  d={`M 108 ${y - 16} L 246 ${y + 12} L 176 ${y + 42}`}
-                  fill="none"
-                  stroke="#f59e0b"
-                  strokeWidth="2.6"
-                  strokeDasharray="8 6"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="28"
-                    to="0"
-                    dur="1.3s"
-                    repeatCount="indefinite"
-                  />
-                </path>
-              ))}
-              {[116, 162].map((y, idx) => (
-                <line
-                  key={`ray-pel-in-${idx}`}
-                  x1="296"
-                  y1={y}
-                  x2="458"
-                  y2={y + 26}
-                  stroke="#0284c7"
-                  strokeWidth="2.2"
-                  strokeDasharray="6 7"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="26"
-                    to="0"
-                    dur="1.8s"
-                    repeatCount="indefinite"
-                  />
-                </line>
-              ))}
-            </g>
-          )}
-
-          {protecao === "brise" && (
-            <g>
-              {[88, 130, 172].map((y, idx) => (
-                <path
-                  key={`ray-brise-out-${idx}`}
-                  d={`M 108 ${y - 16} L 214 ${y + 6} L 146 ${y + 38}`}
-                  fill="none"
-                  stroke="#ea580c"
-                  strokeWidth="2.8"
-                  strokeDasharray="8 6"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="28"
-                    to="0"
-                    dur="1.2s"
-                    repeatCount="indefinite"
-                  />
-                </path>
-              ))}
-              {[106, 146, 186].map((y, idx) => (
-                <line
-                  key={`soft-beam-${idx}`}
-                  x1="262"
-                  y1={y}
-                  x2="462"
-                  y2={y + 22}
-                  stroke="#059669"
-                  strokeWidth="2.2"
-                  strokeDasharray="6 8"
-                  opacity="0.8"
-                >
-                  <animate
-                    attributeName="stroke-dashoffset"
-                    from="28"
-                    to="0"
-                    dur="2s"
-                    repeatCount="indefinite"
-                  />
-                </line>
-              ))}
-            </g>
-          )}
-
-          <g transform="translate(474, 26)">
-            <rect
-              width="298"
-              height="96"
-              rx="12"
-              fill={config.boxBg}
-              stroke={config.boxBorder}
-              strokeWidth="1.5"
-            />
-            <text x="14" y="24" fill={config.boxTitleColor} fontSize="11.2" fontWeight="bold">
-              {config.boxTitle}
-            </text>
-            <text x="14" y="45" fill="#1e293b" fontSize="10">
-              {config.boxL1}
-            </text>
-            <text x="14" y="63" fill="#1e293b" fontSize="10">
-              {config.boxL2}
-            </text>
-            <text x="14" y="81" fill={config.boxTitleColor} fontSize="10" fontWeight="bold">
-              {config.boxL3}
-            </text>
-          </g>
-
-          <g transform="translate(262, 292)">
-            <text x="0" y="14" fill="#475569" fontSize="9.8" fontWeight="bold">
-              CALOR SOLAR QUE ENTRA:
-            </text>
-            <rect x="148" y="4" width="182" height="13" rx="6.5" fill="#cbd5e1" />
-            <rect
-              x="148"
-              y="4"
-              width={Math.round((182 * config.calorBarPct) / 100)}
-              height="13"
-              rx="6.5"
-              fill={config.tempColor}
-            />
-            <text x="342" y="14" fill={config.tempColor} fontSize="10.5" fontWeight="bold">
-              {config.calorLabel}
-            </text>
-          </g>
-        </svg>
-      </div>
-
-      <ListaOrientacoesPraticas
-        tituloSecao="Dúvidas práticas sobre janelas e sol (toque para ler)"
-        itens={GUIAS_VIDRO}
-      />
-    </div>
-  );
-}
-
-/* ── Metadados dos 3 cards da Trilha 02 (Navegação Progressiva) ── */
-const TEMAS_FISICA = [
+const TEMAS_FISICA: Array<{
+  id: TemaFisicaId;
+  numero: string;
+  etiqueta: string;
+  titulo: string;
+  resumoCard: string;
+  headline: string;
+  intro: string;
+  imagemThumb: string;
+}> = [
   {
-    id: "mofo" as const,
+    id: "mofo",
     numero: "01",
-    etiqueta: "Condensação",
-    titulo: "Por que dá mofo?",
-    resumoCard: "Parede 'suando', desumidificador elétrico e como evitar sem reforma.",
+    etiqueta: "Condensação · ISO 13788",
+    titulo: "Mofo & Ponto de Orvalho",
+    resumoCard: "Simule frio externo, umidade e isolamento na fórmula de Magnus ao vivo.",
     headline: 'A parede não precisa ter vazamento para mofar — ela "sua" igual a um copo gelado.',
     intro:
-      "Vapor do banho, da respiração e da cozinha condensa na parede fria. Teste abaixo a diferença entre ventilar, usar desumidificador elétrico ou isolar por dentro.",
+      "Ajuste a temperatura externa, a umidade do quarto e o tipo de parede para ver o ponto de orvalho e as gotículas reagirem em tempo real.",
+    imagemThumb: "/images/educativo/suite-mofo-base.jpg",
   },
   {
-    id: "parede" as const,
+    id: "parede",
     numero: "02",
-    etiqueta: "Isolamento e cor",
+    etiqueta: "Inércia · NBR 15220",
     titulo: "Parede quente à noite",
-    resumoCard: "Por que a casa segue abafada às 22h, o que é isolante e como aplicar.",
+    resumoCard: "Relógio 24h mostrando a onda de calor viajando pela parede até as 22h.",
     headline: "Por que o quarto continua abafado às 22h se lá fora já esfriou?",
     intro:
-      "Concreto fino (12 cm) aquece rápido; bloco furado (18 cm) freia quase metade; parede isolada (23 cm) age como caixa térmica.",
+      "Deslize o relógio do dia e mude a cor da fachada para visualizar o atraso térmico entre concreto, bloco cerâmico e parede isolada.",
+    imagemThumb: "/images/educativo/suite-noite-base.jpg",
   },
   {
-    id: "estufa" as const,
+    id: "estufa",
     numero: "03",
-    etiqueta: "Janelas e sol",
-    titulo: "Efeito estufa no vidro",
-    resumoCard: "Por que fechar a cortina por dentro não resolve e o que fazer em prédio.",
-    headline: "Por que fechar a cortina por dentro não resolve o calor da janela?",
+    etiqueta: "Espectro · EN 410",
+    titulo: "Os 3 raios do sol no vidro",
+    resumoCard: "Separe UV, Luz Visível e Infravermelho para ter sala clara e fresca.",
+    headline: "Como um vidro transparente consegue deixar a luz entrar e barrar o calor?",
     intro:
-      "O vidro deixa o sol entrar e prende o calor lá dentro — igual a um carro fechado no sol. O segredo é barrar o sol antes do vidro.",
+      "Compare vidro incolor, cortina interna, vidro espectro-seletivo e brise externo vendo o que acontece separadamente com UV, luz visível e infravermelho.",
+    imagemThumb: "/images/educativo/living-oeste-solucao.jpg",
+  },
+  {
+    id: "ventilacao",
+    numero: "04",
+    etiqueta: "Aerodinâmica · ASHRAE 55",
+    titulo: "Ventilação cruzada & chaminé",
+    resumoCard: "Por que abrir 1 janela só quase não refresca — pressão, sucção e ar quente.",
+    headline: "Por que o quarto continua abafado mesmo com a janela totalmente aberta?",
+    intro:
+      "Teste janela unilateral, ventilação cruzada e efeito chaminé alterando a brisa externa e a diferença térmica.",
+    imagemThumb: "/images/educativo/office-ar-luz-solucao.jpg",
+  },
+  {
+    id: "acustica",
+    numero: "05",
+    etiqueta: "Acústica · NBR 10152",
+    titulo: "Acústica real & frestas",
+    resumoCard: "Como uma fresta de 2 mm joga fora um vidro acústico caro — e a escala dB.",
+    headline: "Por que o barulho da rua continua entrando mesmo com vidro grosso?",
+    intro:
+      "Compare vidro comum, laminado acústico e vidro duplo — e teste o impacto imediato de uma fresta de apenas 2 mm na esquadria.",
+    imagemThumb: "/images/educativo/suite-mofo-solucao.jpg",
   },
 ];
 
@@ -2956,11 +923,13 @@ const MISSOES_EDUCATIVAS: Array<{
 function LaboratorioInterativo() {
   const [hora, setHora] = useState(16);
   const [modoPainel, setModoPainel] = useState<"planta" | "comodo">("planta");
-  const [trilhaAtiva, setTrilhaAtiva] = useState<"inicio" | "simulador" | "fisica" | "wellness">(
-    "inicio",
-  );
-  const [fenomenoAtivo, setFenomenoAtivo] = useState<"mofo" | "parede" | "estufa" | null>(null);
+  const [trilhaAtiva, setTrilhaAtiva] = useState<
+    "inicio" | "iluminacao" | "simulador" | "fisica" | "wellness"
+  >("inicio");
+  const [fenomenoAtivo, setFenomenoAtivo] = useState<TemaFisicaId | null>(null);
   const [explorados, setExplorados] = useState<string[]>([]);
+  const [casoRealAtivo, setCasoRealAtivo] = useState<CasoEducativoId>("living-oeste");
+  const [casosVisitados, setCasosVisitados] = useState<CasoEducativoId[]>(["living-oeste"]);
   const [missaoAtiva, setMissaoAtiva] = useState<MissaoId | null>(null);
   const [missoesConcluidas, setMissoesConcluidas] = useState<MissaoId[]>([]);
 
@@ -2968,10 +937,52 @@ function LaboratorioInterativo() {
     setExplorados((prev) => (prev.includes(chave) ? prev : [...prev, chave]));
   };
 
-  const abrirDestino = (destino: "inicio" | "planta" | "comodo" | "fisica" | "wellness") => {
+  const selecionarCasoReal = (id: CasoEducativoId, irParaGaleria = false) => {
+    setCasoRealAtivo(id);
+    setCasosVisitados((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (irParaGaleria) {
+      setTrilhaAtiva("inicio");
+      setFenomenoAtivo(null);
+      window.setTimeout(() => {
+        document.getElementById("casos-reais")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 60);
+    }
+  };
+
+  const abrirLabDoCaso = (destino: DestinoPonteLab) => {
+    if (destino === "missao-sala") {
+      iniciarMissao("sala-panoramica");
+      return;
+    }
+    if (destino === "fisica-mofo") {
+      setTrilhaAtiva("fisica");
+      setFenomenoAtivo("mofo");
+      marcarExplorado("mofo");
+      return;
+    }
+    if (destino === "fisica-parede") {
+      setTrilhaAtiva("fisica");
+      setFenomenoAtivo("parede");
+      marcarExplorado("parede");
+      return;
+    }
+    abrirDestino("wellness");
+  };
+
+  const abrirDestino = (
+    destino: "inicio" | "iluminacao" | "planta" | "comodo" | "fisica" | "wellness",
+  ) => {
     if (destino === "inicio") {
       setTrilhaAtiva("inicio");
       setFenomenoAtivo(null);
+      return;
+    }
+    if (destino === "iluminacao") {
+      setTrilhaAtiva("iluminacao");
+      marcarExplorado("iluminacao");
       return;
     }
     if (destino === "planta") {
@@ -3090,7 +1101,17 @@ function LaboratorioInterativo() {
     setFatorSolarVidro(VIDROS[novoVidro].fs);
   }
 
-  function testarFenomenoNoSimulador(tema: "mofo" | "parede" | "estufa") {
+  function testarFenomenoNoSimulador(tema: TemaFisicaId) {
+    if (tema === "ventilacao") {
+      abrirDestino("wellness");
+      document.getElementById("laboratorio-3d")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (tema === "acustica") {
+      abrirDestino("planta");
+      document.getElementById("laboratorio-3d")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     if (tema === "mofo") {
       selecionarTipoComodo("quarto");
       setOrientacao("S");
@@ -3474,7 +1495,7 @@ function LaboratorioInterativo() {
     setMissoesConcluidas((prev) => (prev.includes(missaoAtiva) ? prev : [...prev, missaoAtiva]));
   }, [statusMissao?.concluida, missaoAtiva]);
 
-  const destinoAtual: "inicio" | "planta" | "comodo" | "fisica" | "wellness" =
+  const destinoAtual: "inicio" | "iluminacao" | "planta" | "comodo" | "fisica" | "wellness" =
     trilhaAtiva === "inicio"
       ? "inicio"
       : trilhaAtiva === "simulador"
@@ -3483,55 +1504,53 @@ function LaboratorioInterativo() {
 
   return (
     <section id="laboratorio-3d" className="mb-16 sm:mb-24 scroll-mt-24">
-      {trilhaAtiva !== "inicio" && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#DCE4DF] bg-white/95 p-2 shadow-2xs backdrop-blur-sm">
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              onClick={() => abrirDestino("inicio")}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1.5 text-xs font-semibold text-[#52605B] transition-colors hover:border-[#3A7D5E]/40 hover:text-[#18221F] cursor-pointer"
-            >
-              <span aria-hidden="true">←</span>
-              <span>Visão geral</span>
-            </button>
-
-            <span className="hidden sm:inline-block mx-1 h-4 w-px bg-[#DCE4DF]" />
-
-            {(
-              [
-                { id: "planta", label: "Planta 2D/3D", icon: LayoutGrid },
-                { id: "comodo", label: "Cômodo", icon: Sliders },
-                { id: "fisica", label: "Física", icon: Flame },
-                { id: "wellness", label: "Wellness", icon: Wind },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const ativo = destinoAtual === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => abrirDestino(tab.id)}
-                  aria-pressed={ativo}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                    ativo
-                      ? "bg-[#255841] text-white shadow-xs"
-                      : "text-[#52605B] hover:bg-[#EEF5EF] hover:text-[#18221F]"
-                  }`}
-                >
-                  <Icon className="size-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-2.5 py-1 text-[10.5px] font-mono font-bold text-[#255841]">
-            <CheckCircle2 className="size-3.5 text-[#3A7D5E]" />
-            <span>{explorados.length}/6 explorados</span>
-          </div>
+      {/* Barra fixa de navegação sempre visível no topo (desktop + mobile) */}
+      <nav
+        aria-label="Ferramentas do Espaço Educativo"
+        className="sticky top-16 z-30 mb-5 flex flex-col gap-2 rounded-2xl border border-[#DCE4DF] bg-white/95 p-2 shadow-sm backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          {(
+            [
+              { id: "inicio", label: "Estudos de Caso", icon: Images },
+              { id: "iluminacao", label: "Iluminação", icon: Lightbulb },
+              { id: "planta", label: "Planta 2D/3D", icon: LayoutGrid },
+              { id: "comodo", label: "Cômodo", icon: Sliders },
+              { id: "fisica", label: "Física (5 Labs)", icon: Flame },
+              { id: "wellness", label: "Wellness", icon: Wind },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const ativo = destinoAtual === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  abrirDestino(tab.id);
+                  document
+                    .getElementById("laboratorio-3d")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                aria-pressed={ativo}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  ativo
+                    ? "bg-[#255841] text-white shadow-xs"
+                    : "text-[#52605B] hover:bg-[#EEF5EF] hover:text-[#18221F]"
+                }`}
+              >
+                <Icon className="size-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
-      )}
+
+        <div className="hidden lg:inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-2.5 py-1 text-[10.5px] font-mono font-bold text-[#255841]">
+          <CheckCircle2 className="size-3.5 text-[#3A7D5E]" />
+          <span>{explorados.length}/9 explorados</span>
+        </div>
+      </nav>
 
       {trilhaAtiva === "inicio" && (
         <div className="space-y-6">
@@ -3582,9 +1601,9 @@ function LaboratorioInterativo() {
 
               <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:min-w-[330px]">
                 {[
+                  { valor: "4", label: "Casos fotográficos" },
                   { valor: "11", label: "Ambientes na planta" },
                   { valor: `${missoesConcluidas.length}/3`, label: "Desafios resolvidos" },
-                  { valor: `${explorados.length}/6`, label: "Sua jornada" },
                 ].map((stat) => (
                   <div
                     key={stat.label}
@@ -3602,8 +1621,57 @@ function LaboratorioInterativo() {
             </div>
           </div>
 
+          {/* Galeria de 4 Casos Reais Fotográficos Interativos */}
+          <GaleriaCasosReais
+            casoAtivoId={casoRealAtivo}
+            onSelectCaso={(id) => selecionarCasoReal(id)}
+            onAbrirLab={abrirLabDoCaso}
+            casosVisitados={casosVisitados}
+          />
+
+          {/* Atalho editorial para o Estúdio de Iluminação (também no menu fixo superior) */}
+          <button
+            type="button"
+            onClick={() => abrirDestino("iluminacao")}
+            className="group flex w-full flex-col gap-3 rounded-2xl border border-[#3A7D5E]/30 bg-gradient-to-r from-[#18221F] via-[#1F342B] to-[#255841] p-5 text-left text-white shadow-sm transition-all hover:shadow-md sm:flex-row sm:items-center sm:justify-between cursor-pointer"
+          >
+            <div className="flex items-start gap-3.5">
+              <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-amber-400/20 text-amber-300">
+                <Lightbulb className="size-5" />
+              </span>
+              <div>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200">
+                  Estúdio Interativo · Living à Noite (21h)
+                </span>
+                <h3 className="mt-0.5 text-base font-extrabold text-white">
+                  Simulador de Iluminação: Spots × Camadas, Reflexo na TV & Degradê Kelvin
+                </h3>
+                <p className="mt-1 text-xs text-emerald-100/90">
+                  Compare 120 W de spots (com reflexo na TV) contra 56 W de iluminação em camadas e
+                  deslize o degradê de 2200K a 6500K ao vivo.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-[#18221F] transition-transform group-hover:translate-x-0.5">
+              <span>Abrir Estúdio de Iluminação</span>
+              <ArrowRight className="size-3.5" />
+            </span>
+          </button>
+
           {/* 4 Cards Visuais com Mini-Previews Arquitetônicos */}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-3 pt-2">
+            <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
+                  Laboratórios & Trilhas Interativas
+                </p>
+                <h3 className="mt-0.5 text-display text-lg font-extrabold text-[#18221F] sm:text-xl">
+                  Aprofunde na planta, no cômodo, na física e na trilha Wellness
+                </h3>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
             {[
               {
                 id: "planta" as const,
@@ -3652,12 +1720,14 @@ function LaboratorioInterativo() {
               {
                 id: "fisica" as const,
                 number: "03",
-                title: "Física Descomplicada",
+                title: "Física Descomplicada (5 Labs)",
                 description:
-                  "Animações claras sobre condensação e mofo em paredes frias, calor acumulado em alvenaria à noite e o efeito estufa em janelas.",
-                tags: ["Mofo & Orvalho", "Parede Quente", "Efeito Estufa"],
+                  "Mini-laboratórios interativos com física normativa: mofo e ponto de orvalho, onda de calor 24h, espectro solar no vidro, ventilação cruzada e acústica.",
+                tags: ["Orvalho", "Relógio 24h", "UV/Luz/IR", "Ventilação", "Acústica"],
                 color: "#2563EB",
-                feito: ["mofo", "parede", "estufa"].some((k) => explorados.includes(k)),
+                feito: ["mofo", "parede", "estufa", "ventilacao", "acustica"].some((k) =>
+                  explorados.includes(k),
+                ),
                 preview: (
                   <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
                     <rect x="6" y="8" width="208" height="60" rx="8" fill="#EFF6FF" stroke="#DBEAFE" />
@@ -3745,19 +1815,69 @@ function LaboratorioInterativo() {
                 </div>
               </button>
             ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {trilhaAtiva === "iluminacao" && (
+        <div className="space-y-4">
+          <EstudioIluminacaoVisual />
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#3A7D5E]/25 bg-[#F4F7F3] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
+                Aprofunde na luz natural & cálculo de lúmens
+              </p>
+              <p className="mt-0.5 text-xs text-[#52605B]">
+                Abra a Trilha Wellness para calcular Fator de Luz do Dia (BRE), alcance útil pela
+                janela e densidade de potência de iluminação (W/m²).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => abrirDestino("wellness")}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#255841] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#1D4633] cursor-pointer"
+            >
+              <span>Abrir Trilha Wellness</span>
+              <ArrowRight className="size-3.5" />
+            </button>
           </div>
         </div>
       )}
 
       {trilhaAtiva === "wellness" && (
-        <Suspense
-          fallback={
-            <div className="mt-4 rounded-3xl border border-border bg-card p-6 text-xs text-muted-foreground">
-              Carregando trilha Wellness e simuladores...
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#3A7D5E]/25 bg-[#F4F7F3] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[#255841] text-white">
+                <Images className="size-4" />
+              </span>
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
+                  Veja na cena fotográfica real
+                </p>
+                <p className="text-xs text-[#52605B]">
+                  Compare ar viciado (CO₂/VOCs) e luz fria 6500K contra ERV filtrado + luz 3000K em um home office real.
+                </p>
+              </div>
             </div>
-          }
-        >
-          <TrilhaWellness
+            <button
+              type="button"
+              onClick={() => selecionarCasoReal("office-ar-luz", true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#255841] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#1D4633] cursor-pointer"
+            >
+              <span>Abrir Caso 04 · Home Office</span>
+              <ArrowRight className="size-3.5" />
+            </button>
+          </div>
+          <Suspense
+            fallback={
+              <div className="mt-4 rounded-3xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                Carregando trilha Wellness e simuladores...
+              </div>
+            }
+          >
+            <TrilhaWellness
             tipoComodo={tipoComodo}
             onSelectTipoComodo={selecionarTipoComodo}
             comprimentoM={comprimentoM}
@@ -3782,7 +1902,8 @@ function LaboratorioInterativo() {
             temperaturaExternaC={temperaturaModelo}
             setpointC={setpointC}
           />
-        </Suspense>
+          </Suspense>
+        </div>
       )}
 
       {/* ══════════════════════════════════════════════════════════════════
@@ -5142,7 +3263,7 @@ function LaboratorioInterativo() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {TEMAS_FISICA.map((tema) => (
                   <button
                     key={tema.id}
@@ -5151,26 +3272,35 @@ function LaboratorioInterativo() {
                       setFenomenoAtivo(tema.id);
                       marcarExplorado(tema.id);
                     }}
-                    className="group flex flex-col justify-between rounded-2xl border border-[#DCE4DF] bg-white p-5 text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#3A7D5E]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A7D5E] cursor-pointer"
+                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#DCE4DF] bg-white text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#3A7D5E]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A7D5E] cursor-pointer"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="grid size-8 place-items-center rounded-lg bg-[#EBF3EE] font-mono text-xs font-bold text-[#255841]">
+                      <div className="relative aspect-[16/8] w-full overflow-hidden bg-[#18221F]">
+                        <img
+                          src={tema.imagemThumb}
+                          alt={tema.titulo}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
+                        <span className="absolute top-2.5 left-2.5 rounded-md bg-[#255841] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                           {tema.numero}
                         </span>
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#7A8883]">
+                        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/65 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-white backdrop-blur-xs">
                           {tema.etiqueta}
                         </span>
                       </div>
-                      <h3 className="mt-4 text-base font-bold text-[#18221F] group-hover:text-[#255841]">
-                        {tema.titulo}
-                      </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#52605B]">
-                        {tema.resumoCard}
-                      </p>
+                      <div className="p-4">
+                        <h3 className="text-base font-bold text-[#18221F] group-hover:text-[#255841]">
+                          {tema.titulo}
+                        </h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#52605B]">
+                          {tema.resumoCard}
+                        </p>
+                      </div>
                     </div>
-                    <span className="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-[#255841]">
-                      <span>Explorar tema</span>
+                    <span className="mx-4 mb-4 inline-flex items-center gap-1 border-t border-[#EEF3F0] pt-3 text-xs font-semibold text-[#255841]">
+                      <span>Abrir laboratório</span>
                       <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </button>
@@ -5179,9 +3309,9 @@ function LaboratorioInterativo() {
             </div>
           ) : (
             <div className="rounded-3xl border border-[#DCE4DF] bg-white p-4 sm:p-6 shadow-sm space-y-5">
-              {/* Barra superior com troca rápida entre os 3 fenômenos */}
+              {/* Barra superior com troca rápida entre os 5 laboratórios de física */}
               <div className="mx-auto flex w-full max-w-[920px] flex-wrap items-center justify-between gap-2 border-b border-[#E2EAE3] pb-3.5">
-                <div className="grid w-full grid-cols-3 gap-1.5 sm:w-auto sm:inline-grid">
+                <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
                   {TEMAS_FISICA.map((tema) => {
                     const ativo = tema.id === fenomenoAtivo;
                     const lido = explorados.includes(tema.id);
@@ -5194,7 +3324,7 @@ function LaboratorioInterativo() {
                           marcarExplorado(tema.id);
                         }}
                         aria-pressed={ativo}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11.5px] font-semibold transition-all cursor-pointer ${
                           ativo
                             ? "border-[#255841] bg-[#255841] text-white shadow-xs"
                             : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B] hover:border-[#3A7D5E]/40 hover:text-[#18221F]"
@@ -5209,7 +3339,7 @@ function LaboratorioInterativo() {
                 </div>
                 <span className="hidden md:inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#7A8883]">
                   <BookOpen className="size-3.5 text-[#3A7D5E]" />
-                  {temaFisicaSelecionado.numero} de 03 · {temaFisicaSelecionado.etiqueta}
+                  {temaFisicaSelecionado.numero} de 05 · {temaFisicaSelecionado.etiqueta}
                 </span>
               </div>
 
@@ -5222,9 +3352,35 @@ function LaboratorioInterativo() {
                 </p>
               </div>
 
-              {fenomenoAtivo === "mofo" && <CenaMofoAnimada />}
-              {fenomenoAtivo === "parede" && <CenaParedeAnimada />}
-              {fenomenoAtivo === "estufa" && <CenaVidroAnimada />}
+              {fenomenoAtivo === "mofo" && (
+                <div className="space-y-4">
+                  <FisicaCondensacaoLab />
+                  <ListaOrientacoesPraticas
+                    tituloSecao="Dúvidas práticas sobre umidade e mofo (toque para ler)"
+                    itens={GUIAS_MOFO}
+                  />
+                </div>
+              )}
+              {fenomenoAtivo === "parede" && (
+                <div className="space-y-4">
+                  <FisicaInerciaLab />
+                  <ListaOrientacoesPraticas
+                    tituloSecao="Dúvidas práticas sobre paredes e isolamento (toque para ler)"
+                    itens={GUIAS_PAREDE}
+                  />
+                </div>
+              )}
+              {fenomenoAtivo === "estufa" && (
+                <div className="space-y-4">
+                  <FisicaEspectroVidroLab />
+                  <ListaOrientacoesPraticas
+                    tituloSecao="Dúvidas práticas sobre janelas e sol (toque para ler)"
+                    itens={GUIAS_VIDRO}
+                  />
+                </div>
+              )}
+              {fenomenoAtivo === "ventilacao" && <FisicaVentilacaoLab />}
+              {fenomenoAtivo === "acustica" && <FisicaAcusticaLab />}
 
               {/* Ponte Teoria → Prática + Próximo Tema */}
               <div className="mx-auto flex w-full max-w-[920px] flex-col gap-3 rounded-2xl border border-[#3A7D5E]/25 bg-[#F4F7F3] p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -5233,10 +3389,31 @@ function LaboratorioInterativo() {
                     Da teoria para a prática
                   </p>
                   <p className="mt-0.5 text-xs text-[#52605B]">
-                    Quer ver o impacto numérico desse fenômeno em um cômodo real? Carregamos o cenário pronto no simulador.
+                    Quer ver o impacto desse fenômeno em um estudo de caso fotográfico ou testar no simulador?
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {fenomenoAtivo && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selecionarCasoReal(
+                          fenomenoAtivo === "mofo" || fenomenoAtivo === "acustica"
+                            ? "suite-mofo"
+                            : fenomenoAtivo === "parede"
+                              ? "suite-noite"
+                              : fenomenoAtivo === "ventilacao"
+                                ? "office-ar-luz"
+                                : "living-oeste",
+                          true,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#3A7D5E]/40 bg-white px-3.5 py-2 text-xs font-bold text-[#255841] transition-colors hover:bg-[#EEF5EF] cursor-pointer"
+                    >
+                      <Images className="size-3.5" />
+                      <span>Ver estudo de caso</span>
+                    </button>
+                  )}
                   {fenomenoAtivo && (
                     <button
                       type="button"

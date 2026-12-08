@@ -16,6 +16,7 @@ import {
   perfilIlustrativoProfundidade,
 } from "@/lib/wellness";
 import { useId, useState } from "react";
+import EstudioIluminacaoVisual from "@/components/educativo/EstudioIluminacaoVisual";
 
 export interface SimuladorLuzProps {
   tipoComodo: TipoComodoKey;
@@ -165,7 +166,10 @@ export default function SimuladorLuz({
   }
 
   return (
-    <div className="mt-4 rounded-2xl border border-[#DCE4DF] bg-white p-4 sm:p-5 space-y-5 shadow-2xs">
+    <div className="mt-4 space-y-5">
+      <EstudioIluminacaoVisual />
+
+      <div className="rounded-2xl border border-[#DCE4DF] bg-white p-4 sm:p-5 space-y-5 shadow-2xs">
       {/* 1. Escolha do vidro explicada em português claro */}
       <div>
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EAE3] pb-2.5">
@@ -765,6 +769,7 @@ export default function SimuladorLuz({
           </p>
         </div>
       </details>
+      </div>
     </div>
   );
 }

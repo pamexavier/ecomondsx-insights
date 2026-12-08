@@ -2,6 +2,7 @@
 import { Link } from "@tanstack/react-router";
 import { EcomondsLogo } from "@/components/EcomondsLogo";
 import HeroCarousel from "@/components/HeroCarousel";
+import { ComparadorHeroHome, VitrineEstudosHome } from "@/components/ComparadorHeroHome";
 import { BrazilMapSvg } from "@/components/BrazilZonesMap";
 import { LIBERAR_ANALISES } from "@/lib/flags";
 
@@ -572,6 +573,7 @@ export default function Home() {
           <nav className="overflow-x-auto no-scrollbar">
             <div className="flex items-center gap-1 sm:gap-2 px-1">
               {[
+                { label: "Educativo", href: "/educativo" },
                 { label: "Notícias", href: "/noticias" },
                 { label: "Sobre", href: "/sobre" },
                 { label: "Certificações", href: "/referencias" },
@@ -597,55 +599,61 @@ export default function Home() {
       </header>
 
       <main className="relative mx-auto max-w-7xl px-4 sm:px-6 pb-32">
-        <section className="pt-10 sm:pt-14 md:pt-20 pb-10 sm:pb-14">
-          <h1 className="text-display text-3xl sm:text-5xl font-medium tracking-tight text-foreground leading-[1.08] max-w-4xl">
-            Transformamos dados do lugar em{" "}
-            <span className="text-primary">decisões melhores para imóveis e projetos.</span>
-          </h1>
+        <section className="pt-10 sm:pt-14 md:pt-16 pb-10 sm:pb-14">
+          <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:gap-10 items-center">
+            <div>
+              <h1 className="text-display text-3xl sm:text-5xl font-medium tracking-tight text-foreground leading-[1.08]">
+                Transformamos dados do lugar em{" "}
+                <span className="text-primary">decisões melhores para imóveis e projetos.</span>
+              </h1>
 
-          <p className="mt-4 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-3xl">
-            Somos a EcomindsX. No Vector-X, conectamos clima, sol, território e bem-estar para
-            ajudar você a entender como escolhas de implantação, orientação e materiais afetam o
-            conforto, o consumo de recursos e a qualidade do ambiente.
-          </p>
+              <p className="mt-4 text-base sm:text-lg text-muted-foreground leading-relaxed">
+                Somos a EcomindsX. No Vector-X, conectamos clima, sol, território e bem-estar para
+                ajudar você a entender como escolhas de implantação, orientação e materiais afetam o
+                conforto, o consumo de recursos e a qualidade do ambiente.
+              </p>
 
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-4xl">
-            <div className="flex items-start gap-3 p-4 rounded-xl bg-card border border-border">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0 mt-0.5 font-mono text-xs">1</div>
-              <div>
-                <p className="text-xs font-mono uppercase text-primary font-semibold">Está escolhendo um imóvel ou terreno?</p>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">Entenda a exposição ao sol e ao clima antes de decidir — e quais aspectos do entorno merecem atenção.</p>
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="flex items-start gap-3 p-4 rounded-xl bg-card border border-border">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0 mt-0.5 font-mono text-xs">1</div>
+                  <div>
+                    <p className="text-xs font-mono uppercase text-primary font-semibold">Está escolhendo um imóvel ou terreno?</p>
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">Entenda a exposição ao sol e ao clima antes de decidir — e quais aspectos do entorno merecem atenção.</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 p-4 rounded-xl bg-card border border-border">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0 mt-0.5 font-mono text-xs">2</div>
+                  <div>
+                    <p className="text-xs font-mono uppercase text-primary font-semibold">Está projetando ou intervindo?</p>
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">Use a leitura do local para orientar aberturas, sombreamento, ventilação e escolha de materiais.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 cursor-pointer"
+                >
+                  Explorar diagnóstico por endereço <span aria-hidden="true">→</span>
+                </button>
+                <a
+                  href="#sec-pilares"
+                  className="inline-flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                >
+                  Entender como as escolhas influenciam <span aria-hidden="true">↓</span>
+                </a>
+              </div>
+
+              <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                <span>NBR 15220-3:2024</span>
+                <span>Série histórica INMET</span>
+                <span>Trajetória solar</span>
               </div>
             </div>
-            <div className="flex items-start gap-3 p-4 rounded-xl bg-card border border-border">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0 mt-0.5 font-mono text-xs">2</div>
-              <div>
-                <p className="text-xs font-mono uppercase text-primary font-semibold">Está projetando ou intervindo?</p>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">Use a leitura do local para orientar aberturas, sombreamento, ventilação e escolha de materiais.</p>
-              </div>
-            </div>
-          </div>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2"
-            >
-              Explorar diagnóstico por endereço <span aria-hidden="true">→</span>
-            </button>
-            <a
-              href="#sec-pilares"
-              className="inline-flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-            >
-              Entender como as escolhas influenciam <span aria-hidden="true">↓</span>
-            </a>
-          </div>
-
-          <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-            <span>NBR 15220-3:2024</span>
-            <span>Série histórica INMET</span>
-            <span>Trajetória solar</span>
+            <ComparadorHeroHome />
           </div>
         </section>
 
@@ -1062,6 +1070,9 @@ export default function Home() {
         </section>
 
         
+        {/* ── Vitrine Editorial: Estudos de Caso Fotográficos ── */}
+        <VitrineEstudosHome />
+
         {/* ── CTA Notícias ── */}
         <section className="border-t border-border pt-16 sm:pt-20 flex flex-col items-center text-center gap-4">
           <div className="text-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">

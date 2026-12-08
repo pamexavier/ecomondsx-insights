@@ -329,4 +329,14 @@
       min-height: 44px;
     }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-pulse-dot,
+    .animate-fade-up,
+    .animate-scan,
+    .animate-leaf-sway,
+    .animate-circuit {
+      animation: none !important;
+    }
+  }
 }
