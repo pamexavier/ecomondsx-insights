@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { LIBERAR_ANALISES } from "@/lib/flags";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,8 @@ import {
   Ruler,
   Building2,
   ArrowLeft,
+  ArrowRight,
+  Droplets,
   Sparkles,
   X,
   Zap,
@@ -56,6 +58,11 @@ import AnaliseAvancadaSolar from "@/components/AnaliseAvancadaSolar";
 import { SolarAnalysisDemo } from "@/components/SolarAnalysisDemo";
 import CapaLaudo from "./CapaLaudo";
 import { ResumoEntorno } from "./ResumoEntorno";
+import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
+import {
+  calcularRiscoCondensacao,
+  resolverClimaParaEndereco,
+} from "@/lib/climaBrasil";
 
 export const Route = createFileRoute("/wellness-analise-solar")({
   beforeLoad: () => {
@@ -2789,9 +2796,41 @@ export default function VectorZoneamento() {
     return () => window.removeEventListener("keydown", onKey);
   }, [formAberto]);
 
+  const climaInmetLaudo = useMemo(() => {
+    const latNum = Number(dadosBioclimaticos?.lat ?? form.lat);
+    const lngNum = Number(dadosBioclimaticos?.lng ?? form.lng);
+    return resolverClimaParaEndereco({
+      municipio: dadosBioclimaticos?.municipio || form.cidade,
+      uf: dadosBioclimaticos?.uf || form.uf,
+      nomeEstacao: dadosBioclimaticos?.nome_estacao,
+      lat: Number.isFinite(latNum) ? latNum : null,
+      lng: Number.isFinite(lngNum) ? lngNum : null,
+    });
+  }, [
+    dadosBioclimaticos?.lat,
+    dadosBioclimaticos?.lng,
+    dadosBioclimaticos?.municipio,
+    dadosBioclimaticos?.uf,
+    dadosBioclimaticos?.nome_estacao,
+    form.lat,
+    form.lng,
+    form.cidade,
+    form.uf,
+  ]);
+
+  const riscoCondensacaoLaudo = useMemo(
+    () => (climaInmetLaudo ? calcularRiscoCondensacao(climaInmetLaudo.estacao) : null),
+    [climaInmetLaudo],
+  );
+
   const temPaginaEntorno = leituraSolar.pontosComDado > 0;
+  const temPaginaClima = Boolean(climaInmetLaudo && riscoCondensacaoLaudo);
   const totalPaginas =
-    4 + (temPaginaEntorno ? 1 : 0) + (vista3DLaudo ? 1 : 0);
+    4 +
+    (temPaginaEntorno ? 1 : 0) +
+    (temPaginaClima ? 1 : 0) +
+    (vista3DLaudo ? 1 : 0);
+  const numPaginaClima = 4 + (temPaginaEntorno ? 1 : 0) + 1;
   const numPagina3D = totalPaginas;
   const imageryDateResumo =
     sombreamentoReal?.imageryDate ??
@@ -5049,6 +5088,116 @@ export default function VectorZoneamento() {
                                 )}
                               </div>
                             </div>
+
+                            {/* Climograma 12 Meses (INMET 2021-2025) & Risco de Condensação / Mofo (ISO 13788) */}
+                            {climaInmetLaudo && riscoCondensacaoLaudo && (
+                              <div className="space-y-4 pt-4 border-t border-[#EEF2EF]">
+                                <ClimogramaInmet
+                                  estacao={climaInmetLaudo.estacao}
+                                  distanciaKm={climaInmetLaudo.distanciaKm}
+                                  cidadeNome={
+                                    dadosBioclimaticos.municipio ||
+                                    form.cidade ||
+                                    climaInmetLaudo.estacao.nome
+                                  }
+                                />
+
+                                <div className="rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-4 sm:p-5 space-y-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
+                                      <Droplets className="size-3.5 text-sky-600" />
+                                      Risco de Condensação &amp; Mofo · ISO 13788
+                                    </span>
+                                    <span
+                                      className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                        riscoCondensacaoLaudo.nivel === "alto"
+                                          ? "bg-rose-100 text-rose-800 border border-rose-200"
+                                          : riscoCondensacaoLaudo.nivel === "moderado"
+                                            ? "bg-amber-100 text-amber-800 border border-amber-200"
+                                            : "bg-[#EBF3EE] text-[#255841] border border-[#3A7D5E]/25"
+                                      }`}
+                                    >
+                                      Risco {riscoCondensacaoLaudo.nivel}
+                                    </span>
+                                  </div>
+
+                                  <p className="text-xs text-[#18221F] leading-relaxed">
+                                    {riscoCondensacaoLaudo.resumo}
+                                  </p>
+
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                                    <div className="rounded-xl bg-white border border-[#DCE4DF] p-2.5">
+                                      <span className="block font-mono text-[9.5px] uppercase text-[#6B7570]">
+                                        Mês mais frio
+                                      </span>
+                                      <strong className="mt-0.5 block font-mono text-xs font-extrabold text-[#18221F]">
+                                        {riscoCondensacaoLaudo.mesMaisFrio.mesCurto} (
+                                        {riscoCondensacaoLaudo.mesMaisFrio.tempMin
+                                          .toFixed(1)
+                                          .replace(".", ",")}
+                                        °C)
+                                      </strong>
+                                    </div>
+                                    <div className="rounded-xl bg-white border border-[#DCE4DF] p-2.5">
+                                      <span className="block font-mono text-[9.5px] uppercase text-[#6B7570]">
+                                        Canto s/ isolante
+                                      </span>
+                                      <strong className="mt-0.5 block font-mono text-xs font-extrabold text-sky-800">
+                                        {riscoCondensacaoLaudo.tempCantoFrioC
+                                          .toFixed(1)
+                                          .replace(".", ",")}{" "}
+                                        °C
+                                      </strong>
+                                    </div>
+                                    <div className="rounded-xl bg-white border border-[#DCE4DF] p-2.5">
+                                      <span className="block font-mono text-[9.5px] uppercase text-[#6B7570]">
+                                        Ponto de orvalho
+                                      </span>
+                                      <strong className="mt-0.5 block font-mono text-xs font-extrabold text-[#18221F]">
+                                        {riscoCondensacaoLaudo.pontoOrvalhoC
+                                          .toFixed(1)
+                                          .replace(".", ",")}{" "}
+                                        °C
+                                      </strong>
+                                    </div>
+                                    <div className="rounded-xl bg-white border border-[#DCE4DF] p-2.5">
+                                      <span className="block font-mono text-[9.5px] uppercase text-[#6B7570]">
+                                        Meses críticos
+                                      </span>
+                                      <strong className="mt-0.5 block font-mono text-xs font-extrabold text-[#18221F]">
+                                        {riscoCondensacaoLaudo.mesesCriticos}/12 meses
+                                      </strong>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCE4DF]">
+                                    <span className="text-[11px] text-[#6B7570]">
+                                      Ref. ISO 13788: concreto U 3,70 W/(m²·K) · ambiente 20 °C / 72% UR
+                                    </span>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                      <Link
+                                        to="/educativo"
+                                        search={{ trilha: "fisica", fisica: "mofo" }}
+                                        className="inline-flex items-center gap-1 text-xs font-bold text-[#255841] hover:underline"
+                                      >
+                                        <span>Simular mofo no Laboratório</span>
+                                        <ArrowRight className="size-3.5" />
+                                      </Link>
+                                      {climaInmetLaudo.municipioMatch && (
+                                        <Link
+                                          to="/clima/$slug"
+                                          params={{ slug: climaInmetLaudo.municipioMatch.slug }}
+                                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#52605B] hover:text-[#255841] hover:underline"
+                                        >
+                                          <span>Raio-X de {climaInmetLaudo.municipioMatch.nome}</span>
+                                          <ArrowRight className="size-3.5" />
+                                        </Link>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -5992,6 +6141,205 @@ export default function VectorZoneamento() {
                     <footer className="pt-1.5 border-t border-[#DCE4DF] flex items-center justify-between text-[7.8px] text-[#7A8883] shrink-0">
                       <span>
                         Mapeamento DSM por satélite{anoImagemDsm ? ` (${anoImagemDsm})` : ""} · {rotuloRaioEntorno} a partir da fachada
+                      </span>
+                      <span className="font-mono font-semibold">
+                        {assinaturaRodapeLaudo} · {new Date().toLocaleDateString("pt-BR")}
+                      </span>
+                    </footer>
+                  </div>
+                )}
+
+                {/* PÁGINA ADICIONAL: CLIMOGRAMA 12 MESES (INMET) + RISCO DE MOFO (ISO 13788) */}
+                {temPaginaClima && climaInmetLaudo && riscoCondensacaoLaudo && (
+                  <div
+                    id="pdf-page-clima"
+                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-6 pt-5 pb-4 flex flex-col justify-between"
+                  >
+                    <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                    <div className="flex-1 min-h-0 flex flex-col justify-start gap-2.5 py-1">
+                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2 pt-0.5 shrink-0">
+                        <div className="flex items-center gap-2.5">
+                          <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
+                            VX
+                          </div>
+                          <div>
+                            <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
+                              {(marcaLaudo.nomeEscritorio?.trim() || "VECTOR-X").toUpperCase()} · SAZONALIDADE CLIMÁTICA &amp; HIGROTERMIA
+                            </p>
+                            <p className="text-[10px] font-semibold text-[#18221F] mt-0.5">
+                              Climograma 12 Meses (INMET) &amp; Risco de Condensação/Mofo (ISO 13788)
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-0.5 text-[9px] font-mono font-bold text-[#255841]">
+                          PÁG. {String(numPaginaClima).padStart(2, "0")} / {String(totalPaginas).padStart(2, "0")}
+                        </span>
+                      </header>
+
+                      <ClimogramaInmet
+                        estacao={climaInmetLaudo.estacao}
+                        distanciaKm={climaInmetLaudo.distanciaKm}
+                        cidadeNome={
+                          dadosBioclimaticos.municipio ||
+                          form.cidade ||
+                          climaInmetLaudo.estacao.nome
+                        }
+                        compactoPdf
+                      />
+
+                      {/* Diagnóstico de Condensação & Mofo (ISO 13788) */}
+                      <section
+                        style={{
+                          backgroundColor: "#F7FAF8",
+                          borderColor: "#DCE4DF",
+                          borderLeft:
+                            riscoCondensacaoLaudo.nivel === "alto"
+                              ? "4px solid #BE123C"
+                              : riscoCondensacaoLaudo.nivel === "moderado"
+                                ? "4px solid #D97706"
+                                : "4px solid #255841",
+                        }}
+                        className="rounded-xl border p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <Droplets className="size-3.5 text-sky-700 shrink-0" />
+                            <h3 className="text-[9.5px] font-black uppercase tracking-[0.12em] text-[#18221F]">
+                              Diagnóstico de Condensação Superficial &amp; Mofo (ISO 13788)
+                            </h3>
+                          </div>
+                          <span
+                            style={
+                              riscoCondensacaoLaudo.nivel === "alto"
+                                ? {
+                                    backgroundColor: "#FFE4E6",
+                                    borderColor: "#FDA4AF",
+                                    color: "#9F1239",
+                                  }
+                                : riscoCondensacaoLaudo.nivel === "moderado"
+                                  ? {
+                                      backgroundColor: "#FEF3C7",
+                                      borderColor: "#FCD34D",
+                                      color: "#92400E",
+                                    }
+                                  : {
+                                      backgroundColor: "#EBF3EE",
+                                      borderColor: "#A7F3D0",
+                                      color: "#255841",
+                                    }
+                            }
+                            className="rounded-full border px-2 py-0.5 font-mono text-[8px] font-black uppercase"
+                          >
+                            Risco {riscoCondensacaoLaudo.nivel}
+                          </span>
+                        </div>
+
+                        <p className="text-[8.8px] leading-relaxed text-[#18221F]">
+                          {riscoCondensacaoLaudo.resumo}
+                        </p>
+
+                        <div className="grid grid-cols-4 gap-2 text-center">
+                          <div
+                            style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
+                            className="rounded-lg border px-2 py-1.5"
+                          >
+                            <span className="block font-mono text-[7px] uppercase text-[#6B7570]">
+                              Mês mais frio
+                            </span>
+                            <strong className="mt-0.5 block font-mono text-[9.5px] font-black text-[#18221F]">
+                              {riscoCondensacaoLaudo.mesMaisFrio.mesCurto} ·{" "}
+                              {riscoCondensacaoLaudo.mesMaisFrio.tempMin
+                                .toFixed(1)
+                                .replace(".", ",")}
+                              °C
+                            </strong>
+                          </div>
+                          <div
+                            style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
+                            className="rounded-lg border px-2 py-1.5"
+                          >
+                            <span className="block font-mono text-[7px] uppercase text-[#6B7570]">
+                              Canto s/ isolante
+                            </span>
+                            <strong className="mt-0.5 block font-mono text-[9.5px] font-black text-sky-900">
+                              {riscoCondensacaoLaudo.tempCantoFrioC
+                                .toFixed(1)
+                                .replace(".", ",")}{" "}
+                              °C
+                            </strong>
+                          </div>
+                          <div
+                            style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
+                            className="rounded-lg border px-2 py-1.5"
+                          >
+                            <span className="block font-mono text-[7px] uppercase text-[#6B7570]">
+                              Ponto de orvalho
+                            </span>
+                            <strong className="mt-0.5 block font-mono text-[9.5px] font-black text-[#18221F]">
+                              {riscoCondensacaoLaudo.pontoOrvalhoC
+                                .toFixed(1)
+                                .replace(".", ",")}{" "}
+                              °C
+                            </strong>
+                          </div>
+                          <div
+                            style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
+                            className="rounded-lg border px-2 py-1.5"
+                          >
+                            <span className="block font-mono text-[7px] uppercase text-[#6B7570]">
+                              Meses críticos
+                            </span>
+                            <strong className="mt-0.5 block font-mono text-[9.5px] font-black text-[#18221F]">
+                              {riscoCondensacaoLaudo.mesesCriticos} / 12 meses
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div
+                          style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
+                          className="rounded-lg border p-2.5 grid grid-cols-2 gap-3 text-[8.2px] leading-snug"
+                        >
+                          <div>
+                            <p className="font-black uppercase tracking-wider text-[7.5px] text-[#255841] mb-1">
+                              Medidas preventivas recomendadas
+                            </p>
+                            <ul className="space-y-0.5 text-[#35473F]">
+                              {riscoCondensacaoLaudo.nivel === "alto" ? (
+                                <>
+                                  <li>• Evitar armários embutidos colados a paredes externas frias sem câmara ventilada.</li>
+                                  <li>• Adotar revestimento interno isolante (drywall + lã mineral/EPS) em pontes térmicas de vigas e pilares.</li>
+                                  <li>• Prever renovação de ar mecânica (ERV) ou ventilação higiênica diária em dormitórios.</li>
+                                </>
+                              ) : riscoCondensacaoLaudo.nivel === "moderado" ? (
+                                <>
+                                  <li>• Priorizar ventilação cruzada após banho e sono para manter umidade interna abaixo de 65% UR.</li>
+                                  <li>• Tratar cantos de fachadas sombreadas (Sul/SE/SO) com argamassa térmica ou parede de menor U.</li>
+                                  <li>• Especificar esquadrias com boa estanqueidade e evitar frestas com infiltração de chuva dirigida.</li>
+                                </>
+                              ) : (
+                                <>
+                                  <li>• Manter ventilação natural permanente para dissipar a carga de umidade do ar externo.</li>
+                                  <li>• Garantir exaustão dedicada em banheiros, lavanderias e cozinhas para evitar acúmulo de vapor.</li>
+                                  <li>• Especificar tintas minerais/acrílicas com permeabilidade ao vapor e aditivo antimofo.</li>
+                                </>
+                              )}
+                            </ul>
+                          </div>
+                          <div>
+                            <p className="font-black uppercase tracking-wider text-[7.5px] text-[#18221F] mb-1">
+                              Premissas normativas do cálculo
+                            </p>
+                            <p className="text-[#52605B]">
+                              Simulação higrotérmica conforme <strong className="text-[#18221F]">ISO 13788</strong> e equação de Magnus-Tetens, considerando dormitório fechado a 20 °C e 72% UR interna em parede externa de concreto sem isolamento (U = 3,70 W/m²·K, resistência superficial de canto Rsi = 0,25 m²·K/W) frente às mínimas mensais da estação INMET {climaInmetLaudo.estacao.codigoWmo}.
+                            </p>
+                          </div>
+                        </div>
+                      </section>
+                    </div>
+
+                    <footer className="pt-1.5 border-t border-[#DCE4DF] flex items-center justify-between text-[7.8px] text-[#7A8883] shrink-0">
+                      <span>
+                        Série Climatológica INMET (2021–2025) · Avaliação Higrotérmica ISO 13788
                       </span>
                       <span className="font-mono font-semibold">
                         {assinaturaRodapeLaudo} · {new Date().toLocaleDateString("pt-BR")}

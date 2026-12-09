@@ -309,6 +309,7 @@ function CidadeClimaPage() {
               </span>
               <Link
                 to="/educativo"
+                search={{ trilha: "fisica", fisica: "mofo" }}
                 className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#255841] hover:underline"
               >
                 Simular mofo

@@ -397,3 +397,104 @@ export function calcularCaptacaoChuva(estacao: EstacaoInmetResumo, areaTelhadoM2
     mesesSecos,
   };
 }
+
+function distanciaHaversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+/** Localiza a estação INMET (2021–2025) mais próxima de uma coordenada geográfica */
+export function encontrarEstacaoMaisProxima(
+  lat: number,
+  lng: number,
+): { estacao: EstacaoInmetResumo; distanciaKm: number } | null {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || ESTACOES_INMET.length === 0) {
+    return null;
+  }
+  let melhor = ESTACOES_INMET[0];
+  let menorDist = Infinity;
+  for (const est of ESTACOES_INMET) {
+    const d = distanciaHaversineKm(lat, lng, est.latitude, est.longitude);
+    if (d < menorDist) {
+      menorDist = d;
+      melhor = est;
+    }
+  }
+  return { estacao: melhor, distanciaKm: Math.round(menorDist * 10) / 10 };
+}
+
+/** Busca município brasileiro normalizado por nome e UF (ex: "Porto Alegre", "RS") */
+export function buscarMunicipioPorNomeUf(
+  nome?: string | null,
+  uf?: string | null,
+): MunicipioClima | null {
+  const nomeNorm = normalizarTexto(nome ?? "");
+  if (!nomeNorm) return null;
+  const ufUpper = (uf ?? "").trim().toUpperCase();
+  for (const m of MUNICIPIOS_BRASIL) {
+    if (ufUpper && m.uf !== ufUpper) continue;
+    if (normalizarTexto(m.nome) === nomeNorm) return m;
+  }
+  return null;
+}
+
+/**
+ * Resolve a estação INMET de 12 meses e o município correspondente para qualquer
+ * endereço analisado (prioriza coordenadas exatas, depois município/UF, depois nome da estação).
+ */
+export function resolverClimaParaEndereco(params: {
+  municipio?: string | null;
+  uf?: string | null;
+  nomeEstacao?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+}): {
+  estacao: EstacaoInmetResumo;
+  distanciaKm: number;
+  municipioMatch: MunicipioClima | null;
+} | null {
+  const municipioMatch = buscarMunicipioPorNomeUf(params.municipio, params.uf);
+
+  if (
+    typeof params.lat === "number" &&
+    typeof params.lng === "number" &&
+    Number.isFinite(params.lat) &&
+    Number.isFinite(params.lng) &&
+    (params.lat !== 0 || params.lng !== 0)
+  ) {
+    const maisProxima = encontrarEstacaoMaisProxima(params.lat, params.lng);
+    if (maisProxima) {
+      return {
+        estacao: maisProxima.estacao,
+        distanciaKm: maisProxima.distanciaKm,
+        municipioMatch,
+      };
+    }
+  }
+
+  if (municipioMatch) {
+    return {
+      estacao: obterEstacaoDoMunicipio(municipioMatch),
+      distanciaKm: municipioMatch.distanciaEstacaoKm,
+      municipioMatch,
+    };
+  }
+
+  const nomeEstNorm = normalizarTexto(params.nomeEstacao ?? "");
+  if (nomeEstNorm) {
+    const porNome = ESTACOES_INMET.find((e) => {
+      const en = normalizarTexto(e.nome);
+      return en === nomeEstNorm || en.includes(nomeEstNorm) || nomeEstNorm.includes(en);
+    });
+    if (porNome) {
+      return { estacao: porNome, distanciaKm: 0, municipioMatch: null };
+    }
+  }
+
+  return null;
+}

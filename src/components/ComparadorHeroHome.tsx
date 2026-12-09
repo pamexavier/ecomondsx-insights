@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, ArrowRight, Lightbulb, Sparkles } from "lucide-react";
 
-type MiniCasoHeroId = "oeste" | "sul";
+type MiniCasoHeroId = "iluminacao" | "oeste" | "sul";
 
 const MINI_CASOS_HERO: Record<
   MiniCasoHeroId,
@@ -18,8 +18,31 @@ const MINI_CASOS_HERO: Record<
     altDepois: string;
     metricas: Array<{ valor: string; label: string }>;
     nota: string;
+    educativoSearch?: {
+      trilha?: "inicio" | "iluminacao" | "simulador" | "fisica" | "wellness";
+      fisica?: "mofo" | "parede" | "estufa" | "ventilacao" | "acustica";
+    };
   }
 > = {
+  iluminacao: {
+    id: "iluminacao",
+    labelAba: "Iluminação · Reflexo na TV",
+    titulo: "Spots com reflexo na TV × Iluminação em camadas (3000K)",
+    antesLabel: "Antes · 120 W · Spots + reflexo",
+    depoisLabel: "Depois · 56 W · Camadas 3000K",
+    imgAntes: "/images/educativo/living-luz-spots.jpg",
+    imgDepois: "/images/educativo/living-luz-camadas.jpg",
+    altAntes:
+      "Estudo de caso ilustrativo: living à noite com grade de spots LED gerando reflexo intenso na TV e sombras duras",
+    altDepois:
+      "Estudo de caso ilustrativo: mesmo living à noite com iluminação em camadas 3000K, sanca indireta e TV livre de reflexo",
+    metricas: [
+      { valor: "−53%", label: "potência instalada" },
+      { valor: "UGR 15", label: "zero reflexo na TV" },
+    ],
+    nota: "Estudo de caso ilustrativo (living 32 m² à noite · spots de facho aberto × iluminação em camadas 3000K).",
+    educativoSearch: { trilha: "iluminacao" },
+  },
   oeste: {
     id: "oeste",
     labelAba: "Fachada Oeste · Sol 16h",
@@ -55,12 +78,13 @@ const MINI_CASOS_HERO: Record<
       { valor: "52% UR", label: "vs 82% UR sem ERV" },
     ],
     nota: "Estudo de caso ilustrativo (suíte Sul 28 m², manhã de inverno 7 °C externo).",
+    educativoSearch: { trilha: "fisica", fisica: "mofo" },
   },
 };
 
 export function ComparadorHeroHome() {
-  const [ativo, setAtivo] = useState<MiniCasoHeroId>("oeste");
-  const [divisorPct, setDivisorPct] = useState(52);
+  const [ativo, setAtivo] = useState<MiniCasoHeroId>("iluminacao");
+  const [divisorPct, setDivisorPct] = useState(50);
   const [arrastando, setArrastando] = useState(false);
   const palcoRef = useRef<HTMLDivElement | null>(null);
   const arrastandoRef = useRef(false);
@@ -77,23 +101,23 @@ export function ComparadorHeroHome() {
 
   return (
     <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-md">
-      {/* Topo discreto com troca entre 2 cenários icônicos */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/70 px-4 py-2.5">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
-          <Sparkles className="size-3" />
-          Estudo de caso ilustrativo
+      {/* Topo discreto com troca entre 3 cenários icônicos */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-background/70 px-4 sm:px-5 py-3">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-primary">
+          <Sparkles className="size-3.5" />
+          Comparador interativo · Antes × Depois
         </span>
-        <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
-          {(["oeste", "sul"] as MiniCasoHeroId[]).map((id) => (
+        <div className="inline-flex flex-wrap rounded-lg border border-border bg-card p-0.5 gap-0.5">
+          {(["iluminacao", "oeste", "sul"] as MiniCasoHeroId[]).map((id) => (
             <button
               key={id}
               type="button"
               onClick={() => {
                 setAtivo(id);
-                setDivisorPct(52);
+                setDivisorPct(50);
               }}
               aria-pressed={ativo === id}
-              className={`rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+              className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                 ativo === id
                   ? "bg-primary text-primary-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -105,7 +129,7 @@ export function ComparadorHeroHome() {
         </div>
       </div>
 
-      {/* Palco comparador arrastável 16:10 */}
+      {/* Palco comparador arrastável 16:9 em largura total */}
       <div
         ref={palcoRef}
         onPointerDown={(e) => {
@@ -126,7 +150,7 @@ export function ComparadorHeroHome() {
           arrastandoRef.current = false;
           setArrastando(false);
         }}
-        className="relative aspect-[16/10] w-full cursor-ew-resize select-none touch-none overflow-hidden bg-[#18221F]"
+        className="relative aspect-[16/9] w-full cursor-ew-resize select-none touch-none overflow-hidden bg-[#18221F]"
       >
         <img
           src={caso.imgDepois}
@@ -152,11 +176,11 @@ export function ComparadorHeroHome() {
           style={{ left: `${divisorPct}%` }}
         >
           <div
-            className={`absolute top-1/2 left-1/2 flex size-8 sm:size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#255841] text-white shadow-lg transition-transform duration-150 ${
+            className={`absolute top-1/2 left-1/2 flex size-9 sm:size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#255841] text-white shadow-lg transition-transform duration-150 ${
               arrastando ? "scale-110 ring-4 ring-emerald-400/35" : ""
             }`}
           >
-            <ArrowLeftRight className="size-3.5 sm:size-4" />
+            <ArrowLeftRight className="size-4 sm:size-5" />
           </div>
         </div>
 
@@ -170,37 +194,37 @@ export function ComparadorHeroHome() {
           className="sr-only"
         />
 
-        <div className="pointer-events-none absolute top-2 left-2 z-20 rounded-full bg-rose-700/85 px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-3 sm:left-3 sm:px-2.5 sm:py-1 sm:text-[9.5px]">
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 rounded-full bg-rose-700/88 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-4 sm:left-4 sm:px-3 sm:py-1.5 sm:text-[10.5px]">
           Antes<span className="hidden sm:inline">{caso.antesLabel.replace("Antes", "")}</span>
         </div>
-        <div className="pointer-events-none absolute top-2 right-2 z-20 rounded-full bg-[#255841]/88 px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-3 sm:right-3 sm:px-2.5 sm:py-1 sm:text-[9.5px]">
+        <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 rounded-full bg-[#255841]/90 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-4 sm:right-4 sm:px-3 sm:py-1.5 sm:text-[10.5px]">
           Depois<span className="hidden sm:inline">{caso.depoisLabel.replace("Depois", "")}</span>
         </div>
       </div>
 
       {/* Dica discreta fora da imagem para não tampar o ambiente */}
-      <div className="flex items-center justify-center gap-1.5 border-b border-border bg-background/70 px-3 py-1.5 text-[10.5px] font-medium text-muted-foreground">
-        <ArrowLeftRight className="size-3 text-primary" />
+      <div className="flex items-center justify-center gap-1.5 border-b border-border bg-background/70 px-3 py-2 text-[11px] font-medium text-muted-foreground">
+        <ArrowLeftRight className="size-3.5 text-primary" />
         <span>Arraste a linha na imagem para comparar Antes × Depois</span>
       </div>
 
       {/* Rodapé com métricas resumidas e ponte para o Educativo */}
-      <div className="space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-bold text-foreground">{caso.titulo}</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{caso.nota}</p>
+            <p className="text-sm sm:text-base font-bold text-foreground">{caso.titulo}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{caso.nota}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {caso.metricas.map((m) => (
               <div
                 key={m.label}
-                className="rounded-xl border border-border bg-background px-2.5 py-1.5 text-right"
+                className="rounded-xl border border-border bg-background px-3 py-2 text-right"
               >
-                <span className="block font-mono text-xs font-extrabold text-primary tabular-nums">
+                <span className="block font-mono text-sm font-extrabold text-primary tabular-nums">
                   {m.valor}
                 </span>
-                <span className="block text-[9.5px] leading-tight text-muted-foreground">
+                <span className="block text-[10px] leading-tight text-muted-foreground">
                   {m.label}
                 </span>
               </div>
@@ -208,12 +232,13 @@ export function ComparadorHeroHome() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
-          <span className="text-[10.5px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <span className="text-[11px] text-muted-foreground">
             Modelagem física de referência · varia por clima e obra
           </span>
           <Link
             to="/educativo"
+            search={caso.educativoSearch}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
           >
             <span>Explorar todos os estudos no Educativo</span>

@@ -920,14 +920,37 @@ const MISSOES_EDUCATIVAS: Array<{
 ];
 
 /* ── Componente Principal: Simulador Mobile-First + Física Progressiva + Wellness ── */
+const TRILHAS_EDUCATIVO_VALIDAS = [
+  "inicio",
+  "iluminacao",
+  "simulador",
+  "fisica",
+  "wellness",
+] as const;
+type TrilhaEducativoId = (typeof TRILHAS_EDUCATIVO_VALIDAS)[number];
+
+const TEMAS_FISICA_VALIDOS: TemaFisicaId[] = [
+  "mofo",
+  "parede",
+  "estufa",
+  "ventilacao",
+  "acustica",
+];
+
 function LaboratorioInterativo() {
+  const search = Route.useSearch();
+  const trilhaInicial: TrilhaEducativoId =
+    search.trilha ?? (search.fisica ? "fisica" : "inicio");
+  const fenomenoInicial: TemaFisicaId | null =
+    search.fisica ?? (trilhaInicial === "fisica" ? "mofo" : null);
+
   const [hora, setHora] = useState(16);
   const [modoPainel, setModoPainel] = useState<"planta" | "comodo">("planta");
-  const [trilhaAtiva, setTrilhaAtiva] = useState<
-    "inicio" | "iluminacao" | "simulador" | "fisica" | "wellness"
-  >("inicio");
-  const [fenomenoAtivo, setFenomenoAtivo] = useState<TemaFisicaId | null>(null);
-  const [explorados, setExplorados] = useState<string[]>([]);
+  const [trilhaAtiva, setTrilhaAtiva] = useState<TrilhaEducativoId>(trilhaInicial);
+  const [fenomenoAtivo, setFenomenoAtivo] = useState<TemaFisicaId | null>(fenomenoInicial);
+  const [explorados, setExplorados] = useState<string[]>(() =>
+    fenomenoInicial ? [fenomenoInicial] : trilhaInicial !== "inicio" ? [trilhaInicial] : [],
+  );
   const [casoRealAtivo, setCasoRealAtivo] = useState<CasoEducativoId>("living-oeste");
   const [casosVisitados, setCasosVisitados] = useState<CasoEducativoId[]>(["living-oeste"]);
   const [missaoAtiva, setMissaoAtiva] = useState<MissaoId | null>(null);
@@ -1009,6 +1032,21 @@ function LaboratorioInterativo() {
     setTrilhaAtiva("wellness");
     marcarExplorado("wellness");
   };
+
+  useEffect(() => {
+    if (!search.trilha && !search.fisica) return;
+    const proxTrilha: TrilhaEducativoId =
+      search.trilha ?? (search.fisica ? "fisica" : "inicio");
+    setTrilhaAtiva(proxTrilha);
+    if (proxTrilha === "fisica") {
+      const alvo = search.fisica ?? "mofo";
+      setFenomenoAtivo(alvo);
+      marcarExplorado(alvo);
+    } else if (proxTrilha !== "inicio") {
+      marcarExplorado(proxTrilha);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [search.trilha, search.fisica]);
 
   useEffect(() => {
     if (window.location.hash !== "#laboratorio-3d") return;
@@ -3455,6 +3493,25 @@ function EducativoPage() {
   );
 }
 
+export interface EducativoSearch {
+  trilha?: TrilhaEducativoId;
+  fisica?: TemaFisicaId;
+}
+
 export const Route = createFileRoute("/educativo")({
+  validateSearch: (search: Record<string, unknown>): EducativoSearch => {
+    const trilhaRaw = typeof search.trilha === "string" ? search.trilha : undefined;
+    const fisicaRaw = typeof search.fisica === "string" ? search.fisica : undefined;
+    const trilha = TRILHAS_EDUCATIVO_VALIDAS.includes(trilhaRaw as TrilhaEducativoId)
+      ? (trilhaRaw as TrilhaEducativoId)
+      : undefined;
+    const fisica = TEMAS_FISICA_VALIDOS.includes(fisicaRaw as TemaFisicaId)
+      ? (fisicaRaw as TemaFisicaId)
+      : undefined;
+    return {
+      ...(trilha ? { trilha } : {}),
+      ...(fisica ? { fisica } : {}),
+    };
+  },
   component: EducativoPage,
 });
