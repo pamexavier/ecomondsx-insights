@@ -4089,61 +4089,7 @@ export default function VectorZoneamento() {
                   </button>
                 </div>
 
-                {/* 2. SIMULADOR 3D INTERATIVO EXPANDIDO (LARGURA TOTAL 1440px) */}
-                {calculoSolarAtual?.Verao && (
-                  <section
-                    ref={simuladorSectionRef}
-                    className="rounded-3xl border border-[#DCE4DF] bg-surface p-4 md:p-5 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
-                      <div>
-                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-strong">
-                          Estúdio Solar Interativo · Tela Expandida
-                        </p>
-                        <h3 className="text-lg sm:text-xl font-black text-ink">
-                          Simulação 3D da fachada, sombras reais e comparação com satélite
-                        </h3>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1.5 text-[11px] font-mono font-bold text-[#255841]">
-                          <Building2 className="size-3.5 text-brand shrink-0" />
-                          Fachada {fachadaAtual}
-                          {Number.isFinite(andarAnalise) && andarAnalise > 0
-                            ? ` · ${andarAnalise}º andar`
-                            : " · Térreo"}
-                        </span>
-                      </div>
-                    </div>
-                    <SimuladorSombreamento3D
-                      calculoSolar={calculoSolarAtual}
-                      obstrucao={obstrucaoPrincipal}
-                      fachadaAtual={fachadaAtual}
-                      latitude={latAnalise}
-                      longitude={lngAnalise}
-                      uf={dadosBioclimaticos.uf || form.uf}
-                      telhado={sombreamentoReal?.segmento_usado}
-                      alturaJanela={alturaJanelaAnalise}
-                      mostrarJanelasIlustrativas
-                      perfilHorizonte={perfilHorizonteReal}
-                      horizonte={{
-                        ...(sombreamentoReal || {}),
-                        mapa: sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa,
-                        modelo3D:
-                          sombreamentoReal?.modelo3D ??
-                          dadosBioclimaticos?.horizonteModelo3D,
-                      }}
-                      observador={sombreamentoReal?.mapa?.observador ?? null}
-                      azimuteFachadaUsado={azimuteFachadaAtual}
-                      avisoImageryAntiga={sombreamentoReal?.aviso_imagery_antiga}
-                      azimutesBloqueantes={azimutesBloqueantes}
-                      onEnviarParaLaudo={(captura: CapturaSimulador3D) => {
-                        setVista3DLaudo(captura);
-                      }}
-                    />
-                  </section>
-                )}
-
-                {/* 3. CENTRAL DE ANÁLISES DETALHADAS (CARDS CLICÁVEIS COM TODAS AS TABELAS DO LAUDO) */}
+                {/* 2. CENTRAL DE ANÁLISES DETALHADAS (CARDS CLICÁVEIS NO TOPO ENQUANTO O 3D CARREGA ABAIXO) */}
                 {(() => {
                   const azRef =
                     azimuteFachadaAtual ?? azimuteNominal(fachadaAtual);
@@ -4510,6 +4456,21 @@ export default function VectorZoneamento() {
                           </h3>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
+                          {calculoSolarAtual?.Verao && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() =>
+                                simuladorSectionRef.current?.scrollIntoView({
+                                  behavior: "smooth",
+                                  block: "start",
+                                })
+                              }
+                              className="rounded-full h-8 text-[11px] font-bold border-[#255841]/30 bg-[#F2F7F4] text-[#255841] hover:bg-[#E5EFE9] cursor-pointer"
+                            >
+                              <Building2 className="size-3.5 mr-1.5" /> Simulador 3D ↓
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             variant="outline"
@@ -4576,186 +4537,344 @@ export default function VectorZoneamento() {
 
                       {/* Conteúdo do Módulo Selecionado */}
                       <div className="rounded-3xl border border-[#DCE4DF] bg-white p-5 sm:p-6 shadow-sm">
-                        {/* MÓDULO 1: HORÁRIOS DO SOL & MAPA DE CALOR */}
-                        {moduloPainel === "horarios" && (
-                          <div className="space-y-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF2EF] pb-3">
-                              <div>
-                                <h4 className="text-base font-black text-[#18221F] flex items-center gap-2">
-                                  <Sun className="size-4 text-amber-500" />
-                                  Quando o Sol Bate na Fachada {orient.nome} (
-                                  {Math.round(azRef)}°)
-                                </h4>
-                                <p className="text-xs text-[#52605B] mt-0.5">
-                                  Incidência solar direta por estação e turno do dia
-                                  com obstruções reais do entorno.
-                                </p>
-                              </div>
-                              <span className="rounded-full bg-[#F7FAF8] border border-[#DCE4DF] px-3 py-1 text-[11px] font-mono font-bold text-[#255841]">
-                                Fonte:{" "}
-                                {fonteSombreamentoResumo === "perfil_real_dsm"
-                                  ? "Trajetória + Satélite DSM"
-                                  : "Trajetória Solar"}
-                              </span>
-                            </div>
+                        {/* MÓDULO 1: HORÁRIOS DO SOL & MATRIZ SOLAR ARQUITETÔNICA */}
+                        {moduloPainel === "horarios" &&
+                          (() => {
+                            const mediaHorasDia =
+                              resumoTurnosPainel.length > 0
+                                ? resumoTurnosPainel.reduce(
+                                    (acc, r) => acc + r.horasSol,
+                                    0,
+                                  ) / resumoTurnosPainel.length
+                                : 0;
+                            const estVerao = resumoTurnosPainel.find(
+                              (r) => r.estacao === "Verao",
+                            );
+                            const estInverno = resumoTurnosPainel.find(
+                              (r) => r.estacao === "Inverno",
+                            );
+                            let totalBloqueadosAno = 0;
+                            for (const est of ESTACOES_RELATORIO) {
+                              const horariosObj = calculoSolarAtual?.[est] || {};
+                              for (let h = 6; h <= 18; h += 1) {
+                                const it =
+                                  horariosObj[`${h}h`] ??
+                                  horariosObj[`${String(h).padStart(2, "0")}h`];
+                                if (
+                                  Number(it?.elevacao) > 0 &&
+                                  estadoDoPonto(it?.status) === "bloqueado"
+                                ) {
+                                  totalBloqueadosAno += 1;
+                                }
+                              }
+                            }
 
-                            <div className="overflow-x-auto rounded-2xl border border-[#DCE4DF]">
-                              <table className="w-full text-left border-collapse min-w-[640px]">
-                                <thead>
-                                  <tr className="bg-[#255841] text-[10px] font-black uppercase tracking-wider text-white">
-                                    <th className="py-2.5 px-4">Estação</th>
-                                    <th className="py-2.5 px-4">
-                                      Manhã (06h–10h)
-                                    </th>
-                                    <th className="py-2.5 px-4">
-                                      Meio-dia (11h–14h)
-                                    </th>
-                                    <th className="py-2.5 px-4">
-                                      Tarde (15h–18h)
-                                    </th>
-                                    <th className="py-2.5 px-4">
-                                      Resumo Prático
-                                    </th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#DCE4DF] text-xs">
-                                  {resumoTurnosPainel.map((r) => {
-                                    const badgeTurno = (t: {
-                                      tipo: "sol" | "bloqueado" | "sombra";
-                                      texto: string;
-                                    }) => {
-                                      if (t.tipo === "sol") {
-                                        return (
-                                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 border border-amber-300 px-2 py-0.5 text-[11px] font-bold text-amber-950">
-                                            <Sun className="size-3" />
-                                            {t.texto}
-                                          </span>
-                                        );
-                                      }
-                                      if (t.tipo === "bloqueado") {
-                                        return (
-                                          <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 border border-rose-300 px-2 py-0.5 text-[11px] font-bold text-rose-900">
-                                            <Building2 className="size-3" />
-                                            {t.texto}
-                                          </span>
-                                        );
-                                      }
-                                      return (
-                                        <span className="inline-flex items-center gap-1 text-[11px] text-[#7A8883]">
-                                          <CloudRain className="size-3" />
-                                          {t.texto}
-                                        </span>
-                                      );
-                                    };
-                                    return (
-                                      <tr
-                                        key={r.estacao}
-                                        className="bg-white hover:bg-[#F7FAF8]/60"
-                                      >
-                                        <td className="py-3 px-4 font-black text-[#18221F]">
-                                          {r.rotulo}
-                                        </td>
-                                        <td className="py-3 px-4">
-                                          {badgeTurno(r.manha)}
-                                        </td>
-                                        <td className="py-3 px-4">
-                                          {badgeTurno(r.meioDia)}
-                                        </td>
-                                        <td className="py-3 px-4">
-                                          {badgeTurno(r.tarde)}
-                                        </td>
-                                        <td className="py-3 px-4 font-semibold text-[#255841]">
-                                          {r.janelaTexto}
-                                        </td>
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
-
-                            {/* Mapa de Calor Solar Anual (06h–18h) */}
-                            <div className="rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-4">
-                              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                <span className="text-xs font-black uppercase tracking-[0.14em] text-[#255841]">
-                                  Mapa de Calor Solar Anual (06h–18h)
-                                </span>
-                                <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-[#52605B]">
-                                  <span className="inline-flex items-center gap-1.5">
-                                    <i className="size-2.5 rounded-xs bg-amber-400" />{" "}
-                                    Sol direto
-                                  </span>
-                                  <span className="inline-flex items-center gap-1.5">
-                                    <i className="size-2.5 rounded-xs bg-rose-500" />{" "}
-                                    Bloqueio DSM
-                                  </span>
-                                  <span className="inline-flex items-center gap-1.5">
-                                    <i className="size-2.5 rounded-xs bg-slate-200 border border-slate-300" />{" "}
-                                    Sombra / Difusa
+                            return (
+                              <div className="space-y-5">
+                                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E6ECE8] pb-3.5">
+                                  <div>
+                                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#255841]">
+                                      Estudo de Insolação Direta · 06h–18h
+                                    </span>
+                                    <h4 className="mt-0.5 text-display text-xl font-semibold text-[#14261E]">
+                                      Incidência Solar na Fachada {orient.nome} ({Math.round(azRef)}°)
+                                    </h4>
+                                    <p className="text-xs text-[#52605B] mt-0.5">
+                                      Janelas horárias de sol direto, luz difusa e bloqueios reais do
+                                      entorno ao longo das 4 estações.
+                                    </p>
+                                  </div>
+                                  <span className="rounded-lg bg-[#FAFBF9] border border-[#DCE4DF] px-3 py-1.5 text-[10.5px] font-mono font-semibold text-[#255841]">
+                                    Base:{" "}
+                                    {fonteSombreamentoResumo === "perfil_real_dsm"
+                                      ? "Trajetória Solar + Satélite DSM"
+                                      : "Trajetória Solar"}
                                   </span>
                                 </div>
-                              </div>
-                              <div className="overflow-x-auto pb-1">
-                                <div className="min-w-[540px] grid grid-cols-[84px_repeat(13,minmax(0,1fr))] gap-1.5 items-center text-xs font-mono">
-                                <span />
-                                {[
-                                  6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
-                                  18,
-                                ].map((h) => (
-                                  <span
-                                    key={h}
-                                    className="text-center text-[#52605B] font-bold"
-                                  >
-                                    {String(h).padStart(2, "0")}h
-                                  </span>
-                                ))}
-                                {ESTACOES_RELATORIO.map((est) => {
-                                  const horariosObj =
-                                    calculoSolarAtual?.[est] || {};
-                                  return (
-                                    <div key={est} className="contents">
-                                      <span className="font-sans text-xs font-bold text-[#18221F]">
-                                        {ROTULO_ESTACAO[est]}
+
+                                {/* 4 Indicadores Executivos (calculados diretamente da tabela real) */}
+                                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                                  <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#C98E27] bg-[#FAFBF9] px-3.5 py-2.5">
+                                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#6B7570]">
+                                      Média anual de sol direto
+                                    </span>
+                                    <strong className="mt-1 block font-mono text-lg font-black text-[#14261E] tabular-nums">
+                                      {formatarNumero(mediaHorasDia, 1)}{" "}
+                                      <span className="text-xs font-semibold text-[#52605B]">
+                                        horários/dia
                                       </span>
-                                      {[
-                                        6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
-                                        17, 18,
-                                      ].map((h) => {
-                                        const item =
-                                          horariosObj[`${h}h`] ??
-                                          horariosObj[
-                                            `${String(h).padStart(2, "0")}h`
-                                          ];
-                                        const elev =
-                                          Number(item?.elevacao) || 0;
-                                        const st =
-                                          elev > 0
-                                            ? estadoDoPonto(item?.status)
-                                            : "sem";
-                                        const corCelula =
-                                          st === "sol"
-                                            ? "bg-amber-400"
-                                            : st === "bloqueado"
-                                              ? "bg-rose-500"
-                                              : elev > 0
-                                                ? "bg-slate-200"
-                                                : "bg-slate-100 opacity-50";
-                                        return (
+                                    </strong>
+                                  </div>
+                                  <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#FAFBF9] px-3.5 py-2.5">
+                                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#6B7570]">
+                                      Solstício de Verão
+                                    </span>
+                                    <strong className="mt-1 block font-mono text-lg font-black text-[#14261E] tabular-nums">
+                                      {estVerao?.horasSol ?? 0}{" "}
+                                      <span className="text-xs font-semibold text-[#52605B]">
+                                        {estVerao?.horasSol === 1 ? "horário" : "horários"}
+                                      </span>
+                                    </strong>
+                                  </div>
+                                  <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#14261E] bg-[#FAFBF9] px-3.5 py-2.5">
+                                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#6B7570]">
+                                      Solstício de Inverno
+                                    </span>
+                                    <strong className="mt-1 block font-mono text-lg font-black text-[#14261E] tabular-nums">
+                                      {estInverno?.horasSol ?? 0}{" "}
+                                      <span className="text-xs font-semibold text-[#52605B]">
+                                        {estInverno?.horasSol === 1 ? "horário" : "horários"}
+                                      </span>
+                                    </strong>
+                                  </div>
+                                  <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#A83246] bg-[#FAFBF9] px-3.5 py-2.5">
+                                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#6B7570]">
+                                      Bloqueios do entorno (DSM)
+                                    </span>
+                                    <strong className="mt-1 block font-mono text-lg font-black text-[#882236] tabular-nums">
+                                      {totalBloqueadosAno > 0
+                                        ? `${totalBloqueadosAno} horários`
+                                        : "Sem bloqueio"}
+                                    </strong>
+                                  </div>
+                                </div>
+
+                                {/* Matriz Sazonal de Precisão (06h–18h) com Elevação Solar Real */}
+                                <div className="rounded-2xl border border-[#DCE4DF] bg-[#FAFBF9] p-4 sm:p-5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                                    <div>
+                                      <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#14261E]">
+                                        Matriz Solar Sazonal (06h–18h)
+                                      </span>
+                                      <p className="text-[11px] text-[#6B7570] mt-0.5">
+                                        Ângulo de elevação solar (°) exibido nas janelas de sol direto · passe o cursor para detalhes.
+                                      </p>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-3.5 text-[11px] font-medium text-[#52605B]">
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <i
+                                          className="inline-block h-2.5 w-4 rounded-[3px]"
+                                          style={{ backgroundColor: "#C98E27" }}
+                                        />
+                                        Sol direto
+                                      </span>
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <i
+                                          className="inline-block h-2.5 w-4 rounded-[3px]"
+                                          style={{
+                                            backgroundImage:
+                                              "repeating-linear-gradient(-45deg, #A83246, #A83246 3px, #892436 3px, #892436 6px)",
+                                          }}
+                                        />
+                                        Bloqueio DSM
+                                      </span>
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <i className="inline-block h-2.5 w-4 rounded-[3px] bg-[#E5EAE8] border border-[#CFD9D4]" />
+                                        Luz difusa
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="overflow-x-auto pb-1">
+                                    <div className="min-w-[600px] space-y-2">
+                                      {/* Faixa de Turnos (Manhã / Meio-dia / Tarde) */}
+                                      <div className="grid grid-cols-[92px_repeat(13,minmax(0,1fr))] gap-1.5 text-[9.5px] font-mono uppercase tracking-[0.14em] text-[#7A8883]">
+                                        <span />
+                                        <span className="col-span-5 text-center border-b border-[#DCE4DF] pb-1">
+                                          Manhã · 06h–10h
+                                        </span>
+                                        <span className="col-span-4 text-center border-b border-[#DCE4DF] pb-1">
+                                          Meio-dia · 11h–14h
+                                        </span>
+                                        <span className="col-span-4 text-center border-b border-[#DCE4DF] pb-1">
+                                          Tarde · 15h–18h
+                                        </span>
+                                      </div>
+
+                                      {/* Grid de Horas + Estações */}
+                                      <div className="grid grid-cols-[92px_repeat(13,minmax(0,1fr))] gap-1.5 items-center text-xs font-mono">
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7570]">
+                                          Estação
+                                        </span>
+                                        {[
+                                          6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+                                          16, 17, 18,
+                                        ].map((h) => (
                                           <span
                                             key={h}
-                                            title={`${ROTULO_ESTACAO[est]} · ${String(h).padStart(2, "0")}h: ${item?.status || (elev > 0 ? "Sombra" : "Sem sol")}`}
-                                            className={`h-6 rounded-md ${corCelula}`}
-                                          />
+                                            className="text-center text-[10.5px] text-[#52605B] font-semibold tabular-nums"
+                                          >
+                                            {String(h).padStart(2, "0")}h
+                                          </span>
+                                        ))}
+
+                                        {ESTACOES_RELATORIO.map((est) => {
+                                          const horariosObj =
+                                            calculoSolarAtual?.[est] || {};
+                                          return (
+                                            <div key={est} className="contents">
+                                              <span className="font-sans text-xs font-bold text-[#14261E] pr-2">
+                                                {ROTULO_ESTACAO[est]}
+                                              </span>
+                                              {[
+                                                6, 7, 8, 9, 10, 11, 12, 13, 14,
+                                                15, 16, 17, 18,
+                                              ].map((h) => {
+                                                const item =
+                                                  horariosObj[`${h}h`] ??
+                                                  horariosObj[
+                                                    `${String(h).padStart(2, "0")}h`
+                                                  ];
+                                                const elev =
+                                                  Number(item?.elevacao) || 0;
+                                                const st =
+                                                  elev > 0
+                                                    ? estadoDoPonto(item?.status)
+                                                    : "sem";
+                                                const tituloTooltip = `${ROTULO_ESTACAO[est]} · ${String(h).padStart(2, "0")}h — ${
+                                                  st === "sol"
+                                                    ? `Sol direto (elevação ${formatarNumero(elev, 1)}°)`
+                                                    : st === "bloqueado"
+                                                      ? `Bloqueado pelo entorno DSM (elevação ${formatarNumero(elev, 1)}°)`
+                                                      : elev > 0
+                                                        ? `Luz difusa / Sombra (elevação ${formatarNumero(elev, 1)}°)`
+                                                        : "Sol abaixo do horizonte"
+                                                }`;
+
+                                                if (st === "sol") {
+                                                  return (
+                                                    <span
+                                                      key={h}
+                                                      title={tituloTooltip}
+                                                      style={{
+                                                        background:
+                                                          "linear-gradient(180deg, #D89E32 0%, #BD821C 100%)",
+                                                      }}
+                                                      className="h-7 rounded-[4px] flex items-center justify-center text-[9.5px] font-mono font-bold text-white shadow-2xs tabular-nums"
+                                                    >
+                                                      {elev >= 5
+                                                        ? `${Math.round(elev)}°`
+                                                        : ""}
+                                                    </span>
+                                                  );
+                                                }
+                                                if (st === "bloqueado") {
+                                                  return (
+                                                    <span
+                                                      key={h}
+                                                      title={tituloTooltip}
+                                                      style={{
+                                                        backgroundImage:
+                                                          "repeating-linear-gradient(-45deg, #A83246, #A83246 4px, #8E2538 4px, #8E2538 8px)",
+                                                      }}
+                                                      className="h-7 rounded-[4px] flex items-center justify-center text-[9px] font-mono font-bold text-white/90"
+                                                    >
+                                                      ×
+                                                    </span>
+                                                  );
+                                                }
+                                                if (elev > 0) {
+                                                  return (
+                                                    <span
+                                                      key={h}
+                                                      title={tituloTooltip}
+                                                      className="h-7 rounded-[4px] bg-[#E8EDEB] border border-[#D8E1DD]"
+                                                    />
+                                                  );
+                                                }
+                                                return (
+                                                  <span
+                                                    key={h}
+                                                    title={tituloTooltip}
+                                                    className="h-7 rounded-[4px] bg-[#F3F6F5] border border-dashed border-[#E2E8E5]"
+                                                  />
+                                                );
+                                              })}
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Tabela Executiva por Turno (tipografia limpa, sem badges infantis) */}
+                                <div className="overflow-x-auto rounded-2xl border border-[#DCE4DF] bg-white">
+                                  <table className="w-full text-left border-collapse min-w-[640px]">
+                                    <thead>
+                                      <tr className="bg-[#14261E] font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white">
+                                        <th className="py-2.5 px-4">Estação</th>
+                                        <th className="py-2.5 px-4">
+                                          Manhã (06h–10h)
+                                        </th>
+                                        <th className="py-2.5 px-4">
+                                          Meio-dia (11h–14h)
+                                        </th>
+                                        <th className="py-2.5 px-4">
+                                          Tarde (15h–18h)
+                                        </th>
+                                        <th className="py-2.5 px-4">
+                                          Janela de Sol Direto
+                                        </th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#E6ECE8] text-xs">
+                                      {resumoTurnosPainel.map((r) => {
+                                        const badgeTurno = (t: {
+                                          tipo: "sol" | "bloqueado" | "sombra";
+                                          texto: string;
+                                        }) => {
+                                          if (t.tipo === "sol") {
+                                            return (
+                                              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E2CCA0] bg-[#FBF6EB] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#6F4C10]">
+                                                <span className="size-1.5 rounded-full bg-[#C98E27]" />
+                                                {t.texto.replace(/^Sol\s*\((.+)\)$/, "$1")}
+                                              </span>
+                                            );
+                                          }
+                                          if (t.tipo === "bloqueado") {
+                                            return (
+                                              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#EABAC3] bg-[#FDF2F4] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#882236]">
+                                                <span className="size-1.5 rounded-xs bg-[#A83246]" />
+                                                {t.texto}
+                                              </span>
+                                            );
+                                          }
+                                          return (
+                                            <span className="text-[11px] text-[#7A8883]">
+                                              — Luz difusa
+                                            </span>
+                                          );
+                                        };
+                                        return (
+                                          <tr
+                                            key={r.estacao}
+                                            className="bg-white hover:bg-[#FAFBF9]"
+                                          >
+                                            <td className="py-3 px-4 font-bold text-[#14261E]">
+                                              {r.rotulo}
+                                            </td>
+                                            <td className="py-3 px-4">
+                                              {badgeTurno(r.manha)}
+                                            </td>
+                                            <td className="py-3 px-4">
+                                              {badgeTurno(r.meioDia)}
+                                            </td>
+                                            <td className="py-3 px-4">
+                                              {badgeTurno(r.tarde)}
+                                            </td>
+                                            <td className="py-3 px-4 font-mono text-[11.5px] font-semibold text-[#255841]">
+                                              {r.janelaTexto}
+                                            </td>
+                                          </tr>
                                         );
                                       })}
-                                    </div>
-                                  );
-                                })}
+                                    </tbody>
+                                  </table>
                                 </div>
                               </div>
-                            </div>
-                          </div>
-                        )}
+                            );
+                          })()}
 
                         {/* MÓDULO AVANÇADO: ANDARES + 4 FACHADAS + DIMENSIONAMENTO DE BRISE */}
                         {moduloPainel === "avancado" &&
@@ -4959,15 +5078,8 @@ export default function VectorZoneamento() {
                               )}
                             </div>
 
-                            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                              <div className="xl:col-span-5">
-                                <ResumoEntorno
-                                  setores={setoresEntorno}
-                                  direcaoPrincipal={direcaoPrincipal}
-                                  azimuteFachada={azimuteFachadaAtual}
-                                />
-                              </div>
-                              <div className="xl:col-span-7">
+                            <div className="space-y-6">
+                              <div className="max-w-4xl mx-auto">
                                 <MapaEntorno
                                   mapa={mapaEntornoAtual}
                                   perfil={perfilHorizonteReal}
@@ -4976,6 +5088,12 @@ export default function VectorZoneamento() {
                                   modoMapa={modoMapaEntorno}
                                 />
                               </div>
+                              <ResumoEntorno
+                                setores={setoresEntorno}
+                                direcaoPrincipal={direcaoPrincipal}
+                                azimuteFachada={azimuteFachadaAtual}
+                                modoPainel
+                              />
                             </div>
                           </div>
                         )}
@@ -5290,6 +5408,60 @@ export default function VectorZoneamento() {
                     </section>
                   );
                 })()}
+
+                {/* 3. SIMULADOR 3D INTERATIVO EXPANDIDO (CARREGA EM SEGUNDO PLANO ENQUANTO O USUÁRIO EXPLORA OS DADOS ACIMA) */}
+                {calculoSolarAtual?.Verao && (
+                  <section
+                    ref={simuladorSectionRef}
+                    className="rounded-3xl border border-[#DCE4DF] bg-surface p-4 md:p-5 shadow-sm scroll-mt-6"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-strong">
+                          Estúdio Solar Interativo · Tela Expandida
+                        </p>
+                        <h3 className="text-lg sm:text-xl font-black text-ink">
+                          Simulação 3D da fachada, sombras reais e comparação com satélite
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1.5 text-[11px] font-mono font-bold text-[#255841]">
+                          <Building2 className="size-3.5 text-brand shrink-0" />
+                          Fachada {fachadaAtual}
+                          {Number.isFinite(andarAnalise) && andarAnalise > 0
+                            ? ` · ${andarAnalise}º andar`
+                            : " · Térreo"}
+                        </span>
+                      </div>
+                    </div>
+                    <SimuladorSombreamento3D
+                      calculoSolar={calculoSolarAtual}
+                      obstrucao={obstrucaoPrincipal}
+                      fachadaAtual={fachadaAtual}
+                      latitude={latAnalise}
+                      longitude={lngAnalise}
+                      uf={dadosBioclimaticos.uf || form.uf}
+                      telhado={sombreamentoReal?.segmento_usado}
+                      alturaJanela={alturaJanelaAnalise}
+                      mostrarJanelasIlustrativas
+                      perfilHorizonte={perfilHorizonteReal}
+                      horizonte={{
+                        ...(sombreamentoReal || {}),
+                        mapa: sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa,
+                        modelo3D:
+                          sombreamentoReal?.modelo3D ??
+                          dadosBioclimaticos?.horizonteModelo3D,
+                      }}
+                      observador={sombreamentoReal?.mapa?.observador ?? null}
+                      azimuteFachadaUsado={azimuteFachadaAtual}
+                      avisoImageryAntiga={sombreamentoReal?.aviso_imagery_antiga}
+                      azimutesBloqueantes={azimutesBloqueantes}
+                      onEnviarParaLaudo={(captura: CapturaSimulador3D) => {
+                        setVista3DLaudo(captura);
+                      }}
+                    />
+                  </section>
+                )}
             </div>
 
             {/* ── ABA 2: PRÉVIA DO LAUDO A4 (PADRÃO IMPRESSÃO 850px, COM SCROLL NO MOBILE) ── */}
@@ -5809,14 +5981,13 @@ export default function VectorZoneamento() {
                                         return (
                                           <span
                                             style={{
-                                              backgroundColor: "#FEF3C7",
-                                              borderColor: "#FCD34D",
-                                              color: "#78350F",
+                                              backgroundColor: "#FBF6EB",
+                                              borderColor: "#E2CCA0",
+                                              color: "#6F4C10",
                                             }}
-                                            className="inline-block rounded border px-1.5 py-0.5 text-[7.5px] font-bold"
+                                            className="inline-block rounded border px-1.5 py-0.5 font-mono text-[7.4px] font-bold"
                                           >
-                                            <Sun className="size-2.5 inline mr-1" />
-                                            {t.texto}
+                                            ● {t.texto.replace(/^Sol\s*\((.+)\)$/, "$1")}
                                           </span>
                                         );
                                       }
@@ -5824,21 +5995,19 @@ export default function VectorZoneamento() {
                                         return (
                                           <span
                                             style={{
-                                              backgroundColor: "#FFE4E6",
-                                              borderColor: "#FDA4AF",
-                                              color: "#881337",
+                                              backgroundColor: "#FDF2F4",
+                                              borderColor: "#EABAC3",
+                                              color: "#882236",
                                             }}
-                                            className="inline-block rounded border px-1.5 py-0.5 text-[7.5px] font-bold"
+                                            className="inline-block rounded border px-1.5 py-0.5 font-mono text-[7.4px] font-bold"
                                           >
-                                            <Building2 className="size-2.5 inline mr-1" />
-                                            {t.texto}
+                                            ■ {t.texto}
                                           </span>
                                         );
                                       }
                                       return (
                                         <span className="text-[7.5px] text-[#7A8883]">
-                                          <CloudRain className="size-2.5 inline mr-1" />
-                                          {t.texto}
+                                          — Luz difusa
                                         </span>
                                       );
                                     };
@@ -5875,10 +6044,10 @@ export default function VectorZoneamento() {
                                     <span
                                       style={{
                                         display: "inline-block",
-                                        width: "8px",
-                                        height: "8px",
+                                        width: "9px",
+                                        height: "7px",
                                         borderRadius: "2px",
-                                        backgroundColor: "#FBBF24",
+                                        backgroundColor: "#C98E27",
                                       }}
                                     />
                                     Sol direto
@@ -5887,10 +6056,10 @@ export default function VectorZoneamento() {
                                     <span
                                       style={{
                                         display: "inline-block",
-                                        width: "8px",
-                                        height: "8px",
+                                        width: "9px",
+                                        height: "7px",
                                         borderRadius: "2px",
-                                        backgroundColor: "#F43F5E",
+                                        backgroundColor: "#A83246",
                                       }}
                                     />
                                     Bloqueio DSM
@@ -5899,14 +6068,14 @@ export default function VectorZoneamento() {
                                     <span
                                       style={{
                                         display: "inline-block",
-                                        width: "8px",
-                                        height: "8px",
+                                        width: "9px",
+                                        height: "7px",
                                         borderRadius: "2px",
-                                        backgroundColor: "#CBD5E1",
-                                        border: "1px solid #94A3B8",
+                                        backgroundColor: "#DFE6E3",
+                                        border: "1px solid #C5D1CC",
                                       }}
                                     />
-                                    Sombra
+                                    Luz difusa
                                   </span>
                                 </div>
                               </div>
@@ -5951,12 +6120,12 @@ export default function VectorZoneamento() {
                                               elev > 0 ? estadoDoPonto(item?.status) : "sem";
                                             const hexCor =
                                               st === "sol"
-                                                ? "#FBBF24"
+                                                ? "#C98E27"
                                                 : st === "bloqueado"
-                                                  ? "#F43F5E"
+                                                  ? "#A83246"
                                                   : elev > 0
-                                                    ? "#CBD5E1"
-                                                    : "#EEF2F6";
+                                                    ? "#DFE6E3"
+                                                    : "#F2F5F4";
                                             return (
                                               <td key={h} style={{ padding: 0 }}>
                                                 <div
