@@ -31,6 +31,7 @@ import PalcoGoogle3D, {
   type PalcoGoogle3DHandle,
   type VistaGoogle3D,
 } from "@/components/PalcoGoogle3D";
+import { useSimulacaoRuntimeConfig } from "@/components/GateAcessoLaudo";
 
 const GOOGLE_MAPS_API_KEY =
   import.meta.env.VITE_GOOGLE_3D_TILES_KEY ||
@@ -617,6 +618,7 @@ function GraficoHorizonteSemicircular({
    Mapa aéreo nítido em tela cheia + projeção real de sombras + arcos vetoriais
 ──────────────────────────────────────────────────────────────────────── */
 export default function SimuladorSombreamento3D({
+  googleMapsApiKey,
   calculoSolar,
   obstrucao,
   fachadaAtual,
@@ -630,10 +632,16 @@ export default function SimuladorSombreamento3D({
   prediosSimulados,
   onEnviarParaLaudo,
 }: any) {
+  const runtimeConfig = useSimulacaoRuntimeConfig();
+  const googleApiKeyEfetiva =
+    googleMapsApiKey ||
+    runtimeConfig.google3DTilesKey ||
+    runtimeConfig.googleMapsApiKey ||
+    GOOGLE_MAPS_API_KEY;
   const latNum = Number(latitude);
   const lngNum = Number(longitude);
   const temGoogle3D =
-    Boolean(GOOGLE_MAPS_API_KEY) &&
+    Boolean(googleApiKeyEfetiva) &&
     Number.isFinite(latNum) &&
     Number.isFinite(lngNum) &&
     (Math.abs(latNum) > 0.001 || Math.abs(lngNum) > 0.001);
@@ -728,7 +736,7 @@ export default function SimuladorSombreamento3D({
 
   const urlSateliteAtual =
     temGoogle3D && !erroSateliteAtual
-      ? `https://maps.googleapis.com/maps/api/staticmap?center=${latNum.toFixed(6)},${lngNum.toFixed(6)}&zoom=19&size=640x640&scale=2&maptype=satellite&key=${encodeURIComponent(GOOGLE_MAPS_API_KEY)}`
+      ? `https://maps.googleapis.com/maps/api/staticmap?center=${latNum.toFixed(6)},${lngNum.toFixed(6)}&zoom=19&size=640x640&scale=2&maptype=satellite&key=${encodeURIComponent(googleApiKeyEfetiva)}`
       : null;
   const meioAlcanceSateliteAtualM = Number.isFinite(latNum)
     ? ((640 * 156543.03392 * Math.cos((latNum * Math.PI) / 180)) / Math.pow(2, 19)) / 2
@@ -1557,7 +1565,7 @@ export default function SimuladorSombreamento3D({
                 >
                   <PalcoGoogle3D
                     ref={google3DRef}
-                    apiKey={GOOGLE_MAPS_API_KEY}
+                    apiKey={googleApiKeyEfetiva}
                     latitude={latNum}
                     longitude={lngNum}
                     uf={uf}

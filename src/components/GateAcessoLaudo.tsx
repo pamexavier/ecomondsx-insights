@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -22,6 +28,55 @@ import {
 
 const STORAGE_KEY = "vectorx_codigo_acesso_v1";
 
+export interface SimulacaoRuntimeConfig {
+  googleMapsApiKey: string;
+  google3DTilesKey: string;
+  n8nWebhookUrl: string;
+  horizonteApiUrl: string;
+  horizonteApiKey: string;
+}
+
+const DEFAULT_RUNTIME_CONFIG: SimulacaoRuntimeConfig = {
+  googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "",
+  google3DTilesKey:
+    import.meta.env.VITE_GOOGLE_3D_TILES_KEY ||
+    import.meta.env.VITE_GOOGLE_MAPS_API_KEY ||
+    "",
+  n8nWebhookUrl: import.meta.env.VITE_N8N_WEBHOOK_URL || "",
+  horizonteApiUrl:
+    import.meta.env.VITE_HORIZONTE_API_URL || "https://horizonte.ecomindsx.com.br",
+  horizonteApiKey: import.meta.env.VITE_HORIZONTE_API_KEY || "",
+};
+
+const RuntimeConfigContext = createContext<SimulacaoRuntimeConfig>(
+  DEFAULT_RUNTIME_CONFIG,
+);
+
+export function useSimulacaoRuntimeConfig(): SimulacaoRuntimeConfig {
+  return useContext(RuntimeConfigContext);
+}
+
+function mesclarRuntimeConfig(
+  recebida?: Partial<SimulacaoRuntimeConfig> | null,
+): SimulacaoRuntimeConfig {
+  if (!recebida) return DEFAULT_RUNTIME_CONFIG;
+  const googleMapsApiKey =
+    recebida.googleMapsApiKey || DEFAULT_RUNTIME_CONFIG.googleMapsApiKey;
+  return {
+    googleMapsApiKey,
+    google3DTilesKey:
+      recebida.google3DTilesKey ||
+      googleMapsApiKey ||
+      DEFAULT_RUNTIME_CONFIG.google3DTilesKey,
+    n8nWebhookUrl:
+      recebida.n8nWebhookUrl || DEFAULT_RUNTIME_CONFIG.n8nWebhookUrl,
+    horizonteApiUrl:
+      recebida.horizonteApiUrl || DEFAULT_RUNTIME_CONFIG.horizonteApiUrl,
+    horizonteApiKey:
+      recebida.horizonteApiKey || DEFAULT_RUNTIME_CONFIG.horizonteApiKey,
+  };
+}
+
 export interface SessaoAcesso {
   codigo: string;
   cliente: string;
@@ -41,6 +96,9 @@ export function GateAcessoLaudo({
   const [verificando, setVerificando] = useState(true);
   const [gateAtivo, setGateAtivo] = useState(false);
   const [sessao, setSessao] = useState<SessaoAcesso | null>(null);
+  const [runtimeConfig, setRuntimeConfig] = useState<SimulacaoRuntimeConfig>(
+    DEFAULT_RUNTIME_CONFIG,
+  );
   const [codigoInput, setCodigoInput] = useState("");
   const [validandoForm, setValidandoForm] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -73,10 +131,14 @@ export function GateAcessoLaudo({
         validadeAte?: string | null;
         limiteUsos?: number | null;
         usosRealizados?: number;
+        config?: Partial<SimulacaoRuntimeConfig>;
         erro?: string;
       };
 
       if (resp.ok && data.autorizado) {
+        if (data.config) {
+          setRuntimeConfig(mesclarRuntimeConfig(data.config));
+        }
         const novaSessao: SessaoAcesso = {
           codigo: limpo,
           cliente: data.cliente || "Cliente Vector-X",
@@ -135,12 +197,18 @@ export function GateAcessoLaudo({
         // 2. Verifica se o controle por código está ativo no ambiente
         const statusResp = await fetch("/api/validar-acesso");
         const statusData = statusResp.ok
-          ? ((await statusResp.json()) as { gateAtivo?: boolean })
+          ? ((await statusResp.json()) as {
+              gateAtivo?: boolean;
+              config?: Partial<SimulacaoRuntimeConfig>;
+            })
           : { gateAtivo: false };
 
         if (cancelado) return;
 
         if (!statusData.gateAtivo) {
+          if (statusData.config) {
+            setRuntimeConfig(mesclarRuntimeConfig(statusData.config));
+          }
           setGateAtivo(false);
           setVerificando(false);
           return;
@@ -209,7 +277,7 @@ export function GateAcessoLaudo({
   // Se o gate não estiver ativo ainda (nenhum código cadastrado) ou se o usuário já estiver autorizado
   if (!gateAtivo || sessao) {
     return (
-      <>
+      <RuntimeConfigContext.Provider value={runtimeConfig}>
         {gateAtivo && sessao && (
           <div className="bg-[#14261E] text-white border-b border-white/10 print:hidden">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -234,7 +302,7 @@ export function GateAcessoLaudo({
           </div>
         )}
         {children}
-      </>
+      </RuntimeConfigContext.Provider>
     );
   }
 

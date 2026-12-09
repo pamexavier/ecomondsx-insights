@@ -8,6 +8,36 @@ interface RuntimeEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
   VECTORX_MASTER_CODE?: string;
   VECTORX_ACCESS_CODES?: string;
+  VITE_GOOGLE_MAPS_API_KEY?: string;
+  VITE_GOOGLE_3D_TILES_KEY?: string;
+  VITE_N8N_WEBHOOK_URL?: string;
+  VITE_HORIZONTE_API_URL?: string;
+  VITE_HORIZONTE_API_KEY?: string;
+}
+
+function montarRuntimeConfig(env: RuntimeEnv) {
+  const googleMapsApiKey =
+    env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
+  const google3DTilesKey =
+    env.VITE_GOOGLE_3D_TILES_KEY ||
+    import.meta.env.VITE_GOOGLE_3D_TILES_KEY ||
+    googleMapsApiKey;
+  const n8nWebhookUrl =
+    env.VITE_N8N_WEBHOOK_URL || import.meta.env.VITE_N8N_WEBHOOK_URL || "";
+  const horizonteApiUrl =
+    env.VITE_HORIZONTE_API_URL ||
+    import.meta.env.VITE_HORIZONTE_API_URL ||
+    "https://horizonte.ecomindsx.com.br";
+  const horizonteApiKey =
+    env.VITE_HORIZONTE_API_KEY || import.meta.env.VITE_HORIZONTE_API_KEY || "";
+
+  return {
+    googleMapsApiKey,
+    google3DTilesKey,
+    n8nWebhookUrl,
+    horizonteApiUrl,
+    horizonteApiKey,
+  };
 }
 
 function runtimeEnv(): RuntimeEnv {
@@ -73,22 +103,37 @@ export const Route = createFileRoute("/api/validar-acesso")({
 
         const db = criarClienteSupabase(env);
         if (!db) {
-          return jsonResponse({ gateAtivo: false });
+          return jsonResponse({
+            gateAtivo: false,
+            config: montarRuntimeConfig(env),
+          });
         }
 
         try {
-          const { count, error } = await db
+          const { data, error } = await db
             .from("codigos_acesso")
-            .select("id", { count: "exact", head: true })
-            .eq("ativo", true);
+            .select("id")
+            .eq("ativo", true)
+            .limit(1);
 
           if (error) {
             // Se a tabela ainda não foi criada no Supabase, mantém aberto para não travar a equipe
-            return jsonResponse({ gateAtivo: false });
+            return jsonResponse({
+              gateAtivo: false,
+              config: montarRuntimeConfig(env),
+            });
           }
-          return jsonResponse({ gateAtivo: (count ?? 0) > 0 });
+          const ativo = Array.isArray(data) && data.length > 0;
+          return jsonResponse(
+            ativo
+              ? { gateAtivo: true }
+              : { gateAtivo: false, config: montarRuntimeConfig(env) },
+          );
         } catch {
-          return jsonResponse({ gateAtivo: false });
+          return jsonResponse({
+            gateAtivo: false,
+            config: montarRuntimeConfig(env),
+          });
         }
       },
 
@@ -126,6 +171,7 @@ export const Route = createFileRoute("/api/validar-acesso")({
             validadeAte: null,
             limiteUsos: null,
             usosRealizados: 0,
+            config: montarRuntimeConfig(env),
           });
         }
 
@@ -226,6 +272,7 @@ export const Route = createFileRoute("/api/validar-acesso")({
             validadeAte: registro.validade_ate,
             limiteUsos: limite,
             usosRealizados: novosUsos,
+            config: montarRuntimeConfig(env),
           });
         } catch (err) {
           console.error("[api/validar-acesso] Falha inesperada:", err);

@@ -68,7 +68,10 @@ import {
 } from "@/components/laudo/LaudoChrome";
 import PaginaParecerFinal from "@/components/laudo/PaginaParecerFinal";
 import { SimuladorPredioNovo } from "@/components/SimuladorPredioNovo";
-import { GateAcessoLaudo } from "@/components/GateAcessoLaudo";
+import {
+  GateAcessoLaudo,
+  useSimulacaoRuntimeConfig,
+} from "@/components/GateAcessoLaudo";
 import {
   mesclarPerfilComPredios,
   recalcularSolarComPredios,
@@ -2377,6 +2380,15 @@ function PaginaCartaSolar({
 
 export default function VectorZoneamento() {
   const { obraId } = Route.useSearch();
+  const runtimeConfig = useSimulacaoRuntimeConfig();
+  const n8nWebhookUrl = runtimeConfig.n8nWebhookUrl || N8N_WEBHOOK_URL;
+  const googleMapsApiKey = runtimeConfig.googleMapsApiKey || GOOGLE_MAPS_API_KEY;
+  const google3DTilesKey =
+    runtimeConfig.google3DTilesKey ||
+    runtimeConfig.googleMapsApiKey ||
+    GOOGLE_MAPS_API_KEY;
+  const horizonteApiUrl = runtimeConfig.horizonteApiUrl || HORIZONTE_API_URL;
+  const horizonteApiKey = runtimeConfig.horizonteApiKey || HORIZONTE_API_KEY;
   const [form, setForm] = useState({
     cep: "",
     logradouro: "",
@@ -2421,11 +2433,11 @@ export default function VectorZoneamento() {
     setBuscandoParedes(true);
     setParedeSelecionadaAz(null);
 
-    fetch(`${HORIZONTE_API_URL}/paredes`, {
+    fetch(`${horizonteApiUrl}/paredes`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": HORIZONTE_API_KEY,
+        "x-api-key": horizonteApiKey,
       },
       body: JSON.stringify({ lat: form.lat, lng: form.lng }),
     })
@@ -2448,7 +2460,7 @@ export default function VectorZoneamento() {
     return () => {
       cancelado = true;
     };
-  }, [form.lat, form.lng]);
+  }, [form.lat, form.lng, horizonteApiUrl, horizonteApiKey]);
 
   const router = useRouter();
 
@@ -2664,7 +2676,7 @@ export default function VectorZoneamento() {
       ...(form.placeId ? { placeId: form.placeId } : {}),
     };
     try {
-      const res = await fetch(N8N_WEBHOOK_URL, {
+      const res = await fetch(n8nWebhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -3423,7 +3435,7 @@ export default function VectorZoneamento() {
               </div>
 
               <SeletorLocalizacao
-                apiKey={GOOGLE_MAPS_API_KEY}
+                apiKey={googleMapsApiKey}
                 logradouro={form.logradouro}
                 numero={form.numero}
                 cidade={form.cidade}
@@ -5591,6 +5603,7 @@ export default function VectorZoneamento() {
                       </div>
                     </div>
                     <SimuladorSombreamento3D
+                      googleMapsApiKey={google3DTilesKey}
                       calculoSolar={calculoSolarAtual}
                       obstrucao={obstrucaoPrincipal}
                       fachadaAtual={fachadaAtual}
