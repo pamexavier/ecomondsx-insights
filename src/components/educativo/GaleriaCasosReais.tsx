@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { CheckCircle2, Images } from "lucide-react";
 import CenaEducativaInterativa from "@/components/educativo/CenaEducativaInterativa";
 import {
@@ -20,6 +21,14 @@ export default function GaleriaCasosReais({
   casosVisitados = [],
 }: GaleriaCasosReaisProps) {
   const casoAtual = CASOS_EDUCATIVOS.find((c) => c.id === casoAtivoId) ?? CASOS_EDUCATIVOS[0];
+  const palcoCasoRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSelecionarCaso = (id: CasoEducativoId) => {
+    onSelectCaso(id);
+    window.requestAnimationFrame(() => {
+      palcoCasoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
 
   return (
     <div id="casos-reais" className="space-y-4 scroll-mt-24">
@@ -60,7 +69,7 @@ export default function GaleriaCasosReais({
                 type="button"
                 role="tab"
                 aria-selected={ativo}
-                onClick={() => onSelectCaso(item.id)}
+                onClick={() => handleSelecionarCaso(item.id)}
                 className={`group relative overflow-hidden rounded-2xl border text-left transition-all cursor-pointer ${
                   ativo
                     ? "border-[#255841] bg-[#255841] text-white shadow-sm ring-2 ring-[#255841]/20"
@@ -113,7 +122,9 @@ export default function GaleriaCasosReais({
       </div>
 
       {/* Palco Principal do Caso Selecionado */}
-      <CenaEducativaInterativa caso={casoAtual} onAbrirLab={onAbrirLab} />
+      <div ref={palcoCasoRef} id="palco-caso-ativo" className="scroll-mt-24">
+        <CenaEducativaInterativa caso={casoAtual} onAbrirLab={onAbrirLab} />
+      </div>
     </div>
   );
 }

@@ -147,6 +147,14 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Escala global de 90% em telas de notebook/desktop (14.4px / 16px = 0.90),
+     preservando 16px no mobile e sem quebrar coordenadas de sliders, mapas 3D ou PDF */
+  @media (min-width: 1024px) {
+    html {
+      font-size: 14.4px;
+    }
+  }
+
   h1,
   h2,
   h3,
