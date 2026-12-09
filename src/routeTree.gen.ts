@@ -23,6 +23,7 @@ import { Route as SobreRouteImport } from './routes/sobre'
 import { Route as WellnessRouteImport } from './routes/wellness'
 import { Route as WellnessAnaliseSolarRouteImport } from './routes/wellness-analise-solar'
 import { Route as ApiAlertasRsRouteImport } from './routes/api.alertas-rs'
+import { Route as ApiAnaliseSolarRouteImport } from './routes/api.analise-solar'
 import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
 import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
 import { Route as ApiValidarAcessoRouteImport } from './routes/api.validar-acesso'
@@ -99,6 +100,11 @@ const ApiAlertasRsRoute = ApiAlertasRsRouteImport.update({
   path: '/api/alertas-rs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAnaliseSolarRoute = ApiAnaliseSolarRouteImport.update({
+  id: '/api/analise-solar',
+  path: '/api/analise-solar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSyncAlertasRoute = ApiSyncAlertasRouteImport.update({
   id: '/api/sync-alertas',
   path: '/api/sync-alertas',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/wellness': typeof WellnessRoute
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
+  '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/wellness': typeof WellnessRoute
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
+  '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/wellness': typeof WellnessRoute
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
+  '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
+    | '/api/analise-solar'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
+    | '/api/analise-solar'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/wellness'
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
+    | '/api/analise-solar'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
@@ -270,6 +282,7 @@ export interface RootRouteChildren {
   WellnessRoute: typeof WellnessRoute
   WellnessAnaliseSolarRoute: typeof WellnessAnaliseSolarRoute
   ApiAlertasRsRoute: typeof ApiAlertasRsRoute
+  ApiAnaliseSolarRoute: typeof ApiAnaliseSolarRoute
   ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
   ApiTendenciasRoute: typeof ApiTendenciasRoute
   ApiValidarAcessoRoute: typeof ApiValidarAcessoRoute
@@ -377,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAlertasRsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/analise-solar': {
+      id: '/api/analise-solar'
+      path: '/api/analise-solar'
+      fullPath: '/api/analise-solar'
+      preLoaderRoute: typeof ApiAnaliseSolarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/sync-alertas': {
       id: '/api/sync-alertas'
       path: '/api/sync-alertas'
@@ -430,6 +450,7 @@ const rootRouteChildren: RootRouteChildren = {
   WellnessRoute: WellnessRoute,
   WellnessAnaliseSolarRoute: WellnessAnaliseSolarRoute,
   ApiAlertasRsRoute: ApiAlertasRsRoute,
+  ApiAnaliseSolarRoute: ApiAnaliseSolarRoute,
   ApiSyncAlertasRoute: ApiSyncAlertasRoute,
   ApiTendenciasRoute: ApiTendenciasRoute,
   ApiValidarAcessoRoute: ApiValidarAcessoRoute,

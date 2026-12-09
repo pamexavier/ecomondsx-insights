@@ -2470,6 +2470,7 @@ export default function VectorZoneamento() {
   };
 
   const [loading, setLoading] = useState(false);
+  const [erroAnalise, setErroAnalise] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [localConfirmado, setLocalConfirmado] = useState(false);
   const [erroLocalizacao, setErroLocalizacao] = useState("");
@@ -2639,10 +2640,19 @@ export default function VectorZoneamento() {
     }
     setConfirmando(false);
     setFormAberto(false);
-    const analiseId = obraId || crypto.randomUUID();
+    setErroAnalise(null);
+    const gerarIdSeguro = () => {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+      }
+      return `vx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    };
+    const analiseId = obraId || gerarIdSeguro();
     setLoading(true);
-    // Já começa a baixar o motor 3D CesiumJS em paralelo enquanto o n8n processa
-    precarregarCesium();
+    // Pré-carrega CesiumJS em paralelo apenas no desktop (no celular prioriza banda total para o POST)
+    if (typeof window !== "undefined" && window.innerWidth >= 768) {
+      precarregarCesium();
+    }
     const enderecoCompleto = `${form.logradouro}, ${form.numero}${
       form.bairro ? " - " + form.bairro : ""
     }, ${form.cidade} - ${form.uf}, Brasil`;
@@ -2676,17 +2686,27 @@ export default function VectorZoneamento() {
       ...(form.placeId ? { placeId: form.placeId } : {}),
     };
     try {
-      const res = await fetch(n8nWebhookUrl, {
+      // Usa o proxy same-origin /api/analise-solar (Cloudflare -> n8n), eliminando falhas de CORS/QUIC em 4G/5G no celular
+      const res = await fetch("/api/analise-solar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        const detalhe = await res.text().catch(() => "");
-        throw new Error(
-          `Webhook n8n retornou HTTP ${res.status}${detalhe ? `: ${detalhe.slice(0, 120)}` : ""}`,
-        );
+        let detalheErro = `HTTP ${res.status}`;
+        try {
+          const errJson = (await res.json()) as { erro?: string; detalhe?: string };
+          if (errJson?.erro) {
+            detalheErro = errJson.detalhe
+              ? `${errJson.erro} — ${errJson.detalhe}`
+              : errJson.erro;
+          }
+        } catch {
+          const txt = await res.text().catch(() => "");
+          if (txt) detalheErro = `HTTP ${res.status}: ${txt.slice(0, 120)}`;
+        }
+        throw new Error(detalheErro);
       }
 
       const data = await res.json();
@@ -2709,6 +2729,7 @@ export default function VectorZoneamento() {
       const analiseNormalizada = normalizarAnalise(data);
 
       setDadosBioclimaticos(analiseNormalizada);
+      setErroAnalise(null);
       try {
         await persistirAnaliseVectorX(analiseId, analiseNormalizada);
       } catch (saveErr) {
@@ -2718,8 +2739,10 @@ export default function VectorZoneamento() {
     } catch (err) {
       console.error("Erro ao processar IA:", err);
       const detalhe =
-        err instanceof Error && err.message ? ` (${err.message.slice(0, 90)})` : "";
-      toast.error(`Falha ao processar dados com o motor de IA${detalhe}`);
+        err instanceof Error && err.message ? err.message.slice(0, 160) : "Erro desconhecido";
+      const msgFinal = `Falha ao processar a análise: ${detalhe}`;
+      setErroAnalise(msgFinal);
+      toast.error(msgFinal);
     } finally {
       setLoading(false);
     }
@@ -3807,6 +3830,33 @@ export default function VectorZoneamento() {
             </Button>
           )}
         </div>
+
+        {erroAnalise && !loading && (
+          <div className="mx-auto mb-4 w-full max-w-6xl rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="leading-relaxed break-words">
+              <strong>Não foi possível concluir a leitura:</strong> {erroAnalise}
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setErroAnalise(null);
+                  setFormAberto(true);
+                }}
+                className="rounded-full bg-rose-700 hover:bg-rose-800 px-3.5 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+              >
+                Revisar e tentar novamente
+              </button>
+              <button
+                type="button"
+                onClick={() => setErroAnalise(null)}
+                className="rounded-full border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-800 cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        )}
 
         {!dadosBioclimaticos && !loading && (
           <div className="mx-auto grid w-full max-w-6xl items-center gap-6 sm:gap-8 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-10 py-2 sm:py-4">
