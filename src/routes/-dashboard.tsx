@@ -120,38 +120,38 @@ export default function Home() {
         }}
       />
 
-      <main className="relative mx-auto w-full max-w-7xl px-4 sm:px-6 pb-20 sm:pb-28 overflow-x-clip">
-        {/* ── 1. HERO EDITORIAL + AÇÃO IMEDIATA + COMPARADOR ESCURO EM LARGURA TOTAL ── */}
-        <section className="pt-4 sm:pt-6 lg:pt-7 pb-10 sm:pb-14">
-          <div className="space-y-5 sm:space-y-6">
-            <div className="w-full space-y-3 sm:space-y-3.5">
+      <main className="relative mx-auto w-full max-w-6xl px-4 sm:px-6 pb-16 sm:pb-24 overflow-x-clip">
+        {/* ── 1. HERO COMPACTO E PROPORCIONAL + AÇÃO IMEDIATA + COMPARADOR SUAVE ── */}
+        <section className="pt-3 sm:pt-5 pb-8 sm:pb-12">
+          <div className="space-y-3.5 sm:space-y-4">
+            <div className="w-full space-y-2 sm:space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/8 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-primary">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
                   <Sparkles className="size-3" />
                   Vector-X · Inteligência Bioclimática &amp; Solar 3D
                 </span>
-                <div className="hidden sm:flex flex-wrap gap-x-4 text-[10.5px] font-mono uppercase tracking-wider text-muted-foreground">
+                <div className="hidden sm:flex flex-wrap gap-x-3.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
                   <span>NBR 15220-3:2024</span>
                   <span>{ESTACOES_INMET.length} estações INMET</span>
                   <span>{MUNICIPIOS_BRASIL.length.toLocaleString("pt-BR")} municípios</span>
                 </div>
               </div>
 
-              <h1 className="text-display text-[clamp(1.7rem,3.2vw,2.85rem)] font-medium tracking-tight text-foreground leading-[1.07]">
+              <h1 className="text-display text-[clamp(1.45rem,2.35vw,2.15rem)] font-medium tracking-tight text-foreground leading-[1.12]">
                 Descubra como o sol, o clima e a luz se comportam no seu imóvel —{" "}
                 <span className="text-primary">antes de comprar, projetar ou reformar.</span>
               </h1>
 
-              <p className="text-[clamp(0.875rem,1.12vw,1.02rem)] text-muted-foreground leading-relaxed max-w-4xl">
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-3xl">
                 Somos a EcomindsX. No Vector-X, transformamos dados reais de sol, relevo 3D de
                 satélite e clima oficial do Brasil em diagnósticos claros de conforto, energia e
-                bem-estar para imóveis e projetos.
+                bem-estar.
               </p>
 
               {/* Barra de Ação Imediata: Busca de Cidade (Clima BR) + CTA Direto para o Laudo 3D */}
-              <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <div className="relative flex-1 max-w-xl">
-                  <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <div className="pt-0.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="relative flex-1 max-w-lg">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
                   <input
                     type="search"
                     value={termoCidade}
@@ -164,37 +164,37 @@ export default function Home() {
                         abrirPrimeiraCidade();
                       }
                     }}
-                    placeholder="Consultar clima de uma cidade (ex: Porto Alegre, Curitiba, São Paulo...)"
+                    placeholder="Buscar clima de uma cidade (5.570 municípios)..."
                     aria-label="Buscar clima de qualquer município do Brasil"
-                    className="w-full rounded-xl border border-[#CFDAD1] bg-white py-2.5 sm:py-3 pr-24 pl-10 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/80 shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full rounded-xl border border-[#CFDAD1] bg-white py-2 sm:py-2.5 pr-24 pl-9 text-xs sm:text-[13px] text-foreground placeholder:text-muted-foreground/80 shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                   <button
                     type="button"
                     onClick={abrirPrimeiraCidade}
-                    className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-lg bg-[#EBF3EE] px-2.5 py-1.5 font-mono text-[10.5px] font-bold text-primary transition hover:bg-primary hover:text-white cursor-pointer !min-h-0"
+                    className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-lg bg-[#EBF3EE] px-2.5 py-1 font-mono text-[10px] font-bold text-primary transition hover:bg-primary hover:text-white cursor-pointer !min-h-0"
                   >
                     Clima BR →
                   </button>
 
                   {buscaFocada && sugestoesCidade.length > 0 && (
-                    <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-2xl border border-[#DCE4DF] bg-white shadow-xl">
+                    <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-[#DCE4DF] bg-white shadow-lg">
                       {sugestoesCidade.map((m) => (
                         <Link
                           key={m.slug}
                           to="/clima/$slug"
                           params={{ slug: m.slug }}
-                          className="flex items-center justify-between gap-2 border-b border-[#EEF3F0] px-3.5 py-2.5 text-left transition last:border-b-0 hover:bg-[#F7FAF8]"
+                          className="flex items-center justify-between gap-2 border-b border-[#EEF3F0] px-3 py-2 text-left transition last:border-b-0 hover:bg-[#F7FAF8]"
                         >
                           <div className="min-w-0">
-                            <span className="block truncate text-xs sm:text-sm font-bold text-[#18221F]">
+                            <span className="block truncate text-xs font-bold text-[#18221F]">
                               {m.nome} — {m.uf}
                             </span>
-                            <span className="block text-[10.5px] text-[#6B7570]">
+                            <span className="block text-[10px] text-[#6B7570]">
                               {NOMES_UFS[m.uf]} · climograma 12 meses + mofo ISO 13788
                             </span>
                           </div>
                           <span
-                            className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-extrabold ${corBadgeZona(m.zonaNumero)}`}
+                            className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-extrabold ${corBadgeZona(m.zonaNumero)}`}
                           >
                             ZB {m.zonaCodigo}
                           </span>
@@ -208,41 +208,41 @@ export default function Home() {
                   <Link
                     to={ROTA_ANALISE as any}
                     search={{} as any}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2E5E49] px-4 py-2 sm:py-2.5 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition hover:bg-[#244C3B]"
                   >
-                    <Building2 className="size-4" />
+                    <Building2 className="size-3.5" />
                     <span>Gerar Laudo Solar 3D</span>
-                    <ArrowRight className="size-4" />
+                    <ArrowRight className="size-3.5" />
                   </Link>
                 ) : (
                   <Link
                     to="/educativo"
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2E5E49] px-4 py-2 sm:py-2.5 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition hover:bg-[#244C3B]"
                   >
                     <span>Explorar Laboratório</span>
-                    <ArrowRight className="size-4" />
+                    <ArrowRight className="size-3.5" />
                   </Link>
                 )}
               </div>
             </div>
 
-            {/* Palco Comparador Cinematográfico */}
+            {/* Palco Comparador Suave */}
             <ComparadorHeroHome />
           </div>
         </section>
 
-        {/* ── 2. SEÇÃO ÂNCORA ESCURA: O QUE VOCÊ RECEBE NO LAUDO VECTOR-X ── */}
-        <section className="mb-14 sm:mb-16 overflow-hidden rounded-3xl border border-[#233B30] bg-gradient-to-br from-[#102019] via-[#152B21] to-[#1D3C2E] p-6 sm:p-9 lg:p-10 text-white shadow-[0_24px_60px_-24px_rgba(16,32,25,0.5)]">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between border-b border-white/10 pb-6">
+        {/* ── 2. SEÇÃO SÁLVIA SUAVE: O QUE VOCÊ RECEBE NO LAUDO VECTOR-X ── */}
+        <section className="mb-12 sm:mb-14 overflow-hidden rounded-2xl sm:rounded-3xl border border-[#D4E2D8] bg-gradient-to-br from-[#EAF2EC] via-[#F2F7F3] to-[#E6F0E9] p-5 sm:p-7 lg:p-8 text-foreground shadow-2xs">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-[#D4E2D8] pb-5">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300">
-                <Sparkles className="size-3.5 text-amber-300" />
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#2E5E49]">
+                <Sparkles className="size-3 text-[#3A7D5E]" />
                 O que entrega na prática · Da coordenada ao PDF A4
               </span>
-              <h2 className="mt-2 text-display text-2xl sm:text-3xl lg:text-[2.1rem] font-medium leading-tight text-white">
+              <h2 className="mt-1.5 text-display text-xl sm:text-2xl font-medium leading-snug text-[#1B2C25]">
                 Um diagnóstico técnico completo do seu endereço, pronto para decidir ou apresentar.
               </h2>
-              <p className="mt-2 text-xs sm:text-sm leading-relaxed text-emerald-100/80">
+              <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#4F615A]">
                 Sem achismo nem tabela genérica: cruzamos o seu ponto exato no mapa com relevo 3D
                 urbano, normal climatológica real do INMET e critérios da NBR 15220-3:2024.
               </p>
@@ -252,40 +252,40 @@ export default function Home() {
               <Link
                 to={ROTA_ANALISE as any}
                 search={{} as any}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-xs sm:text-sm font-extrabold text-[#102019] shadow-sm transition hover:bg-emerald-50"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2E5E49] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#244C3B]"
               >
                 <span>Analisar meu endereço agora</span>
-                <ArrowRight className="size-4" />
+                <ArrowRight className="size-3.5" />
               </Link>
             )}
           </div>
 
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {ENTREGAS_LAUDO.map((item) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.numero}
-                  className="flex flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.05] p-4 sm:p-5 backdrop-blur-xs transition hover:border-emerald-400/35 hover:bg-white/[0.08]"
+                  className="flex flex-col justify-between rounded-2xl border border-[#D8E5DC] bg-white/90 p-4 shadow-2xs transition hover:border-[#3A7D5E]/45 hover:shadow-sm"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex size-9 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300">
+                      <span className="inline-flex size-8 items-center justify-center rounded-lg bg-[#E9F3EC] text-[#2E5E49]">
                         <Icon className="size-4" />
                       </span>
-                      <span className="font-mono text-[10px] font-bold text-emerald-200/60">
+                      <span className="font-mono text-[10px] font-semibold text-[#7A8D84]">
                         {item.numero}
                       </span>
                     </div>
-                    <p className="mt-3 font-mono text-[9.5px] font-bold uppercase tracking-wider text-emerald-300">
+                    <p className="mt-2.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#3A7D5E]">
                       {item.tag}
                     </p>
-                    <h3 className="mt-1 text-display text-base sm:text-lg font-medium leading-snug text-white">
+                    <h3 className="mt-1 text-display text-base font-medium leading-snug text-[#1B2C25]">
                       {item.titulo}
                     </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-emerald-100/75">{item.desc}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#56665F]">{item.desc}</p>
                   </div>
-                  <div className="mt-4 border-t border-white/10 pt-2.5 font-mono text-[10px] font-semibold text-amber-200/90">
+                  <div className="mt-3.5 border-t border-[#E6EFE8] pt-2 font-mono text-[10px] font-semibold text-[#2E5E49]">
                     ✓ {item.metrica}
                   </div>
                 </div>
@@ -295,105 +295,105 @@ export default function Home() {
         </section>
 
         {/* ── 3. AS 3 PORTAS DE ENTRADA DA PLATAFORMA ── */}
-        <section className="mb-14 sm:mb-16">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <section className="mb-12 sm:mb-14">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-primary">
                 Ecossistema Vector-X
               </span>
-              <h2 className="mt-1 text-display text-2xl sm:text-3xl font-medium text-foreground">
+              <h2 className="mt-1 text-display text-xl sm:text-2xl font-medium text-foreground">
                 Comece pelo que faz mais sentido para você hoje
               </h2>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Porta 1: Diagnóstico 3D */}
             <Link
               to={(LIBERAR_ANALISES ? ROTA_ANALISE : "/educativo") as any}
               search={{} as any}
-              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-sm"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <Building2 className="size-5" />
+                  <span className="inline-flex size-9 items-center justify-center rounded-xl bg-[#EAF2EC] text-[#2E5E49]">
+                    <Building2 className="size-4" />
                   </span>
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                  <span className="rounded-full bg-[#EAF2EC] px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#2E5E49]">
                     Endereço exato
                   </span>
                 </div>
-                <h3 className="mt-4 text-display text-xl font-medium text-foreground group-hover:text-primary transition-colors">
+                <h3 className="mt-3.5 text-display text-lg font-medium text-foreground group-hover:text-primary transition-colors">
                   Diagnóstico Solar 3D &amp; Laudo PDF
                 </h3>
-                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   Para quem está avaliando um apartamento, terreno ou projeto: simule a sombra real
                   dos prédios vizinhos, carta solar, climograma e gere o PDF A4.
                 </p>
               </div>
-              <div className="mt-5 flex items-center justify-between border-t border-border pt-3 text-xs font-bold text-primary">
+              <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs font-semibold text-primary">
                 <span>Abrir Diagnóstico por Endereço</span>
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
               </div>
             </Link>
 
             {/* Porta 2: Clima BR (com o Mapa Interativo + 5.570 cidades) */}
             <Link
               to="/clima"
-              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-sm"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex size-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700">
-                    <Compass className="size-5" />
+                  <span className="inline-flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                    <Compass className="size-4" />
                   </span>
-                  <span className="rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 font-mono text-[10px] font-bold text-sky-800">
+                  <span className="rounded-full bg-sky-50 border border-sky-200/70 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-sky-800">
                     Mapa + 5.570 cidades
                   </span>
                 </div>
-                <h3 className="mt-4 text-display text-xl font-medium text-foreground group-hover:text-primary transition-colors">
+                <h3 className="mt-3.5 text-display text-lg font-medium text-foreground group-hover:text-primary transition-colors">
                   Clima BR · Mapa &amp; Zonas NBR 15220
                 </h3>
-                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   Explore o mapa interativo das 12 zonas bioclimáticas do Brasil, consulte o
                   climograma real de 12 meses, risco de mofo e calculadora de cisterna da sua
                   cidade.
                 </p>
               </div>
-              <div className="mt-5 flex items-center justify-between border-t border-border pt-3 text-xs font-bold text-primary">
+              <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs font-semibold text-primary">
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="size-3.5" />
                   Explorar Mapa e Municípios
                 </span>
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
               </div>
             </Link>
 
             {/* Porta 3: Laboratório Educativo */}
             <Link
               to="/educativo"
-              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-sm"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex size-10 items-center justify-center rounded-xl bg-amber-500/12 text-amber-700">
-                    <Lightbulb className="size-5" />
+                  <span className="inline-flex size-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                    <Lightbulb className="size-4" />
                   </span>
-                  <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-800">
+                  <span className="rounded-full bg-amber-50 border border-amber-200/70 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-amber-800">
                     Simuladores visuais
                   </span>
                 </div>
-                <h3 className="mt-4 text-display text-xl font-medium text-foreground group-hover:text-primary transition-colors">
+                <h3 className="mt-3.5 text-display text-lg font-medium text-foreground group-hover:text-primary transition-colors">
                   Laboratório Educativo Interativo
                 </h3>
-                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   Teste ao vivo iluminação sem reflexo na TV, fachada Oeste com brise, física do
                   mofo (ponto de orvalho), ventilação cruzada e simulador de cômodo 3D.
                 </p>
               </div>
-              <div className="mt-5 flex items-center justify-between border-t border-border pt-3 text-xs font-bold text-primary">
+              <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs font-semibold text-primary">
                 <span>Abrir Laboratório Educativo</span>
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
               </div>
             </Link>
           </div>
@@ -403,26 +403,26 @@ export default function Home() {
         <VitrineEstudosHome />
 
         {/* ── 5. RODAPÉ EDITORIAL LEVE (NOTÍCIAS & WELLNESS) ── */}
-        <section className="border-t border-border pt-12 sm:pt-14 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+        <section className="border-t border-border pt-10 sm:pt-12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <span className="text-mono text-[10px] font-bold uppercase tracking-[0.15em] text-primary">
+            <span className="text-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-primary">
               Radar técnico &amp; Wellness
             </span>
-            <h3 className="mt-1 text-display text-xl sm:text-2xl font-medium text-foreground">
+            <h3 className="mt-1 text-display text-lg sm:text-xl font-medium text-foreground">
               Acompanhe novidades em construção sustentável, certificações e bem-estar.
             </h3>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               to="/noticias"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-xs sm:text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E5E49] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#244C3B]"
             >
               <span>Explorar notícias</span>
               <ArrowRight className="size-3.5" />
             </Link>
             <Link
               to="/padroes-wellness"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-xs sm:text-sm font-semibold text-foreground transition hover:border-primary/50 hover:text-primary"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground transition hover:border-primary/45 hover:text-primary"
             >
               <span>Padrões Wellness</span>
             </Link>
