@@ -208,41 +208,155 @@ export function SolarAnalysisDemo({
   const posicaoRobo = centro
     ? g
       ? "left-1/2 top-[36%] size-52 -translate-x-1/2 -translate-y-1/2 lg:size-64"
-      : "left-1/2 top-[36%] size-28 -translate-x-1/2 -translate-y-1/2 sm:size-32"
+      : "left-1/2 top-[40%] size-28 -translate-x-1/2 -translate-y-1/2 sm:size-32"
     : g
       ? "left-5 top-[72px] size-24 translate-x-0 translate-y-0"
-      : "left-4 top-14 size-16 translate-x-0 translate-y-0";
+      : "left-4 top-[54px] size-14 translate-x-0 translate-y-0";
+
+  // Posição do sol ao longo do arco solar arquitetônico (progride conforme as etapas)
+  const progressoSol = ULTIMO > 0 ? etapa / ULTIMO : 0;
+  const invT = 1 - progressoSol;
+  const solArcoX = invT * invT * 48 + 2 * invT * progressoSol * 320 + progressoSol * progressoSol * 592;
+  const solArcoY = invT * invT * 218 + 2 * invT * progressoSol * 28 + progressoSol * progressoSol * 218;
+  const solPctX = (solArcoX / 640) * 100;
+  const solPctY = (solArcoY / 260) * 100;
 
   const palcoClasses = g
     ? "relative flex h-full flex-col bg-surface"
-    : "relative flex h-[480px] flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-sm sm:h-[440px]";
+    : "relative flex h-[385px] flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-[#E9F2EC]/70 via-[#F4F7F3]/35 to-transparent sm:h-[365px]";
 
   return (
     <section
       aria-labelledby="titulo-demo-solar"
-      className={g ? "fixed inset-0 z-50" : "mx-auto mb-12 mt-8 max-w-4xl"}
+      className={g ? "fixed inset-0 z-50" : "mx-auto my-2 max-w-4xl"}
     >
       <h2 id="titulo-demo-solar" className="sr-only">
         Demonstração guiada: do endereço à leitura solar
       </h2>
 
       <div className={palcoClasses}>
+        {/* Camada atmosférica viva: halo solar suave + arco de carta solar acompanhando as etapas */}
+        {!g && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            {/* Halo cálido que acompanha a posição do sol no arco */}
+            <div
+              className="absolute h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-1000 ease-out"
+              style={{
+                left: `${solPctX}%`,
+                top: `${solPctY}%`,
+                background:
+                  "radial-gradient(circle, rgba(245,193,108,0.26) 0%, rgba(76,154,116,0.09) 45%, transparent 72%)",
+              }}
+            />
+
+            {/* Trajetória solar arquitetônica (SVG) */}
+            <svg
+              viewBox="0 0 640 260"
+              preserveAspectRatio="none"
+              className="absolute inset-x-0 top-6 h-[220px] w-full opacity-80"
+            >
+              {/* Linha do horizonte sutil */}
+              <line
+                x1="36"
+                y1="218"
+                x2="604"
+                y2="218"
+                stroke="#3A7D5E"
+                strokeOpacity="0.14"
+                strokeWidth="1"
+              />
+              {/* Arco secundário (inverno) */}
+              <path
+                d="M 88 218 Q 320 92 552 218"
+                fill="none"
+                stroke="#3A7D5E"
+                strokeOpacity="0.11"
+                strokeWidth="1"
+                strokeDasharray="3 5"
+              />
+              {/* Arco principal (verão) */}
+              <path
+                d="M 48 218 Q 320 28 592 218"
+                fill="none"
+                stroke="#3A7D5E"
+                strokeOpacity="0.24"
+                strokeWidth="1.25"
+                strokeDasharray="4 5"
+              />
+              {/* Sol percorrendo o arco */}
+              <g
+                style={{
+                  transform: `translate(${solArcoX}px, ${solArcoY}px)`,
+                  transition: "transform 0.9s cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              >
+                <circle r="16" fill="#F59E0B" fillOpacity="0.14" />
+                <circle r="8.5" fill="#FBBF24" fillOpacity="0.28" />
+                <circle r="4.5" fill="#D97706" />
+              </g>
+            </svg>
+
+            {/* Anéis de bússola solar girando suavemente atrás do mascote na introdução e final */}
+            {centro && (
+              <svg
+                viewBox="0 0 260 260"
+                className="absolute left-1/2 top-[40%] h-52 w-52 -translate-x-1/2 -translate-y-1/2 sm:h-60 sm:w-60"
+              >
+                <g className="vx-orbita-lenta" style={{ transformOrigin: "130px 130px" }}>
+                  <circle
+                    cx="130"
+                    cy="130"
+                    r="102"
+                    fill="none"
+                    stroke="#3A7D5E"
+                    strokeOpacity="0.18"
+                    strokeWidth="1"
+                    strokeDasharray="4 6"
+                  />
+                  <circle cx="130" cy="28" r="3" fill="#D97706" fillOpacity="0.7" />
+                  <circle cx="232" cy="130" r="2.2" fill="#3A7D5E" fillOpacity="0.45" />
+                </g>
+                <g className="vx-orbita-reversa" style={{ transformOrigin: "130px 130px" }}>
+                  <circle
+                    cx="130"
+                    cy="130"
+                    r="74"
+                    fill="none"
+                    stroke="#255841"
+                    strokeOpacity="0.14"
+                    strokeWidth="1"
+                    strokeDasharray="2 7"
+                  />
+                </g>
+                <text x="130" y="18" textAnchor="middle" fill="#3A7D5E" fillOpacity="0.45" fontSize="9" fontFamily="monospace" fontWeight="700">N</text>
+                <text x="246" y="133" textAnchor="middle" fill="#3A7D5E" fillOpacity="0.35" fontSize="8.5" fontFamily="monospace">L</text>
+                <text x="130" y="249" textAnchor="middle" fill="#3A7D5E" fillOpacity="0.35" fontSize="8.5" fontFamily="monospace">S</text>
+                <text x="14" y="133" textAnchor="middle" fill="#3A7D5E" fillOpacity="0.35" fontSize="8.5" fontFamily="monospace">O</text>
+              </svg>
+            )}
+          </div>
+        )}
+
         {/* Barra de progresso fina no topo */}
         <div
           aria-hidden="true"
-          className="absolute left-0 top-0 h-1 bg-brand-strong transition-all duration-700"
-          style={{ width: `${(etapa / ULTIMO) * 100}%` }}
-        />
+          className="relative z-10 h-0.5 w-full bg-[#3A7D5E]/12 overflow-hidden"
+        >
+          <div
+            className="h-full bg-gradient-to-r from-[#3A7D5E] to-[#D97706] transition-all duration-700"
+            style={{ width: `${Math.max(8, (etapa / ULTIMO) * 100)}%` }}
+          />
+        </div>
 
-        {/* Cabeçalho */}
+        {/* Cabeçalho leve integrado */}
         <div
-          className={`flex shrink-0 items-center justify-between gap-3 ${
-            g ? "h-16 px-8" : "h-12 px-5"
+          className={`relative z-10 flex shrink-0 items-center justify-between gap-3 ${
+            g ? "h-16 px-8" : "h-11 px-4 sm:px-5"
           }`}
         >
           <p
-            className={`font-bold uppercase tracking-[0.14em] text-brand-strong ${
-              g ? "text-base" : "text-xs sm:text-sm"
+            className={`font-mono font-bold uppercase tracking-[0.14em] text-brand-strong ${
+              g ? "text-base" : "text-[10.5px] sm:text-xs"
             }`}
           >
             {ehPassoForm
@@ -250,24 +364,26 @@ export function SolarAnalysisDemo({
               : "Demonstração guiada"}
           </p>
           <span
-            className={`shrink-0 rounded-full bg-brand-soft px-3 py-1 font-semibold text-brand-strong ${
-              g ? "text-sm" : "text-xs"
+            className={`shrink-0 rounded-full border border-[#3A7D5E]/20 bg-white/75 backdrop-blur-xs px-2.5 py-0.5 font-mono font-semibold text-brand-strong ${
+              g ? "text-sm px-3 py-1" : "text-[10px]"
             }`}
           >
             EXEMPLO ILUSTRATIVO
           </span>
         </div>
 
-        {/* Legenda do robô: fica EM CIMA da cena (passos 1-6) */}
+        {/* Legenda do robô: balão translúcido leve EM CIMA da cena (passos 1-6) */}
         {!centro && (
           <div
-            className={`flex shrink-0 items-center border-y border-line bg-surface-soft ${
-              g ? "min-h-28 pl-36 pr-8" : "min-h-20 py-2 pl-24 pr-5"
+            className={`relative z-10 flex shrink-0 items-center ${
+              g
+                ? "min-h-28 border-y border-line bg-surface-soft pl-36 pr-8"
+                : "mx-4 sm:mx-5 min-h-[58px] rounded-2xl border border-[#D8E5DC] bg-white/80 backdrop-blur-sm py-2 pl-20 pr-4 shadow-2xs"
             }`}
           >
             <p
               className={`font-medium leading-snug text-ink ${
-                g ? "text-3xl lg:text-4xl" : "text-lg md:text-xl"
+                g ? "text-3xl lg:text-4xl" : "text-sm sm:text-[15px]"
               }`}
               aria-hidden="true"
             >
@@ -278,19 +394,19 @@ export function SolarAnalysisDemo({
 
         {/* Cena */}
         <div
-          className={`relative min-h-0 flex-1 ${
-            g ? "px-10 pb-8 pt-6" : "px-4 pb-4 pt-3 sm:px-8"
+          className={`relative z-10 min-h-0 flex-1 ${
+            g ? "px-10 pb-8 pt-6" : "px-4 pb-4 pt-3 sm:px-6"
           }`}
         >
           {centro ? (
             <div
               className={`flex h-full flex-col items-center justify-end text-center ${
-                g ? "gap-6 pb-4" : "gap-3 pb-1"
+                g ? "gap-6 pb-4" : "gap-2.5 pb-3"
               }`}
             >
               <p
-                className={`max-w-2xl font-semibold leading-snug text-ink ${
-                  g ? "max-w-4xl text-4xl lg:text-5xl" : "text-xl md:text-2xl"
+                className={`max-w-xl font-medium leading-snug text-ink text-display ${
+                  g ? "max-w-4xl text-4xl lg:text-5xl font-semibold" : "text-lg sm:text-[21px]"
                 }`}
                 aria-hidden="true"
               >
@@ -300,16 +416,19 @@ export function SolarAnalysisDemo({
                 <button
                   type="button"
                   onClick={onStartAnalysis}
-                  className={`inline-flex items-center justify-center gap-2 rounded-full bg-brand-strong font-semibold text-white transition-colors hover:bg-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 ${
-                    g ? "min-h-14 px-8 text-xl" : "min-h-11 px-6 text-sm"
+                  className={`inline-flex items-center justify-center gap-2 rounded-full bg-[#2E5E49] font-semibold text-white shadow-sm transition-colors hover:bg-[#244C3B] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 ${
+                    g ? "min-h-14 px-8 text-xl" : "min-h-10 px-5 text-xs"
                   }`}
                 >
-                  Começar minha análise <ArrowRight className="size-4" />
+                  Começar minha análise <ArrowRight className="size-3.5" />
                 </button>
               )}
             </div>
           ) : (
-            <div key={passo.chave} className="vx-entrada h-full">
+            <div
+              key={passo.chave}
+              className="vx-entrada h-full rounded-2xl border border-[#DCE6DF] bg-white/95 p-3 shadow-[0_14px_34px_-18px_rgba(32,62,49,0.22)]"
+            >
               <Palco chave={passo.chave} reproduzindo={reproduzindo} g={g} />
             </div>
           )}
@@ -328,23 +447,23 @@ export function SolarAnalysisDemo({
         </div>
       </div>
 
-      {/* Controles (escondidos no modo gravação) */}
+      {/* Controles discretos e compactos (escondidos no modo gravação) */}
       {!g && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={iniciarOuPausar}
-              className="inline-flex min-h-9 items-center gap-2 rounded-full bg-brand-strong px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#CFE0D5] bg-white/85 px-3 py-1.5 text-[11px] font-semibold text-[#2E5E49] shadow-2xs transition-colors hover:bg-[#EBF3EE] cursor-pointer !min-h-0"
             >
               {reproduzindo ? (
                 <>
-                  <Pause className="size-3.5" /> Pausar
+                  <Pause className="size-3" /> Pausar
                 </>
               ) : (
                 <>
-                  <Play className="size-3.5" />
-                  {ehFinal ? "Assistir novamente" : "Reproduzir demo"}
+                  <Play className="size-3" />
+                  {ehFinal ? "Assistir novamente" : "Reproduzir"}
                 </>
               )}
             </button>
@@ -353,9 +472,9 @@ export function SolarAnalysisDemo({
                 type="button"
                 onClick={() => irPara(0)}
                 aria-label="Reiniciar demonstração"
-                className="inline-flex size-9 items-center justify-center rounded-full border border-line text-ink-soft transition-colors hover:bg-surface-soft hover:text-ink"
+                className="inline-flex size-7 items-center justify-center rounded-full border border-[#DCE4DF] bg-white/80 text-ink-soft transition-colors hover:bg-[#EBF3EE] hover:text-ink cursor-pointer !min-h-0"
               >
-                <RotateCcw className="size-4" />
+                <RotateCcw className="size-3.5" />
               </button>
             )}
           </div>
@@ -365,23 +484,20 @@ export function SolarAnalysisDemo({
               <button
                 key={p.chave}
                 type="button"
+                title={p.rotulo}
                 aria-label={`Ir para: ${p.rotulo}`}
                 aria-current={etapa === index ? "step" : undefined}
                 onClick={() => irPara(index)}
-                className={`h-1.5 rounded-full transition-all ${
-                  etapa === index ? "w-6 bg-brand-strong" : "w-1.5 bg-line"
+                className={`h-1.5 rounded-full transition-all cursor-pointer !min-h-0 ${
+                  etapa === index ? "w-6 bg-[#2E5E49]" : "w-1.5 bg-[#C8D8CE] hover:bg-[#3A7D5E]/60"
                 }`}
               />
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={onStartAnalysis}
-            className="inline-flex min-h-9 items-center justify-center gap-2 rounded-full border border-brand-strong px-4 py-2 text-xs font-semibold text-brand-strong transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2"
-          >
-            Começar minha análise <ArrowRight className="size-3.5" />
-          </button>
+          <span className="hidden sm:inline font-mono text-[10px] text-[#6B7570]">
+            {passo.rotulo} ({etapa + 1}/{PASSOS.length})
+          </span>
         </div>
       )}
 
@@ -421,8 +537,14 @@ export function SolarAnalysisDemo({
           0%, 100% { transform: rotate(-5deg); }
           50% { transform: rotate(7deg); }
         }
+        @keyframes vxOrbita {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .vx-orbita-lenta { animation: vxOrbita 42s linear infinite; }
+        .vx-orbita-reversa { animation: vxOrbita 28s linear infinite reverse; }
         @media (prefers-reduced-motion: reduce) {
-          .vx-entrada, .vx-flutuar, .vx-piscar, .vx-boca, .vx-acenar, .vx-planta { animation: none; }
+          .vx-entrada, .vx-flutuar, .vx-piscar, .vx-boca, .vx-acenar, .vx-planta, .vx-orbita-lenta, .vx-orbita-reversa { animation: none; }
           .vx-barra { animation: none; width: 100%; }
         }
       `}</style>

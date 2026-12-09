@@ -3615,30 +3615,54 @@ export default function VectorZoneamento() {
         </div>
 
         {!dadosBioclimaticos && !loading && (
-          <div className="mx-auto grid w-full max-w-[1440px] items-center gap-4 sm:gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8">
-            <div className="order-2 py-4 xl:order-1 xl:py-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft text-xs font-medium text-brand-strong mb-4">
-                <Sparkles className="size-3" /> Motor de Engenharia
-                Bioclimática
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-6 sm:gap-8 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-10 py-2 sm:py-4">
+            <div className="order-2 lg:order-1 space-y-4">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#3A7D5E]/20 bg-[#EBF3EE] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2E5E49]">
+                <Sparkles className="size-3" /> Motor de Engenharia Bioclimática
               </div>
-              <h1 className="max-w-5xl text-3xl md:text-5xl font-semibold text-ink tracking-tight mb-4">
+              <h1 className="text-display text-[clamp(1.7rem,2.7vw,2.55rem)] font-medium text-[#18221F] tracking-tight leading-[1.1]">
                 Incidência Solar <br />
-                <span className="text-brand">
+                <span className="text-[#2E5E49]">
                   Descubra como o sol chega ao imóvel.
                 </span>
               </h1>
-              <p className="text-ink-soft max-w-2xl text-sm md:text-base leading-relaxed">
+              <p className="text-[#52605B] max-w-lg text-xs sm:text-sm leading-relaxed">
                 Avalie uma casa ou apartamento existente, confira um endereço
-                antes de comprar ou use os dados para planejar uma obra.
+                antes de comprar ou use os dados climáticos e de entorno 3D para
+                planejar sua obra.
               </p>
-              <Button
-                onClick={() => setFormAberto(true)}
-                className="mt-6 h-12 px-6 bg-brand-strong text-white rounded-full hover:bg-brand font-semibold"
-              >
-                <Target className="size-4 mr-2" /> Analisar um endereço
-              </Button>
+
+              <div className="pt-1 flex flex-wrap items-center gap-3">
+                <Button
+                  onClick={() => setFormAberto(true)}
+                  className="group h-11 px-6 bg-[#2E5E49] text-white rounded-full hover:bg-[#244C3B] text-xs sm:text-sm font-semibold shadow-sm cursor-pointer"
+                >
+                  <Target className="size-4 mr-2" />
+                  <span>Analisar um endereço</span>
+                  <ArrowRight className="size-4 ml-1.5 transition-transform group-hover:translate-x-0.5" />
+                </Button>
+              </div>
+
+              {/* Resumo discreto das 3 etapas para clareza imediata */}
+              <div className="pt-3 border-t border-[#DCE4DF] grid grid-cols-3 gap-2.5 max-w-lg">
+                {[
+                  { n: "01", t: "Endereço & andar" },
+                  { n: "02", t: "Mapa & fachada" },
+                  { n: "03", t: "3D, Clima & PDF A4" },
+                ].map((et) => (
+                  <div key={et.n} className="space-y-0.5">
+                    <span className="block font-mono text-[10px] font-bold text-[#3A7D5E]">
+                      {et.n}
+                    </span>
+                    <span className="block text-[11px] font-semibold text-[#18221F] leading-tight">
+                      {et.t}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="order-1 min-w-0 xl:order-2 [&>section]:mx-0 [&>section]:my-0 [&>section]:max-w-none">
+
+            <div className="order-1 min-w-0 lg:order-2 [&>section]:mx-0 [&>section]:my-0 [&>section]:max-w-none">
               <SolarAnalysisDemo
                 onStartAnalysis={() => setFormAberto(true)}
               />
@@ -3747,11 +3771,19 @@ export default function VectorZoneamento() {
                     ...(temPaginaEntorno
                       ? [{ id: "pdf-page-5", label: "05. Entorno" }]
                       : []),
+                    ...(temPaginaClima
+                      ? [
+                          {
+                            id: "pdf-page-clima",
+                            label: `${String(numPaginaClima).padStart(2, "0")}. Climograma & Mofo`,
+                          },
+                        ]
+                      : []),
                     ...(vista3DLaudo
                       ? [
                           {
                             id: "pdf-page-3d",
-                            label: `0${numPagina3D}. Vista 3D`,
+                            label: `${String(numPagina3D).padStart(2, "0")}. Vista 3D`,
                           },
                         ]
                       : []),
