@@ -11,6 +11,7 @@ import {
   Thermometer,
 } from "lucide-react";
 import { InstitutionalLayout } from "@/components/InstitutionalLayout";
+import { MapaZonasBrasil } from "@/components/clima/MapaZonasBrasil";
 import {
   buscarMunicipios,
   CODIGOS_ZONA_ORDENADOS,
@@ -306,6 +307,22 @@ function ExploradorClimaticoPage() {
             </div>
           )}
         </div>
+
+        {/* Mapa Interativo do Brasil + Tabela Comparativa das 12 Zonas (migrados da Home) */}
+        <MapaZonasBrasil
+          onFiltrarZona={(zona) => {
+            setZonaFiltro(zona);
+            setUfFiltro("");
+            setTermo("");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onFiltrarUf={(uf) => {
+            setUfFiltro(uf);
+            setZonaFiltro("");
+            setTermo("");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
 
         {/* Banner Ponte Macro (Cidade) → Micro (Endereço 3D) */}
         <div className="rounded-3xl border border-[#3A7D5E]/30 bg-gradient-to-r from-[#18221F] via-[#1F342B] to-[#255841] p-6 sm:p-8 text-white shadow-sm">

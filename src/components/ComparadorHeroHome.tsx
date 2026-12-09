@@ -100,14 +100,14 @@ export function ComparadorHeroHome() {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-border bg-card shadow-md">
-      {/* Topo discreto com troca entre 3 cenários icônicos */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/70 px-3 sm:px-4 py-2">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
-          <Sparkles className="size-3 shrink-0" />
-          Comparador interativo · Antes × Depois
+    <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-[#233B30] bg-[#11211A] text-white shadow-[0_24px_60px_-20px_rgba(17,33,26,0.45)]">
+      {/* Barra superior escura elegante com seletor das 3 simulações */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0D1A14]/90 px-3 sm:px-5 py-2.5">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+          <Sparkles className="size-3 shrink-0 text-amber-300" />
+          Comparador Interativo · Arraste Antes × Depois
         </span>
-        <div className="flex max-w-full overflow-x-auto no-scrollbar rounded-lg border border-border bg-card p-0.5 gap-0.5">
+        <div className="flex max-w-full overflow-x-auto no-scrollbar rounded-xl border border-white/12 bg-white/5 p-0.5 gap-0.5">
           {(["iluminacao", "oeste", "sul"] as MiniCasoHeroId[]).map((id) => (
             <button
               key={id}
@@ -117,10 +117,10 @@ export function ComparadorHeroHome() {
                 setDivisorPct(50);
               }}
               aria-pressed={ativo === id}
-              className={`whitespace-nowrap rounded-md px-2.5 sm:px-3 py-1 text-[10.5px] sm:text-[11px] font-semibold transition-colors cursor-pointer !min-h-0 ${
+              className={`whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1 text-[10.5px] sm:text-[11px] font-semibold transition-all cursor-pointer !min-h-0 ${
                 ativo === id
-                  ? "bg-primary text-primary-foreground shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-emerald-500 text-[#0B1912] shadow-xs font-bold"
+                  : "text-emerald-100/75 hover:bg-white/10 hover:text-white"
               }`}
             >
               {MINI_CASOS_HERO[id].labelAba}
@@ -150,7 +150,7 @@ export function ComparadorHeroHome() {
           arrastandoRef.current = false;
           setArrastando(false);
         }}
-        className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[min(54svh,560px)] min-h-[210px] sm:min-h-[260px] cursor-ew-resize select-none touch-none overflow-hidden bg-[#18221F]"
+        className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[min(56svh,560px)] min-h-[220px] sm:min-h-[280px] cursor-ew-resize select-none touch-none overflow-hidden bg-[#0B1511]"
       >
         <img
           src={caso.imgDepois}
@@ -170,17 +170,20 @@ export function ComparadorHeroHome() {
           />
         </div>
 
-        {/* Linha divisória e puxador */}
+        {/* Vinheta sutil inferior para legibilidade */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" />
+
+        {/* Linha divisória e puxador luminoso */}
         <div
-          className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-white shadow-[0_0_18px_rgba(0,0,0,0.7)]"
+          className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-white shadow-[0_0_22px_rgba(0,0,0,0.85)]"
           style={{ left: `${divisorPct}%` }}
         >
           <div
-            className={`absolute top-1/2 left-1/2 flex size-8 sm:size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#255841] text-white shadow-lg transition-transform duration-150 ${
-              arrastando ? "scale-110 ring-4 ring-emerald-400/35" : ""
+            className={`absolute top-1/2 left-1/2 flex size-9 sm:size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#1D4633] text-white shadow-[0_6px_24px_rgba(0,0,0,0.45)] transition-transform duration-150 ${
+              arrastando ? "scale-110 ring-4 ring-emerald-400/45" : ""
             }`}
           >
-            <ArrowLeftRight className="size-3.5 sm:size-4" />
+            <ArrowLeftRight className="size-4 sm:size-5" />
           </div>
         </div>
 
@@ -194,54 +197,41 @@ export function ComparadorHeroHome() {
           className="sr-only"
         />
 
-        <div className="pointer-events-none absolute top-2 left-2 z-20 rounded-full bg-rose-700/88 px-2.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-3 sm:left-3 sm:px-3 sm:py-1 sm:text-[10px]">
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 rounded-full bg-rose-600/90 px-2.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-white shadow-md backdrop-blur-xs sm:top-3.5 sm:left-4 sm:px-3 sm:py-1 sm:text-[10px]">
           Antes<span className="hidden sm:inline">{caso.antesLabel.replace("Antes", "")}</span>
         </div>
-        <div className="pointer-events-none absolute top-2 right-2 z-20 rounded-full bg-[#255841]/90 px-2.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-3 sm:right-3 sm:px-3 sm:py-1 sm:text-[10px]">
+        <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 rounded-full bg-emerald-600/92 px-2.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-white shadow-md backdrop-blur-xs sm:top-3.5 sm:right-4 sm:px-3 sm:py-1 sm:text-[10px]">
           Depois<span className="hidden sm:inline">{caso.depoisLabel.replace("Depois", "")}</span>
         </div>
       </div>
 
-      {/* Dica discreta fora da imagem para não tampar o ambiente */}
-      <div className="flex items-center justify-center gap-1.5 border-b border-border bg-background/70 px-3 py-1.5 text-[10.5px] font-medium text-muted-foreground">
-        <ArrowLeftRight className="size-3 text-primary shrink-0" />
-        <span>Arraste a linha na imagem para comparar Antes × Depois</span>
-      </div>
-
-      {/* Rodapé com métricas resumidas e ponte para o Educativo */}
-      <div className="space-y-2.5 p-3 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-foreground">{caso.titulo}</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{caso.nota}</p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {caso.metricas.map((m) => (
-              <div
-                key={m.label}
-                className="rounded-xl border border-border bg-background px-2.5 py-1.5 text-right"
-              >
-                <span className="block font-mono text-xs sm:text-sm font-extrabold text-primary tabular-nums">
-                  {m.valor}
-                </span>
-                <span className="block text-[9.5px] leading-tight text-muted-foreground">
-                  {m.label}
-                </span>
-              </div>
-            ))}
-          </div>
+      {/* Rodapé escuro elegante com métricas luminosas e link direto */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-[#11211A]">
+        <div className="min-w-0">
+          <p className="text-xs sm:text-sm font-bold text-white">{caso.titulo}</p>
+          <p className="mt-0.5 text-[11px] text-emerald-100/65">{caso.nota}</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
-          <span className="text-[10.5px] text-muted-foreground">
-            Modelagem física de referência · varia por clima e obra
-          </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {caso.metricas.map((m) => (
+            <div
+              key={m.label}
+              className="rounded-xl border border-emerald-400/20 bg-white/5 px-3 py-1.5 text-right"
+            >
+              <span className="block font-mono text-xs sm:text-sm font-extrabold text-emerald-300 tabular-nums">
+                {m.valor}
+              </span>
+              <span className="block text-[9.5px] leading-tight text-emerald-100/70">
+                {m.label}
+              </span>
+            </div>
+          ))}
           <Link
             to="/educativo"
             search={caso.educativoSearch}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#11211A] shadow-xs transition hover:bg-emerald-50"
           >
-            <span>Explorar todos os estudos no Educativo</span>
+            <span>Testar no Educativo</span>
             <ArrowRight className="size-3.5" />
           </Link>
         </div>
