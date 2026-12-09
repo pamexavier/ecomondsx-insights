@@ -598,39 +598,39 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="relative mx-auto max-w-7xl px-4 sm:px-6 pb-32">
-        <section className="pt-10 sm:pt-14 md:pt-16 pb-10 sm:pb-14">
-          <div className="space-y-8 sm:space-y-10">
+      <main className="relative mx-auto w-full max-w-7xl px-4 sm:px-6 pb-24 sm:pb-32 overflow-x-clip">
+        <section className="pt-4 sm:pt-6 lg:pt-7 pb-8 sm:pb-12">
+          <div className="space-y-4 sm:space-y-5 lg:space-y-6">
             <div className="w-full">
-              <h1 className="text-display text-3xl sm:text-5xl lg:text-[3.4rem] font-medium tracking-tight text-foreground leading-[1.06]">
+              <h1 className="text-display text-[clamp(1.65rem,3.1vw,2.7rem)] font-medium tracking-tight text-foreground leading-[1.08]">
                 Transformamos dados do lugar em{" "}
                 <span className="text-primary">decisões melhores para imóveis e projetos.</span>
               </h1>
 
-              <p className="mt-4 sm:mt-5 text-base sm:text-lg lg:text-xl text-muted-foreground leading-relaxed max-w-5xl">
+              <p className="mt-2 sm:mt-2.5 text-[clamp(0.875rem,1.15vw,1.02rem)] text-muted-foreground leading-relaxed max-w-4xl">
                 Somos a EcomindsX. No Vector-X, conectamos clima, sol, território e bem-estar para
                 ajudar você a entender como escolhas de implantação, orientação e materiais afetam o
                 conforto, o consumo de recursos e a qualidade do ambiente.
               </p>
 
-              <div className="mt-6 sm:mt-7 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="mt-3.5 sm:mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 cursor-pointer"
                   >
                     Explorar diagnóstico por endereço <span aria-hidden="true">→</span>
                   </button>
                   <a
                     href="#sec-pilares"
-                    className="inline-flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-xs sm:text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
                     Entender como as escolhas influenciam <span aria-hidden="true">↓</span>
                   </a>
                 </div>
 
-                <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                   <span>NBR 15220-3:2024</span>
                   <span>Série histórica INMET</span>
                   <span>Trajetória solar</span>

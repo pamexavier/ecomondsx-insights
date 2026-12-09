@@ -22,17 +22,17 @@ export function GlobalNav() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/80 backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="flex items-center justify-between py-3 sm:py-4">
+        <div className="flex items-center justify-between gap-2 py-2.5 sm:py-3">
           <Link
             to="/"
-            className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80 sm:gap-3"
+            className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80 sm:gap-2.5"
           >
-            <EcomondsLogo size={32} />
+            <EcomondsLogo size={30} />
             <div className="flex flex-col">
-              <span className="font-sans text-sm font-semibold leading-none tracking-tight sm:text-xl">
+              <span className="font-sans text-sm font-semibold leading-none tracking-tight sm:text-lg">
                 Vector-X
               </span>
-              <span className="mt-1 text-xs font-medium text-ink-soft opacity-70 sm:text-sm">
+              <span className="mt-0.5 text-[11px] font-medium text-ink-soft opacity-70 sm:text-xs">
                 By EcomindsX
               </span>
             </div>
@@ -41,7 +41,7 @@ export function GlobalNav() {
           <div className="flex items-center gap-2 lg:hidden">
             <Link
               to={"/alertas-rs" as any}
-              className="whitespace-nowrap rounded-full bg-orange-100 px-3 py-2 text-xs font-semibold text-orange-900 ring-1 ring-orange-200 transition-colors hover:bg-orange-200"
+              className="whitespace-nowrap rounded-full bg-orange-100 px-3 py-1.5 text-xs font-semibold text-orange-900 ring-1 ring-orange-200 transition-colors hover:bg-orange-200"
             >
               Alertas RS
             </Link>
@@ -65,7 +65,7 @@ export function GlobalNav() {
             className="hidden lg:block"
             aria-label="Navegação principal"
           >
-            <div className="flex items-center gap-1 px-1 sm:gap-1.5">
+            <div className="flex items-center gap-0.5 xl:gap-1.5 px-1">
               {ITEMS.map((item) => {
                 const ativo = isAtivo(item.href);
                 return (
@@ -73,7 +73,7 @@ export function GlobalNav() {
                     key={item.label}
                     to={item.href as any}
                     aria-current={ativo ? "page" : undefined}
-                    className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 sm:text-sm ${
+                    className={`whitespace-nowrap rounded-full px-2 xl:px-3 py-1.5 text-xs xl:text-sm font-medium transition-colors ${
                       item.href === "/alertas-rs"
                         ? ativo
                           ? "bg-orange-200 font-semibold text-orange-950 ring-1 ring-orange-400"
@@ -91,7 +91,7 @@ export function GlobalNav() {
                 to={"/wellness-analise-solar" as any}
                 search={{} as any}
                 aria-current={isAtivo("/wellness-analise-solar") ? "page" : undefined}
-                className={`ml-1 whitespace-nowrap rounded-full border-transparent px-3 py-1.5 text-xs font-semibold text-white transition-all sm:px-4 sm:text-sm ${
+                className={`ml-1 whitespace-nowrap rounded-full border-transparent px-3 xl:px-4 py-1.5 text-xs xl:text-sm font-semibold text-white transition-all ${
                   isAtivo("/wellness-analise-solar")
                     ? "bg-[#1D4633] ring-2 ring-[#4C9A74]/40"
                     : "bg-[#255841] hover:bg-[#1D4633]"
