@@ -199,10 +199,11 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       Number.isFinite(Number(cotaBaseMetros)) ? Number(cotaBaseMetros) + 8 : 35,
     );
     const cameraStateRef = useRef({
-      headingDeg: norm360(azimuteFachada + 180 + 32),
-      pitchDeg: -34,
-      range: 115,
+      headingDeg: norm360(azimuteFachada + 180),
+      pitchDeg: -28,
+      range: 54,
     });
+    const vistaAtualRef = useRef<VistaGoogle3D>("fachada");
     const staticEntitiesRef = useRef<any[]>([]);
     const simEntitiesRef = useRef<any[]>([]);
     const sunEntitiesRef = useRef<any[]>([]);
@@ -248,25 +249,31 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       const Cesium = cesiumRef.current;
       if (!viewer || viewer.isDestroyed() || !Cesium) return;
 
-      const hAlvo = alturaAlvoRef.current;
+      vistaAtualRef.current = vista;
+
+      // Mira ligeiramente abaixo do topo do telhado para centralizar o corpo da fachada na tela
+      const hAlvo =
+        alturaAlvoRef.current -
+        Math.min(3.5, Math.max(0, alturaPredioMetros) * 0.25);
       const alvo = Cesium.Cartesian3.fromDegrees(longitude, latitude, hAlvo);
+      const ehMobile = (containerRef.current?.clientWidth ?? 800) < 520;
 
       let headingDeg = norm360(azimuteFachada + 180 + 32);
       let pitchDeg = -34;
-      let range = 115;
+      let range = ehMobile ? 74 : 84;
 
       if (vista === "fachada") {
         headingDeg = norm360(azimuteFachada + 180);
-        pitchDeg = -22;
-        range = 86;
+        pitchDeg = -28;
+        range = ehMobile ? 46 : 54;
       } else if (vista === "topo") {
         headingDeg = 0;
         pitchDeg = -85;
-        range = 140;
+        range = ehMobile ? 96 : 108;
       } else if (vista === "vizinhanca") {
         headingDeg = norm360(azimuteFachada + 180 - 38);
         pitchDeg = -35;
-        range = 195;
+        range = ehMobile ? 140 : 155;
       }
 
       cameraStateRef.current = { headingDeg, pitchDeg, range };
@@ -278,7 +285,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       );
 
       if (animado) {
-        const bs = new Cesium.BoundingSphere(alvo, 12);
+        const bs = new Cesium.BoundingSphere(alvo, 8);
         viewer.camera.flyToBoundingSphere(bs, {
           offset,
           duration: 0.75,
@@ -536,8 +543,8 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             resizeObserver.observe(el);
           }
 
-          // Posiciona inicialmente próximo ao endereço
-          posicionarCamera("perspectiva", false);
+          // Abre diretamente enquadrado na fachada selecionada do imóvel
+          posicionarCamera("fachada", false);
 
           // Ajusta a altitude real do telhado assim que os tiles 3D carregarem
           let ajustado = false;
@@ -551,7 +558,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
                 ajustado = true;
                 alturaAlvoRef.current = h;
                 setAlturaVersion((n) => n + 1);
-                posicionarCamera("perspectiva", true);
+                posicionarCamera(vistaAtualRef.current, true);
               }
             } catch {
               // aguarda próximo carregamento de tile
@@ -959,7 +966,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       <div className="relative w-full h-full bg-[#DCEAF5] overflow-hidden">
         <div
           ref={containerRef}
-          className="absolute inset-0 w-full h-full [&_.cesium-viewer-bottom]:!left-auto [&_.cesium-viewer-bottom]:!right-2 [&_.cesium-viewer-bottom]:!bottom-11 [&_.cesium-viewer-bottom]:!max-w-[340px] [&_.cesium-widget-credits]:!m-0 [&_.cesium-widget-credits]:!opacity-75 [&_.cesium-widget-credits]:!scale-75 [&_.cesium-widget-credits]:!origin-bottom-right"
+          className="absolute inset-0 w-full h-full [&_.cesium-viewer-bottom]:!left-1.5 [&_.cesium-viewer-bottom]:!right-auto [&_.cesium-viewer-bottom]:!bottom-1.5 sm:[&_.cesium-viewer-bottom]:!left-auto sm:[&_.cesium-viewer-bottom]:!right-2 sm:[&_.cesium-viewer-bottom]:!bottom-12 [&_.cesium-viewer-bottom]:!max-w-[260px] sm:[&_.cesium-viewer-bottom]:!max-w-[340px] [&_.cesium-widget-credits]:!m-0 [&_.cesium-widget-credits]:!opacity-75 [&_.cesium-widget-credits]:!scale-[0.62] sm:[&_.cesium-widget-credits]:!scale-75 [&_.cesium-widget-credits]:!origin-bottom-left sm:[&_.cesium-widget-credits]:!origin-bottom-right"
         />
 
         {status === "carregando" && (

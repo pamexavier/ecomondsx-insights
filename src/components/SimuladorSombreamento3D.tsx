@@ -666,7 +666,7 @@ export default function SimuladorSombreamento3D({
   const [telaCheia, setTelaCheia] = useState(false);
   const [enquadramento, setEnquadramento] = useState<Enquadramento>("quadra");
   const [vista3DAtiva, setVista3DAtiva] =
-    useState<VistaGoogle3D>("perspectiva");
+    useState<VistaGoogle3D>("fachada");
 
   const google3DRef = useRef<PalcoGoogle3DHandle | null>(null);
 
@@ -1542,9 +1542,147 @@ export default function SimuladorSombreamento3D({
             telaCheia ? "h-full min-h-0" : ""
           }`}
         >
+          {/* Barra Limpa de Camadas e Filtros ACIMA do palco 3D (libera 100% da visão do imóvel no celular!) */}
+          <div className="bg-white border-b border-[#DCE4DF] px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
+            <div className="inline-flex items-center max-w-full overflow-x-auto rounded-xl bg-[#F4F7F3] border border-[#DCE4DF] p-0.5">
+              {temGoogle3D && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLadoALado(false);
+                    setCamadaMapa("google3d");
+                  }}
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                    !modoLadoALado && camadaEfetiva === "google3d"
+                      ? "bg-[#255841] text-white shadow-xs"
+                      : "text-[#52605B] hover:bg-white hover:text-[#18221F]"
+                  }`}
+                  title="Cidade 3D fotorealística do Google com sol e sombras em tempo real"
+                >
+                  <Globe className="size-3 shrink-0" />
+                  3D Real
+                </button>
+              )}
+              {temGoogle3D && (
+                <button
+                  type="button"
+                  onClick={() => setLadoALado((v) => !v)}
+                  className={`hidden md:flex px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all items-center gap-1 cursor-pointer ${
+                    modoLadoALado
+                      ? "bg-[#18221F] text-white shadow-xs"
+                      : "text-[#52605B] hover:bg-white hover:text-[#18221F]"
+                  }`}
+                  title="Comparar 3D Real e Satélite/Fluxo sincronizados lado a lado sem consumir sessões extras"
+                >
+                  <Columns2 className="size-3 shrink-0" />
+                  <span className="hidden xl:inline">Lado a Lado</span>
+                </button>
+              )}
+              {temSateliteRGB && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCamada2D("satelite");
+                    if (!modoLadoALado) setCamadaMapa("satelite");
+                  }}
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                    (modoLadoALado && camadaSvgAtiva === "satelite") ||
+                    (!modoLadoALado && camadaEfetiva === "satelite")
+                      ? "bg-[#255841] text-white shadow-xs"
+                      : "text-[#52605B] hover:bg-white hover:text-[#18221F]"
+                  }`}
+                  title="Foto aérea real (ortofoto de satélite)"
+                >
+                  <Satellite className="size-3 shrink-0" />
+                  Satélite
+                </button>
+              )}
+              {temFluxoSolar && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCamada2D("fluxo");
+                    if (!modoLadoALado) setCamadaMapa("fluxo");
+                  }}
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                    (modoLadoALado && camadaSvgAtiva === "fluxo") ||
+                    (!modoLadoALado && camadaEfetiva === "fluxo")
+                      ? "bg-amber-600 text-white shadow-xs"
+                      : "text-[#52605B] hover:bg-white hover:text-[#18221F]"
+                  }`}
+                  title="Mapa térmico real de radiação solar anual (kWh/kW·ano)"
+                >
+                  <Flame className="size-3 shrink-0" />
+                  Fluxo
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setCamada2D("tecnico");
+                  if (!modoLadoALado) setCamadaMapa("tecnico");
+                }}
+                className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                  (modoLadoALado && camadaSvgAtiva === "tecnico") ||
+                  (!modoLadoALado && camadaEfetiva === "tecnico")
+                    ? "bg-[#255841] text-white shadow-xs"
+                    : "text-[#52605B] hover:bg-white hover:text-[#18221F]"
+                }`}
+                title="Mapa técnico limpo com malha métrica CAD"
+              >
+                <Layers className="size-3 shrink-0" />
+                Técnico
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-0.5 rounded-xl bg-[#F4F7F3] border border-[#DCE4DF] p-0.5">
+              <button
+                type="button"
+                onClick={() => setMostrarSombras((v) => !v)}
+                className={`px-2 py-1 rounded-lg text-[10.5px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                  mostrarSombras
+                    ? "bg-[#18221F] text-white"
+                    : "text-[#52605B] hover:bg-white"
+                }`}
+                title="Ativar/ocultar projeção de sombras em tempo real"
+              >
+                <SunDim className="size-3" />
+                <span>Sombras</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMostrarArcos((v) => !v)}
+                className={`px-2 py-1 rounded-lg text-[10.5px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                  mostrarArcos
+                    ? "bg-amber-600 text-white"
+                    : "text-[#52605B] hover:bg-white"
+                }`}
+                title="Mostrar/ocultar bússola e trajetórias solares"
+              >
+                <Orbit className="size-3" />
+                <span>Arcos</span>
+              </button>
+              {mostrarPainel2D && (
+                <button
+                  type="button"
+                  onClick={() => setMostrarRaios((v) => !v)}
+                  className={`px-2 py-1 rounded-lg text-[10.5px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                    mostrarRaios
+                      ? "bg-rose-600 text-white"
+                      : "text-[#52605B] hover:bg-white"
+                  }`}
+                  title="Mostrar/ocultar leque de raios de obstrução DSM"
+                >
+                  <Eye className="size-3" />
+                  <span>Raios</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div
             className={`relative w-full overflow-hidden select-none ${
-              telaCheia ? "flex-1 min-h-[380px]" : "h-[380px] sm:h-[470px] xl:h-[520px]"
+              telaCheia ? "flex-1 min-h-[380px]" : "h-[410px] sm:h-[490px] xl:h-[540px]"
             }`}
           >
             {/* Palco Principal: Google 3D (persistente, 1 sessão) + Mapa Aéreo SunCalc (ou Lado a Lado) */}
@@ -2126,9 +2264,9 @@ export default function SimuladorSombreamento3D({
               )}
             </div>
 
-            {/* Barra Superior Flutuante (Responsiva para Mobile + Desktop) */}
-            <div className="absolute inset-x-2.5 sm:inset-x-3 top-2.5 sm:top-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 pointer-events-none">
-              <div className="w-fit max-w-full sm:max-w-[44%] bg-white/94 backdrop-blur-md border border-[#DCE4DF] rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 text-[#18221F] shadow-md">
+            {/* Badge Compacto Flutuante (não tampa o prédio nem o entorno!) */}
+            <div className="absolute left-2.5 sm:left-3 top-2.5 sm:top-3 right-12 pointer-events-none">
+              <div className="w-fit max-w-full bg-white/90 backdrop-blur-md border border-[#DCE4DF] rounded-xl px-2.5 sm:px-3 py-1.5 text-[#18221F] shadow-sm">
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`size-2 rounded-full shrink-0 ${
@@ -2139,28 +2277,11 @@ export default function SimuladorSombreamento3D({
                           : "bg-slate-400"
                     }`}
                   />
-                  <span className="text-[8.5px] sm:text-[9px] font-mono font-bold uppercase tracking-[0.12em] text-[#255841] truncate">
-                    {modoLadoALado
-                      ? `LADO A LADO · 3D + ${
-                          camadaSvgAtiva === "fluxo"
-                            ? "FLUXO"
-                            : camadaSvgAtiva === "satelite"
-                              ? "SATÉLITE"
-                              : "TÉCNICO"
-                        }`
-                      : camadaEfetiva === "google3d"
-                        ? "GOOGLE 3D REAL · SOMBRAS"
-                        : camadaEfetiva === "fluxo"
-                          ? "ESTÚDIO SOLAR · FLUXO ANUAL"
-                          : camadaEfetiva === "satelite"
-                            ? "ESTÚDIO SOLAR · SATÉLITE"
-                            : "ESTÚDIO SOLAR · PLANTA TÉCNICA"}
-                  </span>
+                  <strong className="text-[10.5px] sm:text-[11.5px] font-bold truncate text-[#18221F]">
+                    {nomeOrient} ({Math.round(azReal)}°) · {ROTULO_ESTACAO[estacao]}{" "}
+                    <span className="font-mono text-[#D97706]">{horaFormatada}</span>
+                  </strong>
                 </div>
-                <strong className="text-[11px] sm:text-[11.5px] font-bold block truncate mt-0.5 text-[#18221F]">
-                  {nomeOrient} ({Math.round(azReal)}°) · {ROTULO_ESTACAO[estacao]}{" "}
-                  <span className="font-mono text-[#D97706]">{horaFormatada}</span>
-                </strong>
                 {solInterpolado && (
                   <span className="hidden sm:block text-[9px] font-mono text-[#52605B] mt-0.5">
                     Az {formatarNumero(solInterpolado.azimute, 0)}° · El{" "}
@@ -2169,149 +2290,10 @@ export default function SimuladorSombreamento3D({
                   </span>
                 )}
               </div>
-
-              <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 pointer-events-auto max-w-full">
-                {/* Seletor de camada do mapa */}
-                <div className="inline-flex items-center max-w-full overflow-x-auto rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-0.5 shadow-md">
-                  {temGoogle3D && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLadoALado(false);
-                        setCamadaMapa("google3d");
-                      }}
-                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
-                        !modoLadoALado && camadaEfetiva === "google3d"
-                          ? "bg-[#255841] text-white shadow-xs"
-                          : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
-                      }`}
-                      title="Cidade 3D fotorealística do Google com sol e sombras em tempo real"
-                    >
-                      <Globe className="size-3 shrink-0" />
-                      3D Real
-                    </button>
-                  )}
-                  {temGoogle3D && (
-                    <button
-                      type="button"
-                      onClick={() => setLadoALado((v) => !v)}
-                      className={`hidden md:flex px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all items-center gap-1 cursor-pointer ${
-                        modoLadoALado
-                          ? "bg-[#18221F] text-white shadow-xs"
-                          : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
-                      }`}
-                      title="Comparar 3D Real e Satélite/Fluxo sincronizados lado a lado sem consumir sessões extras"
-                    >
-                      <Columns2 className="size-3 shrink-0" />
-                      <span className="hidden xl:inline">Lado a Lado</span>
-                    </button>
-                  )}
-                  {temSateliteRGB && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCamada2D("satelite");
-                        if (!modoLadoALado) setCamadaMapa("satelite");
-                      }}
-                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
-                        (modoLadoALado && camadaSvgAtiva === "satelite") ||
-                        (!modoLadoALado && camadaEfetiva === "satelite")
-                          ? "bg-[#255841] text-white shadow-xs"
-                          : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
-                      }`}
-                      title="Foto aérea real (ortofoto de satélite)"
-                    >
-                      <Satellite className="size-3 shrink-0" />
-                      Satélite
-                    </button>
-                  )}
-                  {temFluxoSolar && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCamada2D("fluxo");
-                        if (!modoLadoALado) setCamadaMapa("fluxo");
-                      }}
-                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
-                        (modoLadoALado && camadaSvgAtiva === "fluxo") ||
-                        (!modoLadoALado && camadaEfetiva === "fluxo")
-                          ? "bg-amber-600 text-white shadow-xs"
-                          : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
-                      }`}
-                      title="Mapa térmico real de radiação solar anual (kWh/kW·ano)"
-                    >
-                      <Flame className="size-3 shrink-0" />
-                      Fluxo
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCamada2D("tecnico");
-                      if (!modoLadoALado) setCamadaMapa("tecnico");
-                    }}
-                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
-                      (modoLadoALado && camadaSvgAtiva === "tecnico") ||
-                      (!modoLadoALado && camadaEfetiva === "tecnico")
-                        ? "bg-[#255841] text-white shadow-xs"
-                        : "text-[#52605B] hover:bg-[#F4F7F3] hover:text-[#18221F]"
-                    }`}
-                    title="Mapa técnico limpo com malha métrica CAD"
-                  >
-                    <Layers className="size-3 shrink-0" />
-                    Técnico
-                  </button>
-                </div>
-
-                {/* Camadas vetoriais */}
-                <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-0.5 shadow-md">
-                  <button
-                    type="button"
-                    onClick={() => setMostrarSombras((v) => !v)}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                      mostrarSombras
-                        ? "bg-[#18221F] text-white"
-                        : "text-[#52605B] hover:bg-[#F4F7F3]"
-                    }`}
-                    title="Ativar/ocultar projeção de sombras em tempo real"
-                  >
-                    <SunDim className="size-3" />
-                    <span className="hidden sm:inline">Sombras</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMostrarArcos((v) => !v)}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                      mostrarArcos
-                        ? "bg-amber-600 text-white"
-                        : "text-[#52605B] hover:bg-[#F4F7F3]"
-                    }`}
-                    title="Mostrar/ocultar bússola e trajetórias solares"
-                  >
-                    <Orbit className="size-3" />
-                    <span className="hidden sm:inline">Arcos</span>
-                  </button>
-                  {mostrarPainel2D && (
-                    <button
-                      type="button"
-                      onClick={() => setMostrarRaios((v) => !v)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                        mostrarRaios
-                          ? "bg-rose-600 text-white"
-                          : "text-[#52605B] hover:bg-[#F4F7F3]"
-                      }`}
-                      title="Mostrar/ocultar leque de raios de obstrução DSM"
-                    >
-                      <Eye className="size-3" />
-                      <span className="hidden sm:inline">Raios</span>
-                    </button>
-                  )}
-                </div>
-              </div>
             </div>
 
-            {/* Barra Lateral Vertical Direita: Zoom, Foto, + Laudo e Tela Cheia (libera o topo do mapa!) */}
-            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-1 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-1 shadow-md pointer-events-auto">
+            {/* Barra Lateral Vertical Direita: Compacta no canto superior direito (não encosta no WhatsApp no celular!) */}
+            <div className="absolute right-2 sm:right-2.5 top-2.5 sm:top-1/2 sm:-translate-y-1/2 z-10 flex flex-col items-center gap-0.5 sm:gap-1 rounded-xl bg-white/92 backdrop-blur-md border border-[#DCE4DF] p-0.5 sm:p-1 shadow-md pointer-events-auto">
               <button
                 type="button"
                 onClick={() => {
@@ -2338,15 +2320,15 @@ export default function SimuladorSombreamento3D({
                 type="button"
                 onClick={() => {
                   if (mostrarPainel3D) {
-                    setVista3DAtiva("perspectiva");
-                    google3DRef.current?.irParaVista("perspectiva");
+                    setVista3DAtiva("fachada");
+                    google3DRef.current?.irParaVista("fachada");
                   }
                   if (mostrarPainel2D) {
                     aplicarEnquadramento("quadra");
                   }
                 }}
                 className="p-1.5 rounded-lg text-[#18221F] hover:bg-[#F4F7F3] transition-colors cursor-pointer"
-                title="Centralizar câmera"
+                title="Centralizar câmera na fachada"
               >
                 <RotateCcw className="size-3.5" />
               </button>
@@ -2405,7 +2387,7 @@ export default function SimuladorSombreamento3D({
 
             {/* Escala térmica flutuante quando Fluxo Solar está ativo */}
             {mostrarPainel2D && camadaSvgAtiva === "fluxo" && (
-              <div className="absolute left-3 top-[86px] z-10 pointer-events-none">
+              <div className="absolute left-3 top-[58px] z-10 pointer-events-none">
                 <div className="rounded-lg border border-[#DCE4DF] bg-white/94 backdrop-blur-md px-2.5 py-1.5 text-[#18221F] shadow-md">
                   <p className="text-[8.5px] font-mono font-bold uppercase tracking-wider text-amber-800">
                     Irradiação anual (kWh/kW·ano)
@@ -2429,14 +2411,14 @@ export default function SimuladorSombreamento3D({
               </div>
             )}
 
-            {/* Barra Inferior Flutuante: Vistas 3D e/ou Enquadramento */}
-            <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+            {/* Barra Inferior Flutuante (Desktop): Vistas 3D e/ou Enquadramento */}
+            <div className="hidden sm:flex absolute inset-x-3 bottom-3 flex-wrap items-end justify-between gap-2 pointer-events-none">
               {mostrarPainel3D && (
                 <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] p-1 shadow-md pointer-events-auto">
                   {(
                     [
-                      ["perspectiva", "3D Cidade"],
                       ["fachada", "Fachada"],
+                      ["perspectiva", "3D Cidade"],
                       ["topo", "Topo"],
                       ["vizinhanca", "Vizinhança"],
                     ] as Array<[VistaGoogle3D, string]>
@@ -2486,10 +2468,10 @@ export default function SimuladorSombreamento3D({
               )}
 
               {!modoLadoALado && (
-                <div className="hidden sm:flex items-center gap-2.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] px-3 py-1.5 text-[9px] font-mono text-[#18221F] shadow-md">
+                <div className="flex items-center gap-2.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] px-3 py-1.5 text-[9px] font-mono text-[#18221F] shadow-md">
                   {ehGoogle3D ? (
                     <span className="text-[#52605B]">
-                      Arraste: girar · Ctrl+arraste: inclinar · Roda: zoom
+                      Arraste: mover · Botão direito / ⟲⟳: girar · Roda: zoom
                     </span>
                   ) : (
                     <>
@@ -2507,6 +2489,63 @@ export default function SimuladorSombreamento3D({
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Seletor de Vistas FORA do palco no Mobile (deixa o 3D 100% livre para ver o imóvel e o entorno!) */}
+          <div className="flex sm:hidden items-center justify-center gap-1 bg-[#F7FAF8] border-t border-[#DCE4DF] px-2.5 py-2 shrink-0 overflow-x-auto">
+            {mostrarPainel3D && (
+              <div className="inline-flex items-center gap-0.5 rounded-xl bg-white border border-[#DCE4DF] p-0.5 shadow-2xs">
+                {(
+                  [
+                    ["fachada", "Fachada"],
+                    ["perspectiva", "3D Cidade"],
+                    ["topo", "Topo"],
+                    ["vizinhanca", "Vizinhança"],
+                  ] as Array<[VistaGoogle3D, string]>
+                ).map(([idVista, rotulo]) => (
+                  <button
+                    key={idVista}
+                    type="button"
+                    onClick={() => {
+                      setVista3DAtiva(idVista);
+                      google3DRef.current?.irParaVista(idVista);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                      vista3DAtiva === idVista
+                        ? "bg-[#255841] text-white shadow-xs"
+                        : "text-[#18221F] hover:bg-[#F4F7F3]"
+                    }`}
+                  >
+                    {rotulo}
+                  </button>
+                ))}
+              </div>
+            )}
+            {mostrarPainel2D && !mostrarPainel3D && (
+              <div className="inline-flex items-center gap-0.5 rounded-xl bg-white border border-[#DCE4DF] p-0.5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => aplicarEnquadramento("imovel")}
+                  className={btnFoco(enquadramento === "imovel")}
+                >
+                  Imóvel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => aplicarEnquadramento("quadra")}
+                  className={btnFoco(enquadramento === "quadra")}
+                >
+                  Quadra
+                </button>
+                <button
+                  type="button"
+                  onClick={() => aplicarEnquadramento("entorno")}
+                  className={btnFoco(enquadramento === "entorno")}
+                >
+                  Entorno {Math.round(raioMapa)}m
+                </button>
+              </div>
+            )}
           </div>
 
           {/* ── CONSOLE INFERIOR DE LINHA DO TEMPO SOLAR ── */}
