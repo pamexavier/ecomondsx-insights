@@ -8,8 +8,15 @@ import {
   Thermometer,
   CheckCircle2,
   AlertTriangle,
+  FileText,
 } from "lucide-react";
 import { formatarNumero, formatarMoeda } from "@/utils/calculosBioclimaticos";
+import {
+  formatarPagina,
+  LaudoPageFooter,
+  LaudoTopBar,
+  type MarcaLaudoConfig,
+} from "@/components/laudo/LaudoChrome";
 
 function guiaRapidoFachada(fachada?: string) {
   const f = String(fachada || "Sul").toLowerCase();
@@ -60,9 +67,38 @@ export default function CapaLaudo({
   coberturaMascara,
   cotaBaseMetros,
   fluxoSolar,
-  totalPaginas = 5,
+  totalPaginas = 6,
   marcaLaudo,
-}: any) {
+  imagemAerea,
+  codigoLaudo,
+  andarLabel,
+  sumarioPaginas,
+}: {
+  nomeProjeto?: string;
+  endereco?: string;
+  fachada?: string;
+  zona?: string | number;
+  subzona?: string;
+  nota?: number | string | null;
+  resumoScore?: string;
+  fonteSolar?: string;
+  clima?: any;
+  economiaAgua?: any;
+  economiaSolar?: any;
+  potencialFotovoltaico?: any;
+  areaTelhado?: any;
+  chuvaMilimetros?: number | null;
+  imageryDate?: any;
+  coberturaMascara?: number | null;
+  cotaBaseMetros?: number | null;
+  fluxoSolar?: any;
+  totalPaginas?: number;
+  marcaLaudo?: MarcaLaudoConfig;
+  imagemAerea?: string | null;
+  codigoLaudo?: string;
+  andarLabel?: string;
+  sumarioPaginas?: Array<{ num: string; label: string }>;
+}) {
   const valorBruto =
     typeof nota === "number"
       ? nota
@@ -75,7 +111,7 @@ export default function CapaLaudo({
     ? Math.max(0, Math.min(100, escala10 ? valorBruto * 10 : valorBruto))
     : 0;
 
-  const r = 34;
+  const r = 30;
   const circ = 2 * Math.PI * r;
   const dashOffset = circ - (percentualRadial / 100) * circ;
 
@@ -88,13 +124,35 @@ export default function CapaLaudo({
       ? potencialFotovoltaico.areaDisponivelM2
       : null;
   const kwp: number | null = potencialFotovoltaico?.potenciaInstaladaKwp ?? null;
-  const reaisSolarAno: number | null = economiaSolar?.economiaAnualEstimada ?? null;
-  const reaisSolarMes: number | null = economiaSolar?.economiaMensalEstimada ?? null;
+  const reaisSolarAno: number | null =
+    typeof economiaSolar?.economiaAnualEstimada === "number" &&
+    Number.isFinite(economiaSolar.economiaAnualEstimada) &&
+    economiaSolar.economiaAnualEstimada > 0
+      ? economiaSolar.economiaAnualEstimada
+      : null;
+  const reaisSolarMes: number | null =
+    typeof economiaSolar?.economiaMensalEstimada === "number" &&
+    Number.isFinite(economiaSolar.economiaMensalEstimada) &&
+    economiaSolar.economiaMensalEstimada > 0
+      ? economiaSolar.economiaMensalEstimada
+      : null;
 
   const aguaAproveitavelM3: number | null = economiaAgua?.m3Ano ?? null;
   const aguaCaptavelM3: number | null = economiaAgua?.volumeCaptavelM3Ano ?? null;
-  const reaisAguaAno: number | null = economiaAgua?.economiaAnualEstimada ?? null;
+  const reaisAguaAno: number | null =
+    typeof economiaAgua?.economiaAnualEstimada === "number" &&
+    Number.isFinite(economiaAgua.economiaAnualEstimada) &&
+    economiaAgua.economiaAnualEstimada > 0
+      ? economiaAgua.economiaAnualEstimada
+      : null;
   const coberturaAguaPct: number | null = economiaAgua?.coberturaDemandaPct ?? null;
+
+  const economiaAnualCombinada =
+    (reaisSolarAno ?? 0) + (reaisAguaAno ?? 0);
+  const temEconomiaCombinada = economiaAnualCombinada > 0;
+  const economia10AnosLinear = temEconomiaCombinada
+    ? economiaAnualCombinada * 10
+    : null;
 
   const guia = guiaRapidoFachada(fachada);
   const mesesFluxo: number[] | null =
@@ -111,20 +169,15 @@ export default function CapaLaudo({
     Number.isFinite(fluxoSolar.mediaAnualKwhKw)
       ? fluxoSolar.mediaAnualKwhKw
       : null;
-  const p90AnualFluxo: number | null =
-    typeof fluxoSolar?.p90AnualKwhKw === "number" &&
-    Number.isFinite(fluxoSolar.p90AnualKwhKw)
-      ? fluxoSolar.p90AnualKwhKw
-      : null;
   const LETRAS_MES = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-  const totalPagFmt = String(totalPaginas).padStart(2, "0");
-  const corScore = !temNota
-    ? "#255841"
+
+  const corScoreAnel = !temNota
+    ? "#6EE7B7"
     : percentualRadial >= 75
-      ? "#255841"
+      ? "#6EE7B7"
       : percentualRadial >= 50
-        ? "#D97706"
-        : "#BE123C";
+        ? "#FCD34D"
+        : "#FDA4AF";
   const rotuloScore = !temNota
     ? "Diagnóstico inicial"
     : percentualRadial >= 80
@@ -132,6 +185,7 @@ export default function CapaLaudo({
       : percentualRadial >= 60
         ? "Equilibrado"
         : "Atenção bioclimática";
+
   const dataEmissao = new Date().toLocaleDateString("pt-BR");
   const anoAtual = new Date().getFullYear();
   const anoImagemDsm = Number(imageryDate?.year);
@@ -139,84 +193,147 @@ export default function CapaLaudo({
     Number.isFinite(anoImagemDsm) && anoImagemDsm > 1990 && anoAtual - anoImagemDsm >= 5;
   const temTempProjeto =
     clima?.tempProjetoInverno != null && clima?.tempProjetoVerao != null;
+
   const nomeMarca = marcaLaudo?.nomeEscritorio?.trim() || "";
   const registroMarca = marcaLaudo?.registroProfissional?.trim() || "";
   const logoMarca = marcaLaudo?.logoDataUrl || "";
   const temWhiteLabel = Boolean(nomeMarca || logoMarca);
+  const temImagemAerea =
+    typeof imagemAerea === "string" && imagemAerea.startsWith("data:image");
 
   return (
     <div
       id="pdf-page-1"
-      className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
+      className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] flex flex-col"
     >
-      {/* Faixa editorial superior contínua (identidade do laudo) */}
-      <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+      <LaudoTopBar />
 
-      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-1 shrink-0">
-        <div className="flex items-center gap-2.5">
-          {logoMarca ? (
-            <img
-              src={logoMarca}
-              alt={nomeMarca || "Logo do escritório"}
-              className="h-8 max-w-[110px] object-contain rounded-sm"
-            />
-          ) : (
-            <div className="size-7 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[11px] shadow-2xs">
-              {nomeMarca ? nomeMarca.slice(0, 2).toUpperCase() : "VX"}
+      {/* ── BLOCO HERO EDITORIAL (VERDE-FLORESTA PROFUNDO + DOURADO SUTIL) ── */}
+      <div
+        className="px-7 pt-6 pb-5 text-white shrink-0"
+        style={{
+          background:
+            "linear-gradient(135deg, #12231B 0%, #1B3529 58%, #254B39 100%)",
+        }}
+      >
+        {/* Linha institucional da capa */}
+        <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {logoMarca ? (
+              <img
+                src={logoMarca}
+                alt={nomeMarca || "Logo do escritório"}
+                className="h-8 max-w-[110px] object-contain rounded bg-white/95 p-1 shrink-0"
+              />
+            ) : (
+              <div className="size-7 rounded-md bg-white/12 border border-[#C9A96E]/55 flex items-center justify-center text-[#F3E7CE] font-black text-[10.5px] shrink-0">
+                {nomeMarca ? nomeMarca.slice(0, 2).toUpperCase() : "VX"}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-[7.8px] font-mono font-bold uppercase tracking-[0.2em] text-[#E4CFA3] leading-none truncate">
+                {temWhiteLabel
+                  ? `${(nomeMarca || "ESTUDO BIOCLIMÁTICO").toUpperCase()}${registroMarca ? ` · ${registroMarca}` : ""}`
+                  : "VECTOR-X BY ECOMINDSX · DOSSIÊ EXECUTIVO"}
+              </p>
+              <p className="text-[9.5px] text-emerald-100/80 mt-0.5 truncate">
+                Laudo Técnico de Viabilidade Bioclimática, Insolação &amp; Recursos
+              </p>
             </div>
-          )}
-          <div>
-            <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
-              {temWhiteLabel
-                ? `${(nomeMarca || "DIAGNÓSTICO BIOCLIMÁTICO").toUpperCase()}${registroMarca ? ` · ${registroMarca}` : ""}`
-                : "VECTOR-X · DIAGNÓSTICO BIOCLIMÁTICO"}
-            </p>
-            <p className="text-[11px] font-semibold text-[#18221F] mt-0.5">
-              {nomeProjeto || "Laudo de Viabilidade"}
-            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {codigoLaudo && (
+              <span className="rounded border border-white/20 bg-white/8 px-2 py-0.5 font-mono text-[8px] font-semibold text-emerald-100">
+                {codigoLaudo}
+              </span>
+            )}
+            <span className="font-mono text-[8px] text-emerald-100/75">
+              {dataEmissao}
+            </span>
+            <span className="rounded bg-[#C9A96E]/20 border border-[#C9A96E]/50 px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#F6E8C8]">
+              {formatarPagina(1, totalPaginas)}
+            </span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[8px] font-mono text-[#7A8883]">
-            EMISSÃO {dataEmissao}
-          </span>
-          <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-1 text-[9px] font-mono font-bold text-[#255841]">
-            PÁG. 01 / {totalPagFmt}
-          </span>
-        </div>
-      </header>
 
-      <div className="flex-1 flex flex-col justify-start gap-3 py-3">
-        <section className="rounded-2xl border border-[#DCE4DF] bg-gradient-to-br from-[#F7FAF8] via-white to-[#EEF5EF] p-4 shadow-2xs">
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="inline-block rounded-full bg-[#255841] px-2.5 py-0.5 text-[7.5px] font-bold uppercase tracking-[0.16em] text-white">
-                  LAUDO DE VIABILIDADE BIOCLIMÁTICA
+        {/* Título do Imóvel + Score / Ortofoto */}
+        <div className="mt-4 flex items-stretch justify-between gap-4">
+          <div className="min-w-0 flex-1 flex flex-col justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-[#C9A96E]/20 border border-[#C9A96E]/45 px-2.5 py-0.5 font-mono text-[7.5px] font-bold uppercase tracking-[0.14em] text-[#F6E8C8]">
+                  Zona Bioclimática {zona}
+                  {subzona} · NBR 15220-3:2024
                 </span>
-                <span className="rounded-full border border-[#DCE4DF] bg-white px-2 py-0.5 text-[7.5px] font-mono font-bold text-[#3A7D5E]">
-                  {rotuloScore}
+                <span className="rounded-full bg-white/10 border border-white/15 px-2 py-0.5 font-mono text-[7.5px] font-semibold text-emerald-100">
+                  Fachada {fachada}
                 </span>
+                {andarLabel && (
+                  <span className="rounded-full bg-white/10 border border-white/15 px-2 py-0.5 font-mono text-[7.5px] font-semibold text-emerald-100">
+                    {andarLabel}
+                  </span>
+                )}
               </div>
-              <h1 className="text-display text-2xl font-black tracking-tight text-[#18221F] mt-1.5 leading-tight">
+
+              <h1 className="text-display text-[24px] font-semibold tracking-tight text-white mt-2 leading-[1.12]">
                 {nomeProjeto || "Imóvel Analisado"}
               </h1>
-              <p className="text-[11.5px] text-[#52605B] mt-1 flex items-center gap-1.5">
-                <MapPin className="size-3.5 text-[#3A7D5E] shrink-0" />
+
+              <p className="text-[10.5px] text-emerald-100/85 mt-1.5 flex items-start gap-1.5 leading-snug">
+                <MapPin className="size-3.5 text-[#E4CFA3] shrink-0 mt-0.5" />
                 <span className="line-clamp-2">{endereco}</span>
               </p>
             </div>
 
-            <div className="flex items-center gap-3 bg-white border border-[#DCE4DF] rounded-2xl px-4 py-2.5 shrink-0 shadow-2xs">
-              <div className="relative size-[70px] flex items-center justify-center">
-                <svg className="size-[70px] -rotate-90" viewBox="0 0 80 80">
-                  <circle cx="40" cy="40" r={r} stroke="#E6EEE9" strokeWidth="6" fill="none" />
+            <div className="mt-3 pt-2.5 border-t border-white/15">
+              <p className="text-[10px] text-white/95 leading-relaxed font-medium">
+                {resumoScore ||
+                  `Imóvel enquadrado na Zona Bioclimática ${zona}${subzona} (ABNT NBR 15220-3:2024), com análise solar direcionada à fachada ${fachada}.`}
+              </p>
+              {temNota && (
+                <p className="text-[7.8px] text-emerald-100/70 mt-1 leading-snug">
+                  Score sintético (0–{escala10 ? "10" : "100"}) ponderando insolação direta anual,
+                  obstrução solar do entorno ({fonteSolar || "DSM"}) e adequação à subzona {zona}
+                  {subzona}.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Cartão lateral direito: Foto aérea do lote (quando disponível) + Score radial */}
+          <div className="w-[184px] shrink-0 rounded-2xl border border-white/15 bg-black/22 p-3 flex flex-col items-center justify-between gap-2">
+            {temImagemAerea && (
+              <div className="relative w-full h-[72px] rounded-xl overflow-hidden border border-white/20 bg-[#0D1914]">
+                <img
+                  src={imagemAerea}
+                  alt="Vista aérea de satélite do imóvel"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                <span className="absolute bottom-1 left-1.5 font-mono text-[6.8px] font-bold uppercase tracking-wider text-white/95">
+                  Satélite{imageryDate?.year ? ` · ${imageryDate.year}` : ""}
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2.5 w-full justify-center">
+              <div className="relative size-[64px] flex items-center justify-center shrink-0">
+                <svg className="size-[64px] -rotate-90" viewBox="0 0 72 72">
                   <circle
-                    cx="40"
-                    cy="40"
+                    cx="36"
+                    cy="36"
                     r={r}
-                    stroke={corScore}
-                    strokeWidth="6"
+                    stroke="rgba(255,255,255,0.16)"
+                    strokeWidth="5.5"
+                    fill="none"
+                  />
+                  <circle
+                    cx="36"
+                    cy="36"
+                    r={r}
+                    stroke={corScoreAnel}
+                    strokeWidth="5.5"
                     strokeDasharray={circ}
                     strokeDashoffset={dashOffset}
                     strokeLinecap="round"
@@ -224,208 +341,190 @@ export default function CapaLaudo({
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-xl font-black text-[#18221F] leading-none tabular-nums">
+                  <span className="text-lg font-black text-white leading-none tabular-nums">
                     {temNota ? formatarNumero(valorBruto, escala10 ? 1 : 0) : "—"}
                   </span>
-                  <span className="text-[7.5px] font-mono text-[#7A8883]">
+                  <span className="text-[7px] font-mono text-emerald-100/75">
                     {escala10 ? "/10" : "/100"}
                   </span>
                 </div>
               </div>
-              <div>
-                <p className="text-[8px] font-bold uppercase tracking-wider text-[#7A8883]">
-                  SCORE BIOCLIMÁTICO
+
+              <div className="min-w-0">
+                <p className="text-[7px] font-mono font-bold uppercase tracking-[0.14em] text-[#E4CFA3]">
+                  Score Bioclimático
                 </p>
-                <p className="text-base font-black text-[#255841] mt-0.5">
-                  Zona {zona}
+                <p className="text-[11px] font-bold text-white leading-tight mt-0.5">
+                  {rotuloScore}
+                </p>
+                <p className="text-[8px] font-mono text-emerald-100/75 mt-0.5">
+                  ZB {zona}
                   {subzona}
                 </p>
-                <p className="text-[10px] font-medium text-[#52605B]">Fachada {fachada}</p>
               </div>
             </div>
           </div>
+        </div>
+      </div>
 
-          <div className="mt-3 pt-2.5 border-t border-[#DCE4DF] space-y-1">
-            <p className="text-[11px] text-[#18221F] leading-relaxed font-medium">
-              {resumoScore ||
-                `Imóvel localizado na Zona Bioclimática ${zona}${subzona}, com fachada analisada voltada para ${fachada}.`}
-            </p>
-            {temNota && (
-              <p className="text-[8.5px] text-[#7A8883] leading-snug">
-                <strong className="text-[#52605B]">Como a nota é calculada:</strong> índice sintético (0–{escala10 ? "10" : "100"}) ponderando insolação direta anual da fachada, nível de obstrução solar do entorno (DSM) e adequação à Zona Bioclimática {zona}{subzona}.
-              </p>
-            )}
-          </div>
-        </section>
-
+      {/* ── CORPO EDITORIAL LIMPO ── */}
+      <div className="flex-1 flex flex-col justify-between gap-2.5 px-7 py-4 bg-white">
         {imagemDsmAntiga && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 flex items-start gap-2 text-[9px] text-amber-950 leading-snug">
+          <div className="rounded-lg border border-amber-300/80 bg-amber-50/70 px-3 py-1.5 flex items-start gap-2 text-[8.2px] text-amber-950 leading-snug">
             <AlertTriangle className="size-3.5 text-amber-700 shrink-0 mt-0.5" />
             <span>
-              <strong>Atenção sobre a data do relevo DSM ({anoImagemDsm}):</strong>{" "}
-              os cálculos de obstrução usam o DSM disponível de {anoImagemDsm}; edificações ou árvores alteradas após essa data podem mudar o sombreamento real. Utilize o <strong>Simulador 3D Real</strong> (malha urbana mais recente) para conferência visual e confirme em vistoria.
+              <strong>Nota sobre a data do relevo DSM ({anoImagemDsm}):</strong> obstruções
+              calculadas sobre o modelo disponível de {anoImagemDsm}; obras ou árvores posteriores
+              devem ser confirmadas no Simulador 3D Real e em vistoria.
             </span>
           </div>
         )}
 
+        {/* 1. CLIMA LOCAL (4 KPIs minimalistas com hairline) */}
         <section>
-          <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#52605B] mb-2 flex items-center gap-1.5">
-            <Thermometer className="size-3.5 text-[#3A7D5E]" />
-            CLIMA LOCAL · ZONA BIOCLIMÁTICA {zona}
+          <p className="text-[8.2px] font-mono font-bold uppercase tracking-[0.16em] text-[#52605B] mb-1.5 flex items-center gap-1.5">
+            <Thermometer className="size-3 text-[#255841]" />
+            Indicadores Climáticos · Zona {zona}
             {subzona}
           </p>
           <div className="grid grid-cols-4 gap-2.5">
             {[
               {
-                label: "Temperatura média",
+                label: "Temp. média anual",
                 valor: clima?.tempMedia != null ? `${formatarNumero(clima.tempMedia, 1)} °C` : "N/D",
-                sub: "Média anual INMET",
+                sub: "Normal INMET",
               },
               {
-                label: temTempProjeto
-                  ? "Projeto (Inv. / Ver.)"
-                  : "Faixa média subzona",
+                label: temTempProjeto ? "Projeto (Inv. / Ver.)" : "Faixa da subzona",
                 valor: temTempProjeto
                   ? `${formatarNumero(clima.tempProjetoInverno, 0)} a ${formatarNumero(clima.tempProjetoVerao, 0)} °C`
                   : clima?.tempMin != null && clima?.tempMax != null
                     ? `${formatarNumero(clima.tempMin, 0)} a ${formatarNumero(clima.tempMax, 0)} °C`
-                    : "Referência bioclimática",
-                sub: temTempProjeto
-                  ? "Temperaturas de projeto NBR"
-                  : "TBS média anual (critério NBR 15220)",
+                    : "Ref. NBR",
+                sub: temTempProjeto ? "Temp. projeto NBR" : "Critério NBR 15220",
               },
               {
-                label: "Umidade média",
-                valor: clima?.umidade != null ? `${formatarNumero(clima.umidade, 0)} %` : "N/D",
-                sub: "Umidade relativa do ar",
+                label: "Umidade relativa",
+                valor: clima?.umidade != null ? `${formatarNumero(clima.umidade, 0)}%` : "N/D",
+                sub: "Média anual do ar",
               },
               {
                 label: "Radiação global",
                 valor: clima?.radiacao != null ? `${formatarNumero(clima.radiacao, 0)} W/m²` : "N/D",
-                sub: "Incidência horizontal",
+                sub: "Plano horizontal",
               },
             ].map((kpi) => (
-              <div key={kpi.label} className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#3A7D5E] bg-white p-2.5">
-                <p className="text-[7.8px] font-bold uppercase tracking-wider text-[#7A8883]">
+              <div
+                key={kpi.label}
+                className="rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] px-3 py-2"
+              >
+                <p className="text-[7.2px] font-mono font-bold uppercase tracking-wider text-[#6B7570]">
                   {kpi.label}
                 </p>
-                <p className="text-[15px] font-black text-[#18221F] mt-1 tabular-nums">
+                <p className="text-[14px] font-black text-[#14261E] mt-0.5 tabular-nums">
                   {kpi.valor}
                 </p>
-                <p className="text-[7.8px] text-[#7A8883] mt-0.5">{kpi.sub}</p>
+                <p className="text-[7.2px] text-[#7A8883]">{kpi.sub}</p>
               </div>
             ))}
           </div>
         </section>
 
+        {/* 2. LEITURA EXECUTIVA DA FACHADA */}
         <section>
-          <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#52605B] mb-2">
-            LEITURA RÁPIDA DA FACHADA {String(fachada || "").toUpperCase()}
+          <p className="text-[8.2px] font-mono font-bold uppercase tracking-[0.16em] text-[#52605B] mb-1.5">
+            Leitura Rápida · Fachada {String(fachada || "").toUpperCase()}
           </p>
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-3">
-              <p className="text-[8.5px] font-black uppercase text-[#255841] flex items-center gap-1.5">
-                <Sun className="size-3.5" /> Perfil de Sol
-              </p>
-              <p className="text-[10px] font-semibold text-[#18221F] mt-1 leading-snug">
-                {guia.insolacao}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-3">
-              <p className="text-[8.5px] font-black uppercase text-[#255841] flex items-center gap-1.5">
-                <Home className="size-3.5" /> Cômodos Ideais
-              </p>
-              <p className="text-[10px] font-semibold text-[#18221F] mt-1 leading-snug">
-                {guia.comodos}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#DCE4DF] border-l-3 border-l-[#255841] bg-[#F7FAF8] p-3">
-              <p className="text-[8.5px] font-black uppercase text-[#255841] flex items-center gap-1.5">
-                <Layers className="size-3.5" /> Envoltória Sugerida
-              </p>
-              <p className="text-[10px] font-semibold text-[#18221F] mt-1 leading-snug">
-                {guia.material}
-              </p>
-            </div>
+            {[
+              { icon: Sun, titulo: "Perfil de Sol", texto: guia.insolacao },
+              { icon: Home, titulo: "Vocação de Cômodos", texto: guia.comodos },
+              { icon: Layers, titulo: "Envoltória Recomendada", texto: guia.material },
+            ].map((bloco) => {
+              const Icon = bloco.icon;
+              return (
+                <div
+                  key={bloco.titulo}
+                  className="rounded-xl border border-[#DCE4DF] border-l-2 border-l-[#255841] bg-white px-3 py-2"
+                >
+                  <p className="text-[7.8px] font-mono font-bold uppercase tracking-wider text-[#255841] flex items-center gap-1.5">
+                    <Icon className="size-3 shrink-0" /> {bloco.titulo}
+                  </p>
+                  <p className="text-[9.5px] font-medium text-[#18221F] mt-1 leading-snug">
+                    {bloco.texto}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </section>
 
-        <section>
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#52605B]">
-              POTENCIAL DE RECURSOS DO IMÓVEL (TELHADO)
+        {/* 3. POTENCIAL DE RECURSOS (SOLAR + ÁGUA) + PROJEÇÃO LINEAR 10 ANOS */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[8.2px] font-mono font-bold uppercase tracking-[0.16em] text-[#52605B]">
+              Potencial de Recursos na Cobertura
             </p>
-            <span className="text-[8px] font-mono text-[#52605B] bg-[#F7FAF8] border border-[#DCE4DF] rounded-md px-2 py-0.5">
-              Área para estimativa hídrica: {formatarNumero(areaTelhado?.areaM2, 0)} m² (
+            <span className="text-[7.5px] font-mono text-[#52605B] bg-[#F7FAF8] border border-[#DCE4DF] rounded px-2 py-0.5">
+              Base hídrica: {formatarNumero(areaTelhado?.areaM2, 0)} m² (
               {areaTelhado?.origem === "medida" ? "medido" : "referência"})
-              {chuvaMilimetros ? ` · Chuva: ${formatarNumero(chuvaMilimetros, 0)} mm/ano` : ""}
+              {chuvaMilimetros ? ` · ${formatarNumero(chuvaMilimetros, 0)} mm/ano` : ""}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border-t-4 border-t-amber-500 border border-[#DCE4DF] bg-[#FBF9F3] p-4 flex flex-col justify-between">
+          <div className="grid grid-cols-2 gap-2.5">
+            {/* Solar */}
+            <div className="rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] p-3 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[9.5px] font-black uppercase text-amber-900 flex items-center gap-1.5">
-                    <Zap className="size-3.5 text-amber-600" /> Energia Solar Fotovoltaica
+                  <span className="text-[8.2px] font-mono font-bold uppercase tracking-wider text-[#14261E] flex items-center gap-1.5">
+                    <Zap className="size-3 text-[#B89352]" /> Energia Fotovoltaica
                   </span>
                   {kwp && (
-                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-mono font-bold text-amber-900">
+                    <span className="rounded border border-[#B89352]/40 bg-[#FBF6EC] px-1.5 py-0.5 text-[7.5px] font-mono font-bold text-[#8A6728]">
                       {formatarNumero(kwp, 1)} kWp
                     </span>
                   )}
                 </div>
 
-                <p className="text-2xl font-black text-[#C25E00] tabular-nums mt-1.5">
+                <p className="text-[19px] font-black text-[#14261E] tabular-nums mt-1 leading-none">
                   {kwhAno ? formatarNumero(kwhAno, 0) : "—"}{" "}
-                  <span className="text-xs font-bold text-[#52605B]">kWh AC/ano (cobertura total)</span>
+                  <span className="text-[9.5px] font-semibold text-[#52605B]">kWh AC/ano</span>
                 </p>
 
-                <p className="text-[10px] text-[#52605B] mt-1">
-                  {qtdPaineis ? `Até ${qtdPaineis} painéis` : "Painéis não informados"}
+                <p className="text-[8.8px] text-[#52605B] mt-1">
+                  {qtdPaineis ? `Até ${qtdPaineis} painéis` : "Sem estimativa de painéis"}
                   {areaPaineisM2 ? ` · ${formatarNumero(areaPaineisM2, 0)} m² úteis` : ""}
-                  {kwhMes ? ` · ~${formatarNumero(kwhMes, 0)} kWh AC/mês` : ""}
+                  {kwhMes ? ` · ~${formatarNumero(kwhMes, 0)} kWh/mês` : ""}
                 </p>
 
-                <p className="text-[8.5px] text-[#7A8883] mt-1 leading-snug">
-                  Energia líquida AC (PR {Math.round((potencialFotovoltaico?.fatorDcParaAcAplicado ?? 0.85) * 100)}% sobre base {potencialFotovoltaico?.baseOriginalFonte || "DC"}).
+                <p className="text-[7.5px] text-[#7A8883] mt-0.5 leading-snug">
+                  Líquido AC (PR {Math.round((potencialFotovoltaico?.fatorDcParaAcAplicado ?? 0.85) * 100)}% sobre{" "}
+                  {potencialFotovoltaico?.baseOriginalFonte || "DC"}).
                   {potencialFotovoltaico?.rendimentoEspecificoKwhKwp
-                    ? ` Rendimento líquido estimado: ~${formatarNumero(potencialFotovoltaico.rendimentoEspecificoKwhKwp, 0)} kWh AC/kWp·ano.`
+                    ? ` ~${formatarNumero(potencialFotovoltaico.rendimentoEspecificoKwhKwp, 0)} kWh/kWp·ano.`
                     : ""}
                 </p>
 
-                {potencialFotovoltaico?.alerta && (
-                  <p className="mt-1.5 text-[8.5px] text-amber-900 flex items-start gap-1">
-                    <AlertTriangle className="size-3 shrink-0 mt-0.5" />
-                    <span>{potencialFotovoltaico.alerta}</span>
-                  </p>
-                )}
-
-                {mesesFluxo ? (
-                  <div className="mt-2 pt-1.5 border-t border-amber-200/70">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-[7.5px] font-bold uppercase tracking-wider text-amber-900/90">
-                        Irradiação bruta no telhado (sazonalidade)
-                      </span>
+                {mesesFluxo && (
+                  <div className="mt-1.5 pt-1.5 border-t border-[#E6ECE8]">
+                    <div className="flex items-center justify-between text-[7px] font-mono text-[#6B7570] mb-0.5">
+                      <span>SAZONALIDADE SOLAR</span>
                       {mediaAnualFluxo != null && (
-                        <span className="text-[7.5px] font-mono font-bold text-[#C25E00]">
-                          {formatarNumero(mediaAnualFluxo, 0)} kWh/kW·ano (incidente)
-                        </span>
+                        <strong className="text-[#8A6728]">
+                          {formatarNumero(mediaAnualFluxo, 0)} kWh/kW·ano
+                        </strong>
                       )}
                     </div>
-                    <div className="grid grid-cols-12 gap-1 items-end h-6">
+                    <div className="grid grid-cols-12 gap-1 items-end h-5">
                       {mesesFluxo.map((val, idx) => {
-                        const pct = Math.max(14, Math.round((val / maxMesFluxo) * 100));
+                        const pct = Math.max(16, Math.round((val / maxMesFluxo) * 100));
                         const pico = val >= maxMesFluxo * 0.92;
                         return (
-                          <div
-                            key={idx}
-                            className="flex flex-col items-center justify-end h-full"
-                            title={`${LETRAS_MES[idx]}: ${formatarNumero(val, 0)} kWh/kW`}
-                          >
+                          <div key={idx} className="flex flex-col items-center justify-end h-full">
                             <div
                               className={`w-full rounded-t-[2px] ${
-                                pico ? "bg-[#D97706]" : "bg-amber-400/85"
+                                pico ? "bg-[#B89352]" : "bg-[#255841]/55"
                               }`}
                               style={{ height: `${pct}%` }}
                             />
@@ -435,117 +534,157 @@ export default function CapaLaudo({
                     </div>
                     <div className="grid grid-cols-12 gap-1 mt-0.5 text-center">
                       {LETRAS_MES.map((m, idx) => (
-                        <span
-                          key={idx}
-                          className="text-[6.5px] font-mono font-semibold text-[#7A8883] leading-none"
-                        >
+                        <span key={idx} className="text-[6px] font-mono text-[#7A8883] leading-none">
                           {m}
                         </span>
                       ))}
                     </div>
                   </div>
-                ) : mediaAnualFluxo != null ? (
-                  <p className="mt-1.5 text-[8px] font-mono font-semibold text-amber-900">
-                    Irradiação real no telhado: {formatarNumero(mediaAnualFluxo, 0)} kWh/kW·ano
-                    {p90AnualFluxo != null
-                      ? ` (P90: ${formatarNumero(p90AnualFluxo, 0)})`
-                      : ""}
-                  </p>
-                ) : null}
+                )}
               </div>
 
-              <div className="mt-2.5 pt-2 border-t border-amber-200/80 space-y-1">
-                <p className="text-[10.5px] font-bold text-[#255841] flex items-center gap-1">
-                  <CheckCircle2 className="size-3.5 shrink-0" />
+              <div className="mt-2 pt-1.5 border-t border-[#E6ECE8]">
+                <p className="text-[9.5px] font-bold text-[#255841] flex items-center gap-1">
+                  <CheckCircle2 className="size-3 shrink-0" />
                   {reaisSolarAno
                     ? `${formatarMoeda(reaisSolarAno)}/ano (${formatarMoeda(reaisSolarMes || reaisSolarAno / 12)}/mês)`
-                    : "Cobertura solar indisponível para este ponto"}
+                    : "Cobertura solar indisponível neste ponto"}
                 </p>
                 {economiaSolar?.premissas?.length > 0 && (
-                  <p className="text-[8px] text-[#7A8883]">
-                    {economiaSolar.premissas.join(" · ")}
+                  <p className="text-[7px] text-[#7A8883] mt-0.5 leading-snug">
+                    {economiaSolar.premissas.slice(0, 2).join(" · ")}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="rounded-xl border-t-4 border-t-sky-600 border border-[#DCE4DF] bg-[#F3F8FA] p-4 flex flex-col justify-between">
+            {/* Água */}
+            <div className="rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] p-3 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[9.5px] font-black uppercase text-sky-900 flex items-center gap-1.5">
-                    <Droplets className="size-3.5 text-sky-600" /> Captação de Água da Chuva
+                  <span className="text-[8.2px] font-mono font-bold uppercase tracking-wider text-[#14261E] flex items-center gap-1.5">
+                    <Droplets className="size-3 text-[#255841]" /> Água da Chuva (NBR 15527)
                   </span>
                   {coberturaAguaPct != null && (
-                    <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[8px] font-mono font-bold text-sky-900">
-                      {coberturaAguaPct}% da demanda
+                    <span className="rounded border border-[#255841]/30 bg-[#EBF3EE] px-1.5 py-0.5 text-[7.5px] font-mono font-bold text-[#255841]">
+                      {coberturaAguaPct}% demanda
                     </span>
                   )}
                 </div>
 
-                <p className="text-2xl font-black text-[#026AA2] tabular-nums mt-1.5">
+                <p className="text-[19px] font-black text-[#14261E] tabular-nums mt-1 leading-none">
                   {aguaAproveitavelM3 != null ? formatarNumero(aguaAproveitavelM3, 0) : "—"}{" "}
-                  <span className="text-xs font-bold text-[#52605B]">m³/ano aproveitáveis</span>
+                  <span className="text-[9.5px] font-semibold text-[#52605B]">
+                    m³/ano aproveitáveis
+                  </span>
                 </p>
 
-                <p className="text-[10px] text-[#52605B] mt-1">
+                <p className="text-[8.8px] text-[#52605B] mt-1">
                   {aguaCaptavelM3 != null
                     ? `Telhado capta ${formatarNumero(aguaCaptavelM3, 0)} m³/ano${
-                        economiaAgua?.limitadoPelaDemanda
-                          ? " · excedente transborda"
-                          : ""
+                        economiaAgua?.limitadoPelaDemanda ? " · excedente transborda" : ""
                       }`
-                    : "Sem dados de precipitação anual para cálculo"}
+                    : "Aguardando série pluviométrica da estação"}
                 </p>
 
                 {economiaAgua?.alertaChuva && (
-                  <p className="mt-1.5 text-[8.5px] text-amber-900 flex items-start gap-1">
+                  <p className="mt-1 text-[7.5px] text-amber-900 flex items-start gap-1">
                     <AlertTriangle className="size-3 shrink-0 mt-0.5" />
                     <span>{economiaAgua.alertaChuva}</span>
                   </p>
                 )}
               </div>
 
-              <div className="mt-2.5 pt-2 border-t border-sky-200/80 space-y-1">
-                <p className="text-[10.5px] font-bold text-[#255841] flex items-center gap-1">
-                  <CheckCircle2 className="size-3.5 shrink-0" />
+              <div className="mt-2 pt-1.5 border-t border-[#E6ECE8]">
+                <p className="text-[9.5px] font-bold text-[#255841] flex items-center gap-1">
+                  <CheckCircle2 className="size-3 shrink-0" />
                   {reaisAguaAno
                     ? `Economia estimada: ${formatarMoeda(reaisAguaAno)}/ano`
-                    : "Aguardando série pluviométrica da estação"}
+                    : "Sem estimativa financeira hídrica"}
                 </p>
                 {economiaAgua?.premissas?.length > 0 && (
-                  <p className="text-[8px] text-[#7A8883] leading-snug">
+                  <p className="text-[7px] text-[#7A8883] mt-0.5 leading-snug">
                     {economiaAgua.premissas.slice(0, 3).join(" · ")}
                   </p>
                 )}
               </div>
             </div>
           </div>
-        </section>
-        <aside className="rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-2 text-[9px] leading-relaxed text-[#52605B]">
-          Estimativas para apoio ao estudo inicial. Áreas, condições do imóvel,
-          sistemas e premissas econômicas devem ser confirmados em levantamento
-          técnico antes da definição do projeto.
-        </aside>
-      </div>
 
-      <footer className="pt-2.5 border-t border-[#DCE4DF] flex items-center justify-between gap-2 text-[8px] text-[#7A8883] shrink-0">
-        <span className="truncate">
-          {temWhiteLabel
-            ? `${nomeMarca || "Estudo Bioclimático"}${registroMarca ? ` (${registroMarca})` : ""}`
-            : "Vector-X"}{" "}
-          · Fonte solar: {fonteSolar || "Trajetória + DSM"}
-          {imageryDate?.year
-            ? ` · Satélite ${imageryDate.month ? `${String(imageryDate.month).padStart(2, "0")}/` : ""}${imageryDate.year}`
-            : ""}
-          {typeof coberturaMascara === "number" && Number.isFinite(coberturaMascara)
-            ? ` · Cobertura DSM ${Math.round(coberturaMascara * 100)}%`
-            : ""}
-          {typeof cotaBaseMetros === "number" && Number.isFinite(cotaBaseMetros)
-            ? ` · Cota solo ${formatarNumero(cotaBaseMetros, 0)} m`
-            : ""}
-        </span>
-        <span className="font-mono font-semibold shrink-0">{dataEmissao}</span>
-      </footer>
+          {/* Faixa Consolidada de Economia Anual & 10 Anos (somente quando há valor real calculado) */}
+          {temEconomiaCombinada && economia10AnosLinear != null && (
+            <div className="rounded-xl border border-[#255841]/25 bg-[#F2F7F4] px-3.5 py-2 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[7.5px] font-mono font-bold uppercase tracking-[0.15em] text-[#255841]">
+                  Potencial Econômico Combinado (Energia AC + Água Não Potável)
+                </p>
+                <p className="text-[7.4px] text-[#52605B] mt-0.5 leading-snug">
+                  Projeção linear de 10 anos a tarifa base constante (sem inflação ou reajuste
+                  tarifário); premissas detalhadas acima.
+                </p>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="text-right">
+                  <span className="block text-[7px] font-mono uppercase text-[#6B7570]">
+                    Estimativa anual
+                  </span>
+                  <strong className="text-xs font-black text-[#14261E] tabular-nums">
+                    {formatarMoeda(economiaAnualCombinada)}/ano
+                  </strong>
+                </div>
+                <div className="h-6 w-px bg-[#C7D7CD]" />
+                <div className="text-right">
+                  <span className="block text-[7px] font-mono uppercase text-[#255841]">
+                    Em 10 anos (linear)
+                  </span>
+                  <strong className="text-sm font-black text-[#255841] tabular-nums">
+                    {formatarMoeda(economia10AnosLinear)}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 4. SUMÁRIO DO DOSSIÊ + NOTA DE ESCOPO */}
+        <section className="space-y-1.5">
+          {sumarioPaginas && sumarioPaginas.length > 0 && (
+            <div className="rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-3 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1 font-mono text-[7.2px] font-bold uppercase tracking-[0.14em] text-[#255841]">
+                <FileText className="size-2.5" /> Conteúdo do Dossiê:
+              </span>
+              {sumarioPaginas.map((item) => (
+                <span key={item.num} className="text-[7.6px] text-[#52605B]">
+                  <strong className="font-mono text-[#14261E]">{item.num}</strong> {item.label}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <aside className="text-[7.6px] leading-relaxed text-[#6B7570]">
+            Estudo preliminar de apoio à tomada de decisão. Áreas, implantação, sombreamentos
+            recentes e premissas tarifárias devem ser confirmados em vistoria e projeto executivo.
+          </aside>
+        </section>
+
+        <LaudoPageFooter
+          notaEsquerda={`Fonte solar: ${fonteSolar || "Trajetória + DSM"}${
+            imageryDate?.year
+              ? ` · Satélite ${imageryDate.month ? `${String(imageryDate.month).padStart(2, "0")}/` : ""}${imageryDate.year}`
+              : ""
+          }${
+            typeof coberturaMascara === "number" && Number.isFinite(coberturaMascara)
+              ? ` · Máscara DSM ${Math.round(coberturaMascara * 100)}%`
+              : ""
+          }${
+            typeof cotaBaseMetros === "number" && Number.isFinite(cotaBaseMetros)
+              ? ` · Cota ${formatarNumero(cotaBaseMetros, 0)} m`
+              : ""
+          }`}
+          marcaLaudo={marcaLaudo}
+          codigoLaudo={codigoLaudo}
+        />
+      </div>
     </div>
   );
 }

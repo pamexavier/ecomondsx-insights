@@ -1,6 +1,151 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Award,
+  Building2,
+  CheckCircle2,
+  Compass,
+  Mail,
+  Sparkles,
+  Sun,
+} from "lucide-react";
 import { InstitutionalLayout } from "@/components/InstitutionalLayout";
+import {
+  CONTACT_EMAIL,
+  CONTACT_EMAIL_URL,
+  CONTACT_WHATSAPP_DISPLAY,
+  CONTACT_WHATSAPP_NUMBER,
+  WhatsAppIcon,
+} from "@/components/FloatingContact";
+
+const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
+
+type TipologiaProjeto = "residencial" | "corporativo" | "logistico" | "hospitalidade";
+type PrioridadeProjeto = "credito" | "valorizacao" | "saude" | "agilidade";
+
+const TIPOLOGIAS_GUIA: { id: TipologiaProjeto; label: string }[] = [
+  { id: "residencial", label: "Residencial / Incorporação" },
+  { id: "corporativo", label: "Corporativo / Escritórios" },
+  { id: "logistico", label: "Galpão / Logística" },
+  { id: "hospitalidade", label: "Hotelaria / Clínicas / Uso Misto" },
+];
+
+const PRIORIDADES_GUIA: { id: PrioridadeProjeto; label: string }[] = [
+  { id: "credito", label: "Juros menores & Crédito Brasil" },
+  { id: "valorizacao", label: "Valorização & Fundos Globais" },
+  { id: "saude", label: "Saúde, Bem-Estar & ESG-S" },
+  { id: "agilidade", label: "Rápido, objetivo & ROI direto" },
+];
+
+function recomendarSelos(
+  tipologia: TipologiaProjeto,
+  prioridade: PrioridadeProjeto,
+): { principal: string; complementar: string; motivo: string } {
+  if (tipologia === "residencial") {
+    if (prioridade === "credito") {
+      return {
+        principal: "Selo Casa Azul",
+        complementar: "EDGE",
+        motivo:
+          "O Selo Casa Azul + CAIXA reduz diretamente os juros no financiamento da obra (SBPE/Plano Empresário), enquanto o EDGE agrega eficiência comprovada (≥20% em energia, água e materiais) para IPTU Verde.",
+      };
+    }
+    if (prioridade === "saude") {
+      return {
+        principal: "AQUA-HQE",
+        complementar: "WELL",
+        motivo:
+          "O AQUA-HQE é 100% tropicalizado às normas brasileiras (NBR 15575 e NBR 15220) com forte foco em conforto higrotérmico, acústico e saúde dos moradores.",
+      };
+    }
+    if (prioridade === "agilidade") {
+      return {
+        principal: "EDGE",
+        complementar: "Selo Casa Azul",
+        motivo:
+          "O EDGE (IFC/Banco Mundial) é a rota internacional mais ágil e econômica para incorporações residenciais, comprovando pelo menos 20% de economia real sem burocracia excessiva.",
+      };
+    }
+    return {
+      principal: "AQUA-HQE",
+      complementar: "LEED",
+      motivo:
+        "Para empreendimentos residenciais de alto padrão que buscam valorização patrimonial e reconhecimento de mercado no Brasil, o AQUA-HQE combina rigor internacional com aderência total às NBRs.",
+    };
+  }
+  if (tipologia === "corporativo") {
+    if (prioridade === "saude") {
+      return {
+        principal: "WELL",
+        complementar: "LEED",
+        motivo:
+          "A combinação WELL + LEED é o padrão ouro em sedes corporativas Triple-A: o WELL comprova saúde, luz circadiana e qualidade do ar em campo, elevando retenção e prêmio de locação.",
+      };
+    }
+    if (prioridade === "valorizacao") {
+      return {
+        principal: "LEED",
+        complementar: "BREEAM",
+        motivo:
+          "LEED (e BREEAM para investidores europeus) é o principal selo exigido por FIIs e multinacionais, trazendo prêmio médio de aluguel e liquidez para o ativo.",
+      };
+    }
+    if (prioridade === "agilidade") {
+      return {
+        principal: "EDGE",
+        complementar: "LEED",
+        motivo:
+          "O EDGE permite certificar eficiência energética, hídrica e de materiais com rapidez e baixo custo de auditoria, ideal para retrofits e escritórios médios.",
+      };
+    }
+    return {
+      principal: "AQUA-HQE",
+      complementar: "LEED",
+      motivo:
+        "O AQUA-HQE facilita linhas de crédito verde e incentivos municipais no Brasil com auditoria nas 3 fases da obra e total aderência às normas da ABNT.",
+    };
+  }
+  if (tipologia === "logistico") {
+    if (prioridade === "agilidade" || prioridade === "credito") {
+      return {
+        principal: "EDGE",
+        complementar: "LEED",
+        motivo:
+          "Para galpões logísticos, o EDGE valida rapidamente redução de energia, iluminação zenital, cobertura térmica e água, destravando Green Bonds e descontos fiscais.",
+      };
+    }
+    return {
+      principal: "LEED",
+      complementar: "EDGE",
+      motivo:
+        "Fundos logísticos e grandes operadores de e-commerce priorizam galpões LEED para reportar metas globais de descarbonização e garantir baixa vacância.",
+    };
+  }
+  // hospitalidade / clínicas / uso misto
+  if (prioridade === "saude") {
+    return {
+      principal: "WELL",
+      complementar: "AQUA-HQE",
+      motivo:
+        "Em clínicas, hospitais e hotelaria wellness, o WELL coloca qualidade do ar, acústica, água e luz circadiana como diferenciais auditados na experiência do hóspede ou paciente.",
+    };
+  }
+  if (prioridade === "agilidade") {
+    return {
+      principal: "EDGE",
+      complementar: "WELL",
+      motivo:
+        "Em hotéis e uso misto, o EDGE gera retorno direto na conta de energia e água (maiores custos operacionais da hotelaria) com processo simplificado.",
+    };
+  }
+  return {
+    principal: "LEED",
+    complementar: "BREEAM",
+    motivo:
+      "Projetos de uso misto e hospitalidade de grande porte ganham reconhecimento internacional e acesso a capital verde com LEED ou BREEAM.",
+  };
+}
 
 const REFERENCIAS_GLOBAIS = [
   {
@@ -191,11 +336,11 @@ const REFERENCIAS_GLOBAIS = [
         legenda: "A fachada se abre como cortinas para revelar o Green Oasis no meio da torre",
       },
       {
-        url: "https://images.unsplash.com/photo-1508964942454-1a56651d54ac?auto=format&fit=crop&w=1200&q=80",
+        url: "/images/wellness/capitaspring-2.jpg",
         legenda: "Torre de 280m de altura no distrito financeiro de Raffles Place, Singapura",
       },
       {
-        url: "https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=1200&q=80",
+        url: "/images/wellness/capitaspring-3.jpg",
         legenda: "Horta urbana e jardim produtivo no topo do edifício",
       },
     ],
@@ -252,7 +397,7 @@ const CERTIFICACOES = [
       "O sistema mais adotado globalmente. Avalia 8 categorias (com maior peso em Energia e Atmosfera) numa escala de 40 a 110 pontos, de Certified a Platinum.",
     destaqueRotulo: "Prêmio de aluguel",
     destaqueValor: "+4% a 8%",
-    cor: "#22C55E",
+    cor: "#15803D",
   },
   {
     sigla: "WELL",
@@ -273,7 +418,7 @@ const CERTIFICACOES = [
       "Foco exclusivo em quem ocupa o espaço: 10 conceitos de saúde física e mental verificados com medições reais de ar, água, luz e acústica no prédio pronto.",
     destaqueRotulo: "Prêmio de aluguel",
     destaqueValor: "+4,4% a 7,7%",
-    cor: "#8B5CF6",
+    cor: "#6D28D9",
   },
   {
     sigla: "BREEAM",
@@ -294,7 +439,7 @@ const CERTIFICACOES = [
       "O selo mais antigo do mundo (1990). Pondera 9 categorias ambientais mais inovação, exigindo nota percentual auditada de Pass (≥30%) até Outstanding (≥85%).",
     destaqueRotulo: "Valor de capital",
     destaqueValor: "+14% a 16%",
-    cor: "#A78BFA",
+    cor: "#4338CA",
   },
   {
     sigla: "EDGE",
@@ -315,7 +460,7 @@ const CERTIFICACOES = [
       "Criado pelo braço do Banco Mundial (IFC): foca 100% em comprovar redução mínima de 20% em energia operacional, água e materiais frente ao padrão local.",
     destaqueRotulo: "Incentivo fiscal",
     destaqueValor: "IPTU Verde + Economia",
-    cor: "#FBBF24",
+    cor: "#B45309",
   },
   {
     sigla: "Selo Casa Azul",
@@ -336,7 +481,7 @@ const CERTIFICACOES = [
       "Instrumento ASG da CAIXA com 53 critérios distribuídos em 6 categorias, conectando desempenho térmico, água e impacto social a juros menores no Brasil.",
     destaqueRotulo: "Custo de financiamento",
     destaqueValor: "-0,25% a 1% nos juros",
-    cor: "#3B82F6",
+    cor: "#1D4ED8",
   },
   {
     sigla: "AQUA-HQE",
@@ -357,7 +502,7 @@ const CERTIFICACOES = [
       "Desenvolvido a partir do francês HQE e adaptado pela Poli-USP às normas brasileiras (NBR 15575 e NBR 15220). Avalia 14 categorias do projeto à execução.",
     destaqueRotulo: "Adoção no Brasil",
     destaqueValor: "+980 empreendimentos",
-    cor: "#10B981",
+    cor: "#047857",
   },
 ] as const;
 
@@ -732,7 +877,13 @@ function ReferenciasPage() {
   const [seloDestacado, setSeloDestacado] = useState<string | null>(null);
   const [filtroObjetivo, setFiltroObjetivo] = useState<CategoriaSeloFiltro>("todos");
   const [filtroCaseSelo, setFiltroCaseSelo] = useState("TODOS");
+  const [tipologiaGuia, setTipologiaGuia] = useState<TipologiaProjeto>("residencial");
+  const [prioridadeGuia, setPrioridadeGuia] = useState<PrioridadeProjeto>("credito");
   const destaqueTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const recomendacao = recomendarSelos(tipologiaGuia, prioridadeGuia);
+  const certPrincipal = CERTIFICACOES.find((c) => c.sigla === recomendacao.principal);
+  const certComplementar = CERTIFICACOES.find((c) => c.sigla === recomendacao.complementar);
 
   useEffect(
     () => () => {
@@ -851,7 +1002,139 @@ function ReferenciasPage() {
               ))}
             </div>
 
-            <div className="mt-10 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-sm">
+            {/* Assistente Rápido: Qual selo combina com seu empreendimento? */}
+            <div className="mt-10 rounded-3xl border border-[#CFE0D5] bg-gradient-to-br from-[#F4F8F5] via-white to-[#EDF5F0] p-5 sm:p-7 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#255841]">
+                  <Sparkles className="size-3.5 text-[#3A7D5E]" />
+                  Assistente Rápido · Qual selo escolher em 2 cliques?
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#52605B]">
+                  Recomendação instantânea
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-stretch">
+                <div className="space-y-4">
+                  <div>
+                    <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#52605B]">
+                      1. Tipologia do empreendimento
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {TIPOLOGIAS_GUIA.map((t) => {
+                        const ativo = tipologiaGuia === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => setTipologiaGuia(t.id)}
+                            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                              ativo
+                                ? "border-[#255841] bg-[#255841] text-white shadow-2xs"
+                                : "border-[#DCE4DF] bg-white text-[#18221F] hover:border-[#3A7D5E]"
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#52605B]">
+                      2. Principal objetivo de negócio
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {PRIORIDADES_GUIA.map((p) => {
+                        const ativo = prioridadeGuia === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setPrioridadeGuia(p.id)}
+                            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                              ativo
+                                ? "border-[#255841] bg-[#EBF3EE] text-[#1D4633] ring-1 ring-[#255841]/30"
+                                : "border-[#DCE4DF] bg-white text-[#18221F] hover:border-[#3A7D5E]"
+                            }`}
+                          >
+                            {p.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {certPrincipal && (
+                  <div className="flex flex-col justify-between rounded-2xl border border-[#DCE4DF] bg-white p-5 shadow-2xs">
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF3EE] px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#255841]">
+                          <Award className="size-3" />
+                          Indicação Principal
+                        </span>
+                        {certComplementar && (
+                          <button
+                            type="button"
+                            onClick={() => setCertSelecionada(certComplementar)}
+                            className="font-mono text-[10px] font-semibold text-[#52605B] hover:text-[#255841] hover:underline cursor-pointer"
+                          >
+                            + Complementar: {certComplementar.sigla}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="mt-3 flex items-baseline justify-between gap-2">
+                        <h3
+                          className="text-display text-2xl sm:text-3xl font-black tracking-tight"
+                          style={{ color: certPrincipal.cor }}
+                        >
+                          {certPrincipal.sigla}
+                        </h3>
+                        <span
+                          className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold"
+                          style={{
+                            color: certPrincipal.cor,
+                            borderColor: `${certPrincipal.cor}45`,
+                            backgroundColor: `${certPrincipal.cor}10`,
+                          }}
+                        >
+                          {certPrincipal.destaqueValor}
+                        </span>
+                      </div>
+
+                      <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-[#52605B]">
+                        {recomendacao.motivo}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#EEF3F0] pt-3.5">
+                      <button
+                        type="button"
+                        onClick={() => setCertSelecionada(certPrincipal)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#255841] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#1D4633] cursor-pointer"
+                      >
+                        <span>Ver auditoria e níveis</span>
+                        <ArrowRight className="size-3.5" />
+                      </button>
+                      <a
+                        href={`https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent(`Olá! Quero saber mais sobre a certificação ${certPrincipal.sigla} para um projeto ${TIPOLOGIAS_GUIA.find((t) => t.id === tipologiaGuia)?.label ?? ""}.`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2 text-xs font-semibold text-[#18221F] transition hover:border-[#255841] hover:text-[#255841]"
+                      >
+                        <WhatsAppIcon className="size-3.5 text-[#1FA855]" />
+                        <span>Falar sobre {certPrincipal.sigla}</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <span className="text-mono text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-primary">
                   Bússola de Decisão · Filtre pelo objetivo do empreendimento:
@@ -1020,6 +1303,62 @@ function ReferenciasPage() {
               <strong>Ver detalhes e auditoria</strong>.
             </p>
 
+            <div className="mb-8 overflow-x-auto rounded-3xl border border-border bg-card shadow-2xs">
+              <table className="w-full min-w-[720px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-border bg-[#F7FAF8] font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#52605B]">
+                    <th className="px-4 py-3.5">Certificação</th>
+                    <th className="px-4 py-3.5">Foco Principal</th>
+                    <th className="px-4 py-3.5">Tipo de Auditoria</th>
+                    <th className="px-4 py-3.5">Destaque Financeiro</th>
+                    <th className="px-4 py-3.5 text-right">Detalhes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70 text-xs">
+                  {CERTIFICACOES.map((cert) => (
+                    <tr
+                      key={`tbl-${cert.sigla}`}
+                      onClick={() => setCertSelecionada(cert)}
+                      className="cursor-pointer transition-colors hover:bg-[#F7FAF8]"
+                    >
+                      <td className="px-4 py-3.5">
+                        <span
+                          className="font-display text-sm font-black"
+                          style={{ color: cert.cor }}
+                        >
+                          {cert.sigla}
+                        </span>
+                        <span className="mt-0.5 block font-mono text-[9.5px] text-muted-foreground">
+                          {cert.origem.split("·")[0].trim()}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-medium text-foreground max-w-[260px]">
+                        {cert.foco}
+                      </td>
+                      <td className="px-4 py-3.5 text-muted-foreground">{cert.complexidade}</td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className="inline-block rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold whitespace-nowrap"
+                          style={{
+                            color: cert.cor,
+                            borderColor: `${cert.cor}45`,
+                            backgroundColor: `${cert.cor}10`,
+                          }}
+                        >
+                          {cert.destaqueValor}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-primary hover:underline">
+                          Abrir →
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
             <div className="space-y-3">
               {CERTIFICACOES.map((cert) => (
                 <div
@@ -1182,7 +1521,7 @@ function ReferenciasPage() {
                               target.src = ref.imagem;
                             }
                           }}
-                          className="h-full w-full object-cover grayscale-[35%] group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700"
+                          className="h-full w-full object-cover group-hover:scale-105 transition-all duration-700"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/15 to-transparent" />
 
@@ -1272,6 +1611,86 @@ function ReferenciasPage() {
                   </div>
                 );
               })}
+            </div>
+          </section>
+
+          {/* ── 5. Como o Vector-X acelera sua certificação + CTA Consultoria ── */}
+          <section className="mb-12 rounded-3xl border border-[#3A7D5E]/30 bg-gradient-to-r from-[#18221F] via-[#1F342B] to-[#255841] p-6 text-white shadow-sm sm:p-9">
+            <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+              <div>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200">
+                  <Building2 className="size-3.5 text-amber-300" />
+                  Da Teoria à Aprovação · Pré-Diagnóstico Vector-X
+                </span>
+                <h2 className="mt-2 text-display text-2xl font-semibold text-white sm:text-3xl">
+                  Comece sua certificação pela física do terreno — não no fim da obra.
+                </h2>
+                <p className="mt-2.5 text-sm leading-relaxed text-emerald-100/90">
+                  Até 40% dos créditos de conforto, energia e clima no{" "}
+                  <strong className="text-white">LEED, WELL, EDGE, Casa Azul e AQUA-HQE</strong>{" "}
+                  dependem de decisões de implantação, orientação solar e envoltória. O Vector-X
+                  entrega esse diagnóstico antes do projeto executivo.
+                </p>
+
+                <ul className="mt-5 grid gap-2 sm:grid-cols-2 text-xs text-emerald-50/95">
+                  {[
+                    "Zoneamento oficial NBR 15220-3:2024 por cidade",
+                    "Simulação solar 3D com sombra real do entorno",
+                    "Risco higrotérmico de mofo (ISO 13788)",
+                    "Potencial de captação pluvial e brises por fachada",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-300" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-white/15 bg-white/8 p-5 backdrop-blur-xs space-y-3">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200">
+                  Próximo passo recomendado
+                </p>
+                <div className="flex flex-col gap-2.5">
+                  <Link
+                    to="/clima"
+                    className="inline-flex items-center justify-between gap-2 rounded-xl bg-white px-4 py-3 text-xs font-bold text-[#18221F] transition hover:bg-emerald-50"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Compass className="size-4 text-[#255841]" />
+                      Consultar Zoneamento da Cidade (Grátis)
+                    </span>
+                    <ArrowRight className="size-4" />
+                  </Link>
+                  <Link
+                    to="/wellness-analise-solar"
+                    search={{} as any}
+                    className="inline-flex items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-bold text-white transition hover:bg-white/20"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Sun className="size-4 text-amber-300" />
+                      Gerar Diagnóstico Solar 3D do Endereço
+                    </span>
+                    <ArrowRight className="size-4" />
+                  </Link>
+                  <a
+                    href={`https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent("Olá! Vim pela página de Certificações da EcomindsX e gostaria de conversar sobre qual selo faz sentido para o meu projeto.")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#1EBE5D]"
+                  >
+                    <WhatsAppIcon className="size-4" />
+                    <span>Falar no WhatsApp · {CONTACT_WHATSAPP_DISPLAY}</span>
+                  </a>
+                  <a
+                    href={CONTACT_EMAIL_URL}
+                    className="inline-flex items-center justify-center gap-2 text-[11px] font-medium text-emerald-100/85 hover:text-white transition"
+                  >
+                    <Mail className="size-3.5" />
+                    <span>{CONTACT_EMAIL}</span>
+                  </a>
+                </div>
+              </div>
             </div>
           </section>
         </>
@@ -1631,4 +2050,36 @@ function ReferenciasPage() {
   );
 }
 
-export const Route = createFileRoute("/referencias")({ component: ReferenciasPage });
+export const Route = createFileRoute("/referencias")({
+  head: () => ({
+    meta: [
+      {
+        title:
+          "Certificações Sustentáveis: LEED, WELL, BREEAM, EDGE, Casa Azul e AQUA-HQE | Vector-X EcomindsX",
+      },
+      {
+        name: "description",
+        content:
+          "Guia técnico e financeiro das 6 principais certificações de construção sustentável no Brasil e no mundo: LEED, WELL, BREEAM, EDGE, Selo Casa Azul + CAIXA e AQUA-HQE. Compare critérios, auditoria, valorização e juros menores.",
+      },
+      {
+        name: "keywords",
+        content:
+          "certificação LEED, certificação WELL, BREEAM, certificação EDGE, Selo Casa Azul CAIXA, AQUA-HQE, certificações construção sustentável, IPTU verde, financiamento verde, arquitetura bioclimática, NBR 15575",
+      },
+      { property: "og:url", content: `${SITE_ORIGIN}/referencias` },
+      {
+        property: "og:title",
+        content:
+          "Certificações Sustentáveis (LEED, WELL, BREEAM, EDGE, Casa Azul e AQUA-HQE) · EcomindsX",
+      },
+      {
+        property: "og:description",
+        content:
+          "Descubra qual selo sustentável combina com seu projeto em 2 cliques, compare critérios, auditoria e retorno financeiro, e explore 6 edifícios referência mundiais.",
+      },
+    ],
+    links: [{ rel: "canonical", href: `${SITE_ORIGIN}/referencias` }],
+  }),
+  component: ReferenciasPage,
+});

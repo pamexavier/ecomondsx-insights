@@ -61,6 +61,13 @@ import CapaLaudo from "./CapaLaudo";
 import { ResumoEntorno } from "./ResumoEntorno";
 import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
 import {
+  gerarCodigoLaudo,
+  LaudoPageFooter,
+  LaudoPageHeader,
+  LaudoTopBar,
+} from "@/components/laudo/LaudoChrome";
+import PaginaParecerFinal from "@/components/laudo/PaginaParecerFinal";
+import {
   calcularRiscoCondensacao,
   resolverClimaParaEndereco,
 } from "@/lib/climaBrasil";
@@ -1836,6 +1843,8 @@ function PaginaCartaSolar({
   leituraSolar,
   obstrucaoPrincipal,
   totalPaginas,
+  marcaLaudo,
+  codigoLaudo,
   modoPainel = false,
 }: any) {
   const azNominal = azimuteNominal(fachadaAtual);
@@ -1864,26 +1873,16 @@ function PaginaCartaSolar({
           : "pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
       }
     >
-      <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+      <LaudoTopBar />
       <div className="flex-1 flex flex-col justify-start gap-3 py-2">
-        <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-0.5 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px] shadow-2xs">
-              VX
-            </div>
-            <div>
-              <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
-                VECTOR-X · GEOMETRIA SOLAR & SOMBREAMENTO
-              </p>
-              <p className="text-[10.5px] font-semibold text-[#18221F] mt-0.5">
-                Carta Solar · Fachada voltada para {rotuloFachada}
-              </p>
-            </div>
-          </div>
-          <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-1 text-[9px] font-mono font-bold text-[#255841]">
-            PÁG. 03 / 0{totalPaginas}
-          </span>
-        </header>
+        <LaudoPageHeader
+          secao="GEOMETRIA SOLAR & SOMBREAMENTO"
+          titulo={`Carta Solar · Fachada voltada para ${rotuloFachada}`}
+          paginaAtual={3}
+          totalPaginas={totalPaginas}
+          marcaLaudo={marcaLaudo}
+          codigoLaudo={codigoLaudo}
+        />
 
         {divergeDoInformado && (
           <p className="text-[9.5px] text-[#52605B] mb-2">
@@ -2285,12 +2284,11 @@ function PaginaCartaSolar({
         </div>
       </div>
 
-      <footer className="pt-2 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">
-        <span>Geometria solar estereográfica e máscara de obstrução DSM</span>
-        <span className="font-mono font-semibold">
-          Vector-X · {new Date().toLocaleDateString("pt-BR")}
-        </span>
-      </footer>
+      <LaudoPageFooter
+        notaEsquerda="Geometria solar estereográfica e máscara de obstrução DSM"
+        marcaLaudo={marcaLaudo}
+        codigoLaudo={codigoLaudo}
+      />
     </div>
   );
 }
@@ -2832,13 +2830,38 @@ export default function VectorZoneamento() {
 
   const temPaginaEntorno = leituraSolar.pontosComDado > 0;
   const temPaginaClima = Boolean(climaInmetLaudo && riscoCondensacaoLaudo);
+  const numPaginaClima = 4 + (temPaginaEntorno ? 1 : 0) + 1;
+  const numPagina3D =
+    4 + (temPaginaEntorno ? 1 : 0) + (temPaginaClima ? 1 : 0) + 1;
   const totalPaginas =
     4 +
     (temPaginaEntorno ? 1 : 0) +
     (temPaginaClima ? 1 : 0) +
-    (vista3DLaudo ? 1 : 0);
-  const numPaginaClima = 4 + (temPaginaEntorno ? 1 : 0) + 1;
-  const numPagina3D = totalPaginas;
+    (vista3DLaudo ? 1 : 0) +
+    1; // +1 página executiva de Parecer, Plano de Ação & Assinatura
+  const numPaginaParecer = totalPaginas;
+  const codigoLaudo = gerarCodigoLaudo(
+    form.nomeProjeto || dadosBioclimaticos?.endereco,
+    dadosBioclimaticos?.municipio || form.cidade,
+    dadosBioclimaticos?.uf || form.uf,
+  );
+  const sumarioPaginasLaudo: Array<{ num: string; label: string }> = [
+    { num: "01", label: "Capa & Recursos" },
+    { num: "02", label: "Zona Bioclimática" },
+    { num: "03", label: "Carta Solar" },
+    { num: "04", label: "Cômodos & Materiais" },
+    ...(temPaginaEntorno ? [{ num: "05", label: "Entorno DSM" }] : []),
+    ...(temPaginaClima
+      ? [{ num: String(numPaginaClima).padStart(2, "0"), label: "Climograma & Mofo" }]
+      : []),
+    ...(vista3DLaudo
+      ? [{ num: String(numPagina3D).padStart(2, "0"), label: "Vista 3D" }]
+      : []),
+    {
+      num: String(numPaginaParecer).padStart(2, "0"),
+      label: "Parecer & Ações",
+    },
+  ];
   const imageryDateResumo =
     sombreamentoReal?.imageryDate ??
     dadosBioclimaticos?.horizonteImageryDate ??
@@ -3810,6 +3833,10 @@ export default function VectorZoneamento() {
                           },
                         ]
                       : []),
+                    {
+                      id: "pdf-page-parecer",
+                      label: `${String(numPaginaParecer).padStart(2, "0")}. Parecer & Ações`,
+                    },
                   ].map((p) => (
                     <button
                       key={p.id}
@@ -5313,6 +5340,18 @@ export default function VectorZoneamento() {
                   fluxoSolar={fluxoSolarReal}
                   totalPaginas={totalPaginas}
                   marcaLaudo={marcaLaudo}
+                  imagemAerea={
+                    typeof mapaEntornoAtual?.imagem === "string"
+                      ? mapaEntornoAtual.imagem
+                      : null
+                  }
+                  codigoLaudo={codigoLaudo}
+                  andarLabel={
+                    Number.isFinite(andarAnalise) && andarAnalise > 0
+                      ? `${andarAnalise}º andar (~${formatarNumero(alturaJanelaAnalise, 1)} m)`
+                      : `Térreo (~${formatarNumero(alturaJanelaAnalise, 1)} m)`
+                  }
+                  sumarioPaginas={sumarioPaginasLaudo}
                 />
 
                 {/* PÁGINA 2: DIAGNÓSTICO DA ZONA BIOCLIMÁTICA */}
@@ -5320,29 +5359,16 @@ export default function VectorZoneamento() {
                   id="pdf-page-2"
                   className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
                 >
-                  <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                  <LaudoTopBar />
                   <div className="flex-1 flex flex-col justify-start gap-3 py-2">
-                    <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-0.5 shrink-0">
-                      <div className="flex items-center gap-2.5">
-                        <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px] shadow-2xs">
-                          VX
-                        </div>
-                        <div>
-                          <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
-                            VECTOR-X · ENQUADRAMENTO NORMATIVO ABNT NBR 15220-3
-                          </p>
-                          <p className="text-[10.5px] font-semibold text-[#18221F] mt-0.5">
-                            Zona Bioclimática {dadosBioclimaticos.zona}
-                            {dadosBioclimaticos.subzona} ·{" "}
-                            {dadosBioclimaticos.municipio || form.cidade}/
-                            {dadosBioclimaticos.uf || form.uf}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-1 text-[9px] font-mono font-bold text-[#255841]">
-                        PÁG. 02 / 0{totalPaginas}
-                      </span>
-                    </header>
+                    <LaudoPageHeader
+                      secao="ENQUADRAMENTO NORMATIVO ABNT NBR 15220-3:2024"
+                      titulo={`Zona Bioclimática ${dadosBioclimaticos.zona}${dadosBioclimaticos.subzona} · ${dadosBioclimaticos.municipio || form.cidade}/${dadosBioclimaticos.uf || form.uf}`}
+                      paginaAtual={2}
+                      totalPaginas={totalPaginas}
+                      marcaLaudo={marcaLaudo}
+                      codigoLaudo={codigoLaudo}
+                    />
 
                     <div className="bg-[#F7FAF8] border border-[#DCE4DF] border-l-4 border-l-[#255841] rounded-xl p-3.5">
                       <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#255841] flex items-center gap-1.5 mb-1">
@@ -5492,16 +5518,11 @@ export default function VectorZoneamento() {
                     </aside>
                   </div>
 
-                  <footer className="pt-2 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">
-                    <span>
-                      Diagnóstico de Zoneamento Bioclimático · ABNT NBR
-                      15220-3:2024 e INMET
-                    </span>
-                    <span className="font-mono font-semibold">
-                      {assinaturaRodapeLaudo} ·{" "}
-                      {new Date().toLocaleDateString("pt-BR")}
-                    </span>
-                  </footer>
+                  <LaudoPageFooter
+                    notaEsquerda="Diagnóstico de Zoneamento Bioclimático · ABNT NBR 15220-3:2024 e INMET"
+                    marcaLaudo={marcaLaudo}
+                    codigoLaudo={codigoLaudo}
+                  />
                 </div>
 
                 {/* PÁGINA 3: CARTA SOLAR */}
@@ -5514,14 +5535,16 @@ export default function VectorZoneamento() {
                   leituraSolar={leituraSolar}
                   obstrucaoPrincipal={obstrucaoPrincipal}
                   totalPaginas={totalPaginas}
+                  marcaLaudo={marcaLaudo}
+                  codigoLaudo={codigoLaudo}
                 />
 
                 {/* PÁGINA 4: GUIA PRÁTICO DA FACHADA (SOL POR TURNO + CÔMODOS + MATERIAIS) */}
                 <div
                   id="pdf-page-4"
-                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-6 pt-5 pb-4 flex flex-col justify-between"
+                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-6 pb-5 flex flex-col justify-between"
                 >
-                  <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                  <LaudoTopBar />
                   {(() => {
                     const azRef =
                       azimuteFachadaAtual ?? azimuteNominal(fachadaAtual);
@@ -5734,24 +5757,15 @@ export default function VectorZoneamento() {
                     return (
                       <>
                         <div className="space-y-2">
-                          <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-1.5 pt-0.5">
-                            <div className="flex items-center gap-2.5">
-                              <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
-                                VX
-                              </div>
-                              <div>
-                                <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
-                                  {(marcaLaudo.nomeEscritorio?.trim() || "VECTOR-X").toUpperCase()} · GUIA PRÁTICO DE PROJETO E USO
-                                </p>
-                                <p className="text-[10px] font-semibold text-[#18221F] mt-0.5">
-                                  O que a orientação {orient.nome} ({Math.round(azRef)}°) significa na prática
-                                </p>
-                              </div>
-                            </div>
-                            <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-0.5 text-[9px] font-mono font-bold text-[#255841]">
-                              PÁG. 04 / 0{totalPaginas}
-                            </span>
-                          </header>
+                          <LaudoPageHeader
+                            secao="GUIA PRÁTICO DE PROJETO E USO"
+                            titulo={`O que a orientação ${orient.nome} (${Math.round(azRef)}°) significa na prática`}
+                            paginaAtual={4}
+                            totalPaginas={totalPaginas}
+                            marcaLaudo={marcaLaudo}
+                            codigoLaudo={codigoLaudo}
+                            compacto
+                          />
 
                           <p className="rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-2.5 py-1 text-[8px] leading-snug text-[#52605B]">
                             Orientações preliminares baseadas na orientação da fachada e nos dados climáticos disponíveis. Confirme dimensões, desempenho e especificações no projeto arquitetônico e em avaliação técnica do imóvel.
@@ -6124,16 +6138,11 @@ export default function VectorZoneamento() {
                           </section>
                         </div>
 
-                        <footer className="pt-1.5 border-t border-[#DCE4DF] flex items-center justify-between text-[7.8px] text-[#7A8883] shrink-0">
-                          <span>
-                            Recomendações baseadas na trajetória solar da fachada e nos limites normativos da Zona{" "}
-                            {dadosBioclimaticos.zona}
-                            {dadosBioclimaticos.subzona}
-                          </span>
-                          <span className="font-mono font-semibold">
-                            {assinaturaRodapeLaudo} · {new Date().toLocaleDateString("pt-BR")}
-                          </span>
-                        </footer>
+                        <LaudoPageFooter
+                          notaEsquerda={`Recomendações baseadas na trajetória solar da fachada e nos limites normativos da Zona ${dadosBioclimaticos.zona}${dadosBioclimaticos.subzona}`}
+                          marcaLaudo={marcaLaudo}
+                          codigoLaudo={codigoLaudo}
+                        />
                       </>
                     );
                   })()}
@@ -6143,28 +6152,19 @@ export default function VectorZoneamento() {
                 {temPaginaEntorno && (
                   <div
                     id="pdf-page-5"
-                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-6 pt-5 pb-4 flex flex-col justify-between"
+                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-6 pb-5 flex flex-col justify-between"
                   >
-                    <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                    <LaudoTopBar />
                     <div className="flex-1 min-h-0 flex flex-col justify-start gap-2 py-1">
-                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2 pt-0.5 shrink-0">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
-                            VX
-                          </div>
-                          <div>
-                            <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
-                              {(marcaLaudo.nomeEscritorio?.trim() || "VECTOR-X").toUpperCase()} · ANÁLISE DE OBSTRUÇÕES DO ENTORNO (DSM)
-                            </p>
-                            <p className="text-[10px] font-semibold text-[#18221F] mt-0.5">
-                              Fachada {rotuloFachadaPadronizado} · {rotuloRaioEntorno}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-0.5 text-[9px] font-mono font-bold text-[#255841]">
-                          PÁG. 05 / 0{totalPaginas}
-                        </span>
-                      </header>
+                      <LaudoPageHeader
+                        secao="ANÁLISE DE OBSTRUÇÕES DO ENTORNO (DSM)"
+                        titulo={`Fachada ${rotuloFachadaPadronizado} · ${rotuloRaioEntorno}`}
+                        paginaAtual={5}
+                        totalPaginas={totalPaginas}
+                        marcaLaudo={marcaLaudo}
+                        codigoLaudo={codigoLaudo}
+                        compacto
+                      />
 
                       {imagemDsmAntiga && (
                         <div
@@ -6197,14 +6197,11 @@ export default function VectorZoneamento() {
                       </div>
                     </div>
 
-                    <footer className="pt-1.5 border-t border-[#DCE4DF] flex items-center justify-between text-[7.8px] text-[#7A8883] shrink-0">
-                      <span>
-                        Mapeamento DSM por satélite{anoImagemDsm ? ` (${anoImagemDsm})` : ""} · {rotuloRaioEntorno} a partir da fachada
-                      </span>
-                      <span className="font-mono font-semibold">
-                        {assinaturaRodapeLaudo} · {new Date().toLocaleDateString("pt-BR")}
-                      </span>
-                    </footer>
+                    <LaudoPageFooter
+                      notaEsquerda={`Mapeamento DSM por satélite${anoImagemDsm ? ` (${anoImagemDsm})` : ""} · ${rotuloRaioEntorno} a partir da fachada`}
+                      marcaLaudo={marcaLaudo}
+                      codigoLaudo={codigoLaudo}
+                    />
                   </div>
                 )}
 
@@ -6212,28 +6209,19 @@ export default function VectorZoneamento() {
                 {temPaginaClima && climaInmetLaudo && riscoCondensacaoLaudo && (
                   <div
                     id="pdf-page-clima"
-                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-6 pt-5 pb-4 flex flex-col justify-between"
+                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-6 pb-5 flex flex-col justify-between"
                   >
-                    <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                    <LaudoTopBar />
                     <div className="flex-1 min-h-0 flex flex-col justify-start gap-2.5 py-1">
-                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2 pt-0.5 shrink-0">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px]">
-                            VX
-                          </div>
-                          <div>
-                            <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
-                              {(marcaLaudo.nomeEscritorio?.trim() || "VECTOR-X").toUpperCase()} · SAZONALIDADE CLIMÁTICA &amp; HIGROTERMIA
-                            </p>
-                            <p className="text-[10px] font-semibold text-[#18221F] mt-0.5">
-                              Climograma 12 Meses (INMET) &amp; Risco de Condensação/Mofo (ISO 13788)
-                            </p>
-                          </div>
-                        </div>
-                        <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-0.5 text-[9px] font-mono font-bold text-[#255841]">
-                          PÁG. {String(numPaginaClima).padStart(2, "0")} / {String(totalPaginas).padStart(2, "0")}
-                        </span>
-                      </header>
+                      <LaudoPageHeader
+                        secao="SAZONALIDADE CLIMÁTICA & HIGROTERMIA"
+                        titulo="Climograma 12 Meses (INMET) & Risco de Condensação/Mofo (ISO 13788)"
+                        paginaAtual={numPaginaClima}
+                        totalPaginas={totalPaginas}
+                        marcaLaudo={marcaLaudo}
+                        codigoLaudo={codigoLaudo}
+                        compacto
+                      />
 
                       <ClimogramaInmet
                         estacao={climaInmetLaudo.estacao}
@@ -6396,14 +6384,11 @@ export default function VectorZoneamento() {
                       </section>
                     </div>
 
-                    <footer className="pt-1.5 border-t border-[#DCE4DF] flex items-center justify-between text-[7.8px] text-[#7A8883] shrink-0">
-                      <span>
-                        Série Climatológica INMET (2021–2025) · Avaliação Higrotérmica ISO 13788
-                      </span>
-                      <span className="font-mono font-semibold">
-                        {assinaturaRodapeLaudo} · {new Date().toLocaleDateString("pt-BR")}
-                      </span>
-                    </footer>
+                    <LaudoPageFooter
+                      notaEsquerda="Série Climatológica INMET (2021–2025) · Avaliação Higrotérmica ISO 13788"
+                      marcaLaudo={marcaLaudo}
+                      codigoLaudo={codigoLaudo}
+                    />
                   </div>
                 )}
 
@@ -6413,32 +6398,24 @@ export default function VectorZoneamento() {
                     id="pdf-page-3d"
                     className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col justify-between"
                   >
-                    <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#173A2B] via-[#255841] to-[#4C9A74]" />
+                    <LaudoTopBar />
                     <div className="flex-1 flex flex-col justify-start gap-3 py-2">
-                      <header className="flex items-center justify-between border-b border-[#DCE4DF] pb-2.5 pt-0.5 shrink-0">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-6 rounded-md bg-[#255841] flex items-center justify-center text-white font-black text-[10px] shadow-2xs">
-                            VX
-                          </div>
-                          <div>
-                            <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E] leading-none">
-                              VECTOR-X · REGISTRO DA SIMULAÇÃO ESPACIAL 3D
-                            </p>
-                            <p className="text-[10.5px] font-semibold text-[#18221F] mt-0.5">
-                              {vista3DLaudo.modoVisual === "dsm"
-                                ? vista3DLaudo.mapaFluxoSolar
-                                  ? "Relevo DSM 3D · Mapa de Fluxo Solar Anual"
-                                  : vista3DLaudo.texturaSatelite
-                                    ? "Relevo DSM 3D com Foto Aérea Real (Satélite)"
-                                    : "Malha Digital de Superfície (DSM 3D)"
-                                : "Maquete Arquitetônica 3D · Medidas Reais"}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/25 px-2.5 py-1 text-[9px] font-mono font-bold text-[#255841]">
-                          PÁG. 0{numPagina3D} / 0{totalPaginas}
-                        </span>
-                      </header>
+                      <LaudoPageHeader
+                        secao="REGISTRO DA SIMULAÇÃO ESPACIAL 3D"
+                        titulo={
+                          vista3DLaudo.modoVisual === "dsm"
+                            ? vista3DLaudo.mapaFluxoSolar
+                              ? "Relevo DSM 3D · Mapa de Fluxo Solar Anual"
+                              : vista3DLaudo.texturaSatelite
+                                ? "Relevo DSM 3D com Foto Aérea Real (Satélite)"
+                                : "Malha Digital de Superfície (DSM 3D)"
+                            : "Maquete Arquitetônica 3D · Medidas Reais"
+                        }
+                        paginaAtual={numPagina3D}
+                        totalPaginas={totalPaginas}
+                        marcaLaudo={marcaLaudo}
+                        codigoLaudo={codigoLaudo}
+                      />
 
                       <div className="rounded-2xl border border-[#DCE4DF] bg-[#0F172A] overflow-hidden shadow-xs">
                         <img
@@ -6507,17 +6484,48 @@ export default function VectorZoneamento() {
                       </aside>
                     </div>
 
-                    <footer className="pt-2 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">
-                      <span>
-                        Anexo Visual 3D · {form.nomeProjeto || "Imóvel Analisado"}
-                      </span>
-                      <span className="font-mono font-semibold">
-                        {assinaturaRodapeLaudo} ·{" "}
-                        {new Date().toLocaleDateString("pt-BR")}
-                      </span>
-                    </footer>
+                    <LaudoPageFooter
+                      notaEsquerda={`Anexo Visual 3D · ${form.nomeProjeto || "Imóvel Analisado"}`}
+                      marcaLaudo={marcaLaudo}
+                      codigoLaudo={codigoLaudo}
+                    />
                   </div>
                 )}
+
+                {/* PÁGINA FINAL: PARECER EXECUTIVO, PLANO DE AÇÃO, CERTIFICAÇÕES & ASSINATURA */}
+                <PaginaParecerFinal
+                  nomeProjeto={form.nomeProjeto || "Projeto Bioclimático"}
+                  endereco={
+                    dadosBioclimaticos.endereco ||
+                    `${form.logradouro}${form.numero ? ", " + form.numero : ""}${
+                      form.bairro ? " - " + form.bairro : ""
+                    }, ${form.cidade} - ${form.uf}`
+                  }
+                  cidade={dadosBioclimaticos.municipio || form.cidade}
+                  uf={dadosBioclimaticos.uf || form.uf}
+                  municipioSlug={climaInmetLaudo?.municipioMatch?.slug ?? null}
+                  fachada={rotuloFachadaPadronizado}
+                  zona={dadosBioclimaticos.zona}
+                  subzona={dadosBioclimaticos.subzona}
+                  percentualInsolacao={percentualReal}
+                  obstrucaoPrincipal={
+                    obstrucaoPrincipal
+                      ? `${obstrucaoPrincipal.direcao || "Entorno"} (${formatarNumero(obstrucaoPrincipal.anguloObstrucaoGraus, 0)}° de obstrução)`
+                      : null
+                  }
+                  riscoCondensacao={riscoCondensacaoLaudo}
+                  desafioInverno={dadosBioclimaticos.desafio_inverno}
+                  desafioVerao={dadosBioclimaticos.desafio_verao}
+                  potencialFotovoltaico={potencialFotovoltaico}
+                  economiaSolar={economiaSolar}
+                  economiaAgua={economiaAgua}
+                  anoImagemDsm={anoImagemDsm}
+                  imagemDsmAntiga={imagemDsmAntiga}
+                  paginaAtual={numPaginaParecer}
+                  totalPaginas={totalPaginas}
+                  marcaLaudo={marcaLaudo}
+                  codigoLaudo={codigoLaudo}
+                />
                 </div>
               </div>
             )}

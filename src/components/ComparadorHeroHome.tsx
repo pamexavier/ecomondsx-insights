@@ -27,9 +27,9 @@ const MINI_CASOS_HERO: Record<
   iluminacao: {
     id: "iluminacao",
     labelAba: "Iluminação · Reflexo na TV",
-    titulo: "Spots com reflexo na TV × Iluminação em camadas (3000K)",
-    antesLabel: "Antes · 120 W · Spots + reflexo",
-    depoisLabel: "Depois · 56 W · Camadas 3000K",
+    titulo: "Spots frios com reflexo na TV × Iluminação em camadas (3000K)",
+    antesLabel: "Antes · 120 W · Spots 6000K + reflexo",
+    depoisLabel: "Depois · 56 W · Camadas 3000K · Zero reflexo",
     imgAntes: "/images/educativo/living-luz-spots.jpg",
     imgDepois: "/images/educativo/living-luz-camadas.jpg",
     altAntes:
