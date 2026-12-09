@@ -720,35 +720,252 @@ const normalizarAnalise = (raw: any) => {
 };
 
 const ANALISE_LOADING_STEPS = [
-  "Mapeando terreno",
-  "Calculando azimute",
-  "Detectando sombras",
-  "Gerando relatório",
+  {
+    titulo: "Geocodificação & contorno do imóvel",
+    detalhe: "Localizando coordenadas exatas e geometria do prédio",
+  },
+  {
+    titulo: "Modelo 3D de elevação (satélite DSM)",
+    detalhe: "Medindo altura e distância das obstruções vizinhas",
+  },
+  {
+    titulo: "Trajetória solar nas 4 estações",
+    detalhe: "Calculando elevação, azimute e horas de sol direto na fachada",
+  },
+  {
+    titulo: "Estação INMET & NBR 15220-3:2024",
+    detalhe: "Cruzando série climática real de 5 anos e diretrizes normativas",
+  },
+  {
+    titulo: "Síntese técnica & dimensionamento",
+    detalhe: "Consolidando brises, materiais de envoltória e potencial hídrico",
+  },
 ];
 
-function AnaliseLoadingState() {
+const DICAS_ESPERA_ANALISE = [
+  {
+    tag: "Fachada & Vidro",
+    titulo: "Por que cortina interna quase não barra o calor?",
+    texto:
+      "Depois que a radiação solar atravessa o vidro comum (FS ~0,85), a cortina esquenta a mais de 40 °C e irradia calor para dentro. Proteger ANTES do vidro (brise ou vidro seletivo) corta até 85% do ganho solar.",
+  },
+  {
+    tag: "NBR 15220 · Inércia",
+    titulo: "Por que o quarto continua quente às 22h?",
+    texto:
+      "Paredes e lajes sem isolamento estocam calor da tarde e liberam essa onda térmica de 3 a 6 horas depois — justamente na hora de dormir. Cor externa clara + isolamento derrubam esse fluxo em até 80%.",
+  },
+  {
+    tag: "ISO 13788 · Mofo",
+    titulo: "Mofo no inverno nem sempre é infiltração",
+    texto:
+      "Duas pessoas dormindo liberam ~800 ml de vapor por noite. Quando a parede Sul fria fica abaixo do ponto de orvalho do ar interno, o vapor vira água líquida direto na tinta — igual a um copo gelado.",
+  },
+  {
+    tag: "Potencial Hídrico",
+    titulo: "1 mm de chuva = 1 litro por m² de telhado",
+    texto:
+      "Em uma cidade com 1.400 mm/ano e telhado de 100 m², caem ~140.000 litros de água por ano. Mesmo com fator de escoamento de 80%, é uma reserva enorme para irrigação e descargas.",
+  },
+  {
+    tag: "Sombreamento 3D",
+    titulo: "Por que o andar e os vizinhos mudam tudo?",
+    texto:
+      "Duas unidades na mesma fachada podem ter insolação completamente oposta: nos andares mais baixos, edificações vizinhas e árvores bloqueiam o sol raso de inverno e alteram o conforto térmico real.",
+  },
+  {
+    tag: "Brise & Geometria",
+    titulo: "Brise horizontal ou vertical?",
+    texto:
+      "Na face Norte o sol passa alto e um beiral/brise horizontal resolve muito bem. Já nas faces Leste e Oeste o sol chega baixo no horizonte — exigindo brises verticais, móveis ou vegetação externa.",
+  },
+];
+
+function leituraRapidaFachada(fachada?: string): string {
+  const f = (fachada || "").toLowerCase();
+  if (f.includes("oeste") && !f.includes("noroeste") && !f.includes("sudoeste")) {
+    return "Fachada Oeste recebe sol baixo e intenso à tarde (pico às 16h) — estamos medindo se há vizinhos sombreando e dimensionando o brise ideal.";
+  }
+  if (f.includes("norte")) {
+    return "No Hemisfério Sul, a face Norte recebe sol ao longo do dia — excelente no inverno e fácil de proteger no verão com beiral/brise horizontal.";
+  }
+  if (f.includes("leste")) {
+    return "Fachada Leste recebe sol direto pela manhã, quando o ar externo ainda está ameno — estamos verificando o ângulo solar e eventuais obstruções.";
+  }
+  if (f.includes("sul")) {
+    return "Fachada Sul tem predomínio de luz difusa e menos calor no verão, mas exige atenção à umidade, condensação e isolamento no inverno.";
+  }
+  if (f.includes("noroeste")) {
+    return "Fachada Noroeste combina boa insolação diurna com sol quente da tarde — estamos avaliando as janelas de sol em cada estação.";
+  }
+  if (f.includes("nordeste")) {
+    return "Fachada Nordeste reúne sol da manhã com boa iluminação natural ao longo do ano — estamos checando a geometria real do entorno.";
+  }
+  return "Estamos cruzando a orientação exata da fachada com o modelo 3D do entorno e os dados reais da estação INMET mais próxima.";
+}
+
+function AnaliseLoadingState({
+  cidade,
+  uf,
+  fachada,
+  andar,
+  modalidade,
+}: {
+  cidade?: string;
+  uf?: string;
+  fachada?: string;
+  andar?: string | number;
+  modalidade?: string;
+}) {
   const [etapa, setEtapa] = useState(0);
+  const [dicaIdx, setDicaIdx] = useState(0);
+  const [segundos, setSegundos] = useState(0);
 
   useEffect(() => {
-    const intervalo = setInterval(() => {
-      setEtapa(
-        (valorAtual) => (valorAtual + 1) % ANALISE_LOADING_STEPS.length,
-      );
-    }, 1400);
-    return () => clearInterval(intervalo);
+    const timerSec = setInterval(() => setSegundos((s) => s + 1), 1000);
+    const timerEtapa = setInterval(() => {
+      setEtapa((v) => (v < ANALISE_LOADING_STEPS.length - 1 ? v + 1 : v));
+    }, 3400);
+    const timerDica = setInterval(() => {
+      setDicaIdx((v) => (v + 1) % DICAS_ESPERA_ANALISE.length);
+    }, 6500);
+    return () => {
+      clearInterval(timerSec);
+      clearInterval(timerEtapa);
+      clearInterval(timerDica);
+    };
   }, []);
 
+  const progressoPct = Math.min(94, Math.round(14 + (etapa / ANALISE_LOADING_STEPS.length) * 72 + Math.min(segundos, 20) * 0.6));
+  const dica = DICAS_ESPERA_ANALISE[dicaIdx];
+  const localResumo = [cidade, uf].filter(Boolean).join(" - ");
+
   return (
-    <div className="max-w-5xl mx-auto min-h-[60vh] flex items-center justify-center py-12">
-      <div className="relative w-full max-w-2xl">
-        <div className="relative h-72 overflow-hidden rounded-[28px] border border-line bg-surface-soft flex flex-col items-center justify-center p-6">
-          <div className="size-14 rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-orange-500 shadow-[0_0_24px_rgba(251,191,36,0.5)] animate-pulse mb-4" />
-          <p className="text-sm font-bold text-ink">
-            Processando Diagnóstico Bioclimático
-          </p>
-          <span className="mt-2 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand-strong">
-            {ANALISE_LOADING_STEPS[etapa]}...
-          </span>
+    <div className="mx-auto w-full max-w-2xl">
+      <div className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_24px_80px_rgba(24,34,31,0.14)]">
+        {/* Cabeçalho com contexto imediato do imóvel */}
+        <div className="border-b border-line bg-gradient-to-br from-[#F7FAF8] via-white to-[#EEF5EF] px-5 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="relative flex size-10 shrink-0 items-center justify-center rounded-2xl bg-amber-50 border border-amber-200/80">
+                <div className="size-5 rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-orange-500 shadow-[0_0_16px_rgba(251,191,36,0.55)] animate-pulse" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-ink leading-tight">
+                  Calculando Diagnóstico Bioclimático Real
+                </p>
+                <p className="text-[11px] text-ink-soft mt-0.5">
+                  {localResumo || "Localizando endereço"}
+                  {fachada ? ` · Fachada ${fachada}` : ""}
+                  {andar !== undefined && andar !== "" ? ` · ${andar}º andar` : ""}
+                  {modalidade ? ` · ${modalidade === "reforma" ? "Reforma" : "Obra nova"}` : ""}
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full border border-line bg-white px-2.5 py-1 font-mono text-[11px] font-bold text-brand-strong tabular-nums">
+              {String(Math.floor(segundos / 60)).padStart(2, "0")}:
+              {String(segundos % 60).padStart(2, "0")}
+            </span>
+          </div>
+
+          {/* Barra de progresso contínua */}
+          <div className="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-[#E2EAE3]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#255841] via-[#3A7D5E] to-amber-500 transition-all duration-700"
+              style={{ width: `${progressoPct}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Corpo em 2 colunas: etapas técnicas + pílula interativa para entreter */}
+        <div className="grid gap-4 p-5 sm:p-6 md:grid-cols-[1.05fr_1fr]">
+          <div className="space-y-2">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-strong">
+              Motor em execução
+            </p>
+            <ul className="space-y-1.5">
+              {ANALISE_LOADING_STEPS.map((st, idx) => {
+                const concluida = idx < etapa;
+                const atual = idx === etapa;
+                return (
+                  <li
+                    key={st.titulo}
+                    className={`flex items-start gap-2.5 rounded-xl border px-3 py-2 transition-all ${
+                      atual
+                        ? "border-brand/40 bg-surface-soft shadow-2xs"
+                        : concluida
+                          ? "border-transparent bg-[#F7FAF8] opacity-85"
+                          : "border-transparent opacity-45"
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full text-[9px] font-bold ${
+                        concluida
+                          ? "bg-[#255841] text-white"
+                          : atual
+                            ? "bg-amber-500 text-white animate-pulse"
+                            : "bg-[#DCE4DF] text-[#6B7570]"
+                      }`}
+                    >
+                      {concluida ? "✓" : idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11.5px] font-bold text-ink leading-tight">{st.titulo}</p>
+                      {atual && (
+                        <p className="mt-0.5 text-[10.5px] leading-snug text-ink-soft">
+                          {st.detalhe}...
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="flex flex-col justify-between gap-3">
+            {/* Prévia imediata da orientação escolhida */}
+            <div className="rounded-2xl border border-brand/25 bg-[#F4F7F3] p-3.5">
+              <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#255841]">
+                Prévia da sua fachada{fachada ? ` · ${fachada}` : ""}
+              </span>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink">
+                {leituraRapidaFachada(fachada)}
+              </p>
+            </div>
+
+            {/* Pílula técnica clicável (enquanto espera) */}
+            <div className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="rounded-md bg-amber-50 border border-amber-200/70 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-amber-800">
+                  Você sabia? · {dica.tag}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDicaIdx((v) => (v + 1) % DICAS_ESPERA_ANALISE.length)}
+                  className="text-[11px] font-bold text-[#255841] hover:underline cursor-pointer"
+                >
+                  Próxima dica →
+                </button>
+              </div>
+              <p className="mt-2 text-xs font-extrabold text-ink leading-snug">{dica.titulo}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{dica.texto}</p>
+
+              <div className="mt-2.5 flex items-center gap-1.5">
+                {DICAS_ESPERA_ANALISE.map((item, idx) => (
+                  <button
+                    key={item.titulo}
+                    type="button"
+                    onClick={() => setDicaIdx(idx)}
+                    aria-label={`Ver dica ${idx + 1}`}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      idx === dicaIdx ? "w-5 bg-[#255841]" : "w-1.5 bg-[#DCE4DF] hover:bg-[#3A7D5E]/60"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2620,9 +2837,15 @@ export default function VectorZoneamento() {
       <Toaster theme="light" position="top-center" />
 
       {loading && !dadosBioclimaticos && (
-        <div className="fixed inset-0 z-[100] bg-canvas/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl">
-            <AnaliseLoadingState />
+        <div className="fixed inset-0 z-[100] bg-canvas/88 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-3xl my-auto">
+            <AnaliseLoadingState
+              cidade={form.cidade}
+              uf={form.uf}
+              fachada={form.fachada}
+              andar={form.andar}
+              modalidade={form.modalidade}
+            />
           </div>
         </div>
       )}

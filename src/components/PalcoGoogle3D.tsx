@@ -93,6 +93,34 @@ const DATA_ESTACAO: Record<Props["estacao"], [number, number, number]> = {
   Primavera: [2026, 9, 22],
 };
 
+const ETAPAS_CARREGAMENTO_3D = [
+  "Inicializando motor 3D CesiumJS...",
+  "Baixando malha fotorealística da cidade (Google 3D Tiles)...",
+  "Posicionando sol real e calibrando sombras na fachada...",
+];
+
+const DICAS_3D = [
+  "Arraste na cena para orbitar 360° e inspecionar os prédios vizinhos.",
+  "Deslize o relógio solar para ver a sombra real caminhar na fachada ao longo do dia.",
+  "Alterne entre Verão e Inverno para comparar a altura do sol nas estações.",
+];
+
+const ROTULO_CARDINAL_3D = [
+  "Norte",
+  "Nordeste",
+  "Leste",
+  "Sudeste",
+  "Sul",
+  "Sudoeste",
+  "Oeste",
+  "Noroeste",
+];
+
+function azimuteParaCardinal(az: number): string {
+  const idx = Math.round((((az % 360) + 360) % 360) / 45) % 8;
+  return ROTULO_CARDINAL_3D[idx];
+}
+
 const norm360 = (g: number) => ((g % 360) + 360) % 360;
 const rad = (g: number) => (g * Math.PI) / 180;
 
@@ -174,6 +202,16 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     } | null>(null);
     const [tentativa, setTentativa] = useState(0);
     const [alturaVersion, setAlturaVersion] = useState(0);
+    const [etapaLoad3d, setEtapaLoad3d] = useState(0);
+
+    useEffect(() => {
+      if (status !== "carregando") return;
+      setEtapaLoad3d(0);
+      const id = window.setInterval(() => {
+        setEtapaLoad3d((v) => (v + 1) % ETAPAS_CARREGAMENTO_3D.length);
+      }, 2200);
+      return () => window.clearInterval(id);
+    }, [status]);
 
     const solicitarRender = (viewer: any) => {
       if (!viewer || viewer.isDestroyed()) return;
@@ -740,14 +778,68 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         />
 
         {status === "carregando" && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#EAF4FB]/90 backdrop-blur-xs text-[#18221F] px-6 text-center">
-            <Loader2 className="size-7 text-[#255841] animate-spin mb-2.5" />
-            <p className="text-sm font-bold">
-              Carregando cidade 3D fotorealística do Google…
-            </p>
-            <p className="text-xs text-[#52605B] mt-1">
-              Transmitindo edificações reais e preparando sombras solares em tempo real.
-            </p>
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#EAF4FB]/92 backdrop-blur-sm text-[#18221F] p-5 text-center">
+            <div className="w-full max-w-md rounded-2xl border border-[#DCE4DF] bg-white/95 p-5 shadow-lg space-y-3.5 text-left">
+              <div className="flex items-center gap-3">
+                <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#EBF3EE]">
+                  <Loader2 className="size-5 text-[#255841] animate-spin" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-[#18221F] leading-tight">
+                    Preparando cidade 3D fotorealística
+                  </p>
+                  <p className="text-[11px] text-[#52605B] mt-0.5 truncate">
+                    {ETAPAS_CARREGAMENTO_3D[etapaLoad3d]}
+                  </p>
+                </div>
+              </div>
+
+              {/* Barra de progresso visual */}
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2EAE3]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#255841] to-amber-500 transition-all duration-700"
+                  style={{ width: `${32 + etapaLoad3d * 28}%` }}
+                />
+              </div>
+
+              {/* Telemetria já calculada da fachada enquanto a malha 3D baixa */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] px-2.5 py-2">
+                  <span className="block font-mono text-[9px] uppercase text-[#6B7570]">
+                    Fachada
+                  </span>
+                  <strong className="mt-0.5 block text-[11.5px] font-extrabold text-[#18221F]">
+                    {azimuteParaCardinal(azimuteFachada)} ({Math.round(azimuteFachada)}°)
+                  </strong>
+                </div>
+                <div className="rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] px-2.5 py-2">
+                  <span className="block font-mono text-[9px] uppercase text-[#6B7570]">
+                    Estação
+                  </span>
+                  <strong className="mt-0.5 block text-[11.5px] font-extrabold text-[#18221F]">
+                    {estacao === "Verao" ? "Verão" : estacao} · {Math.floor(horaSlider)}h
+                  </strong>
+                </div>
+                <div className="rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] px-2.5 py-2">
+                  <span className="block font-mono text-[9px] uppercase text-[#6B7570]">
+                    Sol agora
+                  </span>
+                  <strong className="mt-0.5 block text-[11.5px] font-extrabold text-[#255841]">
+                    {solInterpolado && solInterpolado.elevacao > 0
+                      ? `${Math.round(solInterpolado.elevacao)}° elev.`
+                      : "Sem sol"}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Dica rápida de navegação enquanto carrega */}
+              <div className="rounded-xl border border-[#3A7D5E]/20 bg-[#F4F7F3] px-3 py-2 text-[11px] leading-snug text-[#2E3532]">
+                <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#255841] mr-1.5">
+                  Dica 3D:
+                </span>
+                {DICAS_3D[etapaLoad3d]}
+              </div>
+            </div>
           </div>
         )}
 

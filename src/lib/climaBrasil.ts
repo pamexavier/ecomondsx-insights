@@ -1,0 +1,399 @@
+import zonasDiretrizesRaw from "@/data/clima/zonasDiretrizes.json";
+import estacoesNormaisRaw from "@/data/clima/estacoesNormais.json";
+import municipiosBrasilRaw from "@/data/clima/municipiosBrasil.json";
+
+export interface ZonaBioclimaticaInfo {
+  zona: number;
+  subzona: string;
+  codigo: string;
+  nome: string;
+  temp_bulbo_seco_min: number | null;
+  temp_bulbo_seco_max: number | null;
+  umidade_relativa_limiar: number | null;
+  umidade_relativa_condicao: string | null;
+  intervalo_nbr15575: number | null;
+  cidade_representativa: string | null;
+  estado_representativo: string | null;
+  resumo_climatico: string | null;
+  criterio_classificacao: string | null;
+  desafio_inverno: string | null;
+  desafio_verao: string | null;
+  amplitude_termica: string | null;
+  temp_projeto_inverno_c: number | null;
+  temp_projeto_verao_c: number | null;
+}
+
+export interface DiretrizItem {
+  diretriz: string;
+  detalhamento: string | null;
+}
+
+export interface NormalMensal {
+  mes: number;
+  mesCurto: string;
+  mesNome: string;
+  tempMedia: number;
+  tempMax: number;
+  tempMin: number;
+  umidadePct: number;
+  chuvaMm: number;
+}
+
+export interface EstacaoInmetResumo {
+  codigoWmo: string;
+  nome: string;
+  uf: string;
+  latitude: number;
+  longitude: number;
+  altitude: number | null;
+  chuvaAnualMm: number;
+  meses: NormalMensal[];
+}
+
+export interface MunicipioClima {
+  slug: string;
+  nome: string;
+  uf: string;
+  zonaCodigo: string;
+  zonaNumero: number;
+  isCapital: boolean;
+  latitude: number;
+  longitude: number;
+  altitude: number | null;
+  tempMediaAnual: number | null;
+  umidadeMediaAnual: number | null;
+  radiacaoMediaWm2: number | null;
+  ventoMedioMs: number | null;
+  amplitudeTermicaC: number | null;
+  estacaoIdx: number;
+  distanciaEstacaoKm: number;
+}
+
+export const MESES_CURTOS = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+] as const;
+
+export const MESES_NOMES = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+] as const;
+
+export const NOMES_UFS: Record<string, string> = {
+  AC: "Acre",
+  AL: "Alagoas",
+  AP: "Amapá",
+  AM: "Amazonas",
+  BA: "Bahia",
+  CE: "Ceará",
+  DF: "Distrito Federal",
+  ES: "Espírito Santo",
+  GO: "Goiás",
+  MA: "Maranhão",
+  MT: "Mato Grosso",
+  MS: "Mato Grosso do Sul",
+  MG: "Minas Gerais",
+  PA: "Pará",
+  PB: "Paraíba",
+  PR: "Paraná",
+  PE: "Pernambuco",
+  PI: "Piauí",
+  RJ: "Rio de Janeiro",
+  RN: "Rio Grande do Norte",
+  RS: "Rio Grande do Sul",
+  RO: "Rondônia",
+  RR: "Roraima",
+  SC: "Santa Catarina",
+  SP: "São Paulo",
+  SE: "Sergipe",
+  TO: "Tocantins",
+};
+
+type RawEstacao = {
+  c: string;
+  n: string;
+  u: string;
+  la: number;
+  lo: number;
+  al: number | null;
+  ch: number;
+  m: Array<[number | null, number | null, number | null, number | null, number | null]>;
+};
+
+type RawMunicipioTuple = [
+  string, // slug
+  string, // nome
+  string, // uf
+  string, // zonaCod
+  number, // isCapital
+  number, // lat
+  number, // lng
+  number | null, // alt
+  number | null, // tMed
+  number | null, // ur
+  number | null, // radW
+  number | null, // vento
+  number | null, // amp
+  number, // stIdx
+  number, // distKm
+];
+
+const zonasData = zonasDiretrizesRaw as unknown as {
+  zonas: Record<string, ZonaBioclimaticaInfo>;
+  diretrizes: Record<
+    string,
+    { conforto_termico?: DiretrizItem[]; estrutural_resiliencia?: DiretrizItem[] }
+  >;
+};
+
+export const ZONAS_BIOCLIMATICAS: Record<string, ZonaBioclimaticaInfo> = zonasData.zonas;
+
+export const CODIGOS_ZONA_ORDENADOS = [
+  "1R",
+  "1M",
+  "2R",
+  "2M",
+  "3A",
+  "3B",
+  "4A",
+  "4B",
+  "5A",
+  "5B",
+  "6A",
+  "6B",
+] as const;
+
+export const ESTACOES_INMET: EstacaoInmetResumo[] = (estacoesNormaisRaw as unknown as RawEstacao[]).map(
+  (e) => ({
+    codigoWmo: e.c,
+    nome: e.n,
+    uf: e.u,
+    latitude: e.la,
+    longitude: e.lo,
+    altitude: e.al,
+    chuvaAnualMm: e.ch,
+    meses: e.m.map((m, idx) => ({
+      mes: idx + 1,
+      mesCurto: MESES_CURTOS[idx],
+      mesNome: MESES_NOMES[idx],
+      tempMedia: m[0] ?? 0,
+      tempMax: m[1] ?? 0,
+      tempMin: m[2] ?? 0,
+      umidadePct: m[3] ?? 0,
+      chuvaMm: m[4] ?? 0,
+    })),
+  }),
+);
+
+export const MUNICIPIOS_BRASIL: MunicipioClima[] = (
+  municipiosBrasilRaw as unknown as RawMunicipioTuple[]
+).map((r) => ({
+  slug: r[0],
+  nome: r[1],
+  uf: r[2],
+  zonaCodigo: r[3],
+  zonaNumero: Number(r[3].slice(0, 1)) || 1,
+  isCapital: r[4] === 1,
+  latitude: r[5],
+  longitude: r[6],
+  altitude: r[7],
+  tempMediaAnual: r[8],
+  umidadeMediaAnual: r[9],
+  radiacaoMediaWm2: r[10],
+  ventoMedioMs: r[11],
+  amplitudeTermicaC: r[12],
+  estacaoIdx: r[13],
+  distanciaEstacaoKm: r[14],
+}));
+
+const MUNICIPIO_POR_SLUG = new Map<string, MunicipioClima>(
+  MUNICIPIOS_BRASIL.map((m) => [m.slug, m]),
+);
+
+const MUNICIPIO_SEARCH_INDEX = MUNICIPIOS_BRASIL.map((m) => ({
+  m,
+  norm: normalizarTexto(`${m.nome} ${m.uf} ${NOMES_UFS[m.uf] ?? ""} ${m.zonaCodigo}`),
+}));
+
+export function normalizarTexto(s: string): string {
+  return (s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+export function buscarMunicipioPorSlug(slug: string): MunicipioClima | null {
+  return MUNICIPIO_POR_SLUG.get(slug.toLowerCase()) ?? null;
+}
+
+export function obterEstacaoDoMunicipio(m: MunicipioClima): EstacaoInmetResumo {
+  return ESTACOES_INMET[m.estacaoIdx] ?? ESTACOES_INMET[0];
+}
+
+export function obterZonaDoMunicipio(m: MunicipioClima): ZonaBioclimaticaInfo | null {
+  return ZONAS_BIOCLIMATICAS[m.zonaCodigo] ?? null;
+}
+
+export function obterDiretrizesDaZona(zonaNumero: number): {
+  conforto: DiretrizItem[];
+  resiliencia: DiretrizItem[];
+} {
+  const bucket = zonasData.diretrizes[String(zonaNumero)];
+  return {
+    conforto: bucket?.conforto_termico ?? [],
+    resiliencia: bucket?.estrutural_resiliencia ?? [],
+  };
+}
+
+export function listarCapitais(): MunicipioClima[] {
+  return MUNICIPIOS_BRASIL.filter((m) => m.isCapital);
+}
+
+export function buscarMunicipios(opts: {
+  termo?: string;
+  uf?: string;
+  zonaCodigo?: string;
+  limite?: number;
+}): MunicipioClima[] {
+  const termoNorm = normalizarTexto(opts.termo ?? "");
+  const ufUpper = (opts.uf ?? "").trim().toUpperCase();
+  const zonaUpper = (opts.zonaCodigo ?? "").trim().toUpperCase();
+  const limite = opts.limite ?? 36;
+
+  const out: MunicipioClima[] = [];
+  for (const entry of MUNICIPIO_SEARCH_INDEX) {
+    const m = entry.m;
+    if (ufUpper && m.uf !== ufUpper) continue;
+    if (zonaUpper && m.zonaCodigo !== zonaUpper) continue;
+    if (termoNorm && !entry.norm.includes(termoNorm)) continue;
+    out.push(m);
+    if (out.length >= limite) break;
+  }
+  return out;
+}
+
+export function listarCidadesDoEstado(
+  uf: string,
+  excluirSlug: string,
+  limite = 12,
+): MunicipioClima[] {
+  return MUNICIPIOS_BRASIL.filter((m) => m.uf === uf && m.slug !== excluirSlug)
+    .sort((a, b) => a.distanciaEstacaoKm - b.distanciaEstacaoKm)
+    .slice(0, limite);
+}
+
+/** Cor visual da subzona bioclimática (frio azul/índigo → ameno esmeralda → quente âmbar/coral) */
+export function corBadgeZona(zonaNumero: number): string {
+  if (zonaNumero === 1) return "bg-sky-100 text-sky-900 border-sky-200";
+  if (zonaNumero === 2) return "bg-indigo-100 text-indigo-900 border-indigo-200";
+  if (zonaNumero === 3) return "bg-[#EBF3EE] text-[#255841] border-[#3A7D5E]/30";
+  if (zonaNumero === 4) return "bg-amber-100 text-amber-900 border-amber-200";
+  if (zonaNumero === 5) return "bg-orange-100 text-orange-900 border-orange-200";
+  return "bg-rose-100 text-rose-900 border-rose-200";
+}
+
+/** Cálculo real de risco de condensação/mofo (ISO 13788 + Magnus-Tetens) usando o inverno da estação INMET */
+export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
+  nivel: "alto" | "moderado" | "baixo";
+  mesesCriticos: number;
+  mesMaisFrio: NormalMensal;
+  tempCantoFrioC: number;
+  pontoOrvalhoC: number;
+  margemC: number;
+  resumo: string;
+} {
+  // Referência normativa: quarto fechado de inverno a 20 °C e 72% UR interna (após sono/banho)
+  const tInt = 20.0;
+  const urInt = 0.72;
+  const a = 17.625;
+  const b = 243.04;
+  const gamma = Math.log(urInt) + (a * tInt) / (b + tInt);
+  const pontoOrvalhoC = (b * gamma) / (a - gamma); // ~14,8 °C
+
+  // Parede de concreto maciço sem isolamento (U = 3,70 W/m²·K) com Rsi de canto = 0,25 (ISO 13788)
+  const rTotalCanto = 1 / 3.7 - 0.13 + 0.25;
+
+  let mesesCriticos = 0;
+  let mesMaisFrio = estacao.meses[0];
+
+  for (const m of estacao.meses) {
+    if (m.tempMin < mesMaisFrio.tempMin) mesMaisFrio = m;
+    const tCanto = tInt - (0.25 / rTotalCanto) * (tInt - m.tempMin);
+    if (tCanto <= pontoOrvalhoC + 0.5) {
+      mesesCriticos += 1;
+    }
+  }
+
+  const tempCantoFrioC = tInt - (0.25 / rTotalCanto) * (tInt - mesMaisFrio.tempMin);
+  const margemC = tempCantoFrioC - pontoOrvalhoC;
+
+  const nivel: "alto" | "moderado" | "baixo" =
+    mesesCriticos >= 3 || margemC <= -1.0
+      ? "alto"
+      : mesesCriticos >= 1 || margemC <= 1.2 || mesMaisFrio.umidadePct >= 82
+        ? "moderado"
+        : "baixo";
+
+  const resumo =
+    nivel === "alto"
+      ? `Em ${mesMaisFrio.mesNome}, a mínima média cai para ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C e um canto de parede sem isolante pode atingir ~${tempCantoFrioC.toFixed(1).replace(".", ",")} °C (abaixo do ponto de orvalho de ${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C). Exige atenção redobrada à face Sul, isolamento interno e controle de umidade.`
+      : nivel === "moderado"
+        ? `Nos meses mais frios (${mesMaisFrio.mesNome}, mínima média de ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C e UR externa ${Math.round(mesMaisFrio.umidadePct)}%), quartos fechados e closets encostados em fachadas sombreadas podem atingir margem estreita de condensação.`
+        : `Com mínimas amenas (${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C em ${mesMaisFrio.mesNome}), a condensação por parede fria é incomum; o foco contra bolor deve ser ventilação cruzada para dissipar a umidade elevada do ar (${Math.round(mesMaisFrio.umidadePct)}% UR).`;
+
+  return {
+    nivel,
+    mesesCriticos,
+    mesMaisFrio,
+    tempCantoFrioC: Number(tempCantoFrioC.toFixed(1)),
+    pontoOrvalhoC: Number(pontoOrvalhoC.toFixed(1)),
+    margemC: Number(margemC.toFixed(1)),
+    resumo,
+  };
+}
+
+/** Análise sazonal de captação de chuva (cisterna) usando os 12 meses reais da estação INMET */
+export function calcularCaptacaoChuva(estacao: EstacaoInmetResumo, areaTelhadoM2: number) {
+  const coefEscoamento = 0.8; // telhado cerâmico/metálico padrão NBR 15527
+  const litrosAno = Math.round(estacao.chuvaAnualMm * areaTelhadoM2 * coefEscoamento);
+  const litrosMesMedio = Math.round(litrosAno / 12);
+
+  let mesMaisChuvoso = estacao.meses[0];
+  let mesMaisSeco = estacao.meses[0];
+  let mesesSecos = 0;
+
+  for (const m of estacao.meses) {
+    if (m.chuvaMm > mesMaisChuvoso.chuvaMm) mesMaisChuvoso = m;
+    if (m.chuvaMm < mesMaisSeco.chuvaMm) mesMaisSeco = m;
+    if (m.chuvaMm < 40) mesesSecos += 1;
+  }
+
+  return {
+    litrosAno,
+    litrosMesMedio,
+    mesMaisChuvoso,
+    mesMaisSeco,
+    mesesSecos,
+  };
+}

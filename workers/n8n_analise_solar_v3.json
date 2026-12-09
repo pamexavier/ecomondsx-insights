@@ -1,0 +1,964 @@
+{
+  "name": "Análise de Incidência Solar VECTOR (v3 - Cache + Brasil + Solar Real)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "analise-solar",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        7360,
+        2640
+      ],
+      "id": "583d4a96-2e9f-4b11-b87e-c41fad83c0db",
+      "name": "Webhook",
+      "webhookId": "b654cb11-187e-4924-b685-23d8e637f7b6",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://maps.googleapis.com/maps/api/geocode/json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "address",
+              "value": "={{ $json.body.enderecoCompleto || $json.body.endereco }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3892528c-ff8e-4f92-938c-03a9b296c14a",
+      "name": "2 - Geocodificacao",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7360,
+        2272
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "t0qrnYr2HSDnSZRS",
+          "name": "Query Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "lat",
+              "type": "number",
+              "value": "={{ (Number.isFinite(Number($('Webhook').item.json.body?.lat)) ? Number($('Webhook').item.json.body.lat) : $json.results?.[0]?.geometry?.location?.lat) }}",
+              "id": "ab212c57-91fb-47f3-bfb8-b768fef52ed1"
+            },
+            {
+              "name": "lng",
+              "type": "number",
+              "value": "={{ (Number.isFinite(Number($('Webhook').item.json.body?.lng)) ? Number($('Webhook').item.json.body.lng) : $json.results?.[0]?.geometry?.location?.lng) }}",
+              "id": "eb99a2bb-7280-4149-8b2a-d54170cedd29"
+            },
+            {
+              "name": "lat_arredondado",
+              "type": "number",
+              "value": "={{ Math.round((Number.isFinite(Number($('Webhook').item.json.body?.lat)) ? Number($('Webhook').item.json.body.lat) : $json.results?.[0]?.geometry?.location?.lat) * 10000) / 10000 }}",
+              "id": "4c91dd85-09f9-4159-9015-c68da2bb0956"
+            },
+            {
+              "name": "lng_arredondado",
+              "type": "number",
+              "value": "={{ Math.round((Number.isFinite(Number($('Webhook').item.json.body?.lng)) ? Number($('Webhook').item.json.body.lng) : $json.results?.[0]?.geometry?.location?.lng) * 10000) / 10000 }}",
+              "id": "ce30c10e-c286-4fd2-a3c1-d649c0d8e61d"
+            },
+            {
+              "name": "andar",
+              "type": "number",
+              "value": "={{ Number($('Webhook').item.json.body?.andar) || 0 }}",
+              "id": "eeec8f94-ff19-4fab-8169-36dd58c7c87a"
+            },
+            {
+              "name": "alturaApartamento",
+              "type": "number",
+              "value": "={{ (Number($('Webhook').item.json.body?.andar) || 0) * 3 }}",
+              "id": "6d53dc9b-f93a-4ef1-a3dc-6e17ee966a25"
+            },
+            {
+              "name": "fachada",
+              "type": "string",
+              "value": "={{ $('Webhook').item.json.body?.fachada }}",
+              "id": "c70b8d54-5950-4943-846c-a606ca872907"
+            },
+            {
+              "name": "azimuteFachadaInformado",
+              "type": "number",
+              "value": "={{ Number.isFinite(Number($('Webhook').item.json.body?.azimuteFachada)) ? Number($('Webhook').item.json.body.azimuteFachada) : null }}",
+              "id": "az-informado-001"
+            },
+            {
+              "name": "empreendimento",
+              "type": "string",
+              "value": "={{ $('Webhook').item.json.body?.nome || $('Webhook').item.json.body?.endereco }}",
+              "id": "d2e14c93-c941-4e5b-a4a9-1bb2d798b379"
+            },
+            {
+              "name": "endereco",
+              "type": "string",
+              "value": "={{ $('Webhook').item.json.body?.endereco }}",
+              "id": "e379ba47-6d1c-4065-84c1-dd08748d22e4"
+            },
+            {
+              "name": "chave_cache",
+              "type": "string",
+              "value": "={{ (() => { const b = $('Webhook').item.json.body || {}; const lat = Math.round((Number.isFinite(Number(b.lat)) ? Number(b.lat) : $json.results?.[0]?.geometry?.location?.lat) * 10000) / 10000; const lng = Math.round((Number.isFinite(Number(b.lng)) ? Number(b.lng) : $json.results?.[0]?.geometry?.location?.lng) * 10000) / 10000; const andar = Number(b.andar) || 0; const fachada = String(b.fachada || '').trim(); const az = Number.isFinite(Number(b.azimuteFachada)) ? Math.round(Number(b.azimuteFachada)) : 'auto'; const mod = String(b.modalidade || 'padrao').trim(); const esp = Number(b.espessuraMaterial) || 15; return `${lat}_${lng}_${andar}_${fachada}_az${az}_${mod}_e${esp}_v3`; })() }}",
+              "id": "6dfe8664-597d-48ed-94bb-8161897bab1e"
+            },
+            {
+              "id": "0031033d-9edf-4a7b-958a-3a8ce0b3cae6",
+              "name": "cidade",
+              "value": "={{ $('Webhook').item.json.body?.cidade || $json.results?.[0]?.address_components?.find(c => c.types.includes('administrative_area_level_2') || c.types.includes('locality'))?.long_name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "uf-add-nova",
+              "name": "uf",
+              "value": "={{ $('Webhook').item.json.body?.estado || $('Webhook').item.json.body?.uf || $json.results?.[0]?.address_components?.find(c => c.types.includes('administrative_area_level_1'))?.short_name || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c8f8048e-32dd-420d-853a-05cd40fe8f64",
+      "name": "3 - Organizar Dados",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        7584,
+        2288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT *\nFROM public.analises_vectorx\nWHERE chave_cache = $1\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [$json.chave_cache] }}"
+        }
+      },
+      "id": "cache-lookup-3a-001",
+      "name": "3a - Buscar Cache (Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        7760,
+        2288
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "postgres": {
+          "id": "3b9Z107tNCaLvArz",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-cache-hit-001",
+              "leftValue": "={{ Boolean($json.chave_cache && $json.score_bioclimatico) && $('Webhook').item.json.body?.forcarRecalculo !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cache-if-3a2-001",
+      "name": "3a2 - Tem Cache?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7936,
+        2288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://geocode.googleapis.com/v4/geocode/destinations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Goog-FieldMask",
+              "value": "*"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const b = $('Webhook').item.json.body || {};\n  if (b.placeId) return JSON.stringify({ place: 'places/' + b.placeId });\n  if (Number.isFinite(Number(b.lat)) && Number.isFinite(Number(b.lng)))\n    return JSON.stringify({ locationQuery: { location: { latitude: Number(b.lat), longitude: Number(b.lng) } } });\n  return JSON.stringify({ addressQuery: { addressQuery: b.enderecoCompleto || b.endereco } });\n})() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        8128,
+        2400
+      ],
+      "id": "d3c84e2c-07ea-4ccd-b171-f4ac032a4efc",
+      "name": "3b - Contorno do Predio (Geocoding v4)",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "t0qrnYr2HSDnSZRS",
+          "name": "Query Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://horizonte-dsm:3000/horizonte",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const o = $('3 - Organizar Dados').item.json;\n  const body = $('Webhook').item.json.body || {};\n  const dest = $json.destinations?.[0];\n  const poligono = dest?.primary?.displayPolygon\n    ?? dest?.containingPlaces?.find(p => p.displayPolygon)?.displayPolygon\n    ?? null;\n  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n  const mapaAz = { norte: 0, nordeste: 45, leste: 90, sudeste: 135, sul: 180, sudoeste: 225, oeste: 270, noroeste: 315 };\n  const azimuteFachada = Number.isFinite(Number(body.azimuteFachada))\n    ? Number(body.azimuteFachada)\n    : mapaAz[norm(o.fachada)];\n  return JSON.stringify({\n    lat: Number(o.lat),\n    lng: Number(o.lng),\n    alturaJanela: Number(o.alturaApartamento || 0) + 1.5,\n    azimuteFachada,\n    horizonteCompleto: true,\n    poligonoPredio: poligono,\n    toleranciaPinoM: 10,\n    incluirMapa: true,\n    incluirModelo3D: true\n  });\n})() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        8320,
+        2400
+      ],
+      "id": "4e227c3b-aa7d-4644-8862-91ed6f17ccab",
+      "name": "HTTP Request",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const anterior = $('3 - Organizar Dados').item.json;\nconst h = $input.item.json || {};\nconst avisos = Array.isArray(h.avisos) ? h.avisos : [];\n\nconst CODIGOS_FACHADA = ['FACHADA_NAO_LOCALIZADA','PINO_FORA_DO_POLIGONO','POLIGONO_SEM_TELHADO',\n  'POLIGONO_SEM_DADO','POLIGONO_INVALIDO','SOLO_NAO_ESTIMADO'];\nconst falhaFachada = h.disponivel === false && CODIGOS_FACHADA.includes(h.codigoErro);\n\nreturn {\n  ...anterior,\n  horizonteSemDsm: h.codigoErro === 'SEM_DSM',\n  horizontePerfil: h.disponivel ? h.perfil : null,\n  horizonteImageryDate: h.disponivel ? h.imageryDate : null,\n  horizonteAvisoImageryAntiga: avisos.find(a => a.startsWith('Imagem de satélite')) ?? null,\n  horizonteAvisoDirecoesSemDado: avisos.find(a => a.includes('apontam para dentro')) ?? null,\n  horizonteAvisos: avisos,\n  azimuteFachadaUsado: h.azimuteFachadaUsado ?? anterior.azimuteFachadaInformado ?? null,\n  alturaJanelaUsada: h.alturaJanelaUsada ?? null,\n  cotaOlhoMetros: h.cotaOlhoMetros ?? null,\n  horizonteMapa: h.disponivel ? (h.mapa ?? null) : null,\n  horizonteModelo3D: h.disponivel ? (h.modelo3D ?? null) : null,\n  horizonteConfiabilidade: falhaFachada\n    ? { analiseConfiavel: false, motivo: h.codigoErro, mensagem: h.erro }\n    : null,\n  horizonteConfiavel: !falhaFachada,\n  horizonteErro: h.disponivel ? null : (h.erro || 'microservico indisponivel'),\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8528,
+        2400
+      ],
+      "id": "b8727848-62b9-4715-ad74-7036a0e32036",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node 6 - Calculo Solar (v3: corrige hora solar por longitude, fuso BR e Equacao do Tempo)\nconst lat = Number($input.item.json.lat);\nconst lng = Number($input.item.json.lng);\nconst uf = String($input.item.json.uf || '').trim().toUpperCase();\nconst fachada = $input.item.json.fachada;\n\nconst mapaAzimute = {\n  \"Norte\": 0,\n  \"Nordeste\": 45,\n  \"Leste\": 90,\n  \"Sudeste\": 135,\n  \"Sul\": 180,\n  \"Sudoeste\": 225,\n  \"Oeste\": 270,\n  \"Noroeste\": 315\n};\n\nconst azimuteFachada = $input.item.json.azimuteFachadaUsado\n  ?? (mapaAzimute[fachada] !== undefined ? mapaAzimute[fachada] : 0);\n\nfunction fusoHorarioBrasil(siglaUf, longitude) {\n  if (siglaUf === 'PE' && longitude > -33.5) return -2; // Fernando de Noronha\n  if (siglaUf === 'AC') return -5;\n  if (siglaUf === 'AM') return longitude < -67.5 ? -5 : -4;\n  if (['RR', 'RO', 'MT', 'MS'].includes(siglaUf)) return -4;\n  return -3;\n}\n\nfunction toRad(deg) { return deg * Math.PI / 180; }\nfunction toDeg(rad) { return rad * 180 / Math.PI; }\n\n// Equacao do Tempo (minutos) pela aproximacao padrao NOAA\nfunction equacaoDoTempoMin(diaDoAno) {\n  const B = toRad((360 / 365) * (diaDoAno - 81));\n  return 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);\n}\n\nconst tzOffset = fusoHorarioBrasil(uf, lng);\nconst meridianoFuso = tzOffset * 15; // ex: -45 para UTC-3\n\nconst estacoes = [\n  { nome: \"Verao\", dia: 355 },\n  { nome: \"Outono\", dia: 79 },\n  { nome: \"Inverno\", dia: 172 },\n  { nome: \"Primavera\", dia: 265 }\n];\n\nconst horas = [];\nfor (let h = 6; h <= 18; h++) horas.push(h);\nconst resultado = {};\n\nfor (const estacao of estacoes) {\n  resultado[estacao.nome] = {};\n  const decl = 23.45 * Math.sin(toRad((360 / 365) * (estacao.dia - 81)));\n  const eotMin = equacaoDoTempoMin(estacao.dia);\n  const correcaoHoras = Number.isFinite(lng) ? (4 * (lng - meridianoFuso) + eotMin) / 60 : 0;\n\n  for (const hora of horas) {\n    const horaSolarVerdadeira = hora + correcaoHoras;\n    const H = (horaSolarVerdadeira - 12) * 15;\n    const sinAlt = Math.sin(toRad(lat)) * Math.sin(toRad(decl)) +\n                   Math.cos(toRad(lat)) * Math.cos(toRad(decl)) * Math.cos(toRad(H));\n    const sinAltClamped = Math.max(-1, Math.min(1, sinAlt));\n    const altRad = Math.asin(sinAltClamped);\n    const elevacao = toDeg(altRad);\n    const denom = Math.cos(toRad(lat)) * Math.cos(altRad);\n    const cosAz = Math.abs(denom) > 1e-6\n      ? (Math.sin(toRad(decl)) - Math.sin(toRad(lat)) * sinAltClamped) / denom\n      : 0;\n    const cosAzClamped = Math.max(-1, Math.min(1, cosAz));\n\n    const azimuteSol = H > 0 ? 360 - toDeg(Math.acos(cosAzClamped)) : toDeg(Math.acos(cosAzClamped));\n\n    let diferencaAngular = Math.abs(azimuteSol - azimuteFachada);\n    if (diferencaAngular > 180) {\n      diferencaAngular = 360 - diferencaAngular;\n    }\n\n    const bateSol = elevacao > 0 && diferencaAngular < 80;\n\n    resultado[estacao.nome][hora + \"h\"] = {\n      elevacao: Math.round(elevacao * 10) / 10,\n      azimute: Math.round(azimuteSol * 10) / 10,\n      iluminado: bateSol\n    };\n  }\n}\n\nconst mapaMeses = {\n  \"Verao\": [12, 1, 2],\n  \"Outono\": [3, 4, 5],\n  \"Inverno\": [6, 7, 8],\n  \"Primavera\": [9, 10, 11]\n};\n\nconst meses_iluminados = [];\nconst horas_iluminadas = [];\n\nfor (const [estacao, horasData] of Object.entries(resultado)) {\n  const mesesDaEstacao = mapaMeses[estacao];\n  for (const [horaLabel, dados] of Object.entries(horasData)) {\n    if (dados.iluminado) {\n      const horaInt = parseInt(horaLabel.replace('h', ''), 10);\n      for (const mes of mesesDaEstacao) {\n        meses_iluminados.push(mes);\n        horas_iluminadas.push(horaInt);\n      }\n    }\n  }\n}\n\nreturn {\n  ...$input.item.json,\n  calculo_solar: resultado,\n  meses_iluminados: meses_iluminados,\n  horas_iluminadas: horas_iluminadas,\n  azimuteFachada: azimuteFachada,\n  fuso_local_utc: tzOffset\n};"
+      },
+      "id": "acb4d491-f0bd-445b-825e-80f40747215e",
+      "name": "6 - Calculo Solar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8752,
+        2400
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://solar.googleapis.com/v1/buildingInsights:findClosest",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "location.latitude",
+              "value": "={{ $json.lat }}"
+            },
+            {
+              "name": "location.longitude",
+              "value": "={{ $json.lng }}"
+            },
+            {
+              "name": "requiredQuality",
+              "value": "BASE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a9f30ec0-bcdc-4fa2-870a-fcd71134bbb2",
+      "name": "6b - Google Solar API (Sombreamento)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7968,
+        2656
+      ],
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "t0qrnYr2HSDnSZRS",
+          "name": "Query Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node 6c - Anexar Sombreamento Real (v3)\nconst geometrico = $('6 - Calculo Solar').first().json;\nconst solarApi = $input.item.json;\n\nconst perfilReal = Array.isArray(geometrico.horizontePerfil) ? geometrico.horizontePerfil : null;\nconst separacaoDisponivel = !!perfilReal && perfilReal.some((p) => p.separacaoDisponivel === true);\n\nfunction avaliarObstrucaoReal(azimuteSol, elevacaoSol, perfil) {\n  const candidatos = perfil.filter((p) => !p.referenciaNaoEncontrada);\n  if (candidatos.length === 0) return null;\n  const maisProximo = candidatos.reduce((melhor, p) => {\n    const diff = Math.abs(((p.azimute - azimuteSol + 540) % 360) - 180);\n    return (!melhor || diff < melhor.diff) ? { ...p, diff } : melhor;\n  }, null);\n  if (maisProximo.diff > 12) return null;\n\n  const angConstruido = maisProximo.anguloConstruidoGraus ?? maisProximo.anguloObstrucaoGraus;\n  const angComVeg = maisProximo.anguloComVegetacaoGraus ?? maisProximo.anguloObstrucaoGraus;\n  if (typeof angConstruido !== \"number\" || typeof angComVeg !== \"number\") return null;\n\n  const construido = elevacaoSol <= angConstruido;\n  const comVegetacao = elevacaoSol <= Math.max(angConstruido, angComVeg);\n  return { construido, comVegetacao, vegetacao: comVegetacao && !construido };\n}\n\nconst AZIMUTE_FACHADA = { norte: 0, nordeste: 45, leste: 90, sudeste: 135, sul: 180, sudoeste: 225, oeste: 270, noroeste: 315 };\nfunction normalizar(t) { return (t || \"\").toLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\"); }\nconst azimuteFachada = geometrico.azimuteFachada ?? (AZIMUTE_FACHADA[normalizar(geometrico.fachada)] ?? null);\n\nconst LIMITE_INCIDENCIA = 80;\n\nfunction solAtingeFachada(azimuteSol, azimuteFachadaGraus, elevacaoSol) {\n  if (azimuteFachadaGraus === null) return true;\n  if (elevacaoSol <= 0) return false;\n  const delta = Math.abs(((azimuteSol - azimuteFachadaGraus + 540) % 360) - 180);\n  return delta < LIMITE_INCIDENCIA;\n}\n\nlet fatorTelhado = null, segmentoUsado = null, qualidadeImagem = null, erroSolarApi = null;\nif (solarApi?.error) {\n  erroSolarApi = solarApi.error.message || \"Sem cobertura da API Solar pra este endereco\";\n} else {\n  const segmentos = solarApi?.solarPotential?.roofSegmentStats;\n  const maximoTeorico = solarApi?.solarPotential?.maxSunshineHoursPerYear;\n  if (Array.isArray(segmentos) && segmentos.length > 0 && azimuteFachada !== null && maximoTeorico) {\n    let melhor = null, menorDiff = Infinity;\n    for (const seg of segmentos) {\n      if (typeof seg.azimuthDegrees !== \"number\") continue;\n      const diff = Math.abs(((seg.azimuthDegrees - azimuteFachada + 540) % 360) - 180);\n      if (diff < menorDiff) { menorDiff = diff; melhor = seg; }\n    }\n    const quantis = melhor?.stats?.sunshineQuantiles;\n    if (Array.isArray(quantis) && quantis.length > 0) {\n      const mediana = quantis[Math.floor(quantis.length / 2)];\n      fatorTelhado = maximoTeorico > 0 ? Math.round((mediana / maximoTeorico) * 1000) / 1000 : null;\n      segmentoUsado = { azimuthDegrees: melhor.azimuthDegrees, pitchDegrees: melhor.pitchDegrees, horasSolMedianaAno: mediana };\n    }\n    qualidadeImagem = solarApi.imageryQuality || null;\n  } else {\n    erroSolarApi = \"Resposta da API Solar sem roofSegmentStats utilizaveis\";\n  }\n}\n\nlet potencialFotovoltaico = null;\nif (!erroSolarApi && solarApi?.solarPotential) {\n  const sp = solarApi.solarPotential;\n  const configs = Array.isArray(sp.solarPanelConfigs) ? sp.solarPanelConfigs : [];\n  const configMaximo = configs.length > 0 ? configs[configs.length - 1] : null;\n  potencialFotovoltaico = {\n    maxPaineis: sp.maxArrayPanelsCount ?? null,\n    areaDisponivelM2: sp.maxArrayAreaMeters2 ? Math.round(sp.maxArrayAreaMeters2 * 10) / 10 : null,\n    capacidadePainelWatts: sp.panelCapacityWatts ?? null,\n    paineisNaConfigMaxima: configMaximo ? configMaximo.panelsCount : null,\n    geracaoAnualMaximaKwh: configMaximo ? Math.round(configMaximo.yearlyEnergyDcKwh) : null,\n    geracaoMensalMediaKwh: configMaximo ? Math.round(configMaximo.yearlyEnergyDcKwh / 12) : null,\n    observacao: \"Estimativa de geração DC (antes de perdas de inversor/cabeamento) para o telhado inteiro na configuração de máximo aproveitamento -- não considera tarifa local nem custo de instalação.\",\n  };\n}\n\nconst andar = Number(geometrico.andar) || 0;\nfunction penalidadeAndarBaixo(a) {\n  if (a >= 4) return 1;\n  if (a <= 0) return 0.75;\n  if (a === 1) return 0.82;\n  if (a === 2) return 0.88;\n  return 0.94;\n}\nconst fatorAjustadoHeuristico = fatorTelhado !== null\n  ? Math.round(fatorTelhado * penalidadeAndarBaixo(andar) * 1000) / 1000\n  : null;\n\nconst calculoAjustado = {};\nlet horasComDadoReal = 0, horasComFallbackHeuristico = 0, horasSemNenhumDado = 0;\nlet horasBloqueadasConstruido = 0, horasBloqueadasVegetacao = 0;\n\nfor (const [estacao, horas] of Object.entries(geometrico.calculo_solar)) {\n  calculoAjustado[estacao] = {};\n  for (const [horaLabel, dados] of Object.entries(horas)) {\n    let obstruidoReal = null;\n    let obstruidoConstruido = null;\n    let obstruidoVegetacao = null;\n    let fonteSombreamento = \"geometrico_puro\";\n\n    const atinge = solAtingeFachada(dados.azimute, azimuteFachada, dados.elevacao);\n\n    if (perfilReal && dados.elevacao > 0) {\n      const av = avaliarObstrucaoReal(dados.azimute, dados.elevacao, perfilReal);\n      if (av !== null) {\n        obstruidoConstruido = av.construido;\n        obstruidoVegetacao = av.vegetacao;\n        obstruidoReal = av.comVegetacao;\n        fonteSombreamento = \"perfil_real_dsm\";\n        horasComDadoReal++;\n        if (atinge && av.construido) horasBloqueadasConstruido++;\n        else if (atinge && av.vegetacao) horasBloqueadasVegetacao++;\n      }\n    }\n    if (obstruidoReal === null && fatorAjustadoHeuristico !== null) {\n      fonteSombreamento = \"fator_roof_heuristico\";\n      horasComFallbackHeuristico++;\n    }\n    if (obstruidoReal === null && fatorAjustadoHeuristico === null) horasSemNenhumDado++;\n\n    calculoAjustado[estacao][horaLabel] = {\n      ...dados,\n      iluminado: dados.iluminado && atinge,\n      incidenciaFachada: atinge,\n      obstruidoReal,\n      obstruidoConstruido,\n      obstruidoVegetacao,\n      fonteSombreamento,\n    };\n  }\n}\n\nconst MESES_ESTACAO = {\n  Verao: [12, 1, 2],\n  Outono: [3, 4, 5],\n  Inverno: [6, 7, 8],\n  Primavera: [9, 10, 11],\n};\nconst mesesIluminados = [];\nconst horasIluminadas = [];\nfor (const [estacao, horas] of Object.entries(calculoAjustado)) {\n  const meses = MESES_ESTACAO[estacao] || [];\n  for (const [horaLabel, d] of Object.entries(horas)) {\n    if (!d.iluminado) continue;\n    const hora = parseInt(horaLabel, 10);\n    for (const m of meses) {\n      mesesIluminados.push(m);\n      horasIluminadas.push(hora);\n    }\n  }\n}\n\nreturn {\n  ...geometrico,\n  calculo_solar: calculoAjustado,\n  meses_iluminados: mesesIluminados,\n  horas_iluminadas: horasIluminadas,\n  sombreamento_real: {\n    mapa: geometrico.horizonteMapa ?? null,\n    modelo3D: geometrico.horizonteModelo3D ?? null,\n    azimute_fachada_usado: geometrico.azimuteFachadaUsado ?? null,\n    sem_dsm: geometrico.horizonteSemDsm === true,\n    disponivel: fatorAjustadoHeuristico !== null || perfilReal !== null,\n    fator: fatorAjustadoHeuristico,\n    fator_telhado: fatorTelhado,\n    andar_considerado: andar,\n    perfil_disponivel: !!perfilReal,\n    separacao_construido_vegetacao_disponivel: separacaoDisponivel,\n    horas_bloqueadas_construido: horasBloqueadasConstruido,\n    horas_bloqueadas_vegetacao: horasBloqueadasVegetacao,\n    horas_com_dado_real: horasComDadoReal,\n    horas_com_fallback_heuristico: horasComFallbackHeuristico,\n    horas_sem_nenhum_dado: horasSemNenhumDado,\n    aviso_imagery_antiga: geometrico.horizonteAvisoImageryAntiga || null,\n    aviso_direcoes_sem_dado: geometrico.horizonteAvisoDirecoesSemDado || null,\n    erro_microservico: geometrico.horizonteErro || null,\n    qualidade_imagem: qualidadeImagem,\n    segmento_usado: segmentoUsado,\n    erro_solar_api: erroSolarApi,\n    fonte: \"perfil_real_dsm (prioritario) + Google Solar API buildingInsights (fallback)\",\n  },\n  potencial_fotovoltaico: potencialFotovoltaico,\n};"
+      },
+      "id": "fe4bddca-d6a3-43bb-a95e-e8ee16145b92",
+      "name": "6c - Anexar Sombreamento Real",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8160,
+        2656
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1031c86-6245-46a2-a135-0fbd25f71a1a",
+              "leftValue": "={{ $('Code in JavaScript2').first().json.horizonteConfiavel }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8320,
+        2864
+      ],
+      "id": "d9548fc1-a4aa-4a7c-83ba-dc391bbb28b3",
+      "name": "6d - Fachada localizada?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const g = $('Code in JavaScript2').first().json;\nconst c = g.horizonteConfiabilidade || {};\nreturn {\n  disponivel: false,\n  status: 'fachada_nao_localizada',\n  mensagem: c.mensagem || 'Não foi possível localizar a fachada deste endereço com segurança. Confira o endereço.',\n  motivo: c.motivo || 'fachada_incerta',\n  endereco: g.endereco,\n  fachada: g.fachada,\n  andar: g.andar,\n  lat: g.lat,\n  lng: g.lng,\n  confiabilidade: c,\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8544,
+        2944
+      ],
+      "id": "6275acb7-6ee5-4f7d-8798-e741c730b3e8",
+      "name": "6e - Aviso Fachada Nao Localizada"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node 7 - Classificar Incidencia (v3)\nconst dados = $input.item.json;\nconst solar = dados.calculo_solar;\nconst fachadaRaw = dados.fachada;\nconst sombreamento = dados.sombreamento_real || null;\nconst fatorSombraFallback = sombreamento?.fator ?? null;\n\nconst AZIMUTE_FACHADA = { norte: 0, nordeste: 45, leste: 90, sudeste: 135, sul: 180, sudoeste: 225, oeste: 270, noroeste: 315 };\nfunction normalizar(texto) { return (texto || \"\").toLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\"); }\nconst azimuteFachada = dados.azimuteFachada ?? (AZIMUTE_FACHADA[normalizar(fachadaRaw)] ?? null);\n\nconst LIMITE_INCIDENCIA = 80;\n\nfunction incideNaFachada(azimuteSol, elevacao, azimuteFachada) {\n  if (elevacao === null || elevacao <= 0) return false;\n  if (azimuteFachada === null) return null;\n  const diff = Math.abs(((azimuteSol - azimuteFachada + 540) % 360) - 180);\n  return diff < LIMITE_INCIDENCIA;\n}\n\nconst classificacao = {};\nlet totalIluminadosMin = 0;\nlet totalIluminadosMax = 0;\nlet totalNaFachada = 0, totalDiurnas = 0, totalHoras = 0;\nlet horasSoVegetacao = 0;\n\nfor (const [estacao, horas] of Object.entries(solar)) {\n  classificacao[estacao] = {};\n  for (const [hora, val] of Object.entries(horas)) {\n    totalHoras++;\n    if (val.elevacao > 0) totalDiurnas++;\n    let status = \"Sombra\";\n    let soVegetacao = false;\n    const naFrente = incideNaFachada(val.azimute, val.elevacao, azimuteFachada);\n\n    if (naFrente) {\n      totalNaFachada++;\n      status = val.elevacao > 30 ? \"Pleno Sol\" : \"Meia Sombra\";\n\n      const temDadoReal = val.obstruidoReal === true || val.obstruidoReal === false;\n      const construido = val.obstruidoConstruido ?? (val.obstruidoReal === true ? true : null);\n      const vegetacao = val.obstruidoVegetacao === true;\n\n      if (temDadoReal) {\n        if (construido === true) {\n          status = \"Sombra (obstruida - dado real)\";\n        } else if (vegetacao) {\n          status = \"Sombra (vegetacao provavel)\";\n          soVegetacao = true;\n        }\n      } else if (fatorSombraFallback !== null) {\n        if (status === \"Pleno Sol\" && fatorSombraFallback < 0.25) status = \"Sombra (obstruida - estimativa)\";\n        else if (status === \"Pleno Sol\" && fatorSombraFallback < 0.5) status = \"Meia Sombra\";\n        else if (status === \"Meia Sombra\" && fatorSombraFallback < 0.25) status = \"Sombra (obstruida - estimativa)\";\n      }\n\n      if (!status.startsWith(\"Sombra\")) {\n        totalIluminadosMin++;\n        totalIluminadosMax++;\n      } else if (soVegetacao) {\n        totalIluminadosMax++;\n        horasSoVegetacao++;\n      }\n    }\n    classificacao[estacao][hora] = {\n      ...val,\n      incidenciaFachada: naFrente === true,\n      obstruidoSoVegetacao: soVegetacao,\n      status,\n    };\n  }\n}\n\nconst pct = (n, d) => (d > 0 ? Math.round((n / d) * 1000) / 10 : null);\nconst base = azimuteFachada !== null ? totalDiurnas : 0;\n\nconst percentualMin = pct(totalIluminadosMin, base);\nconst percentualMax = pct(totalIluminadosMax, base);\nconst aproveitamentoMin = pct(totalIluminadosMin, totalNaFachada);\nconst aproveitamentoMax = pct(totalIluminadosMax, totalNaFachada);\n\nreturn {\n  ...dados,\n  classificacao,\n  resumo_classificacao: {\n    percentualIluminacao: percentualMin,\n    percentualIluminacaoMin: percentualMin,\n    percentualIluminacaoMax: percentualMax,\n    faixaIluminacaoAmpla: percentualMin !== null && percentualMax !== null && (percentualMax - percentualMin) >= 3,\n    horasSoVegetacao: horasSoVegetacao,\n    separacaoConstruidoVegetacao: sombreamento?.separacao_construido_vegetacao_disponivel === true,\n    percentualAproveitamento: aproveitamentoMin,\n    percentualAproveitamentoMax: aproveitamentoMax,\n    amostrasDiurnas: totalDiurnas,\n    amostrasNaFachada: totalNaFachada,\n    amostrasIluminadas: totalIluminadosMin,\n    fonteSombreamento: sombreamento?.perfil_disponivel ? \"perfil_real_dsm\" : (fatorSombraFallback !== null ? \"fator_roof_heuristico\" : \"geometrico_puro\"),\n    horasComDadoReal: sombreamento?.horas_com_dado_real ?? 0,\n    horasComFallbackHeuristico: sombreamento?.horas_com_fallback_heuristico ?? 0,\n    fachada: fachadaRaw,\n  },\n};"
+      },
+      "id": "72fb79b9-9079-4ed0-b90a-f62ec39d5552",
+      "name": "7 - Classificar Incidencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8608,
+        2656
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node Code in JavaScript3 (v3: considera os 3 meses de cada estacao, incluindo Jan/Fev e Jul)\nconst dados = $input.item.json;\nconst classificacao = dados.classificacao;\n\nconst mesesPorEstacao = {\n  \"Verao\": [12, 1, 2],\n  \"Outono\": [3, 4, 5],\n  \"Inverno\": [6, 7, 8],\n  \"Primavera\": [9, 10, 11]\n};\n\nconst vistos = new Set();\nconst meses = [];\nconst horas = [];\n\nfor (const [estacao, horasDia] of Object.entries(classificacao || {})) {\n  const listaMeses = mesesPorEstacao[estacao] || [];\n  for (const [horaStr, val] of Object.entries(horasDia || {})) {\n    if (!String(val.status).startsWith(\"Sombra\")) {\n      const h = parseInt(horaStr, 10);\n      for (const mes of listaMeses) {\n        const chave = `${mes}-${h}`;\n        if (vistos.has(chave)) continue;\n        vistos.add(chave);\n        meses.push(mes);\n        horas.push(h);\n      }\n    }\n  }\n}\n\nreturn [{\n  json: {\n    ...dados,\n    meses_iluminados: meses,\n    horas_iluminadas: horas\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8944,
+        2880
+      ],
+      "id": "c8486f4d-19ed-4baf-b620-8c5eeadaec42",
+      "name": "Code in JavaScript3",
+      "alwaysOutputData": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  m.nome AS municipio,\n  m.uf,\n  z.zona,\n  z.subzona,\n  z.codigo,\n  z.nome AS caracteristica,\n  z.temp_bulbo_seco_min,\n  z.temp_bulbo_seco_max,\n  z.umidade_relativa_limiar,\n  (array_agg(to_jsonb(z)))[1] AS zona_row,\n  jsonb_agg(DISTINCT to_jsonb(d)) FILTER (WHERE d.categoria = 'conforto_termico') AS diretrizes_conforto_rows,\n  jsonb_agg(DISTINCT to_jsonb(d)) FILTER (WHERE d.categoria = 'estrutural_resiliencia') AS diretrizes_resiliencia_rows,\n  json_agg(DISTINCT d.diretriz) FILTER (WHERE d.categoria = 'conforto_termico') AS estrategias_conforto,\n  json_agg(DISTINCT d.diretriz) FILTER (WHERE d.categoria = 'estrutural_resiliencia') AS estrategias_resiliencia\nFROM normas.municipios m\nJOIN normas.zonas_bioclimaticas z ON z.zona = m.zona AND z.subzona = m.subzona\nLEFT JOIN normas.diretrizes_bioclimaticas d ON d.zona = m.zona\nWHERE unaccent(lower(m.nome)) = unaccent(lower($1))\n  AND m.uf = $2\nGROUP BY m.nome, m.uf, z.zona, z.subzona, z.codigo, z.nome, z.temp_bulbo_seco_min, z.temp_bulbo_seco_max, z.umidade_relativa_limiar;",
+        "options": {
+          "queryReplacement": "={{ [$json.cidade, $json.uf] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        9024,
+        2432
+      ],
+      "id": "edf4304d-368e-4a93-87a8-a5071b1518cb",
+      "name": "7d Buscar Zoneamento",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "3b9Z107tNCaLvArz",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH pares AS (\n  SELECT * FROM unnest($3::int[], $4::int[]) AS p(mes, hora)\n),\ntem_pares AS (\n  SELECT EXISTS(SELECT 1 FROM pares) AS existe\n),\nestacao_proxima AS (\n  SELECT\n    e.id AS estacao_id,\n    e.nome,\n    e.codigo_wmo,\n    (\n      6371 * acos(\n        LEAST(\n          1.0,\n          GREATEST(\n            -1.0,\n            cos(radians($1)) * cos(radians(e.latitude)) * cos(radians(e.longitude) - radians($2))\n            + sin(radians($1)) * sin(radians(e.latitude))\n          )\n        )\n      )\n    ) AS distancia_km\n  FROM normas.estacoes_meteorologicas e\n  WHERE EXISTS (\n    SELECT 1\n    FROM normas.clima_horario_agregado c2\n    WHERE c2.estacao_id = e.id\n  )\n  ORDER BY distancia_km ASC\n  LIMIT 1\n),\nprecipitacao_anual AS (\n  SELECT\n    c.estacao_id,\n    SUM(c.precipitacao_media * (ARRAY[31,28,31,30,31,30,31,31,30,31,30,31])[c.mes]) AS mm_total_ano\n  FROM normas.clima_horario_agregado c\n  WHERE c.estacao_id = (SELECT estacao_id FROM estacao_proxima)\n  GROUP BY c.estacao_id\n)\nSELECT\n  ep.estacao_id,\n  ep.nome,\n  ep.codigo_wmo,\n  round((avg(c.radiacao_media) / 3.6)::numeric, 2) AS radiacao_media,\n  round(avg(c.temp_media)::numeric, 2) AS temp_media,\n  round(avg(c.umidade_media)::numeric, 2) AS umidade_media,\n  round(avg(c.vento_velocidade_media)::numeric, 2) AS vento_velocidade_media,\n  round(pa.mm_total_ano::numeric, 2) AS precipitacao_acumulada_anual_mm,\n  round(ep.distancia_km::numeric, 2) AS distancia_km\nFROM estacao_proxima ep\nJOIN precipitacao_anual pa ON pa.estacao_id = ep.estacao_id\nLEFT JOIN normas.clima_horario_agregado c\n  ON c.estacao_id = ep.estacao_id\n AND (\n      (SELECT existe FROM tem_pares) = false\n      OR EXISTS (SELECT 1 FROM pares p WHERE p.mes = c.mes AND p.hora = c.hora)\n     )\nGROUP BY ep.estacao_id, ep.nome, ep.codigo_wmo, ep.distancia_km, pa.mm_total_ano;",
+        "options": {
+          "queryReplacement": "={{ [$json.lat, $json.lng, $json.meses_iluminados, $json.horas_iluminadas] }}"
+        }
+      },
+      "id": "246d15b0-f2c4-42db-b60c-eb14a68dc9e6",
+      "name": "7b - Estacao Mais Proxima (Clima Real)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        9248,
+        2704
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "3b9Z107tNCaLvArz",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        9376,
+        2448
+      ],
+      "id": "76daaecc-8040-43c6-96d2-b9866f8b62d2",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node: \"Code in JavaScript\" (pós-Merge)\nconst items = $input.all();\n\nconst norma = items[0]?.json || {};\nconst clima = items[1]?.json || {};\n\nconst parseJson = (v) => { if (typeof v === 'string') { try { return JSON.parse(v); } catch { return v; } } return v; };\nconst zonaRow = parseJson(norma.zona_row) || {};\nconst campoZona = (k) => norma[k] ?? zonaRow[k] ?? null;\nfunction montarDetalhadas(chave, rows) {\n  const direto = parseJson(campoZona(chave));\n  if (Array.isArray(direto) && direto.length > 0) return direto;\n  const lista = parseJson(rows);\n  const itens = (Array.isArray(lista) ? lista : [])\n    .map((r) => ({ diretriz: r.diretriz, detalhamento: r.detalhamento ?? r.descricao ?? r.explicacao ?? null }))\n    .filter((i) => i.diretriz);\n  return itens.some((i) => i.detalhamento) ? itens : null;\n}\n\nconst solar = $('7 - Classificar Incidencia').first().json;\n\nconst AZIMUTE_FACHADA = {\n  norte: 0, nordeste: 45, leste: 90, sudeste: 135,\n  sul: 180, sudoeste: 225, oeste: 270, noroeste: 315,\n};\n\nfunction normalizar(texto) {\n  return (texto || \"\")\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/g, \"\");\n}\n\nconst normalFachada = solar.azimuteFachada ?? (AZIMUTE_FACHADA[normalizar(solar.fachada)] ?? null);\nconst LIMITE_INCIDENCIA = 80;\n\nfunction incideNaFachada(azimuteSol, elevacao, azimuteFachada) {\n  if (elevacao === null || elevacao <= 0) return false;\n  if (azimuteFachada === null) return null;\n  const diff = Math.abs(((azimuteSol - azimuteFachada + 540) % 360) - 180);\n  return diff < LIMITE_INCIDENCIA;\n}\n\nfunction calcularIncidenciaGeometricaPorFachada(calculoSolar, azimuteFachada) {\n  let totalDiurnas = 0;\n  let iluminadosGeral = 0;\n\n  for (const horarios of Object.values(calculoSolar || {})) {\n    for (const dados of Object.values(horarios)) {\n      if (!(dados.elevacao > 0)) continue;\n      totalDiurnas++;\n      if (incideNaFachada(dados.azimute, dados.elevacao, azimuteFachada)) iluminadosGeral++;\n    }\n  }\n\n  return totalDiurnas > 0 && azimuteFachada !== null\n    ? Math.round((iluminadosGeral / totalDiurnas) * 1000) / 10\n    : null;\n}\n\nfunction calcularDetalhePorEstacaoReal(classificacao) {\n  const porEstacao = {};\n\n  for (const [estacao, horarios] of Object.entries(classificacao || {})) {\n    const horasComSol = [];\n    let amostrasDia = 0;\n    let amostrasNaFachada = 0;\n    let bloqueadas = 0;\n\n    for (const [horaLabel, dados] of Object.entries(horarios)) {\n      if (!(dados.elevacao > 0)) continue;\n      amostrasDia++;\n      if (dados.incidenciaFachada === true) amostrasNaFachada++;\n\n      const contaComoIluminado = dados.status === \"Pleno Sol\" || dados.status === \"Meia Sombra\";\n      if (contaComoIluminado) horasComSol.push(parseInt(horaLabel, 10));\n      else if (dados.incidenciaFachada === true && String(dados.status).startsWith(\"Sombra\")) bloqueadas++;\n    }\n\n    porEstacao[estacao] = {\n      percentual: amostrasDia > 0\n        ? Math.round((horasComSol.length / amostrasDia) * 1000) / 10\n        : null,\n      amostras_dia: amostrasDia,\n      amostras_na_fachada: amostrasNaFachada,\n      amostras_com_sol: horasComSol.length,\n      bloqueadas: bloqueadas,\n      janela: horasComSol.length > 0\n        ? { inicio: `${Math.min(...horasComSol)}h`, fim: `${Math.max(...horasComSol)}h` }\n        : { inicio: null, fim: null },\n      janela_texto: horasComSol.length ? `${Math.min(...horasComSol)}h às ${Math.max(...horasComSol)}h` : \"sem sol direto\",\n    };\n  }\n\n  return porEstacao;\n}\n\nconst percentualIluminacaoGeometrico = calcularIncidenciaGeometricaPorFachada(solar.calculo_solar, normalFachada);\nconst detalhePorEstacao = calcularDetalhePorEstacaoReal(solar.classificacao);\n\nconst percentualIluminacao = solar.resumo_classificacao?.percentualIluminacao ?? null;\nconst horasComDadoReal = solar.resumo_classificacao?.horasComDadoReal ?? solar.sombreamento_real?.horas_com_dado_real ?? 0;\nconst horasComFallbackHeuristico = solar.resumo_classificacao?.horasComFallbackHeuristico ?? solar.sombreamento_real?.horas_com_fallback_heuristico ?? 0;\nconst totalHorasAvaliadas = horasComDadoReal + horasComFallbackHeuristico;\nconst fonteSombreamento = solar.sombreamento_real?.perfil_disponivel ? \"perfil_real_dsm\" : \"fator_roof_heuristico\";\n\nfunction direcaoCardinal(azimute) {\n  const direcoes = [\"Norte\", \"Nordeste\", \"Leste\", \"Sudeste\", \"Sul\", \"Sudoeste\", \"Oeste\", \"Noroeste\"];\n  const idx = Math.round((((azimute % 360) + 360) % 360) / 45) % 8;\n  return direcoes[idx];\n}\n\nfunction calcularObstrucaoPrincipal(perfil, calculoSolar) {\n  if (!Array.isArray(perfil)) return null;\n  const validos = perfil.filter((p) => !p.referenciaNaoEncontrada && p.anguloObstrucaoGraus > 0);\n  if (validos.length === 0) return null;\n\n  const diffAng = (a, b) => Math.abs(((a - b + 540) % 360) - 180);\n  const maisProximo = (az) =>\n    validos.reduce((m, p) => (!m || diffAng(p.azimute, az) < diffAng(m.azimute, az) ? p : m), null);\n\n  const contagem = new Map();\n  for (const horas of Object.values(calculoSolar || {})) {\n    for (const d of Object.values(horas || {})) {\n      if (d.obstruidoReal !== true || d.incidenciaFachada !== true) continue;\n      const p = maisProximo(d.azimute);\n      if (p && diffAng(p.azimute, d.azimute) <= 12) contagem.set(p, (contagem.get(p) || 0) + 1);\n    }\n  }\n  if (contagem.size === 0) return null;\n\n  const [maior, bloqueios] = [...contagem.entries()].sort(\n    (a, b) => b[1] - a[1] || b[0].anguloObstrucaoGraus - a[0].anguloObstrucaoGraus\n  )[0];\n\n  return {\n    alturaMetros: maior.alturaObstaculoAcimaDoSoloMetros ?? maior.alturaObstaculoMetros,\n    azimute: maior.azimute,\n    direcao: direcaoCardinal(maior.azimute),\n    anguloObstrucaoGraus: maior.anguloObstrucaoGraus,\n    distanciaMetros: maior.distanciaObstaculoMetros,\n    horariosBloqueados: bloqueios,\n  };\n}\n\nconst obstrucaoPrincipal = calcularObstrucaoPrincipal(solar.horizontePerfil, solar.calculo_solar);\n\nfunction avaliarIncidencia(percentual, fachada) {\n  if (percentual === null) return \"dado não disponível para estimativa confiável\";\n  const f = normalizar(fachada);\n  const base = \"dos horários de luz solar\";\n\n  if (percentual >= 40) return `Alta incidência solar direta na fachada ${fachada} (${percentual}% ${base})`;\n  if (percentual >= 20) return `Incidência solar moderada na fachada ${fachada} (${percentual}% ${base})`;\n\n  if (f === \"sul\") {\n    return `Fachada Sul: baixa incidência solar direta (${percentual}% ${base}) é o comportamento esperado no Hemisfério Sul e ajuda a reduzir a carga de resfriamento no verão`;\n  }\n  if (f === \"sudeste\" || f === \"sudoeste\") {\n    return `Fachada ${fachada}: incidência solar direta reduzida (${percentual}% ${base}), comportamento típico dessa orientação no Hemisfério Sul, favorável ao controle de carga térmica no verão`;\n  }\n  return `Baixa incidência solar direta na fachada ${fachada} (${percentual}% ${base}), possivelmente influenciada por obstruções do entorno; avaliar estratégias de aquecimento passivo`;\n}\n\nfunction avaliarIndiceChuvas(precipitacaoAnualMm, nomeEstacao) {\n  if (precipitacaoAnualMm === null || precipitacaoAnualMm === undefined) {\n    return {\n      indice: \"dado não disponível para estimativa confiável\",\n      classificacao: null,\n    };\n  }\n\n  let classificacao;\n  if (precipitacaoAnualMm >= 1600) classificacao = \"Alto\";\n  else if (precipitacaoAnualMm >= 1000) classificacao = \"Moderado\";\n  else classificacao = \"Baixo\";\n\n  return {\n    indice: `${classificacao} (precipitação acumulada média de ${precipitacaoAnualMm}mm/ano na estação ${nomeEstacao})`,\n    classificacao,\n  };\n}\n\nconst indiceChuvas = avaliarIndiceChuvas(clima.precipitacao_acumulada_anual_mm, clima.nome);\n\nconst ALTURA_JANELA_PADRAO_M = 1.2;\n\nfunction calcularBriseHorizontal(calculoSolar, azimuteFachada, alturaJanela) {\n  if (azimuteFachada === null || !calculoSolar?.Verao) return null;\n\n  const candidatos = [];\n  for (const [horaLabel, dados] of Object.entries(calculoSolar.Verao)) {\n    if (dados.elevacao === null || dados.elevacao <= 0) continue;\n    const diff = Math.abs(((dados.azimute - azimuteFachada + 540) % 360) - 180);\n    if (diff > 90) continue;\n\n    const elevacaoRad = (dados.elevacao * Math.PI) / 180;\n    const diffRad = (diff * Math.PI) / 180;\n    const tanPerfil = Math.tan(elevacaoRad) / Math.cos(diffRad);\n\n    if (tanPerfil <= 0.15) {\n      candidatos.push({ hora: horaLabel, elevacao: dados.elevacao, viavel: false });\n      continue;\n    }\n    candidatos.push({\n      hora: horaLabel,\n      elevacao: dados.elevacao,\n      viavel: true,\n      profundidade_m: alturaJanela / tanPerfil,\n    });\n  }\n\n  const viaveis = candidatos.filter(c => c.viavel);\n  const naoViaveis = candidatos.filter(c => !c.viavel);\n\n  if (viaveis.length === 0) {\n    return {\n      altura_janela_considerada_m: alturaJanela,\n      profundidade_recomendada_cm: null,\n      horarios_cobertos: [],\n      horarios_sem_cobertura_horizontal: candidatos.map(c => c.hora),\n      observacao: \"Nenhum horário de verão permite proteção eficaz com brise horizontal nesta fachada — sol muito raso. Avaliar brise vertical ou vegetação.\",\n    };\n  }\n\n  const profundidadeMaxima = Math.max(...viaveis.map(c => c.profundidade_m));\n\n  return {\n    altura_janela_considerada_m: alturaJanela,\n    profundidade_recomendada_cm: Math.round(profundidadeMaxima * 100),\n    horarios_cobertos: viaveis.map(c => c.hora),\n    horarios_sem_cobertura_horizontal: naoViaveis.map(c => c.hora),\n    observacao: naoViaveis.length > 0\n      ? `Horários ${naoViaveis.map(c => c.hora).join(', ')} têm sol muito raso nesta fachada — brise horizontal não é eficaz nesses horários; considerar proteção vertical complementar.`\n      : null,\n  };\n}\n\nconst briseCalculado = calcularBriseHorizontal(solar.calculo_solar, normalFachada, ALTURA_JANELA_PADRAO_M);\n\nreturn [{\n  json: {\n    nome: norma.nome || solar.empreendimento,\n    endereco: solar.endereco,\n    modalidade: norma.modalidade || $('Webhook').item.json.body?.modalidade || null,\n\n    municipio: norma.municipio || solar.cidade,\n    uf: norma.uf || solar.uf,\n    zona: norma.zona ?? null,\n    subzona: norma.subzona ?? null,\n    codigo_zona: norma.codigo ?? null,\n    caracteristica: norma.caracteristica ?? null,\n    temp_bulbo_seco_min: norma.temp_bulbo_seco_min ?? null,\n    temp_bulbo_seco_max: norma.temp_bulbo_seco_max ?? null,\n    umidade_relativa_limiar: norma.umidade_relativa_limiar ?? null,\n    umidade_relativa_condicao: campoZona('umidade_relativa_condicao'),\n    intervalo_nbr15575: campoZona('intervalo_nbr15575'),\n    cidade_representativa: campoZona('cidade_representativa'),\n    estado_representativo: campoZona('estado_representativo'),\n    resumo_climatico: campoZona('resumo_climatico'),\n    criterio_classificacao: campoZona('criterio_classificacao'),\n    desafio_inverno: campoZona('desafio_inverno'),\n    desafio_verao: campoZona('desafio_verao'),\n    amplitude_termica: campoZona('amplitude_termica'),\n    temp_projeto_inverno_c: campoZona('temp_projeto_inverno_c'),\n    temp_projeto_verao_c: campoZona('temp_projeto_verao_c'),\n    estrategias_conforto: norma.estrategias_conforto ?? [],\n    estrategias_resiliencia: norma.estrategias_resiliencia ?? [],\n    diretrizes_conforto_detalhadas: montarDetalhadas('diretrizes_conforto_detalhadas', norma.diretrizes_conforto_rows),\n    diretrizes_resiliencia_detalhadas: montarDetalhadas('diretrizes_resiliencia_detalhadas', norma.diretrizes_resiliencia_rows),\n\n    nome_estacao: clima.nome ?? null,\n    distancia_km: clima.distancia_km ?? null,\n    temp_media: clima.temp_media ?? null,\n    umidade_media: clima.umidade_media ?? null,\n    radiacao_media: clima.radiacao_media ?? null,\n    vento_velocidade_media: clima.vento_velocidade_media ?? null,\n    precipitacao_acumulada_anual_mm: clima.precipitacao_acumulada_anual_mm ?? null,\n\n    lat: solar.lat,\n    lng: solar.lng,\n    fachada: solar.fachada,\n    andar: solar.andar,\n    tem_incidencia_solar_direta: (percentualIluminacao ?? 0) > 0,\n\n    resumo: {\n      percentualIluminacao: percentualIluminacao,\n      percentualIluminacaoGeometrico: percentualIluminacaoGeometrico,\n      percentualAproveitamento: solar.resumo_classificacao?.percentualAproveitamento ?? null,\n      amostrasDiurnas: solar.resumo_classificacao?.amostrasDiurnas ?? null,\n      amostrasNaFachada: solar.resumo_classificacao?.amostrasNaFachada ?? null,\n      amostrasIluminadas: solar.resumo_classificacao?.amostrasIluminadas ?? null,\n      avaliacao: avaliarIncidencia(percentualIluminacao, solar.fachada),\n      fonteSombreamento: fonteSombreamento,\n      horasComDadoReal: horasComDadoReal,\n      horasComFallbackHeuristico: horasComFallbackHeuristico,\n      totalHorasAvaliadas: totalHorasAvaliadas,\n    },\n\n    sombreamento_real: {\n      ...solar.sombreamento_real,\n      perfil: Array.isArray(solar.horizontePerfil) ? solar.horizontePerfil : null,\n      obstrucao_principal: obstrucaoPrincipal,\n    },\n\n    potencial_fotovoltaico: solar.potencial_fotovoltaico,\n\n    detalhamento_solar: {\n      fachada: solar.fachada,\n      percentual_incidencia_anual: percentualIluminacao,\n      por_estacao: {\n        verao: detalhePorEstacao.Verao,\n        outono: detalhePorEstacao.Outono,\n        inverno: detalhePorEstacao.Inverno,\n        primavera: detalhePorEstacao.Primavera,\n      },\n    },\n\n    potencial_hidrico_calculado: {\n      indice_chuvas: indiceChuvas.indice,\n      indice_chuvas_classificacao: indiceChuvas.classificacao,\n    },\n\n    brise_calculado: briseCalculado,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9520,
+        2448
+      ],
+      "id": "ef0152b0-4b9d-4ad4-9af9-1dc6bc7c3c4c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT json_agg(row_to_json(m)) AS materiais\nFROM normas.materiais_construtivos m;",
+        "options": {}
+      },
+      "id": "cbda26d4-95d1-42b7-a3fd-efb9ac355c89",
+      "name": "8 - Buscar Materiais (Postgres)1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        9552,
+        2912
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "3b9Z107tNCaLvArz",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const contexto = $('Code in JavaScript').item.json;\nconst materiais = $input.item.json.materiais || [];\n\nconst espessuraCm = Number($('Webhook').item.json.body?.espessuraMaterial) || 15;\nconst espessuraM = espessuraCm / 100;\n\nconst zona = Number(contexto.zona);\nconst percentualIluminacao = contexto.resumo?.percentualIluminacao ?? 0;\nconst tempMedia = contexto.temp_media;\n\nconst CONFORTO_VERAO_C = 24;\nconst CONFORTO_INVERNO_C = 18;\nconst tempMaxProjeto = Number(contexto.temp_bulbo_seco_max);\nconst tempMinProjeto = Number(contexto.temp_bulbo_seco_min);\n\nconst climaQuente = (Number.isFinite(zona) && zona >= 5) ||\n  (tempMedia !== null && tempMedia !== undefined && Number(tempMedia) >= 24);\n\nconst candidatos = materiais.map(m => {\n  const condutividade = Number(m.condutividade_termica);\n  const calorEspecifico = Number(m.calor_especifico);\n  const densidadeMedia = (Number(m.densidade_min) + Number(m.densidade_max)) / 2;\n\n  const U = condutividade > 0 ? condutividade / espessuraM : null;\n\n  const capacidadeTermica = (densidadeMedia > 0 && calorEspecifico > 0)\n    ? (densidadeMedia * calorEspecifico * espessuraM) / 1000\n    : null;\n\n  const difusividade = (condutividade > 0 && densidadeMedia > 0 && calorEspecifico > 0)\n    ? condutividade / (densidadeMedia * calorEspecifico)\n    : null;\n  const atrasoTermicoHoras = difusividade\n    ? Math.round(((espessuraM * espessuraM) / (2 * difusividade)) / 3600 * 10) / 10\n    : null;\n\n  if (U === null || capacidadeTermica === null) return null;\n\n  const scoreU = 1 / (1 + U);\n  const scoreInercia = Math.min(capacidadeTermica / 50, 1);\n  const pesoInercia = (climaQuente && percentualIluminacao > 40) ? 0.6 : 0.4;\n  const score = Math.round((scoreU * (1 - pesoInercia) + scoreInercia * pesoInercia) * 1000) / 1000;\n\n  const ganhoVeraoWm2 = Number.isFinite(tempMaxProjeto) && tempMaxProjeto > CONFORTO_VERAO_C\n    ? Math.round(U * (tempMaxProjeto - CONFORTO_VERAO_C) * 10) / 10\n    : 0;\n  const perdaInvernoWm2 = Number.isFinite(tempMinProjeto) && tempMinProjeto < CONFORTO_INVERNO_C\n    ? Math.round(U * (CONFORTO_INVERNO_C - tempMinProjeto) * 10) / 10\n    : 0;\n\n  return {\n    id: m.id,\n    grupo: m.grupo,\n    aplicacao: m.aplicacao,\n    espessura_considerada_cm: espessuraCm,\n    transmitancia_termica_U_Wm2K: Math.round(U * 100) / 100,\n    capacidade_termica_kJm2K: Math.round(capacidadeTermica * 100) / 100,\n    atraso_termico_estimado_h: atrasoTermicoHoras,\n    ganho_termico_verao_Wm2: ganhoVeraoWm2,\n    perda_termica_inverno_Wm2: perdaInvernoWm2,\n    impermeavel_vapor: m.impermeavel_vapor,\n    observacao: m.observacao,\n    norma_referencia: m.norma_referencia,\n    score,\n  };\n}).filter(Boolean).sort((a, b) => b.score - a.score);\n\nconst cardsMateriais = candidatos.slice(0, 5);\nconst materialRecomendado = cardsMateriais[0] || null;\n\nreturn {\n  ...contexto,\n  materiais_analisados: candidatos.length,\n  espessura_considerada_cm: espessuraCm,\n  cards_materiais: cardsMateriais,\n  material_recomendado: materialRecomendado,\n  referencia_conforto: { verao_C: CONFORTO_VERAO_C, inverno_C: CONFORTO_INVERNO_C },\n};"
+      },
+      "id": "324a06ad-ee2e-4c25-9e6f-e09ee9139316",
+      "name": "8b - Rankear Materiais",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9744,
+        2720
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.1-flash-lite",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.1-flash-lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Você é um engenheiro civil especialista em arquitetura bioclimática, NBR 15220 e eficiência energética. Você está analisando um projeto com base em DADOS REAIS já calculados a partir de um banco de dados oficial de normas técnicas, estações meteorológicas e geometria solar do terreno. NÃO invente, reclassifique ou altere nenhum dos dados reais listados abaixo — eles já são definitivos.\n\nDADOS DA OBRA:\n- Projeto: {{$json.nome}}\n- Endereço/Local: {{$json.endereco}}\n- Modalidade: {{$json.modalidade}} (obra_nova ou reforma)\n- Fachada informada: {{$json.fachada}}\n- Andar: {{$json.andar}}º\n\nDADOS REAIS JÁ CALCULADOS (banco de normas + estação meteorológica mais próxima + geometria solar real do terreno — use exatamente como fornecidos, sem alterar):\n- Município/UF: {{$json.municipio}}/{{$json.uf}}\n- Zona Bioclimática oficial (NBR 15220): Zona {{$json.zona}}{{$json.subzona}}\n- Característica da zona: {{$json.caracteristica}}\n- Faixa de temperatura de bulbo seco de projeto: {{$json.temp_bulbo_seco_min}}°C a {{$json.temp_bulbo_seco_max}}°C\n- Temperatura média real (estação {{$json.nome_estacao}}, a {{$json.distancia_km}}km do local): {{$json.temp_media}}°C\n- Umidade relativa média real: {{$json.umidade_media}}%\n- Radiação solar média real: {{$json.radiacao_media}} W/m²\n- Velocidade média do vento (climatológica — ver regra de vento abaixo): {{$json.vento_velocidade_media}} m/s\n- Precipitação acumulada média anual (estação {{$json.nome_estacao}}): {{$json.precipitacao_acumulada_anual_mm}}mm/ano — índice de chuvas já classificado deterministicamente: {{$json.potencial_hidrico_calculado.indice_chuvas}}\n- Estratégias de conforto térmico já catalogadas na norma: {{$json.estrategias_conforto}}\n- Estratégias estruturais de resiliência já catalogadas: {{$json.estrategias_resiliencia}}\n- Percentual de incidência solar direta real na fachada {{$json.fachada}}: {{$json.resumo.percentualIluminacao}}% (avaliação: {{$json.resumo.avaliacao}})\n- Janela solar real na fachada {{$json.fachada}} no verão: {{$json.detalhamento_solar.por_estacao.verao.janela_texto}} ({{$json.detalhamento_solar.por_estacao.verao.percentual}}% do período)\n- Janela solar real na fachada {{$json.fachada}} no inverno: {{$json.detalhamento_solar.por_estacao.inverno.janela_texto}} ({{$json.detalhamento_solar.por_estacao.inverno.percentual}}% do período)\n- Janela solar real na fachada {{$json.fachada}} no outono: {{$json.detalhamento_solar.por_estacao.outono.janela_texto}} ({{$json.detalhamento_solar.por_estacao.outono.percentual}}% do período)\n- Janela solar real na fachada {{$json.fachada}} na primavera: {{$json.detalhamento_solar.por_estacao.primavera.janela_texto}} ({{$json.detalhamento_solar.por_estacao.primavera.percentual}}% do período)\n- Obstrução principal do horizonte (modelo de elevação): {{ $json.sombreamento_real?.obstrucao_principal ? ($json.sombreamento_real.obstrucao_principal.distanciaMetros + 'm de distância, ' + $json.sombreamento_real.obstrucao_principal.alturaMetros + 'm de altura, direção ' + $json.sombreamento_real.obstrucao_principal.direcao + ', bloqueando o sol abaixo de ' + $json.sombreamento_real.obstrucao_principal.anguloObstrucaoGraus + '°') : 'nenhuma identificada' }}\n- Aviso sobre a imagem de satélite: {{ $json.sombreamento_real?.aviso_imagery_antiga ?? 'nenhum' }}\n- Dimensionamento geométrico de brise horizontal para a fachada {{$json.fachada}} (considerando altura de janela padrão de {{$json.brise_calculado.altura_janela_considerada_m}}m — medida real da esquadria ainda não disponível): profundidade recomendada = {{$json.brise_calculado.profundidade_recomendada_cm}}cm, cobrindo os horários {{$json.brise_calculado.horarios_cobertos}}. {{$json.brise_calculado.observacao}}\n- Fluxo térmico real da envoltória recomendada ({{$json.espessura_considerada_cm}}cm de {{$json.material_recomendado.aplicacao}}): ganho térmico no verão = {{$json.material_recomendado.ganho_termico_verao_Wm2}} W/m², perda térmica no inverno = {{$json.material_recomendado.perda_termica_inverno_Wm2}} W/m²\n\nMATERIAIS CANDIDATOS JÁ CALCULADOS (banco de materiais construtivos, ISO 10456 — transmitância térmica e capacidade térmica já calculadas para a espessura informada no formulário, NÃO recalcule nem invente valores novos, apenas use e justifique com base neles):\n- Espessura considerada: {{$json.espessura_considerada_cm}}cm\n- Material recomendado pelo cálculo determinístico: {{$json.material_recomendado.aplicacao}} (grupo {{$json.material_recomendado.grupo}}), U = {{$json.material_recomendado.transmitancia_termica_U_Wm2K}} W/m²K, capacidade térmica = {{$json.material_recomendado.capacidade_termica_kJm2K}} kJ/m²K, atraso térmico estimado = {{$json.material_recomendado.atraso_termico_estimado_h}}h, ganho térmico estimado no verão = {{$json.material_recomendado.ganho_termico_verao_Wm2}} W/m² (ΔT contra {{$json.referencia_conforto.verao_C}}°C de conforto), perda térmica estimada no inverno = {{$json.material_recomendado.perda_termica_inverno_Wm2}} W/m² (ΔT contra {{$json.referencia_conforto.inverno_C}}°C de conforto)\n- Demais candidatos avaliados (para contraste, se relevante): {{$json.cards_materiais}}\n\nREGRAS ABSOLUTAS:\n- Não retorne NENHUM texto fora do JSON. Nenhuma saudação ou formatação markdown (```json).\n- NÃO reclassifique a zona bioclimática, nem reescreva os valores de temperatura/umidade/estratégias/dados solares acima — eles são dados reais e definitivos, não uma sugestão sua.\n- PROIBIDO usar frases genéricas sem número ou justificativa técnica junto. Isso inclui (mas não se limita a): \"eficiência energética\", \"sustentabilidade\", \"resiliência da edificação\", \"conforto térmico\", \"qualidade de vida\", \"bem-estar dos usuários\" — usadas como fecho de frase sem dado concreto. Se usar qualquer um desses termos, ele deve vir amarrado a um número ou a uma ação específica (ex: \"reduz a carga térmica em X°C\" e não \"garante eficiência energética\").\n- Os valores de transmitância (U), capacidade térmica e atraso térmico dos materiais já vêm calculados deterministicamente a partir do banco de materiais — NÃO recalcule, NÃO arredonde diferente do fornecido, e NÃO sugira um material fora da lista de candidatos fornecida.\n- REGRA DE PROVENIÊNCIA DO SOMBREAMENTO: mencione explicitamente no resumo_executivo (em 1 frase, com suas palavras) de onde vem o dado de sombreamento real, usando {{$json.resumo.horasComDadoReal}} e {{$json.resumo.totalHorasAvaliadas}}. Se {{$json.resumo.fonteSombreamento}} for \"perfil_real_dsm\" e {{$json.resumo.horasComDadoReal}} for maior que 0, declare que a obstrução foi medida a partir de um modelo de elevação real do terreno (satélite), cobrindo {{$json.resumo.horasComDadoReal}} de {{$json.resumo.totalHorasAvaliadas}} horários avaliados, com o restante estimado por heurística de telhado ajustada pro andar informado. Se {{$json.resumo.horasComDadoReal}} for 0, declare que o dado de sombreamento é inteiramente uma estimativa por heurística de telhado (fator médio do telhado ajustado pro andar informado), não é medição direta daquele andar/fachada.\n- PROIBIDO estimar qualquer valor sem base real. Se um dado não estiver disponível no banco fornecido, declare explicitamente \"dado não disponível para estimativa confiável\" em vez de inventar um número redondo.\n- REGRA DE DADOS DE VENTO: {{$json.vento_velocidade_media}} m/s é uma MÉDIA CLIMATOLÓGICA (quão ventoso o local costuma ser), NÃO é a velocidade de projeto estrutural (que exigiria a velocidade básica V0 da NBR 6123, tipicamente 30-45 m/s, não disponível nesta análise). É PROIBIDO usar esse valor pra justificar ou dimensionar qualquer elemento de ancoragem estrutural (espaçamento de parafuso, tipo de fixação, bucha, etc.) — isso seria uma especificação de engenharia inventada. Na categoria \"Estrutura e vento\", a recomendação deve ser qualitativa: apontar a necessidade de dimensionamento de ancoragem por cálculo de carga de vento conforme NBR 6123, feito por engenheiro estrutural responsável. Pode citar {{$json.vento_velocidade_media}} m/s só como contexto climático geral, nunca como base de cálculo estrutural.\n- REGRA DE CHUVA/POTENCIAL HÍDRICO: {{$json.precipitacao_acumulada_anual_mm}}mm/ano e a classificação \"{{$json.potencial_hidrico_calculado.indice_chuvas_classificacao}}\" já são dados reais calculados — NÃO diga que o dado é insuficiente, NÃO reclassifique, e NÃO ignore esse número. O campo \"reaproveitamento\" deve citar explicitamente esse valor em mm/ano e explicar a implicação prática pra captação/cisterna com base nele (ex: litros captáveis por m² de telhado, já que 1mm de chuva = 1 litro por m²).\n- REGRA DE BRISE: ao recomendar brise/sombreamento pra fachada {{$json.fachada}}, USE o valor de {{$json.brise_calculado.profundidade_recomendada_cm}}cm e os horários cobertos fornecidos acima — NÃO invente uma profundidade diferente. Se esse valor for null, declare explicitamente que o sol é raso demais nessa fachada pra brise horizontal ser eficaz e recomende alternativa (brise vertical, vegetação, película) sem inventar dimensão.\n- REGRA DE FLUXO TÉRMICO: pelo menos uma recomendação da categoria \"Materiais e envoltória\" deve citar explicitamente {{$json.material_recomendado.ganho_termico_verao_Wm2}} W/m² e/ou {{$json.material_recomendado.perda_termica_inverno_Wm2}} W/m² como o dado central da recomendação — não só escondido dentro da justificativa do material.\n- TODA recomendação, de qualquer categoria, deve citar pelo menos um número real fornecido acima que seja diretamente relevante ao problema descrito nela (temperatura, umidade, vento, radiação, percentual solar, dado de sombreamento). Recomendação de vento sem citar {{$json.vento_velocidade_media}} m/s como contexto, ou de chuva sem citar o índice de chuvas, é uma violação desta regra.\n- Toda ação construtiva recomendada precisa incluir um PARÂMETRO DIMENSIONAL ou de especificação técnica próprio da ação (não do clima) — profundidade/ângulo de brise em cm ou graus, espessura de isolamento em cm, distância entre pontos de fixação, etc. Onde já fornecemos esse número calculado acima (brise, fluxo térmico, U, capacidade térmica), USE-O. Onde não fornecemos, e você não tiver base real pra um valor exato, declare a ausência de dado em vez de inventar.\n- Cada recomendação técnica deve seguir o formato: [problema/característica real do clima] → [ação construtiva específica, com material/técnica/dimensão quando aplicável] → [por que essa ação resolve o problema, citando o número real relacionado]. Escreva CADA recomendação como um item separado e independente — não uma única frase dentro de um parágrafo maior.\n- Cite os números reais de temperatura, umidade, zona e dados solares (percentual, janela por estação) fornecidos acima em TODAS as recomendações relacionadas a insolação.\n- REGRA DE ORIENTAÇÃO DE FACHADA (depende da modalidade):\n  - Se a modalidade for 'obra_nova': a fachada informada NÃO é definitiva. Você PODE e DEVE recomendar livremente a orientação de fachada ideal (em graus/pontos cardeais) para o clima da Zona {{$json.zona}}{{$json.subzona}}, mesmo que essa orientação seja diferente da fachada {{$json.fachada}} informada. Justifique a orientação ideal com base nos dados solares e climáticos reais.\n  - Se a modalidade for 'reforma': a fachada {{$json.fachada}} é real e definitiva — o terreno e a construção já existem com essa orientação. É PROIBIDO recomendar mudança de orientação de fachada. Em vez disso, use as janelas solares reais por estação (dados acima) para recomendar soluções que se adaptem à orientação existente.\n- Se a modalidade for 'reforma', foque em retrofitting. Se for 'obra_nova', foque em orientação solar ideal, fundações e diretrizes de projeto do zero.\n- Cada recomendação deve ser classificada em EXATAMENTE uma categoria da lista abaixo, conforme seu conteúdo técnico:\n  - Para o grupo \"conforto\": \"Brises e sombreamento\", \"Ventilação e conforto térmico\", \"Materiais e envoltória\"\n  - Para o grupo \"resiliencia\": \"Água e chuvas\", \"Estrutura e vento\", \"Operação e emergência\"\n- REGRA DE OBSTRUÇÃO: o modelo de elevação NÃO distingue edificação de vegetação. Ao citar a obstrução principal acima, escreva sempre \"edificação vizinha ou vegetação\", nunca afirme que é um prédio ou uma árvore. Se houver aviso sobre a imagem de satélite (diferente de \"nenhum\"), mencione em 1 frase no resumo_executivo que a imagem é antiga e pode não refletir construções ou vegetação atuais, o que tende a subestimar a obstrução real.\n- REGRA DE SOL DE INVERNO: se a janela solar do inverno acima for \"sem sol direto\", NÃO recomende aproveitar ganho solar direto por esta fachada (aquecimento solar passivo) como estratégia de inverno, mesmo que a zona bioclimática o catalogue. Diga que esta fachada não contribui no inverno e apoie o conforto no que não depende dela: isolamento, inércia térmica e vedação de infiltrações, citando os números fornecidos. Se a modalidade for 'obra_nova', você pode indicar que o ganho solar de inverno deve vir de outra orientação, conforme a regra de orientação.\n- Se, depois de aplicar essas regras, uma recomendação não tiver dado ou ação específica suficiente, é melhor OMITI-LA do que preenchê-la com generalidade.\n\nFORMATO DE SAÍDA OBRIGATÓRIO (Gere um JSON válido com estas exatas chaves):\n{\n  \"score_bioclimatico\": {\n    \"nota\": (número decimal de 0 a 10 estimando o potencial passivo do clima, com base nos dados reais fornecidos),\n    \"classificacao\": \"(ex: Crítico, Aceitável, Bom, Excelente)\",\n    \"resumo\": \"(Frase curta e ESPECÍFICA citando o principal desafio ou potencial climático local com um número real — não uma frase genérica)\"\n  },\n  \"potencial_hidrico\": {\n    \"reaproveitamento\": \"(Dica técnica sobre viabilidade de cisterna/captação de chuva, citando {{$json.precipitacao_acumulada_anual_mm}}mm/ano explicitamente, ou 'dado insuficiente para recomendação técnica' apenas se esse valor vier nulo/vazio)\",\n    \"indice_chuvas\": \"{{$json.potencial_hidrico_calculado.indice_chuvas_classificacao}}\"\n  },\n  \"resumo_executivo\": \"(2 a 3 frases apenas, com o(s) principal(is) desafio(s) e potencial(is) do projeto, citando os dados reais mais determinantes. NÃO repita aqui o conteúdo das recomendações abaixo.)\",\n  \"material_recomendado\": {\n    \"aplicacao\": \"(copie exatamente de material_recomendado.aplicacao fornecido acima)\",\n    \"justificativa\": \"(1-2 frases explicando por que esse material é o mais adequado pro clima/orientação reais deste projeto, citando U, capacidade térmica ou atraso térmico como números concretos)\"\n  },\n  \"recomendacoes_conforto\": [\n    { \"categoria\": \"(uma das 3 categorias de conforto listadas acima)\", \"texto\": \"(recomendação individual completa, seguindo o formato problema→ação→justificativa)\" }\n  ],\n  \"recomendacoes_resiliencia\": [\n    { \"categoria\": \"(uma das 3 categorias de resiliência listadas acima)\", \"texto\": \"(recomendação individual completa, seguindo o formato problema→ação→justificativa)\" }\n  ]\n}"
+            }
+          ]
+        },
+        "simplify": false,
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        9792,
+        2352
+      ],
+      "id": "779abe64-27a9-4ea2-a2c3-411e5b621294",
+      "name": "Message a model",
+      "retryOnFail": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "jm8F3BVKJCdQxxlM",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const classificacao = $('7 - Classificar Incidencia').item.json;\nconst contexto = $('Code in JavaScript').item.json;\nconst iaResposta = $('Message a model').item.json;\n\nlet textoIA = '';\nif (Array.isArray(iaResposta)) {\n  textoIA = iaResposta[0]?.candidates?.[0]?.content?.parts?.[0]?.text ||\n            iaResposta[0]?.content?.parts?.[0]?.text || '';\n} else {\n  textoIA = iaResposta?.candidates?.[0]?.content?.parts?.[0]?.text || \n            iaResposta?.content?.parts?.[0]?.text || \n            iaResposta?.parts?.[0]?.text || \n            iaResposta?.text || '';\n}\n\ntextoIA = textoIA.replace(/```json/gi, '').replace(/```/g, '').trim();\n\nfunction repararJson(texto) {\n  const inicio = texto.indexOf('{');\n  const fim = texto.lastIndexOf('}');\n  if (inicio === -1 || fim === -1) return texto;\n  const t = texto.slice(inicio, fim + 1);\n  let saida = '';\n  let dentroString = false, escape = false, profundidade = 0;\n  for (let i = 0; i < t.length; i++) {\n    const c = t[i];\n    if (dentroString) {\n      saida += c;\n      if (escape) escape = false;\n      else if (c === '\\\\') escape = true;\n      else if (c === '\"') dentroString = false;\n      continue;\n    }\n    if (c === '\"') { dentroString = true; saida += c; continue; }\n    if (c === '{') { profundidade++; saida += c; continue; }\n    if (c === '}') {\n      if (profundidade === 1 && t.slice(i + 1).trim().length > 0) continue;\n      profundidade--;\n      saida += c;\n      continue;\n    }\n    saida += c;\n  }\n  return saida;\n}\n\nlet dadosIA = {};\ntry {\n  dadosIA = JSON.parse(textoIA);\n} catch (e) {\n  try {\n    dadosIA = JSON.parse(repararJson(textoIA));\n  } catch (e2) {\n    throw new Error('Node 9: resposta da IA nao e um JSON valido (' + e2.message + '). Inicio do texto: ' + textoIA.slice(0, 300));\n  }\n}\nif (!dadosIA.score_bioclimatico) {\n  throw new Error('Node 9: JSON da IA sem \"score_bioclimatico\". Chaves recebidas: ' + Object.keys(dadosIA).join(', '));\n}\n\nconst clima = {\n  temp_media: (contexto.temp_bulbo_seco_min != null && contexto.temp_bulbo_seco_max != null)\n    ? `${contexto.temp_bulbo_seco_min}°C a ${contexto.temp_bulbo_seco_max}°C`\n    : (contexto.temp_media != null ? `${contexto.temp_media}°C` : null),\n  umidade_relativa_media: contexto.umidade_media != null ? `${contexto.umidade_media}%` : null,\n};\n\nconst potencialHidricoCalculado = contexto.potencial_hidrico_calculado ?? {};\nconst potencialHidrico = {\n  precipitacao_mm: contexto.precipitacao_acumulada_anual_mm != null\n    ? Number(contexto.precipitacao_acumulada_anual_mm)\n    : null,\n  indice_chuvas: potencialHidricoCalculado.indice_chuvas ?? dadosIA.potencial_hidrico?.indice_chuvas ?? null,\n  indice_chuvas_classificacao: potencialHidricoCalculado.indice_chuvas_classificacao ?? null,\n  reaproveitamento: dadosIA.potencial_hidrico?.reaproveitamento ?? null,\n};\n\nconst paraSalvar = {\n  endereco: classificacao.endereco ?? null,\n  andar: classificacao.andar ?? null,\n  fachada: classificacao.fachada ?? null,\n  chave_cache: classificacao.chave_cache ?? null,\n  lat: classificacao.lat ?? null,\n  lng: classificacao.lng ?? null,\n  resumo: JSON.stringify(contexto.resumo ?? null),\n  classificacao: JSON.stringify(classificacao.classificacao ?? null),\n  veio_do_cache: false,\n  municipio: contexto.municipio ?? null,\n  uf: contexto.uf ?? null,\n  zona: contexto.zona ?? null,\n  subzona: contexto.subzona ?? null,\n  caracteristica: contexto.caracteristica ?? null,\n  temp_bulbo_seco_min: contexto.temp_bulbo_seco_min ?? null,\n  temp_bulbo_seco_max: contexto.temp_bulbo_seco_max ?? null,\n  estrategias_conforto: JSON.stringify(contexto.estrategias_conforto ?? null),\n  estrategias_resiliencia: JSON.stringify(contexto.estrategias_resiliencia ?? null),\n  tem_incidencia_solar_direta: contexto.tem_incidencia_solar_direta ?? null,\n  nome_estacao: contexto.nome_estacao ?? null,\n  radiacao_media: contexto.radiacao_media ?? null,\n  temp_media: contexto.temp_media ?? null,\n  umidade_media: contexto.umidade_media ?? null,\n  distancia_km: contexto.distancia_km ?? null,\n  clima: JSON.stringify(clima ?? null),\n  score_bioclimatico: JSON.stringify(dadosIA.score_bioclimatico ?? null),\n  altitude: dadosIA.altitude_estimada ?? null,\n  potencial_hidrico: JSON.stringify(potencialHidrico),\n  resumo_executivo: dadosIA.resumo_executivo ?? null,\n  sombreamento_real: JSON.stringify(contexto.sombreamento_real ?? null),\n  potencial_fotovoltaico: JSON.stringify(contexto.potencial_fotovoltaico ?? null),\n  cards_materiais: JSON.stringify(contexto.cards_materiais ?? null),\n  material_recomendado: JSON.stringify(dadosIA.material_recomendado ?? contexto.material_recomendado ?? null),\n  recomendacoes_conforto: JSON.stringify(dadosIA.recomendacoes_conforto ?? null),\n  recomendacoes_resiliencia: JSON.stringify(dadosIA.recomendacoes_resiliencia ?? null),\n  obra_id: $('Webhook').item.json.body?.obraId ?? $('Webhook').item.json.obraId ?? null,\n\n  codigo_zona: contexto.codigo_zona ?? `${contexto.zona ?? ''}${contexto.subzona ?? ''}`,\n  intervalo_nbr15575: contexto.intervalo_nbr15575 ?? null,\n  cidade_representativa: contexto.cidade_representativa ?? null,\n  estado_representativo: contexto.estado_representativo ?? null,\n  umidade_relativa_limiar: contexto.umidade_relativa_limiar ?? null,\n  umidade_relativa_condicao: contexto.umidade_relativa_condicao ?? null,\n  resumo_climatico: contexto.resumo_climatico ?? null,\n  criterio_classificacao: contexto.criterio_classificacao ?? null,\n  desafio_inverno: contexto.desafio_inverno ?? null,\n  desafio_verao: contexto.desafio_verao ?? null,\n  amplitude_termica: contexto.amplitude_termica ?? null,\n  temp_projeto_inverno_c: contexto.temp_projeto_inverno_c ?? null,\n  temp_projeto_verao_c: contexto.temp_projeto_verao_c ?? null,\n  diretrizes_conforto_detalhadas: JSON.stringify(contexto.diretrizes_conforto_detalhadas ?? null),\n  diretrizes_resiliencia_detalhadas: JSON.stringify(contexto.diretrizes_resiliencia_detalhadas ?? null),\n};\n\nreturn [{ json: paraSalvar }];"
+      },
+      "id": "21570ac7-615a-465c-8023-947947e8e906",
+      "name": "9 - Anexar Leitura IA1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10112,
+        2672
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.analises_vectorx (\n  chave_cache, endereco, andar, fachada, lat, lng,\n  resumo, classificacao, municipio, uf, zona, subzona,\n  caracteristica, temp_bulbo_seco_min, temp_bulbo_seco_max,\n  estrategias_conforto, estrategias_resiliencia, tem_incidencia_solar_direta,\n  nome_estacao, radiacao_media, temp_media, umidade_media, distancia_km,\n  altitude, clima, potencial_hidrico, score_bioclimatico,\n  resumo_executivo, recomendacoes_conforto, recomendacoes_resiliencia, obra_id,\n  sombreamento_real, cards_materiais, material_recomendado, potencial_fotovoltaico,\n  codigo_zona, intervalo_nbr15575, cidade_representativa, estado_representativo,\n  umidade_relativa_limiar, umidade_relativa_condicao, resumo_climatico,\n  criterio_classificacao, desafio_inverno, desafio_verao, amplitude_termica,\n  temp_projeto_inverno_c, temp_projeto_verao_c,\n  diretrizes_conforto_detalhadas, diretrizes_resiliencia_detalhadas\n) VALUES (\n  $1,\n  $2,\n  NULLIF(NULLIF($3::text, ''), 'null')::integer,\n  $4,\n  NULLIF(NULLIF($5::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($6::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($7::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($8::text, ''), 'null')::jsonb,\n  $9,\n  $10,\n  NULLIF(NULLIF($11::text, ''), 'null')::integer,\n  $12,\n  $13,\n  NULLIF(NULLIF($14::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($15::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($16::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($17::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($18::text, ''), 'null')::boolean,\n  $19,\n  NULLIF(NULLIF($20::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($21::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($22::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($23::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($24::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($25::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($26::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($27::text, ''), 'null')::jsonb,\n  $28,\n  NULLIF(NULLIF($29::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($30::text, ''), 'null')::jsonb,\n  COALESCE(NULLIF($31::text, ''), 'sem-vinculo'),\n  NULLIF(NULLIF($32::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($33::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($34::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($35::text, ''), 'null')::jsonb,\n  $36,\n  NULLIF(NULLIF($37::text, ''), 'null')::integer,\n  $38,\n  $39,\n  NULLIF(NULLIF($40::text, ''), 'null')::numeric,\n  $41,\n  $42,\n  $43,\n  $44,\n  $45,\n  $46,\n  NULLIF(NULLIF($47::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($48::text, ''), 'null')::numeric,\n  NULLIF(NULLIF($49::text, ''), 'null')::jsonb,\n  NULLIF(NULLIF($50::text, ''), 'null')::jsonb\n)\nON CONFLICT (chave_cache) DO UPDATE SET\n  endereco = EXCLUDED.endereco,\n  andar = EXCLUDED.andar,\n  fachada = EXCLUDED.fachada,\n  lat = EXCLUDED.lat,\n  lng = EXCLUDED.lng,\n  resumo = EXCLUDED.resumo,\n  classificacao = EXCLUDED.classificacao,\n  municipio = EXCLUDED.municipio,\n  uf = EXCLUDED.uf,\n  zona = EXCLUDED.zona,\n  subzona = EXCLUDED.subzona,\n  caracteristica = EXCLUDED.caracteristica,\n  temp_bulbo_seco_min = EXCLUDED.temp_bulbo_seco_min,\n  temp_bulbo_seco_max = EXCLUDED.temp_bulbo_seco_max,\n  estrategias_conforto = EXCLUDED.estrategias_conforto,\n  estrategias_resiliencia = EXCLUDED.estrategias_resiliencia,\n  tem_incidencia_solar_direta = EXCLUDED.tem_incidencia_solar_direta,\n  nome_estacao = EXCLUDED.nome_estacao,\n  radiacao_media = EXCLUDED.radiacao_media,\n  temp_media = EXCLUDED.temp_media,\n  umidade_media = EXCLUDED.umidade_media,\n  distancia_km = EXCLUDED.distancia_km,\n  altitude = EXCLUDED.altitude,\n  clima = EXCLUDED.clima,\n  potencial_hidrico = EXCLUDED.potencial_hidrico,\n  score_bioclimatico = EXCLUDED.score_bioclimatico,\n  resumo_executivo = EXCLUDED.resumo_executivo,\n  recomendacoes_conforto = EXCLUDED.recomendacoes_conforto,\n  recomendacoes_resiliencia = EXCLUDED.recomendacoes_resiliencia,\n  obra_id = EXCLUDED.obra_id,\n  sombreamento_real = EXCLUDED.sombreamento_real,\n  cards_materiais = EXCLUDED.cards_materiais,\n  material_recomendado = EXCLUDED.material_recomendado,\n  potencial_fotovoltaico = EXCLUDED.potencial_fotovoltaico,\n  codigo_zona = EXCLUDED.codigo_zona,\n  intervalo_nbr15575 = EXCLUDED.intervalo_nbr15575,\n  cidade_representativa = EXCLUDED.cidade_representativa,\n  estado_representativo = EXCLUDED.estado_representativo,\n  umidade_relativa_limiar = EXCLUDED.umidade_relativa_limiar,\n  umidade_relativa_condicao = EXCLUDED.umidade_relativa_condicao,\n  resumo_climatico = EXCLUDED.resumo_climatico,\n  criterio_classificacao = EXCLUDED.criterio_classificacao,\n  desafio_inverno = EXCLUDED.desafio_inverno,\n  desafio_verao = EXCLUDED.desafio_verao,\n  amplitude_termica = EXCLUDED.amplitude_termica,\n  temp_projeto_inverno_c = EXCLUDED.temp_projeto_inverno_c,\n  temp_projeto_verao_c = EXCLUDED.temp_projeto_verao_c,\n  diretrizes_conforto_detalhadas = EXCLUDED.diretrizes_conforto_detalhadas,\n  diretrizes_resiliencia_detalhadas = EXCLUDED.diretrizes_resiliencia_detalhadas;",
+        "options": {
+          "queryReplacement": "={{ [\n  $json.chave_cache,\n  $json.endereco,\n  $json.andar,\n  $json.fachada,\n  $json.lat,\n  $json.lng,\n  $json.resumo,\n  $json.classificacao,\n  $json.municipio,\n  $json.uf,\n  $json.zona,\n  $json.subzona,\n  $json.caracteristica,\n  $json.temp_bulbo_seco_min,\n  $json.temp_bulbo_seco_max,\n  $json.estrategias_conforto,\n  $json.estrategias_resiliencia,\n  $json.tem_incidencia_solar_direta,\n  $json.nome_estacao,\n  $json.radiacao_media,\n  $json.temp_media,\n  $json.umidade_media,\n  $json.distancia_km,\n  $json.altitude,\n  $json.clima,\n  $json.potencial_hidrico,\n  $json.score_bioclimatico,\n  $json.resumo_executivo,\n  $json.recomendacoes_conforto,\n  $json.recomendacoes_resiliencia,\n  $json.obra_id,\n  $json.sombreamento_real,\n  $json.cards_materiais,\n  $json.material_recomendado,\n  $json.potencial_fotovoltaico,\n  $json.codigo_zona,\n  $json.intervalo_nbr15575,\n  $json.cidade_representativa,\n  $json.estado_representativo,\n  $json.umidade_relativa_limiar,\n  $json.umidade_relativa_condicao,\n  $json.resumo_climatico,\n  $json.criterio_classificacao,\n  $json.desafio_inverno,\n  $json.desafio_verao,\n  $json.amplitude_termica,\n  $json.temp_projeto_inverno_c,\n  $json.temp_projeto_verao_c,\n  $json.diretrizes_conforto_detalhadas,\n  $json.diretrizes_resiliencia_detalhadas\n] }}"
+        }
+      },
+      "id": "3c303621-37a6-4f35-8352-56ea8edd2fde",
+      "name": "10 - Salvar no Banco (Postgres)1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        10416,
+        2416
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "postgres": {
+          "id": "3b9Z107tNCaLvArz",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const salvo = $('9 - Anexar Leitura IA1').item.json;\nconst parseSeString = (v) => {\n  if (typeof v === 'string') {\n    try { return JSON.parse(v); } catch { return v; }\n  }\n  return v;\n};\n\nreturn [{\n  json: {\n    ...salvo,\n    resumo: parseSeString(salvo.resumo),\n    classificacao: parseSeString(salvo.classificacao),\n    sombreamento_real: parseSeString(salvo.sombreamento_real),\n    clima: parseSeString(salvo.clima),\n    potencial_hidrico: parseSeString(salvo.potencial_hidrico),\n    score_bioclimatico: parseSeString(salvo.score_bioclimatico),\n    potencial_fotovoltaico: parseSeString(salvo.potencial_fotovoltaico),\n    cards_materiais: parseSeString(salvo.cards_materiais),\n    material_recomendado: parseSeString(salvo.material_recomendado),\n    recomendacoes_conforto: parseSeString(salvo.recomendacoes_conforto),\n    recomendacoes_resiliencia: parseSeString(salvo.recomendacoes_resiliencia),\n    estrategias_conforto: parseSeString(salvo.estrategias_conforto),\n    estrategias_resiliencia: parseSeString(salvo.estrategias_resiliencia),\n    diretrizes_conforto_detalhadas: parseSeString(salvo.diretrizes_conforto_detalhadas),\n    diretrizes_resiliencia_detalhadas: parseSeString(salvo.diretrizes_resiliencia_detalhadas),\n  }\n}];"
+      },
+      "id": "9986f47f-45af-4a59-b8f0-ff9d52b3cbab",
+      "name": "10b - Preparar Resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10096,
+        2400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node 11 - Usar Dados do Cache (v3: retorna todos os campos parseados + veio_do_cache: true)\nconst c = $('3a - Buscar Cache (Postgres)').first().json || {};\nconst parseSeString = (v) => {\n  if (typeof v === 'string') {\n    try { return JSON.parse(v); } catch { return v; }\n  }\n  return v;\n};\n\nreturn [{\n  json: {\n    ...c,\n    veio_do_cache: true,\n    resumo: parseSeString(c.resumo),\n    classificacao: parseSeString(c.classificacao),\n    sombreamento_real: parseSeString(c.sombreamento_real),\n    clima: parseSeString(c.clima),\n    potencial_hidrico: parseSeString(c.potencial_hidrico),\n    score_bioclimatico: parseSeString(c.score_bioclimatico),\n    potencial_fotovoltaico: parseSeString(c.potencial_fotovoltaico),\n    cards_materiais: parseSeString(c.cards_materiais),\n    material_recomendado: parseSeString(c.material_recomendado),\n    recomendacoes_conforto: parseSeString(c.recomendacoes_conforto),\n    recomendacoes_resiliencia: parseSeString(c.recomendacoes_resiliencia),\n    estrategias_conforto: parseSeString(c.estrategias_conforto),\n    estrategias_resiliencia: parseSeString(c.estrategias_resiliencia),\n    diretrizes_conforto_detalhadas: parseSeString(c.diretrizes_conforto_detalhadas),\n    diretrizes_resiliencia_detalhadas: parseSeString(c.diretrizes_resiliencia_detalhadas),\n  }\n}];"
+      },
+      "id": "b5a89564-0745-48d3-b4d6-e72556275ee6",
+      "name": "11 - Usar Dados do Cache1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10416,
+        2128
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $input.item.json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "ab52ffac-7935-4459-b7ad-a643fe010a57",
+      "name": "13 - Relatorio Final",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        10640,
+        2272
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "2 - Geocodificacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 - Geocodificacao": {
+      "main": [
+        [
+          {
+            "node": "3 - Organizar Dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 - Organizar Dados": {
+      "main": [
+        [
+          {
+            "node": "3a - Buscar Cache (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3a - Buscar Cache (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "3a2 - Tem Cache?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3a2 - Tem Cache?": {
+      "main": [
+        [
+          {
+            "node": "11 - Usar Dados do Cache1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3b - Contorno do Predio (Geocoding v4)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3b - Contorno do Predio (Geocoding v4)": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "6 - Calculo Solar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6 - Calculo Solar": {
+      "main": [
+        [
+          {
+            "node": "6b - Google Solar API (Sombreamento)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6b - Google Solar API (Sombreamento)": {
+      "main": [
+        [
+          {
+            "node": "6c - Anexar Sombreamento Real",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6c - Anexar Sombreamento Real": {
+      "main": [
+        [
+          {
+            "node": "6d - Fachada localizada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6d - Fachada localizada?": {
+      "main": [
+        [
+          {
+            "node": "7 - Classificar Incidencia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "6e - Aviso Fachada Nao Localizada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6e - Aviso Fachada Nao Localizada": {
+      "main": [
+        [
+          {
+            "node": "13 - Relatorio Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7 - Classificar Incidencia": {
+      "main": [
+        [
+          {
+            "node": "7d Buscar Zoneamento",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "7b - Estacao Mais Proxima (Clima Real)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7d Buscar Zoneamento": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7b - Estacao Mais Proxima (Clima Real)": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "8 - Buscar Materiais (Postgres)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8 - Buscar Materiais (Postgres)1": {
+      "main": [
+        [
+          {
+            "node": "8b - Rankear Materiais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8b - Rankear Materiais": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "9 - Anexar Leitura IA1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9 - Anexar Leitura IA1": {
+      "main": [
+        [
+          {
+            "node": "10 - Salvar no Banco (Postgres)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 - Salvar no Banco (Postgres)1": {
+      "main": [
+        [
+          {
+            "node": "10b - Preparar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10b - Preparar Resposta": {
+      "main": [
+        [
+          {
+            "node": "13 - Relatorio Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 - Usar Dados do Cache1": {
+      "main": [
+        [
+          {
+            "node": "13 - Relatorio Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cd651e04-01e6-4a0d-9172-70ba617b44b4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "25675e5c85906437f391e8170f121717374b5f2ca534bf70636bc474ea32b033"
+  },
+  "nodeGroups": [],
+  "id": "WHl8WlN7NcDcyBuh",
+  "tags": []
+}

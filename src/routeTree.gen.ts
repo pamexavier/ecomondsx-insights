@@ -24,6 +24,8 @@ import { Route as WellnessAnaliseSolarRouteImport } from './routes/wellness-anal
 import { Route as ApiAlertasRsRouteImport } from './routes/api.alertas-rs'
 import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
 import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
+import { Route as ClimaIndexRouteImport } from './routes/clima.index'
+import { Route as ClimaSlugRouteImport } from './routes/clima.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -100,6 +102,16 @@ const ApiTendenciasRoute = ApiTendenciasRouteImport.update({
   path: '/api/tendencias',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClimaIndexRoute = ClimaIndexRouteImport.update({
+  id: '/clima/',
+  path: '/clima/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClimaSlugRoute = ClimaSlugRouteImport.update({
+  id: '/clima/$slug',
+  path: '/clima/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -117,6 +129,8 @@ export interface FileRoutesByFullPath {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
+  '/clima/$slug': typeof ClimaSlugRoute
+  '/clima/': typeof ClimaIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -134,6 +148,8 @@ export interface FileRoutesByTo {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
+  '/clima/$slug': typeof ClimaSlugRoute
+  '/clima': typeof ClimaIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -152,6 +168,8 @@ export interface FileRoutesById {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
+  '/clima/$slug': typeof ClimaSlugRoute
+  '/clima/': typeof ClimaIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -171,6 +189,8 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/sync-alertas'
     | '/api/tendencias'
+    | '/clima/$slug'
+    | '/clima/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -188,6 +208,8 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/sync-alertas'
     | '/api/tendencias'
+    | '/clima/$slug'
+    | '/clima'
   id:
     | '__root__'
     | '/'
@@ -205,6 +227,8 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/sync-alertas'
     | '/api/tendencias'
+    | '/clima/$slug'
+    | '/clima/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -223,6 +247,8 @@ export interface RootRouteChildren {
   ApiAlertasRsRoute: typeof ApiAlertasRsRoute
   ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
   ApiTendenciasRoute: typeof ApiTendenciasRoute
+  ClimaSlugRoute: typeof ClimaSlugRoute
+  ClimaIndexRoute: typeof ClimaIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -332,6 +358,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTendenciasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clima/': {
+      id: '/clima/'
+      path: '/clima'
+      fullPath: '/clima/'
+      preLoaderRoute: typeof ClimaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clima/$slug': {
+      id: '/clima/$slug'
+      path: '/clima/$slug'
+      fullPath: '/clima/$slug'
+      preLoaderRoute: typeof ClimaSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -351,6 +391,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAlertasRsRoute: ApiAlertasRsRoute,
   ApiSyncAlertasRoute: ApiSyncAlertasRoute,
   ApiTendenciasRoute: ApiTendenciasRoute,
+  ClimaSlugRoute: ClimaSlugRoute,
+  ClimaIndexRoute: ClimaIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

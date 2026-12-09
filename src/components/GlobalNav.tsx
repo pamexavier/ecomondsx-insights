@@ -6,8 +6,9 @@ import { EcomondsLogo } from "@/components/EcomondsLogo";
 const ITEMS = [
   { label: "Notícias", href: "/noticias" },
   { label: "Alertas RS", href: "/alertas-rs" },
-  { label: "Sobre", href: "/sobre" },
+  { label: "Clima BR", href: "/clima" },
   { label: "Educativo", href: "/educativo" },
+  { label: "Sobre", href: "/sobre" },
   { label: "Certificações", href: "/referencias" },
   { label: "Wellness", href: "/padroes-wellness" },
 ] as const;
