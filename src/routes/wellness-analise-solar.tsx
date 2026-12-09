@@ -68,6 +68,7 @@ import {
 } from "@/components/laudo/LaudoChrome";
 import PaginaParecerFinal from "@/components/laudo/PaginaParecerFinal";
 import { SimuladorPredioNovo } from "@/components/SimuladorPredioNovo";
+import { GateAcessoLaudo } from "@/components/GateAcessoLaudo";
 import {
   mesclarPerfilComPredios,
   recalcularSolarComPredios,
@@ -87,12 +88,24 @@ export const Route = createFileRoute("/wellness-analise-solar")({
       typeof search.obraId === "string" && search.obraId.trim()
         ? search.obraId.trim()
         : undefined,
+    acesso:
+      typeof search.acesso === "string" && search.acesso.trim()
+        ? search.acesso.trim()
+        : undefined,
   }),
   head: () => ({
-    meta: [{ title: "Vector-X · Inteligência de Zoneamento Bioclimático" }],
+    meta: [{ title: "Vector-X · Diagnóstico Bioclimático & Solar 3D" }],
   }),
-  component: VectorZoneamento,
+  component: VectorZoneamentoComAcesso,
 });
+
+function VectorZoneamentoComAcesso() {
+  return (
+    <GateAcessoLaudo>
+      <VectorZoneamento />
+    </GateAcessoLaudo>
+  );
+}
 
 const N8N_WEBHOOK_URL =
   import.meta.env.VITE_N8N_WEBHOOK_URL ||

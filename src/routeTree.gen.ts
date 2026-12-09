@@ -16,6 +16,7 @@ import { Route as EducativoRouteImport } from './routes/educativo'
 import { Route as InteligenciaRouteImport } from './routes/inteligencia'
 import { Route as NoticiasRouteImport } from './routes/noticias'
 import { Route as PadroesWellnessRouteImport } from './routes/padroes-wellness'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as RadarRouteImport } from './routes/radar'
 import { Route as ReferenciasRouteImport } from './routes/referencias'
 import { Route as SobreRouteImport } from './routes/sobre'
@@ -24,6 +25,7 @@ import { Route as WellnessAnaliseSolarRouteImport } from './routes/wellness-anal
 import { Route as ApiAlertasRsRouteImport } from './routes/api.alertas-rs'
 import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
 import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
+import { Route as ApiValidarAcessoRouteImport } from './routes/api.validar-acesso'
 import { Route as ClimaIndexRouteImport } from './routes/clima.index'
 import { Route as ClimaSlugRouteImport } from './routes/clima.$slug'
 
@@ -60,6 +62,11 @@ const NoticiasRoute = NoticiasRouteImport.update({
 const PadroesWellnessRoute = PadroesWellnessRouteImport.update({
   id: '/padroes-wellness',
   path: '/padroes-wellness',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RadarRoute = RadarRouteImport.update({
@@ -102,6 +109,11 @@ const ApiTendenciasRoute = ApiTendenciasRouteImport.update({
   path: '/api/tendencias',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiValidarAcessoRoute = ApiValidarAcessoRouteImport.update({
+  id: '/api/validar-acesso',
+  path: '/api/validar-acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClimaIndexRoute = ClimaIndexRouteImport.update({
   id: '/clima/',
   path: '/clima/',
@@ -121,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/inteligencia': typeof InteligenciaRoute
   '/noticias': typeof NoticiasRoute
   '/padroes-wellness': typeof PadroesWellnessRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/radar': typeof RadarRoute
   '/referencias': typeof ReferenciasRoute
   '/sobre': typeof SobreRoute
@@ -129,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
+  '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/clima/': typeof ClimaIndexRoute
 }
@@ -140,6 +154,7 @@ export interface FileRoutesByTo {
   '/inteligencia': typeof InteligenciaRoute
   '/noticias': typeof NoticiasRoute
   '/padroes-wellness': typeof PadroesWellnessRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/radar': typeof RadarRoute
   '/referencias': typeof ReferenciasRoute
   '/sobre': typeof SobreRoute
@@ -148,6 +163,7 @@ export interface FileRoutesByTo {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
+  '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/clima': typeof ClimaIndexRoute
 }
@@ -160,6 +176,7 @@ export interface FileRoutesById {
   '/inteligencia': typeof InteligenciaRoute
   '/noticias': typeof NoticiasRoute
   '/padroes-wellness': typeof PadroesWellnessRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/radar': typeof RadarRoute
   '/referencias': typeof ReferenciasRoute
   '/sobre': typeof SobreRoute
@@ -168,6 +185,7 @@ export interface FileRoutesById {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
+  '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/clima/': typeof ClimaIndexRoute
 }
@@ -181,6 +199,7 @@ export interface FileRouteTypes {
     | '/inteligencia'
     | '/noticias'
     | '/padroes-wellness'
+    | '/privacidade'
     | '/radar'
     | '/referencias'
     | '/sobre'
@@ -189,6 +208,7 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/sync-alertas'
     | '/api/tendencias'
+    | '/api/validar-acesso'
     | '/clima/$slug'
     | '/clima/'
   fileRoutesByTo: FileRoutesByTo
@@ -200,6 +220,7 @@ export interface FileRouteTypes {
     | '/inteligencia'
     | '/noticias'
     | '/padroes-wellness'
+    | '/privacidade'
     | '/radar'
     | '/referencias'
     | '/sobre'
@@ -208,6 +229,7 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/sync-alertas'
     | '/api/tendencias'
+    | '/api/validar-acesso'
     | '/clima/$slug'
     | '/clima'
   id:
@@ -219,6 +241,7 @@ export interface FileRouteTypes {
     | '/inteligencia'
     | '/noticias'
     | '/padroes-wellness'
+    | '/privacidade'
     | '/radar'
     | '/referencias'
     | '/sobre'
@@ -227,6 +250,7 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/sync-alertas'
     | '/api/tendencias'
+    | '/api/validar-acesso'
     | '/clima/$slug'
     | '/clima/'
   fileRoutesById: FileRoutesById
@@ -239,6 +263,7 @@ export interface RootRouteChildren {
   InteligenciaRoute: typeof InteligenciaRoute
   NoticiasRoute: typeof NoticiasRoute
   PadroesWellnessRoute: typeof PadroesWellnessRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   RadarRoute: typeof RadarRoute
   ReferenciasRoute: typeof ReferenciasRoute
   SobreRoute: typeof SobreRoute
@@ -247,6 +272,7 @@ export interface RootRouteChildren {
   ApiAlertasRsRoute: typeof ApiAlertasRsRoute
   ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
   ApiTendenciasRoute: typeof ApiTendenciasRoute
+  ApiValidarAcessoRoute: typeof ApiValidarAcessoRoute
   ClimaSlugRoute: typeof ClimaSlugRoute
   ClimaIndexRoute: typeof ClimaIndexRoute
 }
@@ -300,6 +326,13 @@ declare module '@tanstack/react-router' {
       path: '/padroes-wellness'
       fullPath: '/padroes-wellness'
       preLoaderRoute: typeof PadroesWellnessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/radar': {
@@ -358,6 +391,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTendenciasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/validar-acesso': {
+      id: '/api/validar-acesso'
+      path: '/api/validar-acesso'
+      fullPath: '/api/validar-acesso'
+      preLoaderRoute: typeof ApiValidarAcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clima/': {
       id: '/clima/'
       path: '/clima'
@@ -383,6 +423,7 @@ const rootRouteChildren: RootRouteChildren = {
   InteligenciaRoute: InteligenciaRoute,
   NoticiasRoute: NoticiasRoute,
   PadroesWellnessRoute: PadroesWellnessRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   RadarRoute: RadarRoute,
   ReferenciasRoute: ReferenciasRoute,
   SobreRoute: SobreRoute,
@@ -391,6 +432,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAlertasRsRoute: ApiAlertasRsRoute,
   ApiSyncAlertasRoute: ApiSyncAlertasRoute,
   ApiTendenciasRoute: ApiTendenciasRoute,
+  ApiValidarAcessoRoute: ApiValidarAcessoRoute,
   ClimaSlugRoute: ClimaSlugRoute,
   ClimaIndexRoute: ClimaIndexRoute,
 }

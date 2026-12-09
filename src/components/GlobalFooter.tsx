@@ -63,6 +63,9 @@ export function GlobalFooter() {
             <Link to="/sobre" className="hover:text-[#255841] transition-colors">
               Sobre
             </Link>
+            <Link to="/privacidade" className="hover:text-[#255841] transition-colors">
+              Privacidade (LGPD)
+            </Link>
           </nav>
         </div>
       </div>
