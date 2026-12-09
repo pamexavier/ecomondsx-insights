@@ -449,9 +449,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
   };
 
   return (
-    <div className="space-y-8">
-      {/* Mapa Interativo das 12 Zonas Bioclimáticas */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#DCE4DF] bg-white p-5 sm:p-8 shadow-xs">
+    <section className="relative overflow-hidden rounded-3xl border border-[#DCE4DF] bg-white p-5 sm:p-7 shadow-xs">
         <div
           className="pointer-events-none absolute -top-32 -right-32 h-80 w-80 rounded-full"
           style={{
@@ -761,16 +759,19 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                   onClick={() => onFiltrarZona(activeZone)}
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#3A7D5E]/35 bg-white px-4 py-2.5 text-xs font-bold text-[#255841] transition hover:bg-[#EBF3EE] cursor-pointer"
                 >
-                  <span>Filtrar municípios da Zona {activeZone} acima</span>
+                  <span>Ver municípios da Zona {activeZone}</span>
                 </button>
               )}
             </div>
           </div>
         </div>
       </section>
+  );
+}
 
-      {/* Tabela Comparativa das Zonas Bioclimáticas (ZB 1 a 6) */}
-      <section className="rounded-3xl border border-[#DCE4DF] bg-white p-5 sm:p-7 shadow-xs">
+export function TabelaComparativaZonas() {
+  return (
+    <section className="rounded-3xl border border-[#DCE4DF] bg-white p-5 sm:p-7 shadow-xs">
         <div className="mb-5">
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
             O contexto muda a estratégia · ABNT NBR 15220-3:2024
@@ -858,6 +859,5 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
           </table>
         </div>
       </section>
-    </div>
   );
 }
