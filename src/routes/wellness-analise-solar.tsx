@@ -112,7 +112,7 @@ function VectorZoneamentoComAcesso() {
 
 const N8N_WEBHOOK_URL =
   import.meta.env.VITE_N8N_WEBHOOK_URL ||
-  "http://localhost:5678/webhook-test/analise-solar";
+  "https://n8n.ecomindsx.com.br/webhook/analise-solar";
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
 const TABELA_PROPRIA = "analises_vectorx";
 const HORIZONTE_API_URL =
@@ -2682,7 +2682,12 @@ export default function VectorZoneamento() {
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error("Falha de comunicação com o webhook n8n");
+      if (!res.ok) {
+        const detalhe = await res.text().catch(() => "");
+        throw new Error(
+          `Webhook n8n retornou HTTP ${res.status}${detalhe ? `: ${detalhe.slice(0, 120)}` : ""}`,
+        );
+      }
 
       const data = await res.json();
       const respostaBackend = Array.isArray(data)
@@ -2712,7 +2717,9 @@ export default function VectorZoneamento() {
       toast.success("Mapeamento concluído!");
     } catch (err) {
       console.error("Erro ao processar IA:", err);
-      toast.error("Falha ao processar dados com o motor de IA.");
+      const detalhe =
+        err instanceof Error && err.message ? ` (${err.message.slice(0, 90)})` : "";
+      toast.error(`Falha ao processar dados com o motor de IA${detalhe}`);
     } finally {
       setLoading(false);
     }
@@ -3077,7 +3084,7 @@ export default function VectorZoneamento() {
 
       {confirmando && (
         <div className="fixed inset-0 z-[70] bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6">
-          <div className="bg-surface border border-line rounded-3xl p-5 sm:p-8 max-w-md w-full shadow-[0_24px_80px_rgba(46,53,50,0.18)]">
+          <div className="bg-surface border border-line rounded-3xl p-5 sm:p-7 max-w-lg w-full shadow-[0_24px_80px_rgba(46,53,50,0.18)]">
             <h3 className="text-sm font-semibold text-ink mb-4">
               Confirme os dados desta análise
             </h3>
@@ -3099,19 +3106,20 @@ export default function VectorZoneamento() {
               Fachada: <strong className="text-ink">{form.fachada}</strong>
             </p>
             <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
-              <Button
-                variant="outline"
+              <button
+                type="button"
                 onClick={() => setConfirmando(false)}
-                className="w-full sm:flex-1 h-auto min-h-11 py-2.5 px-4 whitespace-normal text-center leading-tight rounded-full border-line text-ink-soft hover:bg-surface-soft cursor-pointer"
+                className="w-full sm:flex-1 inline-flex items-center justify-center min-h-11 py-2.5 px-5 !whitespace-normal text-center text-sm font-medium leading-snug rounded-full border border-line bg-surface text-ink-soft hover:bg-surface-soft transition-colors cursor-pointer"
               >
                 Voltar e corrigir
-              </Button>
-              <Button
+              </button>
+              <button
+                type="button"
                 onClick={executarAnalise}
-                className="w-full sm:flex-1 h-auto min-h-11 py-2.5 px-4 whitespace-normal text-center leading-tight rounded-full bg-brand-strong hover:bg-brand text-white font-semibold cursor-pointer"
+                className="w-full sm:flex-1 inline-flex items-center justify-center min-h-11 py-2.5 px-5 !whitespace-normal text-center text-sm font-semibold leading-snug rounded-full bg-brand-strong hover:bg-brand text-white shadow transition-colors cursor-pointer"
               >
                 Confirmar e gerar leitura
-              </Button>
+              </button>
             </div>
           </div>
         </div>

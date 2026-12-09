@@ -15,21 +15,30 @@ interface RuntimeEnv {
   VITE_HORIZONTE_API_KEY?: string;
 }
 
+function limparEnv(valor?: string): string {
+  return String(valor ?? "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
+}
+
 function montarRuntimeConfig(env: RuntimeEnv) {
-  const googleMapsApiKey =
-    env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
+  const googleMapsApiKey = limparEnv(
+    env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+  );
   const google3DTilesKey =
-    env.VITE_GOOGLE_3D_TILES_KEY ||
-    import.meta.env.VITE_GOOGLE_3D_TILES_KEY ||
-    googleMapsApiKey;
+    limparEnv(
+      env.VITE_GOOGLE_3D_TILES_KEY || import.meta.env.VITE_GOOGLE_3D_TILES_KEY,
+    ) || googleMapsApiKey;
   const n8nWebhookUrl =
-    env.VITE_N8N_WEBHOOK_URL || import.meta.env.VITE_N8N_WEBHOOK_URL || "";
+    limparEnv(env.VITE_N8N_WEBHOOK_URL || import.meta.env.VITE_N8N_WEBHOOK_URL) ||
+    "https://n8n.ecomindsx.com.br/webhook/analise-solar";
   const horizonteApiUrl =
-    env.VITE_HORIZONTE_API_URL ||
-    import.meta.env.VITE_HORIZONTE_API_URL ||
-    "https://horizonte.ecomindsx.com.br";
-  const horizonteApiKey =
-    env.VITE_HORIZONTE_API_KEY || import.meta.env.VITE_HORIZONTE_API_KEY || "";
+    limparEnv(
+      env.VITE_HORIZONTE_API_URL || import.meta.env.VITE_HORIZONTE_API_URL,
+    ) || "https://horizonte.ecomindsx.com.br";
+  const horizonteApiKey = limparEnv(
+    env.VITE_HORIZONTE_API_KEY || import.meta.env.VITE_HORIZONTE_API_KEY,
+  );
 
   return {
     googleMapsApiKey,
