@@ -66,9 +66,15 @@ export function mesclarPerfilComPredios(
   perfilBase: any[],
   predios: PredioSimulado[],
   alturaJanelaMetros: number,
+  observador?: { x?: number; y?: number } | null,
 ): any[] {
   const ativos = (predios || []).filter((p) => p.ativo);
   if (ativos.length === 0) return perfilBase || [];
+
+  const ox = Number(observador?.x);
+  const oy = Number(observador?.y);
+  const baseX = Number.isFinite(ox) ? ox : 0;
+  const baseY = Number.isFinite(oy) ? oy : 0;
 
   const base =
     Array.isArray(perfilBase) && perfilBase.length > 0
@@ -111,6 +117,9 @@ export function mesclarPerfilComPredios(
       (diffAngularGraus(az, vencedor.predio.azimuteGraus) * Math.PI) / 180;
     const distNoRaio =
       vencedor.predio.distanciaMetros / Math.max(0.5, Math.cos(distAngRad));
+    const azRad = (az * Math.PI) / 180;
+    const px = Number((baseX + Math.sin(azRad) * distNoRaio).toFixed(2));
+    const py = Number((baseY + Math.cos(azRad) * distNoRaio).toFixed(2));
 
     return {
       ...item,
@@ -122,6 +131,8 @@ export function mesclarPerfilComPredios(
       nomeSimulado: vencedor.predio.nome,
       ponto: {
         ...(item?.ponto || {}),
+        x: px,
+        y: py,
         mascara: 1, // Edificação
         simulado: true,
       },

@@ -65,6 +65,7 @@ export type VistaGoogle3D = "perspectiva" | "fachada" | "topo" | "vizinhanca";
 
 export type PalcoGoogle3DHandle = {
   irParaVista: (vista: VistaGoogle3D) => void;
+  girar: (deltaGraus: number) => void;
   zoomar: (fator: number) => void;
   capturarDataUrl: () => string | null;
 };
@@ -197,6 +198,11 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     const alturaAlvoRef = useRef<number>(
       Number.isFinite(Number(cotaBaseMetros)) ? Number(cotaBaseMetros) + 8 : 35,
     );
+    const cameraStateRef = useRef({
+      headingDeg: norm360(azimuteFachada + 180 + 32),
+      pitchDeg: -34,
+      range: 115,
+    });
     const staticEntitiesRef = useRef<any[]>([]);
     const simEntitiesRef = useRef<any[]>([]);
     const sunEntitiesRef = useRef<any[]>([]);
@@ -263,6 +269,8 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         range = 195;
       }
 
+      cameraStateRef.current = { headingDeg, pitchDeg, range };
+
       const offset = new Cesium.HeadingPitchRange(
         Cesium.Math.toRadians(headingDeg),
         Cesium.Math.toRadians(pitchDeg),
@@ -284,6 +292,28 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
     useImperativeHandle(ref, () => ({
       irParaVista: (vista: VistaGoogle3D) => posicionarCamera(vista, true),
+      girar: (deltaGraus: number) => {
+        const viewer = viewerRef.current;
+        const Cesium = cesiumRef.current;
+        if (!viewer || viewer.isDestroyed() || !Cesium) return;
+        const nextHeading = norm360(cameraStateRef.current.headingDeg + deltaGraus);
+        cameraStateRef.current.headingDeg = nextHeading;
+        const alvo = Cesium.Cartesian3.fromDegrees(
+          longitude,
+          latitude,
+          alturaAlvoRef.current,
+        );
+        const offset = new Cesium.HeadingPitchRange(
+          Cesium.Math.toRadians(nextHeading),
+          Cesium.Math.toRadians(cameraStateRef.current.pitchDeg),
+          cameraStateRef.current.range,
+        );
+        viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(alvo, 12), {
+          offset,
+          duration: 0.45,
+        });
+        solicitarRender(viewer);
+      },
       zoomar: (fator: number) => {
         const viewer = viewerRef.current;
         if (!viewer || viewer.isDestroyed()) return;
@@ -297,11 +327,6 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         const viewer = viewerRef.current;
         if (!viewer || viewer.isDestroyed()) return null;
         try {
-          // Garante nitidez 100% e sombras ativas na captura para o PDF
-          viewer.resolutionScale = 1.0;
-          if (viewer.shadowMap) {
-            viewer.shadowMap.enabled = mostrarSombrasRef.current;
-          }
           viewer.render();
           return viewer.canvas.toDataURL("image/png");
         } catch {
@@ -332,14 +357,11 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
       let t1: number | undefined;
       let t2: number | undefined;
-      let moveEndTimer: number | undefined;
       let tileRenderTimer: number | undefined;
       let removerAllLoaded: (() => void) | undefined;
       let removerTileLoad: (() => void) | undefined;
       let removerLoadProgress: (() => void) | undefined;
       let removerRenderError: (() => void) | undefined;
-      let removerMoveStart: (() => void) | undefined;
-      let removerMoveEnd: (() => void) | undefined;
       let resizeObserver: ResizeObserver | undefined;
 
       (async () => {
@@ -366,13 +388,13 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             terrainShadows: Cesium.ShadowMode.ENABLED,
             requestRenderMode: true,
             maximumRenderTimeChange: Infinity,
-            useBrowserRecommendedResolution: true,
+            useBrowserRecommendedResolution: false,
             contextOptions: {
               webgl: {
                 alpha: false,
                 antialias: true,
                 powerPreference: "high-performance",
-                preserveDrawingBuffer: false,
+                preserveDrawingBuffer: true,
               },
             },
           });
@@ -384,8 +406,38 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
           viewerRef.current = viewer;
 
-          // 1.0 entrega nitidez limpa e reduz em ~56% o custo de pixels em telas Windows 125%/150%
+          // 1.0 entrega nitidez limpa e economiza ~56% de pixels vs 1.25 sem quebrar o drag da câmera
           viewer.resolutionScale = 1.0;
+
+          // Garante controles de órbita/rotação/zoom sempre livres (botão direito + Ctrl+arraste giram 360°)
+          const ctrl = viewer.scene.screenSpaceCameraController;
+          if (ctrl) {
+            ctrl.enableRotate = true;
+            ctrl.enableTranslate = true;
+            ctrl.enableZoom = true;
+            ctrl.enableTilt = true;
+            ctrl.enableLook = true;
+            ctrl.enableCollisionDetection = false;
+            ctrl.minimumZoomDistance = 12;
+            ctrl.maximumZoomDistance = 1500;
+            ctrl.tiltEventTypes = [
+              Cesium.CameraEventType.MIDDLE_DRAG,
+              Cesium.CameraEventType.PINCH,
+              Cesium.CameraEventType.RIGHT_DRAG,
+              {
+                eventType: Cesium.CameraEventType.LEFT_DRAG,
+                modifier: Cesium.KeyboardEventModifier.CTRL,
+              },
+              {
+                eventType: Cesium.CameraEventType.LEFT_DRAG,
+                modifier: Cesium.KeyboardEventModifier.SHIFT,
+              },
+            ];
+            ctrl.zoomEventTypes = [
+              Cesium.CameraEventType.WHEEL,
+              Cesium.CameraEventType.PINCH,
+            ];
+          }
 
           // Proteção contra erro de renderização WebGL (evita congelar em tela preta)
           removerRenderError = viewer.scene.renderError.addEventListener(
@@ -506,36 +558,6 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             }
           };
 
-          // Fluidez adaptativa durante órbita/zoom: reduz resolução e pausa shadowMap enquanto
-          // arrasta o mouse, restaurando nitidez + sombras reais assim que solta (~140 ms).
-          removerMoveStart = viewer.camera.moveStart.addEventListener(() => {
-            if (cancelado || viewer.isDestroyed()) return;
-            if (moveEndTimer !== undefined) {
-              window.clearTimeout(moveEndTimer);
-              moveEndTimer = undefined;
-            }
-            viewer.resolutionScale = 0.78;
-            if (viewer.shadowMap && viewer.shadowMap.enabled) {
-              viewer.shadowMap.enabled = false;
-            }
-            viewer.scene.requestRender();
-          });
-
-          removerMoveEnd = viewer.camera.moveEnd.addEventListener(() => {
-            if (cancelado || viewer.isDestroyed()) return;
-            if (moveEndTimer !== undefined) {
-              window.clearTimeout(moveEndTimer);
-            }
-            moveEndTimer = window.setTimeout(() => {
-              if (cancelado || viewer.isDestroyed()) return;
-              viewer.resolutionScale = 1.0;
-              if (viewer.shadowMap) {
-                viewer.shadowMap.enabled = mostrarSombrasRef.current;
-              }
-              solicitarRender(viewer);
-            }, 140);
-          });
-
           const agendarRenderTile = () => {
             if (cancelado || tileRenderTimer !== undefined) return;
             tileRenderTimer = window.setTimeout(() => {
@@ -599,15 +621,12 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         cancelado = true;
         if (t1 !== undefined) window.clearTimeout(t1);
         if (t2 !== undefined) window.clearTimeout(t2);
-        if (moveEndTimer !== undefined) window.clearTimeout(moveEndTimer);
         if (tileRenderTimer !== undefined) window.clearTimeout(tileRenderTimer);
         try {
           removerAllLoaded?.();
           removerTileLoad?.();
           removerLoadProgress?.();
           removerRenderError?.();
-          removerMoveStart?.();
-          removerMoveEnd?.();
         } catch {
           // ignore
         }
@@ -785,55 +804,62 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           new Cesium.Cartesian3(),
         );
 
-      for (const p of ativos) {
-        const azRad = rad(p.azimuteGraus);
-        const distCentro = p.distanciaMetros + p.profundidadeMetros / 2;
-        const posCentro = enuParaMundo(
-          Math.sin(azRad) * distCentro,
-          Math.cos(azRad) * distCentro,
-          p.alturaMetros / 2,
-        );
-        const posTopo = enuParaMundo(
-          Math.sin(azRad) * distCentro,
-          Math.cos(azRad) * distCentro,
-          p.alturaMetros + 2.5,
-        );
-        const orientation = Cesium.Transforms.headingPitchRollQuaternion(
-          posCentro,
-          new Cesium.HeadingPitchRoll(rad(p.azimuteGraus), 0, 0),
-        );
+      try {
+        for (const p of ativos) {
+          const azRad = rad(p.azimuteGraus);
+          const distCentro = p.distanciaMetros + p.profundidadeMetros / 2;
+          const posCentro = enuParaMundo(
+            Math.sin(azRad) * distCentro,
+            Math.cos(azRad) * distCentro,
+            p.alturaMetros / 2,
+          );
+          const posTopo = enuParaMundo(
+            Math.sin(azRad) * distCentro,
+            Math.cos(azRad) * distCentro,
+            p.alturaMetros + 2.5,
+          );
+          const orientation = Cesium.Transforms.headingPitchRollQuaternion(
+            posCentro,
+            new Cesium.HeadingPitchRoll(rad(p.azimuteGraus), 0, 0),
+          );
 
-        const caixa = viewer.entities.add({
-          position: posCentro,
-          orientation,
-          box: {
-            dimensions: new Cesium.Cartesian3(
-              p.larguraMetros,
-              p.profundidadeMetros,
-              p.alturaMetros,
-            ),
-            material: Cesium.Color.fromCssColorString("#A83246").withAlpha(0.72),
-            outline: true,
-            outlineColor: Cesium.Color.WHITE.withAlpha(0.9),
-            outlineWidth: 2,
-            shadows: Cesium.ShadowMode.ENABLED,
-          },
-        });
+          // Material opaco (alpha=1) com CAST_ONLY evita erro de shader WebGL de sombra translúcida no Cesium
+          const caixa = viewer.entities.add({
+            position: posCentro,
+            orientation,
+            box: {
+              dimensions: new Cesium.Cartesian3(
+                p.larguraMetros,
+                p.profundidadeMetros,
+                p.alturaMetros,
+              ),
+              material: Cesium.Color.fromCssColorString("#B83B50"),
+              outline: true,
+              outlineColor: Cesium.Color.WHITE,
+              outlineWidth: 2,
+              shadows: mostrarSombrasRef.current
+                ? Cesium.ShadowMode.CAST_ONLY
+                : Cesium.ShadowMode.DISABLED,
+            },
+          });
 
-        const rotulo = viewer.entities.add({
-          position: posTopo,
-          label: {
-            text: `SIMULADO · ${p.nome} (${p.alturaMetros}m)`,
-            font: "700 10px monospace",
-            fillColor: Cesium.Color.WHITE,
-            showBackground: true,
-            backgroundColor: Cesium.Color.fromCssColorString("#882236").withAlpha(0.92),
-            backgroundPadding: new Cesium.Cartesian2(7, 4),
-            disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          },
-        });
+          const rotulo = viewer.entities.add({
+            position: posTopo,
+            label: {
+              text: `SIMULADO · ${p.nome} (${p.alturaMetros}m)`,
+              font: "700 10px monospace",
+              fillColor: Cesium.Color.WHITE,
+              showBackground: true,
+              backgroundColor: Cesium.Color.fromCssColorString("#882236").withAlpha(0.92),
+              backgroundPadding: new Cesium.Cartesian2(7, 4),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            },
+          });
 
-        simEntitiesRef.current.push(caixa, rotulo);
+          simEntitiesRef.current.push(caixa, rotulo);
+        }
+      } catch (err) {
+        console.warn("[PalcoGoogle3D] Erro ao renderizar prédio simulado:", err);
       }
 
       solicitarRender(viewer);

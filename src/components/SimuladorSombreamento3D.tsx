@@ -2342,6 +2342,26 @@ export default function SimuladorSombreamento3D({
               >
                 <RotateCcw className="size-3.5" />
               </button>
+              {mostrarPainel3D && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => google3DRef.current?.girar(-45)}
+                    className="px-1.5 py-1 rounded-lg font-mono text-[10px] font-bold text-[#18221F] hover:bg-[#F4F7F3] transition-colors cursor-pointer"
+                    title="Girar câmera 3D para a esquerda (−45°)"
+                  >
+                    ⟲
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => google3DRef.current?.girar(45)}
+                    className="px-1.5 py-1 rounded-lg font-mono text-[10px] font-bold text-[#18221F] hover:bg-[#F4F7F3] transition-colors cursor-pointer"
+                    title="Girar câmera 3D para a direita (+45°)"
+                  >
+                    ⟳
+                  </button>
+                </>
+              )}
               <span className="w-5 h-px bg-slate-200 my-0.5" />
               <button
                 type="button"

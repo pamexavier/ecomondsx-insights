@@ -2766,14 +2766,20 @@ export default function VectorZoneamento() {
     sombreamentoReal?.perfil ??
     [];
 
+  const observadorEntorno =
+    sombreamentoReal?.mapa?.observador ??
+    dadosBioclimaticos?.horizonteMapa?.observador ??
+    null;
+
   const perfilHorizonteReal = useMemo(
     () =>
       mesclarPerfilComPredios(
         perfilHorizonteBase,
         prediosSimulados,
         alturaJanelaAnalise,
+        observadorEntorno,
       ),
-    [perfilHorizonteBase, prediosSimulados, alturaJanelaAnalise],
+    [perfilHorizonteBase, prediosSimulados, alturaJanelaAnalise, observadorEntorno],
   );
 
   const economiaAgua = calcularEconomiaAgua(
