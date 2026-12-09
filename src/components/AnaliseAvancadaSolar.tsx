@@ -245,6 +245,9 @@ export default function AnaliseAvancadaSolar({
       },
     ];
 
+    const zonaNum = Number.parseInt(String(zona ?? "").replace(/\D+/g, ""), 10);
+    const ehClimaQuenteAnual = Number.isFinite(zonaNum) && zonaNum >= 5;
+
     const avaliadas = faces.map((f) => {
       const res = avaliarInsolacaoParaConfig(
         calculoSolar,
@@ -255,8 +258,15 @@ export default function AnaliseAvancadaSolar({
         alturaBase,
       );
       const ehAtual = diffAngular(f.az, azRef) <= 45;
-      const scoreConforto =
-        f.nome === "Norte"
+      const scoreConforto = ehClimaQuenteAnual
+        ? f.nome === "Sul"
+          ? 88 - res.porEstacao.Verao.sol * 3 - res.totalBloq * 1.5
+          : f.nome === "Leste"
+            ? 84 - res.porEstacao.Verao.sol * 2 + Math.min(res.porEstacao.Inverno.sol, 4) * 2
+            : f.nome === "Norte"
+              ? 74 - res.porEstacao.Verao.sol * 3
+              : 54 - res.porEstacao.Verao.sol * 4
+        : f.nome === "Norte"
           ? res.porEstacao.Inverno.sol * 14 + res.porEstacao.Verao.sol * 4
           : f.nome === "Leste"
             ? res.porEstacao.Inverno.sol * 10 + res.porEstacao.Verao.sol * 8
@@ -276,7 +286,7 @@ export default function AnaliseAvancadaSolar({
     });
 
     return avaliadas.sort((a, b) => b.scoreConforto - a.scoreConforto);
-  }, [calculoSolar, perfilLimpo, azRef, alturaBase]);
+  }, [calculoSolar, perfilLimpo, azRef, alturaBase, zona]);
 
   // 3. DIMENSIONAMENTO AUTOMÁTICO DE BRISE / BEIRAL COM VSA REAL (ÂNGULO DE SOMBRA VERTICAL)
   const dimensionamentoBrise = useMemo(() => {

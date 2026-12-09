@@ -376,7 +376,10 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
 /** Análise sazonal de captação de chuva (cisterna) usando os 12 meses reais da estação INMET */
 export function calcularCaptacaoChuva(estacao: EstacaoInmetResumo, areaTelhadoM2: number) {
   const coefEscoamento = 0.8; // telhado cerâmico/metálico padrão NBR 15527
-  const litrosAno = Math.round(estacao.chuvaAnualMm * areaTelhadoM2 * coefEscoamento);
+  const eficienciaFiltroDescarte = 0.9; // perdas de filtro e descarte inicial (first flush), alinhado ao Laudo
+  const litrosAno = Math.round(
+    estacao.chuvaAnualMm * areaTelhadoM2 * coefEscoamento * eficienciaFiltroDescarte,
+  );
   const litrosMesMedio = Math.round(litrosAno / 12);
 
   let mesMaisChuvoso = estacao.meses[0];

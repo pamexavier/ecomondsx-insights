@@ -443,8 +443,8 @@ function CidadeClimaPage() {
             </div>
 
             <p className="border-t border-[#EEF3F0] pt-3 text-[11px] text-[#6B7570]">
-              Estimativa com coeficiente de escoamento C = 0,80 (~{chuva.litrosMesMedio.toLocaleString("pt-BR")} L/mês
-              em média).{" "}
+              Estimativa conforme NBR 15527 com escoamento C = 0,80 e filtro/descarte 0,90 (~
+              {chuva.litrosMesMedio.toLocaleString("pt-BR")} L/mês em média).{" "}
               {chuva.mesesSecos >= 3
                 ? `Como há ${chuva.mesesSecos} meses secos (mínimo em ${chuva.mesMaisSeco.mesNome}), dimensione cisterna com folga para estiagem.`
                 : "Chuvas bem distribuídas ao longo do ano permitem reservatórios mais compactos."}
