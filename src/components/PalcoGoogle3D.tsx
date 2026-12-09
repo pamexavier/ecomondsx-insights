@@ -52,6 +52,14 @@ function carregarCesium(): Promise<any> {
   return cesiumLoadPromise;
 }
 
+/** Pré-carrega o motor CesiumJS em segundo plano enquanto a análise roda no backend */
+export function precarregarCesium(): void {
+  if (typeof window === "undefined") return;
+  carregarCesium().catch(() => {
+    // falha silenciosa; o componente tratará se precisar montar o 3D
+  });
+}
+
 export type VistaGoogle3D = "perspectiva" | "fachada" | "topo" | "vizinhanca";
 
 export type PalcoGoogle3DHandle = {
@@ -361,8 +369,8 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
           viewerRef.current = viewer;
 
-          // Nitidez equilibrada em telas HiDPI (125%/150%) sem sobrecarregar a GPU
-          viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
+          // Nitidez equilibrada em telas HiDPI (125%/150%) com abertura bem mais rápida na GPU
+          viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.25);
 
           // Proteção contra erro de renderização WebGL (evita congelar em tela preta)
           removerRenderError = viewer.scene.renderError.addEventListener(
@@ -394,9 +402,9 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           viewer.shadows = mostrarSombras;
           viewer.shadowMap.enabled = mostrarSombras;
           viewer.shadowMap.softShadows = false;
-          viewer.shadowMap.size = 2048;
+          viewer.shadowMap.size = 1024;
           viewer.shadowMap.darkness = 0.55;
-          viewer.shadowMap.maximumDistance = 300;
+          viewer.shadowMap.maximumDistance = 260;
 
           viewer.clock.currentTime = criarDataJuliana(
             Cesium,
@@ -414,7 +422,13 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             { key: apiKey },
             {
               showCreditsOnScreen: true,
-              maximumScreenSpaceError: 12,
+              maximumScreenSpaceError: 18,
+              skipLevelOfDetail: true,
+              baseScreenSpaceError: 1024,
+              skipScreenSpaceErrorFactor: 16,
+              skipLevels: 1,
+              immediatelyLoadDesiredScreenSpaceError: true,
+              loadSiblings: false,
               dynamicScreenSpaceError: true,
               dynamicScreenSpaceErrorDensity: 0.00278,
               dynamicScreenSpaceErrorFactor: 4.0,

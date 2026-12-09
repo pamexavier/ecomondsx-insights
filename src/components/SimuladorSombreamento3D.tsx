@@ -717,7 +717,24 @@ export default function SimuladorSombreamento3D({
     maxKwhKw: 1750,
   };
   const raioMapa = Number(mapaHorizonte?.raioMetros ?? modelo3D?.raioMetros) || 60;
-  const temSateliteRGB = Boolean(imagemMapaAerea);
+
+  // Foto de satélite atual (Google Static Maps) alinhada metricamente ao ponto (lat, lng),
+  // evitando divergência quando a ortofoto do DSM é antiga (ex: 2012), com fallback automático.
+  const [erroSateliteAtual, setErroSateliteAtual] = useState(false);
+  useEffect(() => {
+    setErroSateliteAtual(false);
+  }, [latNum, lngNum]);
+
+  const urlSateliteAtual =
+    temGoogle3D && !erroSateliteAtual
+      ? `https://maps.googleapis.com/maps/api/staticmap?center=${latNum.toFixed(6)},${lngNum.toFixed(6)}&zoom=19&size=640x640&scale=2&maptype=satellite&key=${encodeURIComponent(GOOGLE_MAPS_API_KEY)}`
+      : null;
+  const meioAlcanceSateliteAtualM = Number.isFinite(latNum)
+    ? ((640 * 156543.03392 * Math.cos((latNum * Math.PI) / 180)) / Math.pow(2, 19)) / 2
+    : raioMapa;
+  const usarSateliteAtual = Boolean(urlSateliteAtual);
+
+  const temSateliteRGB = Boolean(urlSateliteAtual || imagemMapaAerea);
   const temFluxoSolar = Boolean(imagemFluxoSolar);
 
   const camadaEfetiva: CamadaMapa =
@@ -1475,7 +1492,8 @@ export default function SimuladorSombreamento3D({
   };
   const resumoAtualEstacao = resumoEstacoes[estacao];
   const horaFormatada = formatarHoraDecimal(horaSlider);
-  const pavimentoAtual = Math.max(1, Math.round(alturaJanelaSim / 3));
+  const andarAtual = Math.max(0, Math.round((alturaJanelaSim - 1.5) / 3));
+  const rotuloAndarAtual = andarAtual === 0 ? "Térreo" : `${andarAtual}º andar`;
   const corEstacaoAtiva = CORES_ESTACAO[estacao];
   const escalaMetros = viewW > 85 ? 20 : viewW > 45 ? 10 : 5;
   const ehMapaClaro = camadaSvgAtiva === "tecnico";
@@ -1517,7 +1535,7 @@ export default function SimuladorSombreamento3D({
         >
           <div
             className={`relative w-full overflow-hidden select-none ${
-              telaCheia ? "flex-1 min-h-[380px]" : "h-[410px] sm:h-[580px] xl:h-[650px]"
+              telaCheia ? "flex-1 min-h-[380px]" : "h-[380px] sm:h-[470px] xl:h-[520px]"
             }`}
           >
             {/* Palco Principal: Google 3D (persistente, 1 sessão) + Mapa Aéreo SunCalc (ou Lado a Lado) */}
@@ -1635,18 +1653,35 @@ export default function SimuladorSombreamento3D({
                     height={raioMapa * 4}
                     fill="#111827"
                   />
-                  <image
-                    href={
-                      camadaSvgAtiva === "fluxo" && imagemFluxoSolar
-                        ? imagemFluxoSolar
-                        : imagemMapaAerea || ""
-                    }
-                    x={-raioMapa}
-                    y={-raioMapa}
-                    width={raioMapa * 2}
-                    height={raioMapa * 2}
-                    preserveAspectRatio="xMidYMid slice"
-                  />
+                  {camadaSvgAtiva === "fluxo" && imagemFluxoSolar ? (
+                    <image
+                      href={imagemFluxoSolar}
+                      x={-raioMapa}
+                      y={-raioMapa}
+                      width={raioMapa * 2}
+                      height={raioMapa * 2}
+                      preserveAspectRatio="xMidYMid slice"
+                    />
+                  ) : usarSateliteAtual && urlSateliteAtual ? (
+                    <image
+                      href={urlSateliteAtual}
+                      x={-meioAlcanceSateliteAtualM}
+                      y={-meioAlcanceSateliteAtualM}
+                      width={meioAlcanceSateliteAtualM * 2}
+                      height={meioAlcanceSateliteAtualM * 2}
+                      preserveAspectRatio="xMidYMid slice"
+                      onError={() => setErroSateliteAtual(true)}
+                    />
+                  ) : (
+                    <image
+                      href={imagemMapaAerea || ""}
+                      x={-raioMapa}
+                      y={-raioMapa}
+                      width={raioMapa * 2}
+                      height={raioMapa * 2}
+                      preserveAspectRatio="xMidYMid slice"
+                    />
+                  )}
                 </>
               )}
 
@@ -2646,7 +2681,7 @@ export default function SimuladorSombreamento3D({
                 Elevação da Janela
               </p>
               <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/20 px-2 py-0.5 text-[10px] font-mono font-black text-[#255841]">
-                {formatarNumero(alturaJanelaSim, 1)} m · ~{pavimentoAtual}º pav.
+                {formatarNumero(alturaJanelaSim, 1)} m · {rotuloAndarAtual}
               </span>
             </div>
             <div className="flex items-center gap-2">

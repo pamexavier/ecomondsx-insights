@@ -54,6 +54,7 @@ import { gerarPDFPaginado } from "@/utils/geradorPDF";
 import SimuladorSombreamento3D, {
   type CapturaSimulador3D,
 } from "@/components/SimuladorSombreamento3D";
+import { precarregarCesium } from "@/components/PalcoGoogle3D";
 import AnaliseAvancadaSolar from "@/components/AnaliseAvancadaSolar";
 import { SolarAnalysisDemo } from "@/components/SolarAnalysisDemo";
 import CapaLaudo from "./CapaLaudo";
@@ -2546,6 +2547,8 @@ export default function VectorZoneamento() {
     setFormAberto(false);
     const analiseId = obraId || crypto.randomUUID();
     setLoading(true);
+    // Já começa a baixar o motor 3D CesiumJS em paralelo enquanto o n8n processa
+    precarregarCesium();
     const enderecoCompleto = `${form.logradouro}, ${form.numero}${
       form.bairro ? " - " + form.bairro : ""
     }, ${form.cidade} - ${form.uf}, Brasil`;
@@ -2607,7 +2610,11 @@ export default function VectorZoneamento() {
       const analiseNormalizada = normalizarAnalise(data);
 
       setDadosBioclimaticos(analiseNormalizada);
-      await persistirAnaliseVectorX(analiseId, analiseNormalizada);
+      try {
+        await persistirAnaliseVectorX(analiseId, analiseNormalizada);
+      } catch (saveErr) {
+        console.warn("Falha não-crítica ao salvar histórico da análise:", saveErr);
+      }
       toast.success("Mapeamento concluído!");
     } catch (err) {
       console.error("Erro ao processar IA:", err);
@@ -2871,8 +2878,24 @@ export default function VectorZoneamento() {
     Number.isFinite(anoImagemDsm) &&
     new Date().getFullYear() - anoImagemDsm >= 5;
 
+  const andarAnalise = Number(dadosBioclimaticos?.andar ?? form.andar ?? 0);
+  const alturaJanelaAnalise =
+    Number(
+      dadosBioclimaticos?.alturaJanelaUsada ??
+        sombreamentoReal?.alturaJanelaUsada,
+    ) ||
+    (Number.isFinite(andarAnalise) && andarAnalise > 0
+      ? andarAnalise * 3 + 1.5
+      : 1.5);
+  const latAnalise = Number.isFinite(Number(dadosBioclimaticos?.lat))
+    ? Number(dadosBioclimaticos.lat)
+    : form.lat;
+  const lngAnalise = Number.isFinite(Number(dadosBioclimaticos?.lng))
+    ? Number(dadosBioclimaticos.lng)
+    : form.lng;
+
   return (
-    <div className="min-h-screen bg-canvas text-ink-soft font-sans selection:bg-brand-soft selection:text-ink flex flex-col md:flex-row relative">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink-soft font-sans selection:bg-brand-soft selection:text-ink flex flex-col md:flex-row relative">
       <Toaster theme="light" position="top-center" />
 
       {loading && !dadosBioclimaticos && (
@@ -3594,8 +3617,8 @@ export default function VectorZoneamento() {
         )}
       </aside>
 
-      <main className="flex-1 w-full min-w-0 overflow-x-hidden min-h-screen bg-canvas p-3 sm:p-4 md:p-8 custom-scrollbar">
-        <div className="mx-auto mb-6 flex w-full max-w-[1440px] items-center justify-between">
+      <main className="flex-1 w-full max-w-full min-w-0 overflow-x-clip min-h-screen bg-canvas px-3 py-4 sm:px-5 md:px-6 custom-scrollbar">
+        <div className="mx-auto mb-4 flex w-full max-w-6xl items-center justify-between">
           <button
             onClick={voltar}
             className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-ink-soft hover:text-brand-strong transition-colors"
@@ -3671,7 +3694,7 @@ export default function VectorZoneamento() {
         )}
 
         {dadosBioclimaticos && !loading && (
-          <div className="max-w-[1440px] mx-auto space-y-6 pb-20">
+          <div className="w-full max-w-6xl mx-auto space-y-5 pb-16">
             {/* Barra Superior de Navegação do Diagnóstico (Larga e Limpa) */}
             <div className="bg-white/95 backdrop-blur-md border border-[#DCE4DF] rounded-2xl p-3.5 sm:px-5 shadow-sm space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -4058,6 +4081,9 @@ export default function VectorZoneamento() {
                         <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1.5 text-[11px] font-mono font-bold text-[#255841]">
                           <Building2 className="size-3.5 text-brand shrink-0" />
                           Fachada {fachadaAtual}
+                          {Number.isFinite(andarAnalise) && andarAnalise > 0
+                            ? ` · ${andarAnalise}º andar`
+                            : " · Térreo"}
                         </span>
                       </div>
                     </div>
@@ -4065,10 +4091,11 @@ export default function VectorZoneamento() {
                       calculoSolar={calculoSolarAtual}
                       obstrucao={obstrucaoPrincipal}
                       fachadaAtual={fachadaAtual}
-                      latitude={form.lat}
-                      longitude={form.lng}
+                      latitude={latAnalise}
+                      longitude={lngAnalise}
                       uf={dadosBioclimaticos.uf || form.uf}
                       telhado={sombreamentoReal?.segmento_usado}
+                      alturaJanela={alturaJanelaAnalise}
                       mostrarJanelasIlustrativas
                       perfilHorizonte={perfilHorizonteReal}
                       horizonte={{
