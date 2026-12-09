@@ -3076,8 +3076,8 @@ export default function VectorZoneamento() {
       )}
 
       {confirmando && (
-        <div className="fixed inset-0 z-[70] bg-ink/40 backdrop-blur-sm flex items-center justify-center p-6">
-          <div className="bg-surface border border-line rounded-3xl p-8 max-w-md w-full shadow-[0_24px_80px_rgba(46,53,50,0.18)]">
+        <div className="fixed inset-0 z-[70] bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6">
+          <div className="bg-surface border border-line rounded-3xl p-5 sm:p-8 max-w-md w-full shadow-[0_24px_80px_rgba(46,53,50,0.18)]">
             <h3 className="text-sm font-semibold text-ink mb-4">
               Confirme os dados desta análise
             </h3>
@@ -3098,17 +3098,17 @@ export default function VectorZoneamento() {
               )}
               Fachada: <strong className="text-ink">{form.fachada}</strong>
             </p>
-            <div className="flex gap-3">
+            <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
               <Button
                 variant="outline"
                 onClick={() => setConfirmando(false)}
-                className="flex-1 rounded-full border-line text-ink-soft hover:bg-surface-soft"
+                className="w-full sm:flex-1 h-auto min-h-11 py-2.5 px-4 whitespace-normal text-center leading-tight rounded-full border-line text-ink-soft hover:bg-surface-soft cursor-pointer"
               >
                 Voltar e corrigir
               </Button>
               <Button
                 onClick={executarAnalise}
-                className="flex-1 rounded-full bg-brand-strong hover:bg-brand text-white font-semibold"
+                className="w-full sm:flex-1 h-auto min-h-11 py-2.5 px-4 whitespace-normal text-center leading-tight rounded-full bg-brand-strong hover:bg-brand text-white font-semibold cursor-pointer"
               >
                 Confirmar e gerar leitura
               </Button>
@@ -3520,7 +3520,7 @@ export default function VectorZoneamento() {
                     setErroLocalizacao("");
                   }}
                   disabled={form.lat === null || form.lng === null}
-                  className="shrink-0 rounded-full bg-[#255841] text-white hover:bg-[#1D4633] text-xs font-bold disabled:opacity-40 cursor-pointer"
+                  className="w-full sm:w-auto shrink-0 rounded-full bg-[#255841] text-white hover:bg-[#1D4633] text-xs font-bold disabled:opacity-40 cursor-pointer"
                 >
                   {localConfirmado ? "Local confirmado ✓" : "Confirmar local"}
                 </Button>
@@ -3768,11 +3768,11 @@ export default function VectorZoneamento() {
         )}
 
         {!dadosBioclimaticos && (
-          <div className="px-6 py-4 border-t border-[#DCE4DF] bg-white">
+          <div className="px-4 sm:px-6 py-4 border-t border-[#DCE4DF] bg-white">
             <Button
               onClick={submit}
               disabled={loading}
-              className="w-full h-12 rounded-full bg-gradient-to-r from-[#193C2C] to-[#255841] hover:from-[#132E22] hover:to-[#1D4633] text-white text-xs font-black uppercase tracking-[0.14em] shadow-md cursor-pointer"
+              className="w-full h-auto min-h-12 py-3 px-4 whitespace-normal text-center leading-snug rounded-full bg-gradient-to-r from-[#193C2C] to-[#255841] hover:from-[#132E22] hover:to-[#1D4633] text-white text-xs font-black uppercase tracking-[0.1em] sm:tracking-[0.14em] shadow-md cursor-pointer"
             >
               Gerar Diagnóstico Bioclimático →
             </Button>
