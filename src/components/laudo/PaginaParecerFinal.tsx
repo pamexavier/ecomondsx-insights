@@ -44,6 +44,7 @@ interface PaginaParecerFinalProps {
   totalPaginas: number;
   marcaLaudo?: MarcaLaudoConfig;
   codigoLaudo: string;
+  resumoPrediosSimulados?: string | null;
 }
 
 function montarPlanoAcao(props: PaginaParecerFinalProps) {
@@ -155,6 +156,7 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
     totalPaginas,
     marcaLaudo,
     codigoLaudo,
+    resumoPrediosSimulados,
   } = props;
 
   const acoes = montarPlanoAcao(props);
@@ -366,11 +368,15 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
         </section>
       </div>
 
-      <LaudoPageFooter
-        notaEsquerda="Síntese técnica preliminar · Recomendações condicionadas à validação em projeto executivo e vistoria."
-        marcaLaudo={marcaLaudo}
-        codigoLaudo={codigoLaudo}
-      />
+        <LaudoPageFooter
+          notaEsquerda={
+            resumoPrediosSimulados
+              ? `Cenário simulado ativo (${resumoPrediosSimulados}) · Valide em projeto executivo e vistoria.`
+              : "Síntese técnica preliminar · Recomendações condicionadas à validação em projeto executivo e vistoria."
+          }
+          marcaLaudo={marcaLaudo}
+          codigoLaudo={codigoLaudo}
+        />
     </div>
   );
 }

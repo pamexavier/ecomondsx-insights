@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from "react";
 import { Loader2, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
+import type { PredioSimulado } from "@/utils/prediosSimulados";
 
 const CESIUM_VERSION = "1.124";
 const CESIUM_BASE = `https://cesium.com/downloads/cesiumjs/releases/${CESIUM_VERSION}/Build/Cesium/`;
@@ -91,6 +92,7 @@ type Props = {
   corEstacao: string;
   mostrarSombras: boolean;
   mostrarArcos: boolean;
+  prediosSimulados?: PredioSimulado[];
   onFallbackSatelite?: () => void;
 };
 
@@ -183,6 +185,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       corEstacao,
       mostrarSombras,
       mostrarArcos,
+      prediosSimulados = [],
       onFallbackSatelite,
     },
     ref,
@@ -195,6 +198,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       Number.isFinite(Number(cotaBaseMetros)) ? Number(cotaBaseMetros) + 8 : 35,
     );
     const staticEntitiesRef = useRef<any[]>([]);
+    const simEntitiesRef = useRef<any[]>([]);
     const sunEntitiesRef = useRef<any[]>([]);
     const pinoEntityRef = useRef<any>(null);
     const mostrarSombrasRef = useRef<boolean>(mostrarSombras);
@@ -613,6 +617,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           // ignore
         }
         staticEntitiesRef.current = [];
+        simEntitiesRef.current = [];
         sunEntitiesRef.current = [];
         pinoEntityRef.current = null;
         tilesetRef.current = null;
@@ -748,6 +753,96 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       amostrasEstacao,
       corEstacao,
       mostrarArcos,
+      alturaVersion,
+    ]);
+
+    // 3c. Prédios simulados em 3D (caixas arquitetônicas que projetam sombra real no Cesium)
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (!viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
+
+      for (const ent of simEntitiesRef.current) {
+        viewer.entities.remove(ent);
+      }
+      simEntitiesRef.current = [];
+
+      const ativos = (prediosSimulados || []).filter((p) => p.ativo);
+      if (ativos.length === 0) {
+        viewer.scene.requestRender();
+        return;
+      }
+
+      const hTopo = alturaAlvoRef.current;
+      const hSoloEstimado = hTopo - Math.max(0, alturaPredioMetros);
+      const origemSolo = Cesium.Cartesian3.fromDegrees(longitude, latitude, hSoloEstimado);
+      const enu = Cesium.Transforms.eastNorthUpToFixedFrame(origemSolo);
+
+      const enuParaMundo = (e: number, n: number, u: number) =>
+        Cesium.Matrix4.multiplyByPoint(
+          enu,
+          new Cesium.Cartesian3(e, n, u),
+          new Cesium.Cartesian3(),
+        );
+
+      for (const p of ativos) {
+        const azRad = rad(p.azimuteGraus);
+        const distCentro = p.distanciaMetros + p.profundidadeMetros / 2;
+        const posCentro = enuParaMundo(
+          Math.sin(azRad) * distCentro,
+          Math.cos(azRad) * distCentro,
+          p.alturaMetros / 2,
+        );
+        const posTopo = enuParaMundo(
+          Math.sin(azRad) * distCentro,
+          Math.cos(azRad) * distCentro,
+          p.alturaMetros + 2.5,
+        );
+        const orientation = Cesium.Transforms.headingPitchRollQuaternion(
+          posCentro,
+          new Cesium.HeadingPitchRoll(rad(p.azimuteGraus), 0, 0),
+        );
+
+        const caixa = viewer.entities.add({
+          position: posCentro,
+          orientation,
+          box: {
+            dimensions: new Cesium.Cartesian3(
+              p.larguraMetros,
+              p.profundidadeMetros,
+              p.alturaMetros,
+            ),
+            material: Cesium.Color.fromCssColorString("#A83246").withAlpha(0.72),
+            outline: true,
+            outlineColor: Cesium.Color.WHITE.withAlpha(0.9),
+            outlineWidth: 2,
+            shadows: Cesium.ShadowMode.ENABLED,
+          },
+        });
+
+        const rotulo = viewer.entities.add({
+          position: posTopo,
+          label: {
+            text: `SIMULADO · ${p.nome} (${p.alturaMetros}m)`,
+            font: "700 10px monospace",
+            fillColor: Cesium.Color.WHITE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.fromCssColorString("#882236").withAlpha(0.92),
+            backgroundPadding: new Cesium.Cartesian2(7, 4),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          },
+        });
+
+        simEntitiesRef.current.push(caixa, rotulo);
+      }
+
+      solicitarRender(viewer);
+    }, [
+      status,
+      latitude,
+      longitude,
+      alturaPredioMetros,
+      prediosSimulados,
       alturaVersion,
     ]);
 

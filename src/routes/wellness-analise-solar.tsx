@@ -67,6 +67,12 @@ import {
   LaudoTopBar,
 } from "@/components/laudo/LaudoChrome";
 import PaginaParecerFinal from "@/components/laudo/PaginaParecerFinal";
+import { SimuladorPredioNovo } from "@/components/SimuladorPredioNovo";
+import {
+  mesclarPerfilComPredios,
+  recalcularSolarComPredios,
+  type PredioSimulado,
+} from "@/utils/prediosSimulados";
 import {
   calcularRiscoCondensacao,
   resolverClimaParaEndereco,
@@ -1281,12 +1287,14 @@ function MapaEntorno({
   azimuteFachada,
   calculoSolar,
   modoMapa = "rgb",
+  prediosSimulados = [],
 }: {
   mapa: any;
   perfil: any[];
   azimuteFachada: number | null;
   calculoSolar?: any;
   modoMapa?: "rgb" | "fluxo";
+  prediosSimulados?: PredioSimulado[];
 }) {
   if (!mapa?.imagem || !mapa?.observador) return null;
   const R: number = mapa.raioMetros ?? 60;
@@ -1562,6 +1570,57 @@ function MapaEntorno({
               </g>
             )}
 
+            {/* Prédios simulados desenhados em escala real (metros) sobre a foto aérea */}
+            {(prediosSimulados || [])
+              .filter((pr) => pr.ativo)
+              .map((pr) => {
+                const azRad = (pr.azimuteGraus * Math.PI) / 180;
+                const dCentro = pr.distanciaMetros + pr.profundidadeMetros / 2;
+                const cx = obs.x + Math.sin(azRad) * dCentro;
+                const cy = -(obs.y + Math.cos(azRad) * dCentro);
+                return (
+                  <g key={pr.id}>
+                    <g transform={`translate(${cx}, ${cy}) rotate(${pr.azimuteGraus})`}>
+                      <rect
+                        x={-pr.larguraMetros / 2}
+                        y={-pr.profundidadeMetros / 2}
+                        width={pr.larguraMetros}
+                        height={pr.profundidadeMetros}
+                        rx={u * 0.35}
+                        fill="#A83246"
+                        fillOpacity="0.58"
+                        stroke="#FFFFFF"
+                        strokeWidth={u * 0.45}
+                        strokeDasharray={`${u * 0.8} ${u * 0.5}`}
+                      />
+                    </g>
+                    <g transform={`translate(${cx}, ${cy})`}>
+                      <rect
+                        x={-u * 6.4}
+                        y={-u * 1.4}
+                        width={u * 12.8}
+                        height={u * 2.6}
+                        rx={u * 0.7}
+                        fill="#882236"
+                        fillOpacity="0.92"
+                        stroke="#FFFFFF"
+                        strokeWidth={u * 0.16}
+                      />
+                      <text
+                        x={0}
+                        y={u * 0.4}
+                        textAnchor="middle"
+                        fontSize={u * 1.45}
+                        fontWeight="800"
+                        fill="#FFFFFF"
+                      >
+                        {`${pr.nome.slice(0, 14)} · ${pr.alturaMetros}m`}
+                      </text>
+                    </g>
+                  </g>
+                );
+              })}
+
             {pontosBrutos.map((p) => {
               const naFrente =
                 azimuteFachada === null ||
@@ -1817,6 +1876,12 @@ function MapaEntorno({
           <i className="inline-block h-0.5 w-4 rounded-full bg-rose-600" />
           Principal obstáculo
         </li>
+        {(prediosSimulados || []).some((pr) => pr.ativo) && (
+          <li className="flex items-center gap-1.5">
+            <i className="inline-block h-2.5 w-3 rounded-[2px] border border-[#882236] bg-[#A83246]/70" />
+            Prédio simulado
+          </li>
+        )}
         {mostrarFluxo && (
           <li className="flex items-center gap-1.5 ml-auto font-mono text-[8px] text-[#18221F]">
             <span>{formatarNumero(escalaFluxo?.minKwhKw ?? 450, 0)}</span>
@@ -1837,6 +1902,7 @@ function MapaEntorno({
 function PaginaCartaSolar({
   fachadaAtual,
   sombreamentoReal,
+  perfilHorizonte: perfilHorizonteProp,
   calculoSolarAtual,
   percentualReal,
   fonteSombreamentoResumo,
@@ -1857,7 +1923,10 @@ function PaginaCartaSolar({
   const rotuloFachada = `${orient.nome} (${Math.round(azReal)}°)`;
   const divergeDoInformado = diffAngular(azReal, azNominal) >= 5;
   const perfilHorizonte: any[] =
-    sombreamentoReal?.perfil ?? sombreamentoReal?.perfil_horizonte ?? [];
+    perfilHorizonteProp ??
+    sombreamentoReal?.perfil ??
+    sombreamentoReal?.perfil_horizonte ??
+    [];
   const resumoSolar = resumoSolarGerado(
     calculoSolarAtual,
     rotuloFachada,
@@ -2387,6 +2456,8 @@ export default function VectorZoneamento() {
   >("horarios");
   const [exportandoPdf, setExportandoPdf] = useState(false);
   const [modalMarcaAberto, setModalMarcaAberto] = useState(false);
+  const [prediosSimulados, setPrediosSimulados] = useState<PredioSimulado[]>([]);
+  const [simuladorPredioAberto, setSimuladorPredioAberto] = useState(false);
   const [marcaLaudo, setMarcaLaudo] = useState<{
     nomeEscritorio: string;
     registroProfissional: string;
@@ -2679,11 +2750,31 @@ export default function VectorZoneamento() {
       : null,
   );
 
-  const perfilHorizonteReal =
+  const andarAnalise = Number(dadosBioclimaticos?.andar ?? form.andar ?? 0);
+  const alturaJanelaAnalise =
+    Number(
+      dadosBioclimaticos?.alturaJanelaUsada ??
+        sombreamentoReal?.alturaJanelaUsada,
+    ) ||
+    (Number.isFinite(andarAnalise) && andarAnalise > 0
+      ? andarAnalise * 3 + 1.5
+      : 1.5);
+
+  const perfilHorizonteBase =
     dadosBioclimaticos?.horizontePerfil ??
     sombreamentoReal?.perfil_horizonte ??
     sombreamentoReal?.perfil ??
     [];
+
+  const perfilHorizonteReal = useMemo(
+    () =>
+      mesclarPerfilComPredios(
+        perfilHorizonteBase,
+        prediosSimulados,
+        alturaJanelaAnalise,
+      ),
+    [perfilHorizonteBase, prediosSimulados, alturaJanelaAnalise],
+  );
 
   const economiaAgua = calcularEconomiaAgua(
     chuvaMilimetros,
@@ -2718,11 +2809,38 @@ export default function VectorZoneamento() {
     }
   };
 
-  const percentualReal = dadosBioclimaticos?.resumo?.percentualIluminacao;
+  const percentualBase = dadosBioclimaticos?.resumo?.percentualIluminacao;
   const fonteSombreamentoResumo =
     dadosBioclimaticos?.resumo?.fonteSombreamento;
-  const calculoSolarAtual =
+  const calculoSolarBase =
     dadosBioclimaticos?.classificacao || dadosBioclimaticos?.calculo_solar;
+
+  const { calculo: calculoSolarAtual, impacto: impactoPredios } = useMemo(
+    () =>
+      recalcularSolarComPredios(
+        calculoSolarBase,
+        prediosSimulados,
+        alturaJanelaAnalise,
+        percentualBase,
+      ),
+    [calculoSolarBase, prediosSimulados, alturaJanelaAnalise, percentualBase],
+  );
+
+  const percentualReal =
+    impactoPredios.qtdAtivos > 0
+      ? impactoPredios.percentualDepois
+      : percentualBase;
+
+  const prediosSimuladosAtivos = useMemo(
+    () => prediosSimulados.filter((p) => p.ativo),
+    [prediosSimulados],
+  );
+  const resumoPrediosSimulados =
+    prediosSimuladosAtivos.length > 0
+      ? prediosSimuladosAtivos
+          .map((p) => `${p.nome} (${p.alturaMetros} m a ${p.distanciaMetros} m · Az ${p.azimuteGraus}°)`)
+          .join("; ")
+      : null;
 
   const leituraSolar = useMemo(
     () => resumirExposicaoSolar(calculoSolarAtual, perfilHorizonteReal),
@@ -2901,15 +3019,6 @@ export default function VectorZoneamento() {
     Number.isFinite(anoImagemDsm) &&
     new Date().getFullYear() - anoImagemDsm >= 5;
 
-  const andarAnalise = Number(dadosBioclimaticos?.andar ?? form.andar ?? 0);
-  const alturaJanelaAnalise =
-    Number(
-      dadosBioclimaticos?.alturaJanelaUsada ??
-        sombreamentoReal?.alturaJanelaUsada,
-    ) ||
-    (Number.isFinite(andarAnalise) && andarAnalise > 0
-      ? andarAnalise * 3 + 1.5
-      : 1.5);
   const latAnalise = Number.isFinite(Number(dadosBioclimaticos?.lat))
     ? Number(dadosBioclimaticos.lat)
     : form.lat;
@@ -4456,6 +4565,21 @@ export default function VectorZoneamento() {
                           </h3>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setSimuladorPredioAberto((v) => !v)}
+                            className={`rounded-full h-8 text-[11px] font-bold cursor-pointer ${
+                              simuladorPredioAberto || prediosSimuladosAtivos.length > 0
+                                ? "border-[#A83246]/45 bg-[#FDF2F4] text-[#882236] hover:bg-[#FCE6EA]"
+                                : "border-[#C9A96E]/60 bg-[#FCF8EF] text-[#7A5416] hover:bg-[#F7EEDB]"
+                            }`}
+                          >
+                            <Building2 className="size-3.5 mr-1.5" />
+                            {prediosSimuladosAtivos.length > 0
+                              ? `Prédios Simulados (${prediosSimuladosAtivos.length})`
+                              : "+ Simular Prédio Novo"}
+                          </Button>
                           {calculoSolarAtual?.Verao && (
                             <Button
                               type="button"
@@ -4490,6 +4614,17 @@ export default function VectorZoneamento() {
                           </Button>
                         </div>
                       </div>
+
+                      {/* Painel Interativo: Simular Prédio Novo / Obra Vizinha */}
+                      <SimuladorPredioNovo
+                        aberto={simuladorPredioAberto}
+                        onFechar={() => setSimuladorPredioAberto(false)}
+                        azimutePadrao={azRef}
+                        alturaJanelaMetros={alturaJanelaAnalise}
+                        predios={prediosSimulados}
+                        onChangePredios={setPrediosSimulados}
+                        impacto={impactoPredios}
+                      />
 
                       {/* Cards Clicáveis de Navegação dos Módulos */}
                       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -4902,6 +5037,7 @@ export default function VectorZoneamento() {
                             <PaginaCartaSolar
                               fachadaAtual={fachadaAtual}
                               sombreamentoReal={sombreamentoReal}
+                              perfilHorizonte={perfilHorizonteReal}
                               calculoSolarAtual={calculoSolarAtual}
                               percentualReal={percentualReal}
                               fonteSombreamentoResumo={fonteSombreamentoResumo}
@@ -5086,6 +5222,7 @@ export default function VectorZoneamento() {
                                   azimuteFachada={azimuteFachadaAtual}
                                   calculoSolar={calculoSolarAtual}
                                   modoMapa={modoMapaEntorno}
+                                  prediosSimulados={prediosSimulados}
                                 />
                               </div>
                               <ResumoEntorno
@@ -5456,6 +5593,7 @@ export default function VectorZoneamento() {
                       azimuteFachadaUsado={azimuteFachadaAtual}
                       avisoImageryAntiga={sombreamentoReal?.aviso_imagery_antiga}
                       azimutesBloqueantes={azimutesBloqueantes}
+                      prediosSimulados={prediosSimulados}
                       onEnviarParaLaudo={(captura: CapturaSimulador3D) => {
                         setVista3DLaudo(captura);
                       }}
@@ -5524,6 +5662,7 @@ export default function VectorZoneamento() {
                       : `Térreo (~${formatarNumero(alturaJanelaAnalise, 1)} m)`
                   }
                   sumarioPaginas={sumarioPaginasLaudo}
+                  resumoPrediosSimulados={resumoPrediosSimulados}
                 />
 
                 {/* PÁGINA 2: DIAGNÓSTICO DA ZONA BIOCLIMÁTICA */}
@@ -5701,6 +5840,7 @@ export default function VectorZoneamento() {
                 <PaginaCartaSolar
                   fachadaAtual={fachadaAtual}
                   sombreamentoReal={sombreamentoReal}
+                  perfilHorizonte={perfilHorizonteReal}
                   calculoSolarAtual={calculoSolarAtual}
                   percentualReal={percentualReal}
                   fonteSombreamentoResumo={fonteSombreamentoResumo}
@@ -5709,6 +5849,7 @@ export default function VectorZoneamento() {
                   totalPaginas={totalPaginas}
                   marcaLaudo={marcaLaudo}
                   codigoLaudo={codigoLaudo}
+                  resumoPrediosSimulados={resumoPrediosSimulados}
                 />
 
                 {/* PÁGINA 4: GUIA PRÁTICO DA FACHADA (SOL POR TURNO + CÔMODOS + MATERIAIS) */}
@@ -6362,6 +6503,7 @@ export default function VectorZoneamento() {
                           azimuteFachada={azimuteFachadaAtual}
                           calculoSolar={calculoSolarAtual}
                           modoMapa={modoMapaEntorno}
+                          prediosSimulados={prediosSimulados}
                         />
                       </div>
                     </div>
@@ -6694,6 +6836,7 @@ export default function VectorZoneamento() {
                   totalPaginas={totalPaginas}
                   marcaLaudo={marcaLaudo}
                   codigoLaudo={codigoLaudo}
+                  resumoPrediosSimulados={resumoPrediosSimulados}
                 />
                 </div>
               </div>

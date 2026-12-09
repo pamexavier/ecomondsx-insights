@@ -73,6 +73,7 @@ export default function CapaLaudo({
   codigoLaudo,
   andarLabel,
   sumarioPaginas,
+  resumoPrediosSimulados,
 }: {
   nomeProjeto?: string;
   endereco?: string;
@@ -98,6 +99,7 @@ export default function CapaLaudo({
   codigoLaudo?: string;
   andarLabel?: string;
   sumarioPaginas?: Array<{ num: string; label: string }>;
+  resumoPrediosSimulados?: string | null;
 }) {
   const valorBruto =
     typeof nota === "number"
@@ -369,6 +371,17 @@ export default function CapaLaudo({
 
       {/* ── CORPO EDITORIAL LIMPO ── */}
       <div className="flex-1 flex flex-col justify-between gap-2.5 px-7 py-4 bg-white">
+        {resumoPrediosSimulados && (
+          <div className="rounded-lg border border-[#EABAC3] bg-[#FDF5F6] px-3 py-1.5 flex items-start gap-2 text-[8.2px] text-[#7A1E30] leading-snug">
+            <AlertTriangle className="size-3.5 text-[#A83246] shrink-0 mt-0.5" />
+            <span>
+              <strong>Cenário simulado com edificação adicionada manualmente:</strong>{" "}
+              {resumoPrediosSimulados}. Os cálculos solares, Carta Solar e Entorno refletem esse
+              cenário simulado.
+            </span>
+          </div>
+        )}
+
         {imagemDsmAntiga && (
           <div className="rounded-lg border border-amber-300/80 bg-amber-50/70 px-3 py-1.5 flex items-start gap-2 text-[8.2px] text-amber-950 leading-snug">
             <AlertTriangle className="size-3.5 text-amber-700 shrink-0 mt-0.5" />

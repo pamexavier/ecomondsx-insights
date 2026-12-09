@@ -627,6 +627,7 @@ export default function SimuladorSombreamento3D({
   azimuteFachadaUsado,
   alturaJanela,
   horizonte,
+  prediosSimulados,
   onEnviarParaLaudo,
 }: any) {
   const latNum = Number(latitude);
@@ -1572,6 +1573,7 @@ export default function SimuladorSombreamento3D({
                     corEstacao={corEstacaoAtiva}
                     mostrarSombras={mostrarSombras}
                     mostrarArcos={mostrarArcos}
+                    prediosSimulados={prediosSimulados}
                     onFallbackSatelite={() => {
                       const prox = temSateliteRGB ? "satelite" : "tecnico";
                       setLadoALado(false);
