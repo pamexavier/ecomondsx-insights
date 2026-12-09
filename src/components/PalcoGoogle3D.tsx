@@ -197,6 +197,8 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     const staticEntitiesRef = useRef<any[]>([]);
     const sunEntitiesRef = useRef<any[]>([]);
     const pinoEntityRef = useRef<any>(null);
+    const mostrarSombrasRef = useRef<boolean>(mostrarSombras);
+    mostrarSombrasRef.current = mostrarSombras;
 
     const [status, setStatus] = useState<"carregando" | "pronto" | "erro">(
       "carregando",
@@ -291,6 +293,11 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         const viewer = viewerRef.current;
         if (!viewer || viewer.isDestroyed()) return null;
         try {
+          // Garante nitidez 100% e sombras ativas na captura para o PDF
+          viewer.resolutionScale = 1.0;
+          if (viewer.shadowMap) {
+            viewer.shadowMap.enabled = mostrarSombrasRef.current;
+          }
           viewer.render();
           return viewer.canvas.toDataURL("image/png");
         } catch {
@@ -321,10 +328,14 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
       let t1: number | undefined;
       let t2: number | undefined;
+      let moveEndTimer: number | undefined;
+      let tileRenderTimer: number | undefined;
       let removerAllLoaded: (() => void) | undefined;
       let removerTileLoad: (() => void) | undefined;
       let removerLoadProgress: (() => void) | undefined;
       let removerRenderError: (() => void) | undefined;
+      let removerMoveStart: (() => void) | undefined;
+      let removerMoveEnd: (() => void) | undefined;
       let resizeObserver: ResizeObserver | undefined;
 
       (async () => {
@@ -351,13 +362,13 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             terrainShadows: Cesium.ShadowMode.ENABLED,
             requestRenderMode: true,
             maximumRenderTimeChange: Infinity,
-            useBrowserRecommendedResolution: false,
+            useBrowserRecommendedResolution: true,
             contextOptions: {
               webgl: {
                 alpha: false,
                 antialias: true,
                 powerPreference: "high-performance",
-                preserveDrawingBuffer: true,
+                preserveDrawingBuffer: false,
               },
             },
           });
@@ -369,8 +380,8 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
           viewerRef.current = viewer;
 
-          // Nitidez equilibrada em telas HiDPI (125%/150%) com abertura bem mais rápida na GPU
-          viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.25);
+          // 1.0 entrega nitidez limpa e reduz em ~56% o custo de pixels em telas Windows 125%/150%
+          viewer.resolutionScale = 1.0;
 
           // Proteção contra erro de renderização WebGL (evita congelar em tela preta)
           removerRenderError = viewer.scene.renderError.addEventListener(
@@ -415,29 +426,32 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           );
           viewer.clock.shouldAnimate = false;
 
-          // Carrega o Google Photorealistic 3D Tileset com LOD dinâmico e cache econômico
-          // Sem CustomShader PBR: preserva cores originais vivas do Google e evita tela preta
-          // ao alternar sombras (ShadowMap projeta sombras diretamente sobre os tiles).
+          // Carrega o Google Photorealistic 3D Tileset com carregamento foveado + progressivo:
+          // prioriza o centro da tela (o imóvel) e economiza GPU/cota de tiles nas bordas.
           const tileset = await Cesium.createGooglePhotorealistic3DTileset(
             { key: apiKey },
             {
               showCreditsOnScreen: true,
-              maximumScreenSpaceError: 18,
+              maximumScreenSpaceError: 24,
               skipLevelOfDetail: true,
               baseScreenSpaceError: 1024,
               skipScreenSpaceErrorFactor: 16,
               skipLevels: 1,
-              immediatelyLoadDesiredScreenSpaceError: true,
+              immediatelyLoadDesiredScreenSpaceError: false,
+              progressiveResolutionHeightFraction: 0.5,
               loadSiblings: false,
               dynamicScreenSpaceError: true,
               dynamicScreenSpaceErrorDensity: 0.00278,
               dynamicScreenSpaceErrorFactor: 4.0,
               dynamicScreenSpaceErrorHeightFalloff: 0.25,
-              foveatedScreenSpaceError: false,
+              foveatedScreenSpaceError: true,
+              foveatedConeSize: 0.25,
+              foveatedMinimumScreenSpaceErrorRelaxation: 0.0,
+              foveatedTimeDelay: 0.2,
               cullRequestsWhileMoving: true,
               cullRequestsWhileMovingMultiplier: 60,
-              cacheBytes: 512 * 1024 * 1024,
-              maximumCacheOverflowBytes: 256 * 1024 * 1024,
+              cacheBytes: 256 * 1024 * 1024,
+              maximumCacheOverflowBytes: 128 * 1024 * 1024,
             },
           );
 
@@ -488,19 +502,51 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             }
           };
 
-          if (typeof tileset.tileLoad?.addEventListener === "function") {
-            removerTileLoad = tileset.tileLoad.addEventListener(() => {
+          // Fluidez adaptativa durante órbita/zoom: reduz resolução e pausa shadowMap enquanto
+          // arrasta o mouse, restaurando nitidez + sombras reais assim que solta (~140 ms).
+          removerMoveStart = viewer.camera.moveStart.addEventListener(() => {
+            if (cancelado || viewer.isDestroyed()) return;
+            if (moveEndTimer !== undefined) {
+              window.clearTimeout(moveEndTimer);
+              moveEndTimer = undefined;
+            }
+            viewer.resolutionScale = 0.78;
+            if (viewer.shadowMap && viewer.shadowMap.enabled) {
+              viewer.shadowMap.enabled = false;
+            }
+            viewer.scene.requestRender();
+          });
+
+          removerMoveEnd = viewer.camera.moveEnd.addEventListener(() => {
+            if (cancelado || viewer.isDestroyed()) return;
+            if (moveEndTimer !== undefined) {
+              window.clearTimeout(moveEndTimer);
+            }
+            moveEndTimer = window.setTimeout(() => {
+              if (cancelado || viewer.isDestroyed()) return;
+              viewer.resolutionScale = 1.0;
+              if (viewer.shadowMap) {
+                viewer.shadowMap.enabled = mostrarSombrasRef.current;
+              }
+              solicitarRender(viewer);
+            }, 140);
+          });
+
+          const agendarRenderTile = () => {
+            if (cancelado || tileRenderTimer !== undefined) return;
+            tileRenderTimer = window.setTimeout(() => {
+              tileRenderTimer = undefined;
               if (!cancelado && viewerRef.current && !viewerRef.current.isDestroyed()) {
                 viewerRef.current.scene.requestRender();
               }
-            });
+            }, 120);
+          };
+
+          if (typeof tileset.tileLoad?.addEventListener === "function") {
+            removerTileLoad = tileset.tileLoad.addEventListener(agendarRenderTile);
           }
           if (typeof tileset.loadProgress?.addEventListener === "function") {
-            removerLoadProgress = tileset.loadProgress.addEventListener(() => {
-              if (!cancelado && viewerRef.current && !viewerRef.current.isDestroyed()) {
-                viewerRef.current.scene.requestRender();
-              }
-            });
+            removerLoadProgress = tileset.loadProgress.addEventListener(agendarRenderTile);
           }
           if (typeof tileset.allTilesLoaded?.addEventListener === "function") {
             removerAllLoaded = tileset.allTilesLoaded.addEventListener(() => {
@@ -549,11 +595,15 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         cancelado = true;
         if (t1 !== undefined) window.clearTimeout(t1);
         if (t2 !== undefined) window.clearTimeout(t2);
+        if (moveEndTimer !== undefined) window.clearTimeout(moveEndTimer);
+        if (tileRenderTimer !== undefined) window.clearTimeout(tileRenderTimer);
         try {
           removerAllLoaded?.();
           removerTileLoad?.();
           removerLoadProgress?.();
           removerRenderError?.();
+          removerMoveStart?.();
+          removerMoveEnd?.();
         } catch {
           // ignore
         }
