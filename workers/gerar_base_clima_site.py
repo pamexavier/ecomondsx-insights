@@ -41,7 +41,7 @@ from importar_municipios_nbr15220 import (
     resolve_uf,
 )
 
-SITE_ORIGIN = "https://ecomindsx.com.br"
+SITE_ORIGIN = "https://vector.ecomindsx.com.br"
 OUT_DIR = ROOT_DIR / "src" / "data" / "clima"
 
 

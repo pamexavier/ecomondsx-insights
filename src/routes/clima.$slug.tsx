@@ -30,26 +30,38 @@ import {
 } from "@/lib/climaBrasil";
 import { LIBERAR_ANALISES } from "@/lib/flags";
 
+const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
+
 export const Route = createFileRoute("/clima/$slug")({
   head: ({ params }) => {
     const m = buscarMunicipioPorSlug(params.slug);
     if (!m) {
       return {
-        meta: [{ title: "Município não encontrado · Explorador Climático | EcomindsX" }],
+        meta: [
+          { title: "Município não encontrado · Zoneamento Bioclimático | Vector-X EcomindsX" },
+          { name: "robots", content: "noindex, follow" },
+        ],
       };
     }
     const zona = obterZonaDoMunicipio(m);
     const est = obterEstacaoDoMunicipio(m);
-    const title = `Clima e Zona Bioclimática de ${m.nome} (${m.uf}) — Zona ${m.zonaCodigo} · NBR 15220-3:2024 | EcomindsX`;
-    const description = `Veja o climograma real de 12 meses de ${m.nome} - ${m.uf} (INMET ${est.codigoWmo}, ${est.chuvaAnualMm} mm/ano), classificação oficial Zona Bioclimática ${m.zonaCodigo} (${zona?.nome ?? "NBR 15220-3:2024"}), risco de mofo no inverno e diretrizes construtivas.`;
+    const canonicalUrl = `${SITE_ORIGIN}/clima/${m.slug}`;
+    const title = `Zoneamento Bioclimático de ${m.nome} (${m.uf}) — Zona ${m.zonaCodigo} · NBR 15220-3:2024 e Clima | EcomindsX`;
+    const description = `Qual é a Zona Bioclimática de ${m.nome} - ${m.uf}? Classificação oficial Zona ${m.zonaCodigo} (${zona?.nome ?? "ABNT NBR 15220-3:2024"}), climograma real de 12 meses do INMET (${est.codigoWmo}, ${est.chuvaAnualMm} mm/ano), conforto térmico, risco de mofo e diretrizes construtivas.`;
     return {
       meta: [
         { title },
         { name: "description", content: description },
+        {
+          name: "keywords",
+          content: `zoneamento bioclimático ${m.nome}, zona bioclimática ${m.nome} ${m.uf}, NBR 15220 ${m.nome}, zona ${m.zonaCodigo}, clima ${m.nome}, climograma ${m.nome} INMET, conforto térmico ${m.nome}, arquitetura bioclimática ${m.uf}, diretrizes construtivas ${m.nome}`,
+        },
+        { property: "og:url", content: canonicalUrl },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "article" },
       ],
+      links: [{ rel: "canonical", href: canonicalUrl }],
     };
   },
   component: CidadeClimaPage,
@@ -89,16 +101,66 @@ function CidadeClimaPage() {
   const chuva = calcularCaptacaoChuva(estacao, areaTelhadoM2);
   const vizinhas = listarCidadesDoEstado(m.uf, m.slug, 12);
 
+  const canonicalUrl = `${SITE_ORIGIN}/clima/${m.slug}`;
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "Place",
-    name: `${m.nome}, ${m.uf}, Brasil`,
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: m.latitude,
-      longitude: m.longitude,
-    },
-    description: `Zona Bioclimática ${m.zonaCodigo} (${zona?.nome ?? ""}) pela ABNT NBR 15220-3:2024, com dados climáticos mensais da estação INMET ${estacao.nome} (${estacao.codigoWmo}).`,
+    "@graph": [
+      {
+        "@type": "Place",
+        name: `${m.nome}, ${m.uf}, Brasil`,
+        url: canonicalUrl,
+        geo: {
+          "@type": "GeoCoordinates",
+          latitude: m.latitude,
+          longitude: m.longitude,
+        },
+        description: `Zoneamento Bioclimático de ${m.nome} (${m.uf}): Zona Bioclimática ${m.zonaCodigo} (${zona?.nome ?? ""}) pela ABNT NBR 15220-3:2024, com climograma real da estação INMET ${estacao.nome} (${estacao.codigoWmo}).`,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Início",
+            item: `${SITE_ORIGIN}/`,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Zoneamento Bioclimático (Clima Brasil)",
+            item: `${SITE_ORIGIN}/clima`,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: `${m.nome} (${m.uf})`,
+            item: canonicalUrl,
+          },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: [
+          {
+            "@type": "Question",
+            name: `Qual é a Zona Bioclimática de ${m.nome} (${m.uf}) pela NBR 15220-3:2024?`,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: `${m.nome} (${m.uf}) pertence à Zona Bioclimática ${m.zonaCodigo}${zona?.nome ? ` (${zona.nome})` : ""} de acordo com a ABNT NBR 15220-3:2024.`,
+            },
+          },
+          {
+            "@type": "Question",
+            name: `Qual é a temperatura média anual e o volume de chuvas em ${m.nome} (${m.uf})?`,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: `${m.nome} (${m.uf}) apresenta ${m.tempMediaAnual != null ? `temperatura média anual de ${m.tempMediaAnual.toFixed(1).replace(".", ",")} °C` : "dados climáticos oficiais"} e acumulado médio real de ${estacao.chuvaAnualMm.toLocaleString("pt-BR")} mm/ano pela estação INMET ${estacao.nome} (${estacao.codigoWmo}).`,
+            },
+          },
+        ],
+      },
+    ],
   };
 
   return (

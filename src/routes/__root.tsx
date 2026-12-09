@@ -2,6 +2,8 @@ import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/r
 
 import appCss from "../styles.css?url";
 import { GlobalNav } from "@/components/GlobalNav";
+import { GlobalFooter } from "@/components/GlobalFooter";
+import { FloatingContact } from "@/components/FloatingContact";
 
 function NotFoundComponent() {
   return (
@@ -30,22 +32,31 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "EcomindsX — Tendências em construção civil sustentável" },
+      {
+        name: "google-site-verification",
+        content: "KX-4yc3CTRPHL8sx5T31XwwbZ8FYMbo0G7jG4JwriEM",
+      },
+      { title: "Vector-X by EcomindsX — Zoneamento Bioclimático, Clima e Análise Solar" },
       {
         name: "description",
         content:
-          "Plataforma de monitoramento contínuo de tendências em construção civil sustentável. Curadoria por IA, automação via n8n.",
+          "Plataforma da EcomindsX para zoneamento bioclimático NBR 15220-3:2024, climogramas reais do INMET, diagnóstico solar 3D e conforto térmico na construção civil sustentável.",
       },
       { name: "author", content: "EcomindsX" },
-      { property: "og:title", content: "EcomindsX — Inteligência Sustentável" },
+      { name: "robots", content: "index, follow" },
+      { property: "og:site_name", content: "Vector-X · EcomindsX" },
+      { property: "og:locale", content: "pt_BR" },
+      {
+        property: "og:title",
+        content: "Vector-X by EcomindsX — Zoneamento Bioclimático e Análise Solar",
+      },
       {
         property: "og:description",
         content:
-          "Tendências que moldam o futuro da obra. Monitoramento em tempo real, curadoria por IA.",
+          "Consulte o zoneamento bioclimático NBR 15220-3:2024 dos 5.570 municípios brasileiros, climogramas do INMET e inteligência para construção civil sustentável.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       {
@@ -78,6 +89,8 @@ function RootComponent() {
     <>
       <GlobalNav />
       <Outlet />
+      <GlobalFooter />
+      <FloatingContact />
     </>
   );
 }
