@@ -60,6 +60,7 @@ export const Route = createRootRoute({
       { property: "og:image", content: "https://vector.ecomindsx.com.br/og-cover.png" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
+      { property: "og:image:type", content: "image/png" },
       {
         property: "og:image:alt",
         content: "Vector-X by EcomindsX — Zoneamento Bioclimático e Clima Real do Brasil",
