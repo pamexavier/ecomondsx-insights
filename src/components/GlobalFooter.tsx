@@ -54,6 +54,9 @@ export function GlobalFooter() {
             <Link to="/clima" className="hover:text-[#255841] transition-colors">
               Clima BR (Zoneamento)
             </Link>
+            <Link to="/guias" className="hover:text-[#255841] transition-colors">
+              Guias Técnicos
+            </Link>
             <Link to="/educativo" className="hover:text-[#255841] transition-colors">
               Educativo
             </Link>

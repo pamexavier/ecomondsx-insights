@@ -246,6 +246,11 @@ def main() -> int:
     core_urls = [
         ("/", "1.0", "weekly"),
         ("/clima", "0.95", "weekly"),
+        ("/guias", "0.9", "weekly"),
+        ("/guias/melhor-posicao-solar-apartamento-terreno", "0.9", "monthly"),
+        ("/guias/como-evitar-mofo-condensacao-paredes-iso-13788", "0.9", "monthly"),
+        ("/guias/nbr-15220-2024-o-que-mudou-zoneamento-bioclimatico", "0.9", "monthly"),
+        ("/guias/estudo-insolacao-sombreamento-3d-predios-vizinhos", "0.9", "monthly"),
         ("/educativo", "0.9", "weekly"),
         ("/padroes-wellness", "0.8", "monthly"),
         ("/alertas-rs", "0.85", "daily"),

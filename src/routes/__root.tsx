@@ -113,6 +113,11 @@ const SITE_SCHEMA_JSON_LD = JSON.stringify({
   ],
 });
 
+const CLARITY_PROJECT_ID = (() => {
+  const raw = String(import.meta.env.VITE_CLARITY_PROJECT_ID ?? "").trim();
+  return /^[a-zA-Z0-9]+$/.test(raw) ? raw : "";
+})();
+
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
@@ -122,6 +127,13 @@ function RootShell({ children }: { children: React.ReactNode }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: SITE_SCHEMA_JSON_LD }}
         />
+        {CLARITY_PROJECT_ID && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${CLARITY_PROJECT_ID}");`,
+            }}
+          />
+        )}
       </head>
       <body>
         {children}

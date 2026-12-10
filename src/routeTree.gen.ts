@@ -25,11 +25,14 @@ import { Route as WellnessRouteImport } from './routes/wellness'
 import { Route as WellnessAnaliseSolarRouteImport } from './routes/wellness-analise-solar'
 import { Route as ApiAlertasRsRouteImport } from './routes/api.alertas-rs'
 import { Route as ApiAnaliseSolarRouteImport } from './routes/api.analise-solar'
+import { Route as ApiCapturarLeadRouteImport } from './routes/api.capturar-lead'
 import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
 import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
 import { Route as ApiValidarAcessoRouteImport } from './routes/api.validar-acesso'
 import { Route as ClimaIndexRouteImport } from './routes/clima.index'
 import { Route as ClimaSlugRouteImport } from './routes/clima.$slug'
+import { Route as GuiasIndexRouteImport } from './routes/guias.index'
+import { Route as GuiasSlugRouteImport } from './routes/guias.$slug'
 import { Route as ClimaEstadoUfRouteImport } from './routes/clima.estado.$uf'
 import { Route as ClimaZonaCodigoRouteImport } from './routes/clima.zona.$codigo'
 
@@ -113,6 +116,11 @@ const ApiAnaliseSolarRoute = ApiAnaliseSolarRouteImport.update({
   path: '/api/analise-solar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCapturarLeadRoute = ApiCapturarLeadRouteImport.update({
+  id: '/api/capturar-lead',
+  path: '/api/capturar-lead',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSyncAlertasRoute = ApiSyncAlertasRouteImport.update({
   id: '/api/sync-alertas',
   path: '/api/sync-alertas',
@@ -136,6 +144,16 @@ const ClimaIndexRoute = ClimaIndexRouteImport.update({
 const ClimaSlugRoute = ClimaSlugRouteImport.update({
   id: '/clima/$slug',
   path: '/clima/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuiasIndexRoute = GuiasIndexRouteImport.update({
+  id: '/guias/',
+  path: '/guias/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuiasSlugRoute = GuiasSlugRouteImport.update({
+  id: '/guias/$slug',
+  path: '/guias/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClimaEstadoUfRoute = ClimaEstadoUfRouteImport.update({
@@ -166,11 +184,14 @@ export interface FileRoutesByFullPath {
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
+  '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
+  '/guias/$slug': typeof GuiasSlugRoute
   '/clima/': typeof ClimaIndexRoute
+  '/guias/': typeof GuiasIndexRoute
   '/clima/estado/$uf': typeof ClimaEstadoUfRoute
   '/clima/zona/$codigo': typeof ClimaZonaCodigoRoute
 }
@@ -191,11 +212,14 @@ export interface FileRoutesByTo {
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
+  '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
+  '/guias/$slug': typeof GuiasSlugRoute
   '/clima': typeof ClimaIndexRoute
+  '/guias': typeof GuiasIndexRoute
   '/clima/estado/$uf': typeof ClimaEstadoUfRoute
   '/clima/zona/$codigo': typeof ClimaZonaCodigoRoute
 }
@@ -217,11 +241,14 @@ export interface FileRoutesById {
   '/wellness-analise-solar': typeof WellnessAnaliseSolarRoute
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
+  '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
+  '/guias/$slug': typeof GuiasSlugRoute
   '/clima/': typeof ClimaIndexRoute
+  '/guias/': typeof GuiasIndexRoute
   '/clima/estado/$uf': typeof ClimaEstadoUfRoute
   '/clima/zona/$codigo': typeof ClimaZonaCodigoRoute
 }
@@ -244,11 +271,14 @@ export interface FileRouteTypes {
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
     | '/api/analise-solar'
+    | '/api/capturar-lead'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
     | '/clima/$slug'
+    | '/guias/$slug'
     | '/clima/'
+    | '/guias/'
     | '/clima/estado/$uf'
     | '/clima/zona/$codigo'
   fileRoutesByTo: FileRoutesByTo
@@ -269,11 +299,14 @@ export interface FileRouteTypes {
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
     | '/api/analise-solar'
+    | '/api/capturar-lead'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
     | '/clima/$slug'
+    | '/guias/$slug'
     | '/clima'
+    | '/guias'
     | '/clima/estado/$uf'
     | '/clima/zona/$codigo'
   id:
@@ -294,11 +327,14 @@ export interface FileRouteTypes {
     | '/wellness-analise-solar'
     | '/api/alertas-rs'
     | '/api/analise-solar'
+    | '/api/capturar-lead'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
     | '/clima/$slug'
+    | '/guias/$slug'
     | '/clima/'
+    | '/guias/'
     | '/clima/estado/$uf'
     | '/clima/zona/$codigo'
   fileRoutesById: FileRoutesById
@@ -320,11 +356,14 @@ export interface RootRouteChildren {
   WellnessAnaliseSolarRoute: typeof WellnessAnaliseSolarRoute
   ApiAlertasRsRoute: typeof ApiAlertasRsRoute
   ApiAnaliseSolarRoute: typeof ApiAnaliseSolarRoute
+  ApiCapturarLeadRoute: typeof ApiCapturarLeadRoute
   ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
   ApiTendenciasRoute: typeof ApiTendenciasRoute
   ApiValidarAcessoRoute: typeof ApiValidarAcessoRoute
   ClimaSlugRoute: typeof ClimaSlugRoute
+  GuiasSlugRoute: typeof GuiasSlugRoute
   ClimaIndexRoute: typeof ClimaIndexRoute
+  GuiasIndexRoute: typeof GuiasIndexRoute
   ClimaEstadoUfRoute: typeof ClimaEstadoUfRoute
   ClimaZonaCodigoRoute: typeof ClimaZonaCodigoRoute
 }
@@ -443,6 +482,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAnaliseSolarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/capturar-lead': {
+      id: '/api/capturar-lead'
+      path: '/api/capturar-lead'
+      fullPath: '/api/capturar-lead'
+      preLoaderRoute: typeof ApiCapturarLeadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/sync-alertas': {
       id: '/api/sync-alertas'
       path: '/api/sync-alertas'
@@ -476,6 +522,20 @@ declare module '@tanstack/react-router' {
       path: '/clima/$slug'
       fullPath: '/clima/$slug'
       preLoaderRoute: typeof ClimaSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guias/': {
+      id: '/guias/'
+      path: '/guias'
+      fullPath: '/guias/'
+      preLoaderRoute: typeof GuiasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guias/$slug': {
+      id: '/guias/$slug'
+      path: '/guias/$slug'
+      fullPath: '/guias/$slug'
+      preLoaderRoute: typeof GuiasSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clima/estado/$uf': {
@@ -512,11 +572,14 @@ const rootRouteChildren: RootRouteChildren = {
   WellnessAnaliseSolarRoute: WellnessAnaliseSolarRoute,
   ApiAlertasRsRoute: ApiAlertasRsRoute,
   ApiAnaliseSolarRoute: ApiAnaliseSolarRoute,
+  ApiCapturarLeadRoute: ApiCapturarLeadRoute,
   ApiSyncAlertasRoute: ApiSyncAlertasRoute,
   ApiTendenciasRoute: ApiTendenciasRoute,
   ApiValidarAcessoRoute: ApiValidarAcessoRoute,
   ClimaSlugRoute: ClimaSlugRoute,
+  GuiasSlugRoute: GuiasSlugRoute,
   ClimaIndexRoute: ClimaIndexRoute,
+  GuiasIndexRoute: GuiasIndexRoute,
   ClimaEstadoUfRoute: ClimaEstadoUfRoute,
   ClimaZonaCodigoRoute: ClimaZonaCodigoRoute,
 }

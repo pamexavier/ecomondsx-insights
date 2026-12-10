@@ -1,0 +1,41 @@
+# Vector-X by EcomindsX
+
+> Plataforma brasileira gratuita de consulta ao Zoneamento Bioclimático oficial (ABNT NBR 15220-3:2024), climogramas reais do INMET (2021–2025) para todos os 5.570 municípios do Brasil, laboratórios interativos de física construtiva e diagnóstico solar 3D com modelo digital de superfície (DSM).
+
+## Sobre a EcomindsX
+- Site oficial: https://vector.ecomindsx.com.br
+- Especialidade: Arquitetura bioclimática, engenharia ambiental, desempenho térmico (ABNT NBR 15220-3:2024 e NBR 15575), prevenção de condensação e mofo (ISO 13788:2012) e estudos de insolação 3D com sombreamento de entorno real via satélite DSM.
+- Contato comercial e consultoria: WhatsApp +55 (51) 98015-3991 | E-mail: pamella@ecomindsx.com.br
+
+## Base gratuita de Clima e Zoneamento Bioclimático (5.570 municípios)
+- Explorador Climático Nacional (mapa interativo + busca): https://vector.ecomindsx.com.br/clima
+- Páginas por município (padrão de URL): `https://vector.ecomindsx.com.br/clima/{cidade-sem-acento}-{uf}`
+  - Exemplos:
+    - Porto Alegre (RS): https://vector.ecomindsx.com.br/clima/porto-alegre-rs
+    - São Paulo (SP): https://vector.ecomindsx.com.br/clima/sao-paulo-sp
+    - Curitiba (PR): https://vector.ecomindsx.com.br/clima/curitiba-pr
+    - Florianópolis (SC): https://vector.ecomindsx.com.br/clima/florianopolis-sc
+    - Rio de Janeiro (RJ): https://vector.ecomindsx.com.br/clima/rio-de-janeiro-rj
+    - Belo Horizonte (MG): https://vector.ecomindsx.com.br/clima/belo-horizonte-mg
+    - Brasília (DF): https://vector.ecomindsx.com.br/clima/brasilia-df
+    - Salvador (BA): https://vector.ecomindsx.com.br/clima/salvador-ba
+    - Recife (PE): https://vector.ecomindsx.com.br/clima/recife-pe
+    - Fortaleza (CE): https://vector.ecomindsx.com.br/clima/fortaleza-ce
+- Páginas por Estado (27 UFs): `https://vector.ecomindsx.com.br/clima/estado/{uf}` (ex.: https://vector.ecomindsx.com.br/clima/estado/rs, https://vector.ecomindsx.com.br/clima/estado/sp)
+- Páginas por Subzona Bioclimática NBR 15220-3:2024 (12 subzonas: 1R, 1M, 2R, 2M, 3A, 3B, 4A, 4B, 5A, 5B, 6A, 6B): `https://vector.ecomindsx.com.br/clima/zona/{codigo}` (ex.: https://vector.ecomindsx.com.br/clima/zona/2r, https://vector.ecomindsx.com.br/clima/zona/3a)
+- Cada página municipal inclui: classificação oficial NBR 15220-3:2024, climograma mensal real da estação INMET mais próxima (521 estações), risco de mofo/condensação pela ISO 13788, cálculo de captação de chuva (NBR 15527), diretrizes construtivas oficiais e download gratuito da Ficha Bioclimática em PDF A4.
+
+## Guias Técnicos
+- Índice de Guias: https://vector.ecomindsx.com.br/guias
+- Melhor Posição Solar para Apartamento e Terreno (Norte, Sul, Leste, Oeste): https://vector.ecomindsx.com.br/guias/melhor-posicao-solar-apartamento-terreno
+- Como Evitar Mofo e Condensação em Paredes (ISO 13788): https://vector.ecomindsx.com.br/guias/como-evitar-mofo-condensacao-paredes-iso-13788
+- ABNT NBR 15220-3:2024 — O Que Mudou no Zoneamento Bioclimático: https://vector.ecomindsx.com.br/guias/nbr-15220-2024-o-que-mudou-zoneamento-bioclimatico
+- Estudo de Insolação e Sombreamento 3D de Prédios Vizinhos: https://vector.ecomindsx.com.br/guias/estudo-insolacao-sombreamento-3d-predios-vizinhos
+
+## Outras Ferramentas e Referências
+- Laboratórios Interativos de Física Construtiva (Mofo, Inércia, Vidros, Ventilação, Acústica, Luz): https://vector.ecomindsx.com.br/educativo
+- Padrões Wellness em Edificações: https://vector.ecomindsx.com.br/padroes-wellness
+- Alertas Meteorológicos em Tempo Real no RS (INMET e Defesa Civil): https://vector.ecomindsx.com.br/alertas-rs
+- Certificações e Referências Técnicas: https://vector.ecomindsx.com.br/referencias
+- Sobre a EcomindsX: https://vector.ecomindsx.com.br/sobre
+- Sitemap XML completo (5.623 URLs): https://vector.ecomindsx.com.br/sitemap.xml

@@ -1,0 +1,110 @@
+import { createClient } from "@supabase/supabase-js";
+import { createFileRoute } from "@tanstack/react-router";
+
+const SUPABASE_URL_FALLBACK = "https://grcayroeyqsmoahaagbh.supabase.co";
+const PERFIS_VALIDOS = new Set([
+  "arquiteto",
+  "engenheiro",
+  "construtora",
+  "proprietario",
+  "outro",
+]);
+
+interface RuntimeEnv {
+  VITE_SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+}
+
+function runtimeEnv(): RuntimeEnv {
+  return (
+    globalThis as typeof globalThis & {
+      process?: { env?: RuntimeEnv };
+    }
+  ).process?.env ?? {};
+}
+
+function jsonResponse(body: object, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function limparTexto(valor: unknown, maxLen: number): string {
+  return String(valor ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .slice(0, maxLen);
+}
+
+export const Route = createFileRoute("/api/capturar-lead")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        let body: Record<string, unknown> = {};
+        try {
+          body = (await request.json()) as Record<string, unknown>;
+        } catch {
+          return jsonResponse({ ok: false, erro: "Payload inválido." }, 400);
+        }
+
+        const nome = limparTexto(body.nome, 120);
+        const contato = limparTexto(body.contato, 160);
+        const perfilRaw = limparTexto(body.perfil, 30).toLowerCase();
+        const perfil = PERFIS_VALIDOS.has(perfilRaw) ? perfilRaw : "outro";
+        const cidadeSlug = limparTexto(body.cidadeSlug, 120);
+        const cidadeNome = limparTexto(body.cidadeNome, 120);
+        const uf = limparTexto(body.uf, 4).toUpperCase();
+        const zonaCodigo = limparTexto(body.zonaCodigo, 10).toUpperCase();
+        const origemUrl = limparTexto(body.origemUrl, 240) || null;
+
+        if (nome.length < 2 || contato.length < 5) {
+          return jsonResponse(
+            { ok: false, erro: "Informe seu nome e WhatsApp ou e-mail." },
+            400,
+          );
+        }
+
+        const env = runtimeEnv();
+        const url =
+          import.meta.env.VITE_SUPABASE_URL ||
+          env.VITE_SUPABASE_URL ||
+          SUPABASE_URL_FALLBACK;
+
+        if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+          return jsonResponse({ ok: true, salvo: false });
+        }
+
+        try {
+          const db = createClient(url, env.SUPABASE_SERVICE_ROLE_KEY, {
+            auth: { autoRefreshToken: false, persistSession: false },
+          });
+
+          const { error } = await db.from("leads_ficha_climatica").insert({
+            nome,
+            contato,
+            perfil,
+            cidade_slug: cidadeSlug || "desconhecida",
+            cidade_nome: cidadeNome || "Não informada",
+            uf: uf || "--",
+            zona_codigo: zonaCodigo || "--",
+            origem_url: origemUrl,
+          });
+
+          if (error) {
+            console.error("[api/capturar-lead] Erro Supabase:", error.message);
+            return jsonResponse({ ok: true, salvo: false });
+          }
+
+          return jsonResponse({ ok: true, salvo: true });
+        } catch (err) {
+          console.error("[api/capturar-lead] Falha inesperada:", err);
+          return jsonResponse({ ok: true, salvo: false });
+        }
+      },
+    },
+  },
+});

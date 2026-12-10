@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CloudRain,
   Compass,
+  Download,
   Droplets,
   Flame,
   MapPin,
@@ -15,6 +16,7 @@ import {
   Wind,
 } from "lucide-react";
 import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
+import { ModalFichaClimaticaPDF } from "@/components/clima/ModalFichaClimaticaPDF";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
   buscarMunicipioPorSlug,
@@ -69,6 +71,7 @@ export const Route = createFileRoute("/clima/$slug")({
 function CidadeClimaPage() {
   const { slug } = Route.useParams();
   const [areaTelhadoM2, setAreaTelhadoM2] = useState(120);
+  const [modalFichaAberto, setModalFichaAberto] = useState(false);
 
   const m = buscarMunicipioPorSlug(slug);
   if (!m) {
@@ -212,19 +215,29 @@ function CidadeClimaPage() {
             </span>
           </div>
 
-          <div>
-            <h1 className="text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
-              Clima real e Zoneamento Bioclimático de {m.nome} ({m.uf})
-            </h1>
-            {zona && (
-              <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#4A5853] sm:text-base">
-                <strong className="font-semibold text-[#18221F]">
-                  Zona {zona.codigo} — {zona.nome}:
-                </strong>{" "}
-                {zona.resumo_climatico ||
-                  `Classificação oficial segundo a ABNT NBR 15220-3:2024, combinada com a série climática real de 2021–2025 da estação INMET ${estacao.nome}.`}
-              </p>
-            )}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h1 className="text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
+                Clima real e Zoneamento Bioclimático de {m.nome} ({m.uf})
+              </h1>
+              {zona && (
+                <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#4A5853] sm:text-base">
+                  <strong className="font-semibold text-[#18221F]">
+                    Zona {zona.codigo} — {zona.nome}:
+                  </strong>{" "}
+                  {zona.resumo_climatico ||
+                    `Classificação oficial segundo a ABNT NBR 15220-3:2024, combinada com a série climática real de 2021–2025 da estação INMET ${estacao.nome}.`}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setModalFichaAberto(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-full border border-[#255841] bg-white px-4 py-2.5 text-xs font-semibold text-[#255841] shadow-xs transition-colors hover:bg-[#255841] hover:text-white lg:self-end"
+            >
+              <Download className="size-3.5" />
+              <span>Baixar Ficha PDF (grátis)</span>
+            </button>
           </div>
         </header>
 
@@ -605,6 +618,11 @@ function CidadeClimaPage() {
           </section>
         )}
       </article>
+      <ModalFichaClimaticaPDF
+        municipio={m}
+        aberto={modalFichaAberto}
+        onFechar={() => setModalFichaAberto(false)}
+      />
     </div>
   );
 }
