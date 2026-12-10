@@ -552,5 +552,29 @@ function PadroesWellnessPage() {
 }
 
 export const Route = createFileRoute("/padroes-wellness")({
+  head: () => ({
+    meta: [
+      {
+        title:
+          "Padrões Wellness em Edificações: Ar, Água, Luz, Conforto Térmico e Acústica | Vector-X EcomindsX",
+      },
+      {
+        name: "description",
+        content:
+          "Guia prático dos pilares de bem-estar na construção civil (WELL, Fitwel e NBR 15575): qualidade do ar interior, iluminação circadiana, conforto térmico, acústica e materiais saudáveis.",
+      },
+      { property: "og:url", content: "https://vector.ecomindsx.com.br/padroes-wellness" },
+      {
+        property: "og:title",
+        content: "Padrões Wellness na Arquitetura e Construção Sustentável | EcomindsX",
+      },
+      {
+        property: "og:description",
+        content:
+          "Entenda como ar, luz, água, conforto térmico e acústica valorizam imóveis e elevam a saúde dos ocupantes.",
+      },
+    ],
+    links: [{ rel: "canonical", href: "https://vector.ecomindsx.com.br/padroes-wellness" }],
+  }),
   component: PadroesWellnessPage,
 });

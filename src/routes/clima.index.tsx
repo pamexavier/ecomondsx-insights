@@ -9,6 +9,7 @@ import {
   Thermometer,
 } from "lucide-react";
 import { MapaZonasBrasil, TabelaComparativaZonas } from "@/components/clima/MapaZonasBrasil";
+import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
   buscarMunicipios,
   CODIGOS_ZONA_ORDENADOS,
@@ -436,6 +437,57 @@ function ExploradorClimaticoPage() {
         {/* Tabela Comparativa das Zonas Bioclimáticas (ZB 1 a 6) */}
         <TabelaComparativaZonas />
 
+        {/* Índice Navegável SEO: 27 Estados + 12 Subzonas Bioclimáticas */}
+        <section
+          aria-label="Índice por estado e subzona bioclimática"
+          className="rounded-2xl border border-[#DCE2DD] bg-white p-6 sm:p-7 space-y-6"
+        >
+          <div className="space-y-2.5">
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[#255841]">
+              Explorar por Subzona Bioclimática (ABNT NBR 15220-3:2024)
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {CODIGOS_ZONA_ORDENADOS.map((cod) => {
+                const zNum = Number(cod.slice(0, 1)) || 1;
+                const zInfo = ZONAS_BIOCLIMATICAS[cod];
+                return (
+                  <Link
+                    key={cod}
+                    to="/clima/zona/$codigo"
+                    params={{ codigo: cod.toLowerCase() }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-85 ${corBadgeZona(zNum)}`}
+                  >
+                    <span className="font-mono">Zona {cod}</span>
+                    {zInfo?.nome && (
+                      <span className="hidden font-normal opacity-80 sm:inline">
+                        · {zInfo.nome}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2.5 border-t border-[#ECEFE9] pt-5">
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[#255841]">
+              Explorar todos os 5.570 municípios por Estado (27 UFs)
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {UFS_ORDENADAS.map((uf) => (
+                <Link
+                  key={uf}
+                  to="/clima/estado/$uf"
+                  params={{ uf: uf.toLowerCase() }}
+                  className="rounded-full border border-[#DCE2DD] bg-[#F8F9F6] px-3 py-1.5 text-xs font-medium text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841]"
+                >
+                  {NOMES_UFS[uf]} ({uf})
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* FAQ Editorial para Busca Orgânica (Zoneamento Bioclimático / NBR 15220) */}
         <section
           aria-labelledby="faq-zoneamento-titulo"
@@ -482,6 +534,17 @@ function ExploradorClimaticoPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">
+              <a
+                href={buildWhatsAppUrl(
+                  "Olá! Estava explorando o Zoneamento Bioclimático (NBR 15220-3:2024) no Vector-X e gostaria de saber mais sobre o Laudo Solar 3D para o meu projeto.",
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#178A44]"
+              >
+                <WhatsAppIcon className="size-4 shrink-0" />
+                <span>Falar no WhatsApp</span>
+              </a>
               {LIBERAR_ANALISES ? (
                 <Link
                   to="/wellness-analise-solar"

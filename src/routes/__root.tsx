@@ -57,9 +57,20 @@ export const Route = createRootRoute({
           "Consulte o zoneamento bioclimático NBR 15220-3:2024 dos 5.570 municípios brasileiros, climogramas do INMET e inteligência para construção civil sustentável.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://vector.ecomindsx.com.br/og-cover.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      {
+        property: "og:image:alt",
+        content: "Vector-X by EcomindsX — Zoneamento Bioclimático e Clima Real do Brasil",
+      },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://vector.ecomindsx.com.br/og-cover.png" },
     ],
     links: [
+      { rel: "icon", type: "image/png", href: "/favicon.png" },
+      { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       {
         rel: "stylesheet",
         href: appCss,
@@ -71,11 +82,46 @@ export const Route = createRootRoute({
   notFoundComponent: NotFoundComponent,
 });
 
+const SITE_SCHEMA_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://vector.ecomindsx.com.br/#organization",
+      name: "EcomindsX",
+      url: "https://vector.ecomindsx.com.br",
+      logo: "https://vector.ecomindsx.com.br/apple-touch-icon.png",
+      email: "pamella@ecomindsx.com.br",
+      telephone: "+55-51-98015-3991",
+      contactPoint: [
+        {
+          "@type": "ContactPoint",
+          telephone: "+55-51-98015-3991",
+          contactType: "sales",
+          availableLanguage: ["Portuguese"],
+        },
+      ],
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://vector.ecomindsx.com.br/#website",
+      url: "https://vector.ecomindsx.com.br",
+      name: "Vector-X by EcomindsX",
+      inLanguage: "pt-BR",
+      publisher: { "@id": "https://vector.ecomindsx.com.br/#organization" },
+    },
+  ],
+});
+
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
       <head>
         <HeadContent />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: SITE_SCHEMA_JSON_LD }}
+        />
       </head>
       <body>
         {children}

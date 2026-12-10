@@ -15,6 +15,7 @@ import {
   Wind,
 } from "lucide-react";
 import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
+import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
   buscarMunicipioPorSlug,
   calcularCaptacaoChuva,
@@ -169,16 +170,35 @@ function CidadeClimaPage() {
       />
 
       <article className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-10 space-y-8">
+        {/* Breadcrumb visível conectado às páginas de Estado */}
+        <nav aria-label="Navegação estrutural" className="flex flex-wrap items-center gap-2 text-xs text-[#55635D]">
+          <Link to="/clima" className="font-medium hover:text-[#255841]">
+            Clima Brasil
+          </Link>
+          <span>/</span>
+          <Link
+            to="/clima/estado/$uf"
+            params={{ uf: m.uf.toLowerCase() }}
+            className="font-medium hover:text-[#255841]"
+          >
+            {NOMES_UFS[m.uf]} ({m.uf})
+          </Link>
+          <span>/</span>
+          <span className="font-semibold text-[#18221F]">{m.nome}</span>
+        </nav>
+
         {/* Masthead Editorial da Cidade */}
         <header className="border-b-2 border-[#18221F] pb-6 sm:pb-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${corBadgeZona(m.zonaNumero)}`}
+              <Link
+                to="/clima/zona/$codigo"
+                params={{ codigo: m.zonaCodigo.toLowerCase() }}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition-opacity hover:opacity-85 ${corBadgeZona(m.zonaNumero)}`}
               >
                 <Compass className="size-3.5" />
                 Zona Bioclimática {m.zonaCodigo} · NBR 15220-3:2024
-              </span>
+              </Link>
               {m.isCapital && (
                 <span className="rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 font-mono text-[10.5px] font-medium text-[#255841]">
                   Capital Estadual
@@ -514,6 +534,17 @@ function CidadeClimaPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">
+              <a
+                href={buildWhatsAppUrl(
+                  `Olá! Estava consultando o clima de ${m.nome} (${m.uf}) — Zona Bioclimática ${m.zonaCodigo} no site Vector-X e gostaria de saber como funciona o Laudo Solar 3D para o meu projeto.`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#178A44]"
+              >
+                <WhatsAppIcon className="size-4 shrink-0" />
+                <span>Solicitar análise no WhatsApp</span>
+              </a>
               {LIBERAR_ANALISES ? (
                 <Link
                   to="/wellness-analise-solar"
@@ -545,9 +576,19 @@ function CidadeClimaPage() {
         {/* Cross-linking SEO: Outras cidades do mesmo Estado */}
         {vizinhas.length > 0 && (
           <section className="space-y-3 border-t border-[#DCE2DD] pt-6">
-            <h2 className="font-mono text-[11px] font-medium text-[#255841]">
-              Outros municípios em {NOMES_UFS[m.uf]} ({m.uf})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-mono text-[11px] font-medium text-[#255841]">
+                Outros municípios em {NOMES_UFS[m.uf]} ({m.uf})
+              </h2>
+              <Link
+                to="/clima/estado/$uf"
+                params={{ uf: m.uf.toLowerCase() }}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#255841] hover:underline"
+              >
+                Ver todos os municípios de {NOMES_UFS[m.uf]}
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
             <div className="flex flex-wrap gap-2">
               {vizinhas.map((v) => (
                 <Link

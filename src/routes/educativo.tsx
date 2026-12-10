@@ -3504,6 +3504,30 @@ export interface EducativoSearch {
 }
 
 export const Route = createFileRoute("/educativo")({
+  head: () => ({
+    meta: [
+      {
+        title:
+          "Laboratórios de Física Construtiva, Conforto Térmico, Luz e Mofo | Vector-X EcomindsX",
+      },
+      {
+        name: "description",
+        content:
+          "Simuladores interativos gratuitos de arquitetura bioclimática: condensação e mofo (ISO 13788), inércia térmica, vidros solares, ventilação cruzada, acústica e iluminação natural.",
+      },
+      { property: "og:url", content: "https://vector.ecomindsx.com.br/educativo" },
+      {
+        property: "og:title",
+        content: "Laboratórios Interativos de Conforto Térmico e Arquitetura Bioclimática | Vector-X",
+      },
+      {
+        property: "og:description",
+        content:
+          "Teste na prática soluções contra calor excessivo, mofo, ruído e iluminação deficiente em simuladores interativos da EcomindsX.",
+      },
+    ],
+    links: [{ rel: "canonical", href: "https://vector.ecomindsx.com.br/educativo" }],
+  }),
   validateSearch: (search: Record<string, unknown>): EducativoSearch => {
     const trilhaRaw = typeof search.trilha === "string" ? search.trilha : undefined;
     const fisicaRaw = typeof search.fisica === "string" ? search.fisica : undefined;

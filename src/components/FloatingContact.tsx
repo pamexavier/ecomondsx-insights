@@ -5,6 +5,9 @@ export const CONTACT_WHATSAPP_DISPLAY = "(51) 98015-3991";
 export const CONTACT_EMAIL = "pamella@ecomindsx.com.br";
 export const CONTACT_WHATSAPP_URL =
   "https://wa.me/5551980153991?text=Ol%C3%A1!%20Vim%20pelo%20site%20Vector-X%20(EcomindsX)%20e%20gostaria%20de%20conversar.";
+export function buildWhatsAppUrl(mensagem: string): string {
+  return `https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent(mensagem)}`;
+}
 export const CONTACT_EMAIL_URL =
   "mailto:pamella@ecomindsx.com.br?subject=Contato%20via%20Vector-X%20EcomindsX";
 

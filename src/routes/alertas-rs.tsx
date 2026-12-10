@@ -32,6 +32,30 @@ const municipios = listarMunicipiosRs();
 
 
 export const Route = createFileRoute("/alertas-rs")({
+  head: () => ({
+    meta: [
+      {
+        title:
+          "Alertas Meteorológicos em Tempo Real no Rio Grande do Sul (INMET e Defesa Civil) | Vector-X",
+      },
+      {
+        name: "description",
+        content:
+          "Acompanhe em tempo real os alertas meteorológicos oficiais do INMET e da Defesa Civil RS por município, com nível de severidade e monitoramento contínuo.",
+      },
+      { property: "og:url", content: "https://vector.ecomindsx.com.br/alertas-rs" },
+      {
+        property: "og:title",
+        content: "Alertas Climáticos em Tempo Real no RS (INMET & Defesa Civil) | Vector-X",
+      },
+      {
+        property: "og:description",
+        content:
+          "Painel atualizado automaticamente com avisos meteorológicos severos no Rio Grande do Sul por cidade.",
+      },
+    ],
+    links: [{ rel: "canonical", href: "https://vector.ecomindsx.com.br/alertas-rs" }],
+  }),
   component: AlertasRsPage,
 });
 

@@ -30,6 +30,8 @@ import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
 import { Route as ApiValidarAcessoRouteImport } from './routes/api.validar-acesso'
 import { Route as ClimaIndexRouteImport } from './routes/clima.index'
 import { Route as ClimaSlugRouteImport } from './routes/clima.$slug'
+import { Route as ClimaEstadoUfRouteImport } from './routes/clima.estado.$uf'
+import { Route as ClimaZonaCodigoRouteImport } from './routes/clima.zona.$codigo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +138,16 @@ const ClimaSlugRoute = ClimaSlugRouteImport.update({
   path: '/clima/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClimaEstadoUfRoute = ClimaEstadoUfRouteImport.update({
+  id: '/clima/estado/$uf',
+  path: '/clima/estado/$uf',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClimaZonaCodigoRoute = ClimaZonaCodigoRouteImport.update({
+  id: '/clima/zona/$codigo',
+  path: '/clima/zona/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +171,8 @@ export interface FileRoutesByFullPath {
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/clima/': typeof ClimaIndexRoute
+  '/clima/estado/$uf': typeof ClimaEstadoUfRoute
+  '/clima/zona/$codigo': typeof ClimaZonaCodigoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +196,8 @@ export interface FileRoutesByTo {
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/clima': typeof ClimaIndexRoute
+  '/clima/estado/$uf': typeof ClimaEstadoUfRoute
+  '/clima/zona/$codigo': typeof ClimaZonaCodigoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +222,8 @@ export interface FileRoutesById {
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/clima/': typeof ClimaIndexRoute
+  '/clima/estado/$uf': typeof ClimaEstadoUfRoute
+  '/clima/zona/$codigo': typeof ClimaZonaCodigoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +249,8 @@ export interface FileRouteTypes {
     | '/api/validar-acesso'
     | '/clima/$slug'
     | '/clima/'
+    | '/clima/estado/$uf'
+    | '/clima/zona/$codigo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +274,8 @@ export interface FileRouteTypes {
     | '/api/validar-acesso'
     | '/clima/$slug'
     | '/clima'
+    | '/clima/estado/$uf'
+    | '/clima/zona/$codigo'
   id:
     | '__root__'
     | '/'
@@ -277,6 +299,8 @@ export interface FileRouteTypes {
     | '/api/validar-acesso'
     | '/clima/$slug'
     | '/clima/'
+    | '/clima/estado/$uf'
+    | '/clima/zona/$codigo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -301,6 +325,8 @@ export interface RootRouteChildren {
   ApiValidarAcessoRoute: typeof ApiValidarAcessoRoute
   ClimaSlugRoute: typeof ClimaSlugRoute
   ClimaIndexRoute: typeof ClimaIndexRoute
+  ClimaEstadoUfRoute: typeof ClimaEstadoUfRoute
+  ClimaZonaCodigoRoute: typeof ClimaZonaCodigoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -452,6 +478,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClimaSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clima/estado/$uf': {
+      id: '/clima/estado/$uf'
+      path: '/clima/estado/$uf'
+      fullPath: '/clima/estado/$uf'
+      preLoaderRoute: typeof ClimaEstadoUfRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clima/zona/$codigo': {
+      id: '/clima/zona/$codigo'
+      path: '/clima/zona/$codigo'
+      fullPath: '/clima/zona/$codigo'
+      preLoaderRoute: typeof ClimaZonaCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,6 +517,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiValidarAcessoRoute: ApiValidarAcessoRoute,
   ClimaSlugRoute: ClimaSlugRoute,
   ClimaIndexRoute: ClimaIndexRoute,
+  ClimaEstadoUfRoute: ClimaEstadoUfRoute,
+  ClimaZonaCodigoRoute: ClimaZonaCodigoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

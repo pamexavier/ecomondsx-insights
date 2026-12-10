@@ -224,11 +224,13 @@ def main() -> int:
             [slug, nome, uf, zona_cod, is_cap, lat, lng, alt, t_med, ur, rad_w, vento, amp, best_idx, dist_r]
         )
 
-        # Prioriza capitais (0.9) e municípios com estação INMET próxima (<= 25 km, 0.75) no sitemap
+        # Inclui todos os 5.570 municípios com prioridades escalonadas (capitais 0.9, estação próxima 0.75, demais 0.6)
         if is_cap:
             sitemap_slugs.append((slug, "0.9"))
         elif dist_r <= 25.0:
             sitemap_slugs.append((slug, "0.75"))
+        else:
+            sitemap_slugs.append((slug, "0.6"))
 
     # Ordena por: capitais primeiro, depois UF e nome
     municipios_compact.sort(key=lambda r: (0 if r[4] == 1 else 1, r[2], strip_accents(r[1]).lower()))
@@ -250,11 +252,22 @@ def main() -> int:
         ("/noticias", "0.8", "daily"),
         ("/referencias", "0.75", "monthly"),
         ("/sobre", "0.7", "monthly"),
+        ("/privacidade", "0.5", "yearly"),
     ]
+    ufs_sitemap = sorted({r[2].lower() for r in municipios_compact})
+    zonas_sitemap = ["1r", "1m", "2r", "2m", "3a", "3b", "4a", "4b", "5a", "5b", "6a", "6b"]
     lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for path, prio, freq in core_urls:
         lines.append(
             f"  <url><loc>{SITE_ORIGIN}{path}</loc><lastmod>{hoje}</lastmod><changefreq>{freq}</changefreq><priority>{prio}</priority></url>"
+        )
+    for uf_slug in ufs_sitemap:
+        lines.append(
+            f"  <url><loc>{SITE_ORIGIN}/clima/estado/{uf_slug}</loc><lastmod>{hoje}</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>"
+        )
+    for z_slug in zonas_sitemap:
+        lines.append(
+            f"  <url><loc>{SITE_ORIGIN}/clima/zona/{z_slug}</loc><lastmod>{hoje}</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>"
         )
     for slug, prio in sorted(set(sitemap_slugs), key=lambda x: (-float(x[1]), x[0])):
         lines.append(
@@ -273,7 +286,8 @@ def main() -> int:
     ]:
         print(f"  - {p.relative_to(ROOT_DIR)}: {p.stat().st_size / 1024:.1f} KB")
 
-    print(f"Total de URLs no sitemap.xml: {len(core_urls) + len(set(sitemap_slugs))}")
+    total_urls = len(core_urls) + len(ufs_sitemap) + len(zonas_sitemap) + len(set(sitemap_slugs))
+    print(f"Total de URLs no sitemap.xml: {total_urls}")
     return 0
 
 
