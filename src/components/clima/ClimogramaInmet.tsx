@@ -227,7 +227,7 @@ export default function ClimogramaInmet({
           </svg>
         </div>
 
-        {/* Tabela mensal compacta (12 meses) para consulta técnica no laudo impresso */}
+        {/* Tabela mensal compacta (12 meses) para consulta técnica no relatório impresso */}
         <div className="overflow-hidden rounded-lg border border-[#DCE4DF]">
           <table className="w-full text-center border-collapse font-mono text-[7.3px]">
             <thead>

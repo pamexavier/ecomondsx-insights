@@ -361,7 +361,7 @@ export function VitrineEstudosHome() {
 
       <p className="mt-10 max-w-3xl text-xs leading-relaxed text-[#55635D]">
         Estudos ilustrativos baseados nas normas ABNT NBR 15220, ISO 13788, NBR ISO/CIE 8995-1 e
-        WELL v2. Para diagnóstico do seu imóvel específico, gere o laudo por endereço.
+        WELL v2.         Para avaliar seu imóvel, gere um Estudo Solar 3D pelo endereço.
       </p>
     </section>
   );

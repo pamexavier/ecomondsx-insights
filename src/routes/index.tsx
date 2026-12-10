@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
-          "Consulte o zoneamento bioclimático NBR 15220-3:2024 dos 5.570 municípios brasileiros, climogramas reais do INMET e laudo solar 3D.",
+          "Consulte o zoneamento bioclimático NBR 15220-3:2024 dos 5.570 municípios brasileiros, climogramas reais do INMET e Estudo Solar 3D.",
       },
     ],
     links: [{ rel: "canonical", href: `${SITE_ORIGIN}/` }],

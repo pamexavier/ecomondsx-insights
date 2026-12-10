@@ -113,13 +113,13 @@ function GuiasIndexPage() {
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
                 Fazemos o estudo solar 3D completo com sombra real de prédios vizinhos, climograma do
-                INMET e diretrizes bioclimáticas em Laudo A4 pronto para decisão.
+                INMET e diretrizes bioclimáticas em Relatório A4 para apoiar a decisão.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">
               <a
                 href={buildWhatsAppUrl(
-                  "Olá! Estava lendo os guias técnicos no Vector-X e gostaria de saber mais sobre o Laudo Solar 3D.",
+                  "Olá! Estava lendo os guias técnicos no Vector-X e gostaria de saber mais sobre o Estudo Solar 3D.",
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

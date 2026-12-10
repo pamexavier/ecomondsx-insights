@@ -58,7 +58,7 @@ import SimuladorSombreamento3D, {
 import { precarregarCesium } from "@/components/PalcoGoogle3D";
 import AnaliseAvancadaSolar from "@/components/AnaliseAvancadaSolar";
 import { SolarAnalysisDemo } from "@/components/SolarAnalysisDemo";
-import CapaLaudo from "./CapaLaudo";
+import CapaRelatorio from "./-CapaRelatorio";
 import { ResumoEntorno } from "./ResumoEntorno";
 import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
 import {
@@ -2604,7 +2604,7 @@ export default function VectorZoneamento() {
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setMarcaLaudo((prev) => ({ ...prev, logoDataUrl: reader.result as string }));
-        toast.success("Logo aplicada ao laudo White-Label!");
+        toast.success("Logo aplicada ao relatório White-Label!");
       }
     };
     reader.readAsDataURL(file);
@@ -2931,7 +2931,7 @@ export default function VectorZoneamento() {
       }
       await gerarPDFPaginado(
         relatorioRef,
-        `Laudo_Bioclimatico_${(form.nomeProjeto || "VectorX").replace(
+        `Relatorio_Bioclimatico_${(form.nomeProjeto || "VectorX").replace(
           /\s+/g,
           "_",
         )}`,
@@ -3288,13 +3288,13 @@ export default function VectorZoneamento() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#255841]">
-                  Laudo White-Label
+                  Relatório White-Label
                 </p>
                 <h3 className="text-lg font-black text-[#18221F] mt-0.5">
                   Personalizar marca e logo no PDF
                 </h3>
                 <p className="text-xs text-[#52605B] mt-1">
-                  Sua identidade substitui o cabeçalho e o rodapé do laudo A4.
+                  Sua identidade substitui o cabeçalho e o rodapé do relatório A4.
                   Fica salva automaticamente neste navegador.
                 </p>
               </div>
@@ -3447,7 +3447,7 @@ export default function VectorZoneamento() {
           {!dadosBioclimaticos && (
             <div>
               <h2 className="text-display text-2xl font-medium leading-snug tracking-tight text-white">
-                Estudo solar, 3D real e laudo técnico em segundos.
+                Estudo Solar 3D, análise do entorno e relatório técnico em segundos.
               </h2>
               <p className="text-xs text-[#D7E6DE] mt-1.5 leading-relaxed">
                 Preencha os 3 passos abaixo para gerar o painel interativo, comparativo de
@@ -3845,7 +3845,7 @@ export default function VectorZoneamento() {
                   <p className="text-[11px] text-[#52605B] truncate mt-0.5">
                     {temMarcaPersonalizada
                       ? `Ativo: ${assinaturaRodapeLaudo}`
-                      : "Opcional · personalize o laudo com a marca do seu escritório"}
+                      : "Opcional · personalize o relatório com a marca do seu escritório"}
                   </p>
                 </div>
                 <Button
@@ -4136,7 +4136,7 @@ export default function VectorZoneamento() {
                 Diagnóstico bioclimático e solar 3D
               </p>
               <h1 className="text-display text-[clamp(2rem,3.2vw,3rem)] font-medium text-[#18221F] tracking-tight leading-[1.08]">
-                Descubra exatamente como o sol e o clima chegam ao imóvel.
+                Veja como o sol e o clima afetam o imóvel.
               </h1>
               <p className="text-[#4A5853] max-w-lg text-sm sm:text-base leading-relaxed">
                 Avalie uma casa ou apartamento existente, confira um endereço antes de comprar ou
@@ -4361,7 +4361,7 @@ export default function VectorZoneamento() {
                       type="button"
                       onClick={() => setVista3DLaudo(null)}
                       className="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-800 font-semibold border border-rose-200 shrink-0 cursor-pointer"
-                      title="Remover página da Vista 3D do laudo"
+                      title="Remover página da Vista 3D do relatório"
                     >
                       × Remover 3D
                     </button>
@@ -4382,7 +4382,7 @@ export default function VectorZoneamento() {
                       as tabelas e a Carta Solar usam o modelo de relevo (DSM) capturado em{" "}
                       <strong>{anoImagemDsm}</strong>. A imagem do{" "}
                       <strong>Simulador 3D Real abaixo costuma ser mais atualizada</strong> — use o modo{" "}
-                      <strong>3D Real</strong> ou <strong>Lado a Lado</strong> para conferir prédios novos e sombras recentes (e anexe a cena ao PDF em <em>+ Laudo</em>).
+                      <strong>3D Real</strong> ou <strong>Lado a Lado</strong> para conferir prédios novos e sombras recentes (e anexe a cena ao PDF em <em>+ Relatório</em>).
                     </p>
                   </div>
                 )}
@@ -4925,7 +4925,7 @@ export default function VectorZoneamento() {
                       id: "wellness",
                       titulo: "Iluminação & Interior",
                       subtitulo: ambientesWellnessAtivos.length
-                        ? `${ambientesWellnessAtivos.length} cômodo(s) no Laudo A4`
+                        ? `${ambientesWellnessAtivos.length} cômodo(s) no Relatório A4`
                         : `${ambientesWellness.length} cômodo(s) configurado(s)`,
                       icone: HeartPulse,
                       visivel: true,
@@ -6021,7 +6021,7 @@ export default function VectorZoneamento() {
                 )}
             </div>
 
-            {/* ── ABA 2: PRÉVIA DO LAUDO A4 (PADRÃO IMPRESSÃO 850px, COM SCROLL NO MOBILE) ── */}
+            {/* ── ABA 2: PRÉVIA DO RELATÓRIO A4 (PADRÃO IMPRESSÃO 850px, COM SCROLL NO MOBILE) ── */}
             {abaAtiva === "laudo" && (
               <div className="space-y-4">
                 <div className="overflow-x-auto pb-2 -mx-1 px-1">
@@ -6030,7 +6030,7 @@ export default function VectorZoneamento() {
                     className="w-[820px] max-w-none md:w-full md:max-w-[850px] mx-auto bg-[#E5ECE7] border border-[#D4DFD7] flex flex-col gap-8 p-4 sm:p-6 rounded-2xl shadow-inner"
                   >
                 {/* PÁGINA 1: CAPA */}
-                <CapaLaudo
+                <CapaRelatorio
                   nomeProjeto={form.nomeProjeto || "Projeto Bioclimático"}
                   endereco={
                     dadosBioclimaticos.endereco ||

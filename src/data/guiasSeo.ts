@@ -84,9 +84,9 @@ export const GUIAS_SEO: GuiaSeo[] = [
       "Não existe uma única fachada 'perfeita' para o Brasil inteiro: no Sul e Sudeste frio, a face Norte é campeã de conforto no inverno; já em capitais muito quentes, o excesso de sol poente (Oeste) exige brises e vidros corretos.",
     whatsappMensagem:
       "Olá! Li o guia sobre melhor posição solar no Vector-X e gostaria de avaliar a insolação real de um imóvel/terreno com vocês.",
-    ctaTitulo: "Vai comprar, projetar ou reformar? Descubra quantas horas de sol realmente entram",
+    ctaTitulo: "Vai comprar, projetar ou reformar? Estime quantas horas de sol entram",
     ctaDescricao:
-      "A regra geral da bússola não enxerga o prédio vizinho nem a árvore na frente da janela. Nosso Laudo Solar 3D calcula a insolação real por andar e fachada via satélite DSM.",
+      "A regra geral da bússola não enxerga o prédio vizinho nem a árvore na frente da janela. Nosso Estudo Solar 3D estima a insolação por andar e fachada via satélite DSM.",
     atalhoFerramenta: {
       label: "Consultar o clima da minha cidade",
       to: "/clima",
@@ -185,7 +185,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
     titulo: "Como evitar mofo e condensação em paredes e quartos (Guia ISO 13788)",
     metaTitle: "Como Evitar Mofo e Condensação nas Paredes | Vector-X",
     metaDescription:
-      "Por que o mofo surge em cantos frios mesmo sem vazamento, o limite de 80% de umidade superficial da ISO 13788 e as soluções definitivas de projeto.",
+      "Por que o mofo surge em cantos frios mesmo sem vazamento, o limite de 80% de umidade superficial da ISO 13788 e soluções duradouras de projeto.",
     keywords:
       "como evitar mofo parede, condensação parede fria, mofo quarto inverno, ISO 13788 mofo, ponte térmica condensação, tinta antimofo funciona",
     resumo:
@@ -194,7 +194,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
       "Olá! Li o guia sobre mofo e condensação (ISO 13788) no Vector-X e quero ajuda técnica para diagnosticar ou prevenir isso em um projeto/imóvel.",
     ctaTitulo: "Quer eliminar ou prevenir mofo no seu projeto com base em norma?",
     ctaDescricao:
-      "Nossa consultoria bioclimática e o Laudo Solar 3D cruzam os dados reais do INMET da sua cidade com a insolação da fachada para indicar a solução definitiva de envoltória e ventilação.",
+      "Nossa consultoria bioclimática e o Estudo Solar 3D cruzam os dados reais do INMET da sua cidade com a insolação estimada da fachada para indicar uma solução duradoura de envoltória e ventilação.",
     atalhoFerramenta: {
       label: "Testar o Simulador de Mofo e Condensação",
       to: "/educativo",
@@ -213,7 +213,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
         },
       },
       {
-        subtitulo: "As 4 frentes que resolvem mofo de forma definitiva",
+        subtitulo: "As 4 frentes para controlar o mofo de forma duradoura",
         paragrafos: [
           "Para eliminar o problema na raiz — tanto em projetos novos quanto em reformas — a engenharia higrotérmica atua na combinação de temperatura superficial e controle de vapor:",
         ],
@@ -257,7 +257,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
     resumo:
       "A revisão 2024 da ABNT NBR 15220-3 substituiu o antigo mapa de 2005 (8 zonas) por uma classificação muito mais fiel ao clima real brasileiro: 6 zonas principais divididas em 12 subzonas (1R a 6B) cobrindo os 5.570 municípios.",
     whatsappMensagem:
-      "Olá! Li o guia da NBR 15220-3:2024 no Vector-X e gostaria de aplicar as diretrizes bioclimáticas e o Laudo Solar 3D em um projeto.",
+      "Olá! Li o guia da NBR 15220-3:2024 no Vector-X e gostaria de aplicar as diretrizes bioclimáticas e o Estudo Solar 3D em um projeto.",
     ctaTitulo: "Precisa adequar seu projeto à NBR 15220-3:2024 e NBR 15575?",
     ctaDescricao:
       "Consulte gratuitamente a classificação de qualquer um dos 5.570 municípios e fale conosco quando precisar do estudo solar 3D completo do lote.",
@@ -321,16 +321,16 @@ export const GUIAS_SEO: GuiaSeo[] = [
     titulo: "Estudo de insolação e sombreamento 3D: como prédios vizinhos afetam seu imóvel",
     metaTitle: "Estudo de Insolação 3D e Sombra de Prédios | Vector-X",
     metaDescription:
-      "O que é um estudo de insolação 3D com modelo digital de superfície (DSM), por que a carta solar sozinha falha na cidade e quando contratar um laudo.",
+      "O que é um estudo de insolação 3D com modelo digital de superfície (DSM), por que a carta solar sozinha falha na cidade e quando contratar um Estudo Solar 3D.",
     keywords:
-      "estudo de insolação, análise solar 3D, sombreamento prédios vizinhos, laudo solar apartamento, carta solar fachada, impacto de novo prédio na sombra",
+      "estudo de insolação, análise solar 3D, sombreamento prédios vizinhos, estudo solar apartamento, carta solar fachada, impacto de novo prédio na sombra",
     resumo:
-      "Em cidades verticalizadas, a carta solar teórica mostra um horizonte vazio que não existe na vida real. O estudo solar 3D mede a altura real dos prédios vizinhos para revelar exatamente em quais horários o sol entra — ou desaparece — em cada andar.",
+      "Em cidades verticalizadas, a carta solar teórica mostra um horizonte vazio que não existe na vida real. O Estudo Solar 3D estima a altura dos prédios vizinhos para mostrar em quais horários o sol entra — ou desaparece — em cada andar.",
     whatsappMensagem:
-      "Olá! Li o guia sobre estudo de insolação e sombreamento 3D no Vector-X e gostaria de um orçamento de Laudo Solar 3D.",
-    ctaTitulo: "Precisa de um Laudo Solar 3D com leitura real dos prédios vizinhos?",
+      "Olá! Li o guia sobre estudo de insolação e sombreamento 3D no Vector-X e gostaria de um orçamento de Estudo Solar 3D.",
+    ctaTitulo: "Precisa de um Estudo Solar 3D com leitura dos prédios vizinhos?",
     ctaDescricao:
-      "Simulamos o entorno real via satélite DSM, inclusive testando o impacto de uma obra vizinha futura, e entregamos o Laudo A4 completo pronto para decisão técnica ou comercial.",
+      "Simulamos o entorno real via satélite DSM, inclusive testando o impacto de uma obra vizinha futura, e entregamos o Relatório A4 completo para apoiar a decisão técnica ou comercial.",
     atalhoFerramenta: {
       label: "Ver os Padrões Wellness e Conforto Ambiental",
       to: "/padroes-wellness",
@@ -346,18 +346,18 @@ export const GUIAS_SEO: GuiaSeo[] = [
       {
         subtitulo: "Quando vale a pena fazer um estudo de insolação 3D",
         paragrafos: [
-          "O laudo solar 3D com leitura do entorno real (DSM) evita decisões no 'achismo' em momentos críticos:",
+          "O Estudo Solar 3D com leitura do entorno (DSM) apoia decisões em momentos críticos:",
         ],
         lista: [
           "Compra de apartamento ou cobertura: comparar duas unidades ou andares diferentes antes de assinar o contrato.",
           "Anteprojeto arquitetônico: definir implantação, posicionamento de aberturas, piscinas, áreas gourmet e brises sob medida.",
           "Simulação de obra vizinha: medir quanto sol um apartamento ou terreno vai perder se um novo prédio for construído no lote ao lado.",
-          "Valorização comercial (incorporadoras e corretores): comprovar com laudo técnico A4 a qualidade da insolação e do conforto ambiental das unidades.",
+          "Valorização comercial (incorporadoras e corretores): apresentar um relatório técnico A4 sobre a insolação estimada e o conforto ambiental das unidades.",
         ],
         destaque: {
-          titulo: "O que entra no Laudo Solar 3D do Vector-X",
+          titulo: "O que entra no Estudo Solar 3D do Vector-X",
           texto:
-            "Cruzamento da Zona Bioclimática (NBR 15220-3:2024) + climograma real do INMET + perfil de obstrução dos prédios vizinhos via satélite 3D/DSM + horas reais de sol no solstício de inverno, verão e equinócios + recomendações práticas de envoltória e brises.",
+            "Cruzamento da Zona Bioclimática (NBR 15220-3:2024) + climograma real do INMET + perfil de obstrução dos prédios vizinhos via satélite 3D/DSM + horas de sol estimadas nos solstícios de inverno e verão e nos equinócios + recomendações práticas de envoltória e brises.",
         },
       },
     ],
@@ -365,12 +365,12 @@ export const GUIAS_SEO: GuiaSeo[] = [
       {
         pergunta: "Consigo simular a sombra de um prédio novo que ainda vai ser construído ao lado?",
         resposta:
-          "Sim! Na plataforma Vector-X é possível inserir a volumetria de uma obra vizinha simulada (altura, distância e largura) para calcular exatamente quantas horas de sol a fachada perde no inverno e no verão.",
+          "Sim! Na plataforma Vector-X é possível inserir a volumetria de uma obra vizinha simulada (altura, distância e largura) para estimar com precisão quantas horas de sol a fachada perde no inverno e no verão.",
       },
       {
         pergunta: "Preciso de planta em AutoCAD/Revit para fazer o diagnóstico inicial?",
         resposta:
-          "Não. Apenas com o endereço exato, andar e orientação da fachada já conseguimos gerar o estudo solar 3D do entorno real via satélite e entregar o Laudo A4 completo.",
+          "Não. Apenas com o endereço, andar e orientação da fachada já conseguimos gerar o Estudo Solar 3D do entorno via satélite e entregar o Relatório A4 completo.",
       },
     ],
   },

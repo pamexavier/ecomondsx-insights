@@ -373,7 +373,7 @@ export function PainelConfigWellnessInterno({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
-              Módulo 2 · Opcional no Laudo A4
+              Módulo 2 · Opcional no Relatório A4
             </p>
             <h3 className="text-sm font-bold text-[#14261E]">
               Diagnóstico de Wellness &amp; Ambiente Interno
@@ -404,7 +404,7 @@ export function PainelConfigWellnessInterno({
           </div>
           <div>
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
-              Módulo 2 · Opcional no Laudo A4
+              Módulo 2 · Opcional no Relatório A4
             </p>
             <h3 className="text-sm font-bold text-[#14261E]">
               Diagnóstico de Wellness &amp; Ambiente Interno
@@ -424,7 +424,7 @@ export function PainelConfigWellnessInterno({
             }}
             className="rounded-full border border-[#255841] bg-[#255841] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
           >
-            {config.ativo ? "Ver no Laudo A4" : "Adicionar ao Laudo A4"}
+            {config.ativo ? "Ver no Relatório A4" : "Adicionar ao Relatório A4"}
           </button>
           {config.ativo && (
             <button
@@ -432,7 +432,7 @@ export function PainelConfigWellnessInterno({
               onClick={() => onChange({ ...config, ativo: false })}
               className="rounded-full border border-[#A83246]/35 bg-[#FFF7F8] px-3 py-1.5 text-xs font-semibold text-[#882236] cursor-pointer"
             >
-              Remover do laudo
+              Remover do relatório
             </button>
           )}
         </div>
@@ -471,7 +471,7 @@ export function PainelConfigWellnessInterno({
                     selecionado ? "text-white/75" : "text-[#52605B]"
                   }`}
                 >
-                  {ambiente.config.ativo ? "Incluído no Laudo A4" : "Somente na análise"}
+                  {ambiente.config.ativo ? "Incluído no Relatório A4" : "Somente na análise"}
                 </span>
               </button>
             );
@@ -763,7 +763,7 @@ export function PainelConfigWellnessInterno({
         </div>
         <p className="text-[11px] leading-relaxed text-[#52605B]">
           Estimativas calculadas a partir das dimensões, percentual de vidro, tipo de vidro,
-          ventilação e paleta configurados acima. Ao incluir no laudo, estas medições e
+          ventilação e paleta configurados acima. Ao incluir no relatório, estas medições e
           recomendações também entram na página de Interior &amp; Wellness do PDF.
         </p>
       </section>

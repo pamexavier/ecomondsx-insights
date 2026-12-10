@@ -115,7 +115,7 @@ function EstadoClimaPage() {
   const canonicalUrl = `${SITE_ORIGIN}/clima/estado/${ufUpper.toLowerCase()}`;
   const zonasListaTexto = contagemPorZona.map(([z, n]) => `Zona ${z} (${n} municípios)`).join(", ");
   const whatsappUrl = buildWhatsAppUrl(
-    `Olá! Estava consultando o zoneamento bioclimático de ${nomeEstado} (${ufUpper}) no site Vector-X e gostaria de saber mais sobre o Laudo Solar 3D para um projeto.`,
+    `Olá! Estava consultando o zoneamento bioclimático de ${nomeEstado} (${ufUpper}) no site Vector-X e gostaria de saber mais sobre o Estudo Solar 3D para um projeto.`,
   );
 
   const jsonLd = {
@@ -326,7 +326,7 @@ function EstadoClimaPage() {
           </div>
         </section>
 
-        {/* CTA WhatsApp / Laudo Solar 3D */}
+        {/* CTA WhatsApp / Estudo Solar 3D */}
         <section className="rounded-2xl border border-[#DFDCD2] bg-[#EFECE4] p-6 sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
@@ -335,7 +335,7 @@ function EstadoClimaPage() {
                 Projetando ou construindo em {nomeEstado}?
               </p>
               <h2 className="mt-1.5 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
-                Leve o diagnóstico solar 3D e o laudo bioclimático para o seu terreno exato
+                Leve o diagnóstico solar 3D e o relatório bioclimático para o seu terreno
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
                 Além da zona bioclimática do município, analisamos a orientação solar real da fachada,

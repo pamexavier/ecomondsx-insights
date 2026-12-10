@@ -536,7 +536,7 @@ function ExploradorClimaticoPage() {
             <div className="flex flex-wrap gap-2.5 shrink-0">
               <a
                 href={buildWhatsAppUrl(
-                  "Olá! Estava explorando o Zoneamento Bioclimático (NBR 15220-3:2024) no Vector-X e gostaria de saber mais sobre o Laudo Solar 3D para o meu projeto.",
+                  "Olá! Estava explorando o Zoneamento Bioclimático (NBR 15220-3:2024) no Vector-X e gostaria de saber mais sobre o Estudo Solar 3D para o meu projeto.",
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -551,7 +551,7 @@ function ExploradorClimaticoPage() {
                   search={{ obraId: undefined, acesso: undefined }}
                   className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
-                  <span>Gerar laudo solar 3D</span>
+                  <span>Gerar Estudo Solar 3D</span>
                   <ArrowRight className="size-4" />
                 </Link>
               ) : (

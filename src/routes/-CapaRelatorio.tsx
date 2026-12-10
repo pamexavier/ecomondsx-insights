@@ -48,7 +48,7 @@ function guiaRapidoFachada(fachada?: string) {
   };
 }
 
-export default function CapaLaudo({
+export default function CapaRelatorio({
   nomeProjeto,
   endereco,
   fachada,
@@ -240,7 +240,7 @@ export default function CapaLaudo({
                   : "VECTOR-X BY ECOMINDSX · DOSSIÊ EXECUTIVO"}
               </p>
               <p className="text-[9.5px] text-emerald-100/80 mt-0.5 truncate">
-                Laudo Técnico de Viabilidade Bioclimática, Insolação &amp; Recursos
+                Relatório Técnico de Viabilidade Bioclimática, Insolação &amp; Recursos
               </p>
             </div>
           </div>

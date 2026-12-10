@@ -75,8 +75,8 @@ const PASSOS: Passo[] = [
   },
   {
     chave: "laudo",
-    rotulo: "Laudo completo",
-    fala: "No laudo você recebe clima e zona, carta solar, cômodos, materiais e entorno.",
+    rotulo: "Relatório completo",
+    fala: "No relatório você recebe clima e zona, carta solar, cômodos, materiais e entorno.",
     modo: "canto",
   },
   {
@@ -867,7 +867,7 @@ function Palco({
                 <FileText className="size-5" />
               </div>
               <div>
-                <p className={`font-bold text-ink ${g ? "text-lg" : "text-sm"}`}>Laudo bioclimático</p>
+                <p className={`font-bold text-ink ${g ? "text-lg" : "text-sm"}`}>Relatório bioclimático</p>
                 <p className="text-xs text-ink-soft">Resumo completo em PDF</p>
               </div>
               <Check className="ml-auto size-5 text-brand-strong" />

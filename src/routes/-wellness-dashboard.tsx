@@ -346,7 +346,7 @@ function RunningFooter({ nota }: { nota?: string }) {
     <footer className="mt-auto pt-2.5 border-t border-[#DCE4DF] flex items-center justify-between text-[8px] text-[#7A8883] shrink-0">
       <span className="font-medium truncate max-w-[440px]">
         {nota ||
-          "Laudo Técnico Gerado via Motor Bioclimático Vector-X · Base INMET + Satélite DSM"}
+          "Relatório técnico gerado pelo Motor Bioclimático Vector-X · Base INMET + Satélite DSM"}
       </span>
       <span className="font-mono font-semibold text-[#52605B]">
         EMISSÃO: {new Date().toLocaleDateString("pt-BR")}
@@ -1182,7 +1182,7 @@ function resumirExposicaoSolar(calculoSolar: any, perfilHorizonte: any[]) {
 }
 
 /* ────────────────────────────────────────────────────────────────────────
-   PÁGINA 1: CAPA EXECUTIVA DO LAUDO (INLINE)
+   PÁGINA 1: CAPA EXECUTIVA DO RELATÓRIO (INLINE)
 ──────────────────────────────────────────────────────────────────────── */
 
 function PaginaCapaExecutiva({
@@ -1223,7 +1223,7 @@ function PaginaCapaExecutiva({
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#255841] px-2.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.18em] text-white">
-              LAUDO TÉCNICO DE DESEMPENHO BIOCLIMÁTICO
+              RELATÓRIO TÉCNICO DE DESEMPENHO BIOCLIMÁTICO
             </span>
             <h1 className="text-2xl font-black tracking-tight text-[#18221F] mt-2 leading-tight">
               {nomeProjeto || "Imóvel Analisado"}
@@ -3340,7 +3340,7 @@ export default function VectorZoneamento() {
     }
     gerarPDFPaginado(
       relatorioRef,
-      `Laudo_Bioclimatico_${(form.nomeProjeto || "VectorX").replace(
+      `Relatorio_Bioclimatico_${(form.nomeProjeto || "VectorX").replace(
         /\s+/g,
         "_",
       )}`,
@@ -3907,7 +3907,7 @@ export default function VectorZoneamento() {
             </h1>
             <p className="text-ink-soft max-w-2xl text-sm md:text-base leading-relaxed">
               Avalie uma casa ou apartamento existente, confira um endereço
-              antes de comprar ou use os dados para planejar uma obra com laudo
+              antes de comprar ou use os dados para planejar uma obra com relatório
               executivo A4 e simulador interativo.
             </p>
             <Button
@@ -3934,7 +3934,7 @@ export default function VectorZoneamento() {
                         : "text-[#52605B] hover:text-[#18221F]"
                     }`}
                   >
-                    Laudo + Simulador
+                    Relatório + Simulador
                   </button>
                   <button
                     type="button"
@@ -3956,7 +3956,7 @@ export default function VectorZoneamento() {
                         : "text-[#52605B] hover:text-[#18221F]"
                     }`}
                   >
-                    Apenas Laudo A4
+                    Apenas Relatório A4
                   </button>
                 </div>
 
@@ -3964,7 +3964,7 @@ export default function VectorZoneamento() {
                   onClick={exportarPDF}
                   className="bg-[#255841] hover:bg-[#1D4633] text-white rounded-full h-9 px-4 text-xs font-bold uppercase tracking-wider"
                 >
-                  <Download className="size-3.5 mr-1.5" /> Baixar Laudo PDF (A4)
+                  <Download className="size-3.5 mr-1.5" /> Baixar Relatório PDF (A4)
                 </Button>
               </div>
 
@@ -4415,7 +4415,7 @@ export default function VectorZoneamento() {
               </div>
             )}
 
-            {/* ── SIMULADOR INTERATIVO (ABAIXO DO LAUDO OU ISOLADO NA ABA) ── */}
+            {/* ── SIMULADOR INTERATIVO (ABAIXO DO RELATÓRIO OU ISOLADO NA ABA) ── */}
             {calculoSolarAtual?.Verao && modoVisualizacao !== "laudo" && (
               <section
                 ref={simuladorRef}

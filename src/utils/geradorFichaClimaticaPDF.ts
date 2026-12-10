@@ -391,7 +391,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.text(
-    pdfSafe(`Clima da cidade != Sol real do lote. Precisa do Laudo Solar 3D em ${m.nome}?`),
+    pdfSafe(`Clima da cidade != Sol real do lote. Precisa do Estudo Solar 3D em ${m.nome}?`),
     M + 4,
     fy + 6,
   );

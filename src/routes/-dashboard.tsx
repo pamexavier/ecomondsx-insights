@@ -13,11 +13,11 @@ import { LIBERAR_ANALISES } from "@/lib/flags";
 
 const ROTA_ANALISE = "/wellness-analise-solar";
 
-const ENTREGAS_LAUDO = [
+const ENTREGAS_RELATORIO = [
   {
     id: "solar-3d",
     titulo: "Simulação solar 3D e sombra real do entorno",
-    desc: "Mapeamento hora a hora nas quatro estações mostrando exatamente onde o sol incide na fachada e quais prédios ou árvores bloqueiam a luz.",
+    desc: "Mapeamento hora a hora nas quatro estações, estimando onde o sol incide na fachada e quais prédios ou árvores bloqueiam a luz.",
     especificacao: "Carta solar + relevo DSM",
   },
   {
@@ -34,7 +34,7 @@ const ENTREGAS_LAUDO = [
   },
   {
     id: "pdf-a4",
-    titulo: "Laudo técnico em PDF A4 pronto para entrega",
+    titulo: "Relatório técnico em PDF A4 pronto para entrega",
     desc: "Documento paginado com recomendações por cômodo, especificação de materiais e capturas 3D — pronto para cliente ou incorporadora.",
     especificacao: "Exportação A4 imediata",
   },
@@ -105,7 +105,7 @@ export default function Home() {
 
             <p className="mt-4 max-w-[62ch] text-base leading-[1.6] text-[#55635D] sm:text-[1.0625rem]">
               No Vector-X da EcomindsX, cruzamos o relevo 3D urbano, estações oficiais do INMET e a
-              NBR 15220-3:2024 para gerar um laudo técnico claro de insolação, conforto térmico e
+              NBR 15220-3:2024 para gerar um relatório técnico claro de insolação, conforto térmico e
               risco de mofo.
             </p>
 
@@ -117,7 +117,7 @@ export default function Home() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#234B3A] px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3B2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar laudo solar 3D</span>
+                  <span>Gerar Estudo Solar 3D</span>
                 </Link>
               ) : (
                 <Link
@@ -129,10 +129,10 @@ export default function Home() {
               )}
 
               <a
-                href="#laudo"
+                href="#relatorio"
                 className="inline-flex items-center justify-center py-2 text-sm font-semibold text-[#18221F] underline decoration-[#C6D3C9] underline-offset-4 transition-colors hover:text-[#234B3A] hover:decoration-[#234B3A]"
               >
-                Ver o que entra no laudo
+                Ver o que entra no relatório
               </a>
 
               <a
@@ -169,12 +169,17 @@ export default function Home() {
           <ComparadorHeroHome />
         </section>
 
-        {/* ── 2. O QUE ENTRA NO LAUDO (COMPOSIÇÃO ASSIMÉTRICA EM 2 COLUNAS, SEM PAREDE DE CARDS) ── */}
-        <section id="laudo" className="border-t border-[#D7E0D9] py-16 sm:py-20 scroll-mt-20">
+        {/* ── 2. O QUE ENTRA NO RELATÓRIO (COMPOSIÇÃO ASSIMÉTRICA EM 2 COLUNAS, SEM PAREDE DE CARDS) ── */}
+        <section
+          id="relatorio"
+          className="relative border-t border-[#D7E0D9] py-16 sm:py-20 scroll-mt-20"
+        >
+          {/* Mantém links antigos com #laudo apontando para esta seção. */}
+          <span id="laudo" className="absolute top-0 scroll-mt-20" aria-hidden="true" />
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
               <h2 className="text-display text-[clamp(1.7rem,2.6vw,2.35rem)] font-medium leading-[1.15] tracking-[-0.02em] text-[#18221F]">
-                Da coordenada exata no mapa ao laudo técnico em PDF.
+                Da coordenada no mapa ao relatório técnico em PDF.
               </h2>
               <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-[#55635D] sm:text-base">
                 Sem achismo nem tabela genérica: o diagnóstico cruza a geometria real da vizinhança
@@ -189,7 +194,7 @@ export default function Home() {
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#234B3A] px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3B2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
                   >
                     <Building2 className="size-4" aria-hidden="true" />
-                    <span>Gerar laudo solar 3D</span>
+                    <span>Gerar Estudo Solar 3D</span>
                   </Link>
                   <p className="mt-2.5 text-xs text-[#55635D]">
                     PDF A4 paginado, pronto para apresentação a clientes ou incorporadoras.
@@ -200,7 +205,7 @@ export default function Home() {
 
             <div className="lg:col-span-7">
               <div className="divide-y divide-[#D7E0D9] border-t border-b border-[#D7E0D9]">
-                {ENTREGAS_LAUDO.map((item) => (
+                {ENTREGAS_RELATORIO.map((item) => (
                   <div key={item.id} className="py-6 first:pt-5 last:pb-5">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                       <h3 className="text-display text-xl font-medium leading-snug text-[#18221F]">
@@ -341,7 +346,7 @@ export default function Home() {
                 Pronto para avaliar o seu terreno ou imóvel?
               </h2>
               <p className="mt-2.5 text-sm leading-relaxed text-[#55635D] sm:text-base">
-                Insira o endereço para simular a insolação 3D da vizinhança e emitir o laudo técnico
+                Insira o endereço para estimar a insolação 3D da vizinhança e emitir o relatório técnico
                 em PDF.
               </p>
             </div>
@@ -354,7 +359,7 @@ export default function Home() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#234B3A] px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3B2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar laudo solar 3D</span>
+                  <span>Gerar Estudo Solar 3D</span>
                 </Link>
               )}
 

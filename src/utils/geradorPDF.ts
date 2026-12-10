@@ -92,7 +92,7 @@ export const gerarPDFPaginado = async (
 ) => {
   if (!containerRef.current) return;
   const toastId = toast.loading(
-    "Preparando laudo executivo em alta resolução (A4)...",
+    "Preparando relatório executivo em alta resolução (A4)...",
   );
 
   try {
@@ -133,8 +133,8 @@ export const gerarPDFPaginado = async (
       compress: true,
     });
     pdf.setProperties({
-      title: tituloLimpo || "Laudo Técnico Bioclimático · Vector-X",
-      subject: "Laudo de viabilidade bioclimática e insolação (A4)",
+      title: tituloLimpo || "Relatório Técnico Bioclimático · Vector-X",
+      subject: "Relatório de viabilidade bioclimática e insolação (A4)",
       author: "Vector-X · EcomindsX",
       creator: "Vector-X · Diagnóstico Bioclimático",
       keywords: "bioclimatico, NBR 15220, carta solar, DSM, Vector-X, EcomindsX",
@@ -183,7 +183,7 @@ export const gerarPDFPaginado = async (
     toast.loading("Finalizando arquivo PDF pesquisável...", { id: toastId });
     pdf.save(`${nomeArquivo}.pdf`);
     toast.success(
-      `Laudo executivo (${total} páginas A4) exportado com sucesso!`,
+      `Relatório executivo (${total} páginas A4) exportado com sucesso!`,
       { id: toastId },
     );
   } catch (error) {

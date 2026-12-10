@@ -61,9 +61,9 @@ const METODO_ETAPAS = [
   },
   {
     passo: "04",
-    titulo: "Decisão, laudo e certificações",
+    titulo: "Decisão, relatório e certificações",
     desc: "Entregamos relatórios técnicos claros em A4 e pré-diagnósticos alinhados aos critérios de LEED, WELL, EDGE, AQUA-HQE e Selo Casa Azul + CAIXA.",
-    norma: "Laudo PDF A4 · Roteiro de selos",
+    norma: "Relatório PDF A4 · Roteiro de selos",
   },
 ] as const;
 
@@ -323,7 +323,7 @@ function SobrePage() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar laudo solar 3D</span>
+                  <span>Gerar Estudo Solar 3D</span>
                 </Link>
               )}
 
@@ -522,7 +522,7 @@ function SobrePage() {
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                   >
                     <Building2 className="size-4" aria-hidden="true" />
-                    <span>Gerar laudo solar 3D</span>
+                    <span>Gerar Estudo Solar 3D</span>
                   </Link>
                 )}
                 <a

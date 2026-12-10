@@ -542,14 +542,14 @@ function CidadeClimaPage() {
               <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
                 Esses dados mostram o clima geral de {m.nome}. No seu imóvel exato, a orientação da
                 fachada, o andar e a sombra dos prédios vizinhos (medida via satélite DSM) definem
-                quantas horas de sol realmente entram e qual brise ou vidro entrega o melhor
-                desempenho.
+                ajudam a estimar as horas de sol disponíveis e a indicar qual brise ou vidro
+                oferece melhor desempenho.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">
               <a
                 href={buildWhatsAppUrl(
-                  `Olá! Estava consultando o clima de ${m.nome} (${m.uf}) — Zona Bioclimática ${m.zonaCodigo} no site Vector-X e gostaria de saber como funciona o Laudo Solar 3D para o meu projeto.`,
+                  `Olá! Estava consultando o clima de ${m.nome} (${m.uf}) — Zona Bioclimática ${m.zonaCodigo} no site Vector-X e gostaria de saber como funciona o Estudo Solar 3D para o meu projeto.`,
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -564,7 +564,7 @@ function CidadeClimaPage() {
                   search={{ obraId: undefined, acesso: undefined }}
                   className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
-                  <span>Gerar laudo solar 3D</span>
+                  <span>Gerar Estudo Solar 3D</span>
                   <ArrowRight className="size-4" />
                 </Link>
               ) : (

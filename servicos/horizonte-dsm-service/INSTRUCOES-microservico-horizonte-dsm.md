@@ -124,7 +124,7 @@ por requisição) para devolver também o mapa térmico de radiação solar anua
 (`mapa.imagemFluxoSolar`) e a série de sazonalidade mensal do telhado
 (`fluxoSolar.fluxoMensalKwhKw` — também replicada em `mapa.fluxoSolar` para
 compatibilidade automática com workflows existentes).
-O simulador 3D e o Laudo A4 consomem esses dados automaticamente quando
+O simulador 3D e o Relatório A4 consomem esses dados automaticamente quando
 presentes, e degradam de forma transparente caso não estejam disponíveis.
 
 O node 6 já está preparado pra usar `horizontePerfil` automaticamente

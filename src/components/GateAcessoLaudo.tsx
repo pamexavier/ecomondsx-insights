@@ -301,7 +301,7 @@ export function GateAcessoLaudo({
 
   // Tela comercial premium de desbloqueio por Código de Acesso
   const waSolicitarUrl = `https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    "Olá! Quero solicitar um código de acesso para gerar meu Diagnóstico Solar 3D e Laudo A4 no Vector-X.",
+    "Olá! Quero solicitar um código de acesso para gerar meu Diagnóstico Solar 3D e Relatório A4 no Vector-X.",
   )}`;
 
   return (
@@ -315,7 +315,7 @@ export function GateAcessoLaudo({
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-[#4A5853]">
               Dossiê técnico completo do endereço — com relevo solar 3D real, entorno urbano,
-              climograma INMET e laudo executivo em PDF A4.
+              climograma INMET e relatório executivo em PDF A4.
             </p>
           </div>
         </header>
@@ -342,7 +342,7 @@ export function GateAcessoLaudo({
                   "Simulação solar 3D fotorealística e simulador de prédio novo no entorno",
                   "Matriz solar 06h–18h nas 4 estações, carta solar e dimensionamento de brise (VSA)",
                   "Climograma real de 12 meses (INMET) e risco de condensação e mofo (ISO 13788)",
-                  "Laudo executivo em PDF A4 pesquisável — com opção White-Label (sua logo e CAU/CRECI)",
+                  "Relatório executivo em PDF A4 pesquisável — com opção White-Label (sua logo e CAU/CRECI)",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
                     <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#255841]" />
@@ -375,7 +375,7 @@ export function GateAcessoLaudo({
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-[#55635D]">
                 Digite o código recebido da EcomindsX para liberar o Simulador 3D e a exportação do
-                Laudo A4.
+                Relatório A4.
               </p>
 
               <form onSubmit={handleSubmit} className="mt-5 space-y-3">
@@ -432,7 +432,7 @@ export function GateAcessoLaudo({
             <div className="rounded-xl border border-[#DCE2DD] bg-[#F5F6F2] p-4 space-y-2.5">
               <p className="text-xs font-semibold text-[#18221F]">Ainda não tem um código?</p>
               <p className="text-xs leading-relaxed text-[#55635D]">
-                Atendemos <strong>laudos avulsos</strong> para compradores,{" "}
+                Atendemos <strong>relatórios avulsos</strong> para compradores,{" "}
                 <strong>planos mensais White-Label</strong> para arquitetos e corretores e{" "}
                 <strong>estudos para incorporadoras</strong>.
               </p>
@@ -456,12 +456,12 @@ export function GateAcessoLaudo({
         <div className="grid grid-cols-1 gap-6 border-t border-[#DCE2DD] pt-8 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[#DCE2DD]">
           {[
             {
-              titulo: "Laudo avulso (comprador ou reforma)",
+              titulo: "Relatório avulso (comprador ou reforma)",
               desc: "Dossiê A4 completo do imóvel com sol 3D, mofo ISO 13788 e checklist de vistoria.",
             },
             {
               titulo: "Plano profissional White-Label",
-              desc: "Gere laudos mensais com a logo do seu escritório e CAU/CREA/CRECI em todas as páginas.",
+              desc: "Gere relatórios mensais com a logo do seu escritório e CAU/CREA/CRECI em todas as páginas.",
             },
             {
               titulo: "Incorporadoras e imobiliárias",

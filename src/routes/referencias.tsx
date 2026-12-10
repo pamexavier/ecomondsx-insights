@@ -1408,7 +1408,7 @@ function ReferenciasPage() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar laudo solar 3D</span>
+                  <span>Gerar Estudo Solar 3D</span>
                 </Link>
                 <Link
                   to="/clima"

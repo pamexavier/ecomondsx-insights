@@ -44,7 +44,7 @@ function PrivacidadePage() {
           <p className="mt-2.5 text-sm leading-relaxed text-[#52605B]">
             Transparência sobre como a <strong className="text-[#18221F]">EcomindsX</strong>{" "}
             (plataforma <strong className="text-[#18221F]">Vector-X</strong>) trata dados pessoais e
-            quais são as condições de uso dos diagnósticos bioclimáticos e laudos técnicos.
+            quais são as condições de uso dos diagnósticos bioclimáticos e relatórios técnicos.
           </p>
           <p className="mt-2 font-mono text-[11px] text-[#7A8883]">
             Última atualização: dezembro de 2026
@@ -151,7 +151,7 @@ function PrivacidadePage() {
 
           <section className="space-y-2 border-t border-[#EEF2EF] pt-5">
             <h2 className="text-display text-xl font-semibold text-[#18221F]">
-              6. Termos de Uso Técnico dos Diagnósticos e Laudos
+              6. Termos de Uso Técnico dos Diagnósticos e Relatórios
             </h2>
             <p>
               Os estudos gerados pelo Vector-X utilizam bases públicas e oficiais (ABNT NBR

@@ -1258,7 +1258,7 @@ export default function SimuladorSombreamento3D({
   const nascerSol = amostrasEstacao[0] ?? null;
   const porSol = amostrasEstacao[amostrasEstacao.length - 1] ?? null;
 
-  // ── Rasterização nítida (Google 3D Canvas ou SVG SunCalc) para PNG / Laudo A4 ──
+  // ── Rasterização nítida (Google 3D Canvas ou SVG SunCalc) para PNG / Relatório A4 ──
   const renderizarMapaParaDataUrl = useCallback(
     async (comRodape: boolean): Promise<string | null> => {
       const desenharRodape = (
@@ -1423,9 +1423,9 @@ export default function SimuladorSombreamento3D({
         elevacaoSolar: solInterpolado ? solInterpolado.elevacao : null,
       };
       onEnviarParaLaudo(payload);
-      toast.success("Estudo solar adicionado ao Laudo A4! Já pronto para o PDF.");
+      toast.success("Estudo solar adicionado ao Relatório A4! Já pronto para o PDF.");
     } catch {
-      toast.error("Não foi possível incluir o estudo solar no laudo.");
+      toast.error("Não foi possível incluir o estudo solar no relatório.");
     }
   }, [
     onEnviarParaLaudo,
@@ -2366,7 +2366,7 @@ export default function SimuladorSombreamento3D({
                   type="button"
                   onClick={enviarParaLaudo}
                   className="p-1.5 rounded-lg bg-[#255841] text-white hover:bg-[#1D4633] transition-colors cursor-pointer"
-                  title="Anexar vista atual ao Laudo A4 / PDF"
+                  title="Anexar vista atual ao Relatório A4 / PDF"
                 >
                   <FilePlus2 className="size-3.5" />
                 </button>
