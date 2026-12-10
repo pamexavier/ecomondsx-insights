@@ -27,17 +27,18 @@ export interface SimuladorArProps {
 }
 
 function classificarCo2(ppm: number) {
-  if (ppm <= 800) {
+  const { atencao, alerta } = CONSTANTES_AR.faixasDidaticasCo2Ppm.valor;
+  if (ppm <= atencao) {
     return {
-      rotulo: "Faixa de referência",
+      rotulo: "Faixa WELL v2 (≤ 800 ppm)",
       corTexto: "text-emerald-700",
       badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
       corHex: "#059669",
     };
   }
-  if (ppm <= 1000) {
+  if (ppm <= alerta) {
     return {
-      rotulo: "Faixa intermediária",
+      rotulo: "Dentro da NBR 17037 (Δ ≤ 700)",
       corTexto: "text-amber-700",
       badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
       corHex: "#d97706",
@@ -45,7 +46,7 @@ function classificarCo2(ppm: number) {
   }
   if (ppm <= 1500) {
     return {
-      rotulo: "Acima da referência",
+      rotulo: "Acima da NBR 17037",
       corTexto: "text-orange-700",
       badgeClass: "bg-orange-100 text-orange-800 border-orange-200",
       corHex: "#ea580c",
@@ -144,19 +145,23 @@ export default function SimuladorAr({
     .map((p) => `${mapX(p.tempoH).toFixed(1)},${mapY(p.ppm).toFixed(1)}`)
     .join(" ");
 
-  const y800 = mapY(CONSTANTES_AR.faixasDidaticasCo2Ppm.valor.atencao);
-  const y1000 = mapY(CONSTANTES_AR.faixasDidaticasCo2Ppm.valor.alerta);
+  const limiarAtencao = CONSTANTES_AR.faixasDidaticasCo2Ppm.valor.atencao;
+  const limiarAlerta = CONSTANTES_AR.faixasDidaticasCo2Ppm.valor.alerta;
+  const y800 = mapY(limiarAtencao);
+  const y1000 = mapY(limiarAlerta);
   const ultimoPonto = serie[serie.length - 1];
   const endX = mapX(ultimoPonto.tempoH);
   const endY = mapY(ultimoPonto.ppm);
   const badgeEndY = Math.max(chartY + 14, Math.min(chartY + chartH - 18, endY - 14));
 
   // Evita números grudados no eixo Y quando o topo é muito alto (ex.: 4000 ppm)
-  const ticksY = [420, 800, 1000, maxPpmGrafico].filter((val, idx, arr) => {
-    if (idx === 0 || idx === arr.length - 1) return true;
-    const prevVal = arr[idx - 1];
-    return Math.abs(mapY(val) - mapY(prevVal)) >= 14;
-  });
+  const ticksY = [CONSTANTES_AR.co2ExternoPpm.valor, limiarAtencao, limiarAlerta, maxPpmGrafico].filter(
+    (val, idx, arr) => {
+      if (idx === 0 || idx === arr.length - 1) return true;
+      const prevVal = arr[idx - 1];
+      return Math.abs(mapY(val) - mapY(prevVal)) >= 14;
+    },
+  );
 
   return (
     <div className="mt-4 rounded-2xl border border-[#DCE4DF] bg-white p-4 sm:p-5 space-y-4 shadow-2xs">
@@ -368,13 +373,13 @@ export default function SimuladorAr({
         <div>
           <p className="text-sm font-semibold text-foreground">Evolução estimada do CO₂</p>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            A curva mostra o cenário selecionado ao longo do tempo. As faixas coloridas são referências didáticas.
+            A curva mostra o cenário selecionado ao longo do tempo frente às referências de WELL v2 e ABNT NBR 17037:2023.
           </p>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-muted-foreground" aria-label="Legenda do gráfico">
-          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-emerald-500" aria-hidden="true" />Até 800 ppm · referência didática</span>
-          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-amber-500" aria-hidden="true" />800–1.000 ppm · faixa intermediária</span>
-          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-red-500" aria-hidden="true" />Acima de 1.000 ppm · compare cenários</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-emerald-500" aria-hidden="true" />Até {limiarAtencao} ppm · meta WELL v2 (A03/A06)</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-amber-500" aria-hidden="true" />{limiarAtencao}–{limiarAlerta.toLocaleString("pt-BR")} ppm · limite NBR 17037 (Δ ≤ 700)</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-red-500" aria-hidden="true" />Acima de {limiarAlerta.toLocaleString("pt-BR")} ppm · ventilação insuficiente</span>
         </div>
       </div>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2.5 sm:p-4 shadow-inner print:print-color-adjust-exact">
@@ -468,9 +473,9 @@ export default function SimuladorAr({
               y={mapY(val) + 3.5}
               textAnchor="end"
               fontSize="9.5"
-              fill={val === 800 ? "#047857" : val === 1000 ? "#b45309" : "#475569"}
+              fill={val === limiarAtencao ? "#047857" : val === limiarAlerta ? "#b45309" : "#475569"}
               fontFamily="monospace"
-              fontWeight={val === 800 || val === 1000 ? "bold" : "normal"}
+              fontWeight={val === limiarAtencao || val === limiarAlerta ? "bold" : "normal"}
             >
               {val}
             </text>
@@ -553,11 +558,12 @@ export default function SimuladorAr({
             {Math.round(co2Eq).toLocaleString("pt-BR")} ppm.
           </p>
           <p>
-            CO₂ pode ajudar a observar tendências de ventilação em ambientes ocupados, mas não representa
-            a qualidade geral do ar, não mede outros poluentes e não é um limite universal de saúde. As
-            faixas exibidas são referências didáticas, não conformidade normativa. O modelo assume mistura
-            uniforme, ocupação e taxa de renovação constantes; não substitui medição no local ou projeto.
-            Status das constantes:{" "}
+            CO₂ atua como indicador indireto da taxa de renovação de ar (não substitui medição de
+            particulados PM2,5/PM10 ou VOCs). Referências: <strong>ABNT NBR 17037:2023</strong>{" "}
+            (Δ ≤ 700 ppm sobre o ar externo, em substituição à revogada ANVISA RE nº 09/2003),{" "}
+            <strong>WELL v2 (A03/A06)</strong>, <strong>Persily &amp; de Jonge (2017)</strong> e{" "}
+            <strong>Allen et al. (2016)</strong>. O modelo assume mistura uniforme e não substitui
+            medição em campo. Status:{" "}
             <span className="font-mono">{CONSTANTES_AR.geracaoCo2PorPessoaLh.status}</span>.
           </p>
         </div>

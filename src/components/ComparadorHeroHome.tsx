@@ -1,8 +1,14 @@
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftRight, ArrowRight, Lightbulb, Sparkles } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 
 type MiniCasoHeroId = "iluminacao" | "oeste" | "sul";
+
+type EducativoSearch = {
+  trilha?: "inicio" | "iluminacao" | "simulador" | "fisica" | "wellness";
+  fisica?: "mofo" | "parede" | "estufa" | "ventilacao" | "acustica";
+  caso?: "living-oeste" | "suite-mofo" | "suite-noite" | "office-ar-luz";
+};
 
 const MINI_CASOS_HERO: Record<
   MiniCasoHeroId,
@@ -10,75 +16,70 @@ const MINI_CASOS_HERO: Record<
     id: MiniCasoHeroId;
     labelAba: string;
     titulo: string;
-    antesLabel: string;
-    depoisLabel: string;
+    antesCurto: string;
+    depoisCurto: string;
     imgAntes: string;
     imgDepois: string;
     altAntes: string;
     altDepois: string;
     metricas: Array<{ valor: string; label: string }>;
     nota: string;
-    educativoSearch?: {
-      trilha?: "inicio" | "iluminacao" | "simulador" | "fisica" | "wellness";
-      fisica?: "mofo" | "parede" | "estufa" | "ventilacao" | "acustica";
-    };
+    educativoSearch?: EducativoSearch;
   }
 > = {
   iluminacao: {
     id: "iluminacao",
-    labelAba: "Iluminação · Reflexo na TV",
-    titulo: "Spots frios com reflexo na TV × Iluminação em camadas (3000K)",
-    antesLabel: "Antes · 120 W · Spots 6000K + reflexo",
-    depoisLabel: "Depois · 56 W · Camadas 3000K · Zero reflexo",
+    labelAba: "Iluminação na TV",
+    titulo: "Spots frios com reflexo na tela × iluminação em camadas (3000K)",
+    antesCurto: "Antes: 120 W, spots 6000K",
+    depoisCurto: "Depois: 56 W, camadas 3000K",
     imgAntes: "/images/educativo/living-luz-spots.jpg",
     imgDepois: "/images/educativo/living-luz-camadas.jpg",
     altAntes:
-      "Estudo de caso ilustrativo: living à noite com grade de spots LED gerando reflexo intenso na TV e sombras duras",
+      "Living à noite com grade de spots LED gerando reflexo intenso na TV e sombras duras",
     altDepois:
-      "Estudo de caso ilustrativo: mesmo living à noite com iluminação em camadas 3000K, sanca indireta e TV livre de reflexo",
+      "Mesmo living à noite com iluminação em camadas 3000K, sanca indireta e tela livre de reflexo",
     metricas: [
       { valor: "−53%", label: "potência instalada" },
-      { valor: "UGR 15", label: "zero reflexo na TV" },
+      { valor: "UGR 15", label: "sem reflexo na TV" },
     ],
-    nota: "Estudo de caso ilustrativo (living 32 m² à noite · spots de facho aberto × iluminação em camadas 3000K).",
+    nota: "Estudo ilustrativo em living de 32 m² à noite.",
     educativoSearch: { trilha: "iluminacao" },
   },
   oeste: {
     id: "oeste",
-    labelAba: "Fachada Oeste · Sol 16h",
-    titulo: "Vidro comum × Vidro seletivo + Brise",
-    antesLabel: "Antes · Vidro incolor",
-    depoisLabel: "Depois · Seletivo + Brise",
+    labelAba: "Fachada Oeste às 16h",
+    titulo: "Vidro comum incolor × vidro seletivo com brise externo",
+    antesCurto: "Antes: vidro incolor",
+    depoisCurto: "Depois: seletivo e brise",
     imgAntes: "/images/educativo/living-oeste-base.jpg",
     imgDepois: "/images/educativo/living-oeste-solucao.jpg",
-    altAntes:
-      "Estudo de caso ilustrativo: living voltado a Oeste às 16h sem proteção solar externa",
-    altDepois:
-      "Estudo de caso ilustrativo: mesmo living com vidro espectro-seletivo e brise externo",
+    altAntes: "Living voltado a Oeste às 16h sem proteção solar externa",
+    altDepois: "Mesmo living com vidro espectro-seletivo e brise externo",
     metricas: [
       { valor: "−85%", label: "ganho solar estimado" },
-      { valor: "9k vs 31k", label: "BTU/h de pico (ref.)" },
+      { valor: "9k vs 31k", label: "BTU/h de pico" },
     ],
-    nota: "Estudo de caso ilustrativo (living 52 m², 12 m² de vidro Oeste às 16h).",
+    nota: "Estudo ilustrativo em living de 52 m² com 12 m² de vidro a Oeste.",
+    educativoSearch: { trilha: "inicio", caso: "living-oeste" },
   },
   sul: {
     id: "sul",
-    labelAba: "Fachada Sul · Mofo 7h",
-    titulo: "Parede fria × Isolamento + Ar renovado",
-    antesLabel: "Antes · Sem isolante",
-    depoisLabel: "Depois · Isolada + ERV",
+    labelAba: "Suíte Sul no inverno",
+    titulo: "Parede fria sem isolamento × isolamento interno e ar renovado",
+    antesCurto: "Antes: sem isolante",
+    depoisCurto: "Depois: isolada com ERV",
     imgAntes: "/images/educativo/suite-mofo-base.jpg",
     imgDepois: "/images/educativo/suite-mofo-solucao.jpg",
-    altAntes:
-      "Estudo de caso ilustrativo: suíte voltada ao Sul no inverno com condensação no vidro e mofo",
+    altAntes: "Suíte voltada ao Sul no inverno com condensação no vidro e mofo",
     altDepois:
-      "Estudo de caso ilustrativo: mesma suíte com isolamento térmico interno, vidro duplo e renovação de ar",
+      "Mesma suíte com isolamento térmico interno, vidro duplo e renovação de ar",
     metricas: [
       { valor: "+6,7 °C", label: "no canto frio (ISO 13788)" },
-      { valor: "52% UR", label: "vs 82% UR sem ERV" },
+      { valor: "52% UR", label: "ante 82% sem ERV" },
     ],
-    nota: "Estudo de caso ilustrativo (suíte Sul 28 m², manhã de inverno 7 °C externo).",
-    educativoSearch: { trilha: "fisica", fisica: "mofo" },
+    nota: "Estudo ilustrativo em suíte Sul de 28 m² com 7 °C externos.",
+    educativoSearch: { trilha: "inicio", caso: "suite-mofo" },
   },
 };
 
@@ -86,6 +87,7 @@ export function ComparadorHeroHome() {
   const [ativo, setAtivo] = useState<MiniCasoHeroId>("iluminacao");
   const [divisorPct, setDivisorPct] = useState(50);
   const [arrastando, setArrastando] = useState(false);
+  const [focoTeclado, setFocoTeclado] = useState(false);
   const palcoRef = useRef<HTMLDivElement | null>(null);
   const arrastandoRef = useRef(false);
 
@@ -100,36 +102,47 @@ export function ComparadorHeroHome() {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#3B5E4F]/35 bg-[#2A4B3D] text-white shadow-[0_18px_40px_-22px_rgba(32,62,49,0.35)]">
-      {/* Barra superior em verde-musgo suave (sem neon) com seletor das 3 simulações */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 bg-[#234034] px-3 sm:px-4 py-2">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#D7E6DE]">
-          <Sparkles className="size-3 shrink-0 text-[#E9D7A5]" />
-          Comparador Interativo · Arraste Antes × Depois
-        </span>
-        <div className="flex max-w-full overflow-x-auto no-scrollbar rounded-lg border border-white/15 bg-black/12 p-0.5 gap-0.5">
-          {(["iluminacao", "oeste", "sul"] as MiniCasoHeroId[]).map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setAtivo(id);
-                setDivisorPct(50);
-              }}
-              aria-pressed={ativo === id}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition-all cursor-pointer !min-h-0 ${
-                ativo === id
-                  ? "bg-[#F5F7F5] text-[#1F3C2F] shadow-2xs font-bold"
-                  : "text-[#DCE8E1]/80 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              {MINI_CASOS_HERO[id].labelAba}
-            </button>
-          ))}
+    <figure className="space-y-4">
+      {/* Barra de abas editorial aberta (igual Notícias e Educativo, sem moldura escura) */}
+      <div className="flex flex-col justify-between gap-2 border-b border-[#DCE2DD] sm:flex-row sm:items-center">
+        <div
+          role="tablist"
+          aria-label="Cenários de comparação antes e depois"
+          className="flex max-w-full items-center gap-5 overflow-x-auto no-scrollbar sm:gap-6"
+        >
+          {(["iluminacao", "oeste", "sul"] as MiniCasoHeroId[]).map((id) => {
+            const selecionado = ativo === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={selecionado}
+                onClick={() => {
+                  setAtivo(id);
+                  setDivisorPct(50);
+                }}
+                className={`relative whitespace-nowrap pb-3 pt-1 text-sm font-semibold transition-colors cursor-pointer sm:!min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] rounded-xs ${
+                  selecionado
+                    ? "text-[#255841]"
+                    : "text-[#55635D] hover:text-[#18221F]"
+                }`}
+              >
+                {MINI_CASOS_HERO[id].labelAba}
+                {selecionado && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#255841]" />
+                )}
+              </button>
+            );
+          })}
         </div>
+
+        <span className="hidden pb-3 text-xs text-[#55635D] md:inline">
+          Arraste a divisória para comparar antes e depois
+        </span>
       </div>
 
-      {/* Palco comparador responsivo: cabe inteiro na primeira dobra de notebooks e desktops */}
+      {/* Palco fotográfico limpo e solto sobre o papel mineral */}
       <div
         ref={palcoRef}
         onPointerDown={(e) => {
@@ -150,7 +163,7 @@ export function ComparadorHeroHome() {
           arrastandoRef.current = false;
           setArrastando(false);
         }}
-        className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[min(50svh,450px)] min-h-[200px] sm:min-h-[250px] cursor-ew-resize select-none touch-none overflow-hidden bg-[#1F372C]"
+        className="relative aspect-[16/10] max-h-[min(58svh,540px)] min-h-[240px] w-full cursor-ew-resize select-none touch-none overflow-hidden rounded-xl border border-[#DCE2DD] bg-[#E5EAE6] sm:aspect-[16/9] sm:min-h-[340px]"
       >
         <img
           src={caso.imgDepois}
@@ -170,20 +183,19 @@ export function ComparadorHeroHome() {
           />
         </div>
 
-        {/* Vinheta sutil inferior */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/30 to-transparent" />
-
-        {/* Linha divisória e puxador */}
+        {/* Linha divisória e puxador tátil claro */}
         <div
-          className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-white/95 shadow-[0_0_16px_rgba(0,0,0,0.6)]"
+          className="pointer-events-none absolute inset-y-0 z-20 w-[2px] bg-white/95 shadow-[0_0_16px_rgba(0,0,0,0.45)]"
           style={{ left: `${divisorPct}%` }}
         >
           <div
-            className={`absolute top-1/2 left-1/2 flex size-8 sm:size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#2E5846] text-white shadow-md transition-transform duration-150 ${
-              arrastando ? "scale-110 ring-4 ring-white/30" : ""
+            className={`absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-lg transition-all duration-150 ${
+              arrastando || focoTeclado
+                ? "scale-110 border-white bg-[#255841] text-white ring-4 ring-[#255841]/30"
+                : "border-[#DCE2DD] bg-white text-[#18221F]"
             }`}
           >
-            <ArrowLeftRight className="size-3.5 sm:size-4" />
+            <ArrowLeftRight className="size-4" aria-hidden="true" />
           </div>
         </div>
 
@@ -192,167 +204,164 @@ export function ComparadorHeroHome() {
           min={6}
           max={94}
           value={Math.round(divisorPct)}
+          onFocus={() => setFocoTeclado(true)}
+          onBlur={() => setFocoTeclado(false)}
           onChange={(e) => setDivisorPct(Number(e.currentTarget.value))}
-          aria-label="Arraste para comparar antes e depois no estudo de caso"
+          aria-label="Posição da divisória entre antes e depois"
           className="sr-only"
         />
 
-        <div className="pointer-events-none absolute top-2 left-2 z-20 rounded-full bg-[#9E3A4A]/88 px-2.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-3 sm:left-3 sm:px-2.5 sm:py-0.5 sm:text-[9.5px]">
-          Antes<span className="hidden sm:inline">{caso.antesLabel.replace("Antes", "")}</span>
+        {/* Rótulos discretos nas bordas da foto */}
+        <div className="pointer-events-none absolute bottom-3 left-3 z-20 rounded-md bg-[#18221F]/78 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
+          <span className="sm:hidden">Antes</span>
+          <span className="hidden sm:inline">{caso.antesCurto}</span>
         </div>
-        <div className="pointer-events-none absolute top-2 right-2 z-20 rounded-full bg-[#2E5E49]/90 px-2.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-3 sm:right-3 sm:px-2.5 sm:py-0.5 sm:text-[9.5px]">
-          Depois<span className="hidden sm:inline">{caso.depoisLabel.replace("Depois", "")}</span>
+        <div className="pointer-events-none absolute right-3 bottom-3 z-20 rounded-md bg-[#255841]/92 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
+          <span className="sm:hidden">Depois</span>
+          <span className="hidden sm:inline">{caso.depoisCurto}</span>
         </div>
       </div>
 
-      {/* Rodapé compacto em verde-musgo suave */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 sm:px-4 py-2.5 bg-[#2A4B3D]">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-white">{caso.titulo}</p>
-          <p className="text-[10.5px] text-[#D7E6DE]/75">{caso.nota}</p>
+      {/* Legenda editorial aberta abaixo da foto */}
+      <figcaption className="flex flex-col gap-4 border-b border-[#DCE2DD] pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 max-w-xl">
+          <p className="text-display text-lg font-medium leading-snug text-[#18221F]">
+            {caso.titulo}
+          </p>
+          <p className="mt-0.5 text-xs text-[#55635D]">{caso.nota}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-5 sm:gap-7">
           {caso.metricas.map((m) => (
-            <div
-              key={m.label}
-              className="rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 text-right"
-            >
-              <span className="block font-mono text-xs font-bold text-[#E6F3EC] tabular-nums">
+            <div key={m.label} className="text-left sm:text-right">
+              <span className="block font-mono text-base font-semibold tabular-nums text-[#255841]">
                 {m.valor}
               </span>
-              <span className="block text-[9px] leading-tight text-[#CFE2D7]">
-                {m.label}
-              </span>
+              <span className="block text-xs text-[#55635D]">{m.label}</span>
             </div>
           ))}
           <Link
             to="/educativo"
             search={caso.educativoSearch}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5F7F5] px-3 py-1.5 text-[11px] font-bold text-[#1F3C2F] shadow-2xs transition hover:bg-white"
+            className="text-xs font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 transition-colors hover:decoration-[#255841]"
           >
-            <span>Testar no Educativo</span>
-            <ArrowRight className="size-3" />
+            Testar cenário
           </Link>
         </div>
-      </div>
-    </div>
+      </figcaption>
+    </figure>
   );
 }
 
-const CARDS_VITRINE = [
+const ESTUDOS_DESTAQUE: ReadonlyArray<{
+  id: string;
+  titulo: string;
+  resumo: string;
+  imagem: string;
+  alt: string;
+  resultado: string;
+  educativoSearch: EducativoSearch;
+}> = [
   {
-    numero: "01",
-    tag: "Sol & Fachada Oeste",
-    titulo: "Pele de vidro × Vidro seletivo + Brise",
-    resumo: "Por que a cortina interna não barra o calor e como proteger a vista sem virar estufa.",
+    id: "oeste",
+    titulo: "Fachada Oeste: pele de vidro ou brise externo",
+    resumo:
+      "Cortina interna retém o calor dentro da sala. Com vidro espectro-seletivo e brise externo, a vista permanece e o pico de carga térmica despenca.",
     imagem: "/images/educativo/living-oeste-solucao.jpg",
-    destaque: "−85% ganho solar (ref.)",
+    alt: "Living voltado a Oeste com vidro espectro-seletivo e brise externo controlando o sol das 16h",
+    resultado: "−85% ganho solar",
+    educativoSearch: { trilha: "inicio", caso: "living-oeste" },
   },
   {
-    numero: "02",
-    tag: "Inverno & Ponto de Orvalho",
-    titulo: "Mofo sem infiltração na suíte Sul",
+    id: "sul",
+    titulo: "Suíte Sul: mofo de inverno sem infiltração",
     resumo:
-      "Entenda por que repintar falha quando a parede fria continua abaixo do ponto de orvalho.",
+      "Repintar não resolve quando a superfície interna cai abaixo do ponto de orvalho. Isolamento interno e renovação de ar eliminam a condensação.",
     imagem: "/images/educativo/suite-mofo-solucao.jpg",
-    destaque: "Zero condensação (ISO 13788)",
+    alt: "Suíte voltada ao Sul no inverno após isolamento térmico interno e renovação de ar",
+    resultado: "Zero condensação (ISO 13788)",
+    educativoSearch: { trilha: "inicio", caso: "suite-mofo" },
   },
   {
-    numero: "03",
-    tag: "Inércia Térmica · 22h",
-    titulo: "Quarto abafado mesmo à noite",
+    id: "inercia",
+    titulo: "Inércia térmica: quarto abafado às 22h",
     resumo:
-      "Como cor clara externa e isolamento térmico derrubam o calor estocado em lajes e paredes.",
+      "Lajes e paredes escuras acumulam radiação ao longo da tarde e devolvem calor à noite. Pintura refletiva e isolamento cortam o estoque térmico.",
     imagem: "/images/educativo/suite-noite-solucao.jpg",
-    destaque: "−82% calor noturno (ref.)",
+    alt: "Quarto à noite com conforto térmico após pintura externa clara e isolamento da cobertura",
+    resultado: "−82% calor noturno",
+    educativoSearch: { trilha: "inicio", caso: "suite-noite" },
   },
   {
-    numero: "04",
-    tag: "Ar Interior & Luz Circadiana",
-    titulo: "CO₂, VOCs e conforto visual no home office",
-    resumo: "Split não renova oxigênio: compare ERV filtrado e iluminação 3000K sem ofuscamento.",
+    id: "office",
+    titulo: "Home office: renovação de ar e luz sem ofuscamento",
+    resumo:
+      "Ar-condicionado split recircula o mesmo ar e eleva o CO₂. Combinar ERV filtrado com iluminação em camadas 3000K preserva foco e conforto visual.",
     imagem: "/images/educativo/office-ar-luz-solucao.jpg",
-    destaque: "CO₂ 760 ppm · UGR 15",
+    alt: "Escritório residencial com ventilação filtrada e iluminação indireta de baixo ofuscamento",
+    resultado: "CO₂ 760 ppm / UGR 15",
+    educativoSearch: { trilha: "inicio", caso: "office-ar-luz" },
   },
-] as const;
+];
 
 export function VitrineEstudosHome() {
   return (
-    <section className="mb-16 pt-12 border-t border-border">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-        <div>
-          <span className="text-xs font-mono uppercase tracking-wider text-primary">
-            Laboratório Educativo · Estudos de caso ilustrativos
-          </span>
-          <h2 className="text-display text-xl sm:text-2xl font-medium text-foreground mt-1">
-            Veja na prática como cada decisão transforma conforto, saúde e consumo
+    <section className="border-t border-[#D7E0D9] py-16 sm:py-20">
+      <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="max-w-2xl">
+          <h2 className="text-display text-[clamp(1.65rem,2.5vw,2.25rem)] font-medium leading-[1.16] tracking-[-0.02em] text-[#18221F]">
+            O que muda no conforto e na conta quando o projeto respeita a física
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Compare cenários Antes × Depois, ligue o Raio-X térmico e teste ao vivo no Estúdio de
-            Iluminação por que o excesso de spots pode gastar mais Watts e entregar menos conforto
-            visual do que a iluminação em camadas.
+          <p className="mt-3 max-w-[62ch] text-sm leading-relaxed text-[#55635D] sm:text-base">
+            Quatro cenários modelados com referências normativas para visualizar o impacto de
+            decisões de fachada, envoltória, ventilação e luz antes da obra.
           </p>
         </div>
 
         <Link
           to="/educativo"
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+          className="inline-flex shrink-0 items-center self-start text-sm font-semibold text-[#234B3A] underline decoration-[#234B3A]/35 underline-offset-4 transition-colors hover:decoration-[#234B3A] md:self-auto"
         >
-          <Lightbulb className="size-3.5" />
-          <span>Abrir Laboratório Educativo</span>
-          <ArrowRight className="size-3.5" />
+          Abrir todos os simuladores
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {CARDS_VITRINE.map((card) => (
+      <div className="grid grid-cols-1 gap-x-8 gap-y-12 md:grid-cols-2">
+        {ESTUDOS_DESTAQUE.map((estudo) => (
           <Link
-            key={card.numero}
+            key={estudo.id}
             to="/educativo"
-            className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+            search={estudo.educativoSearch}
+            className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-4 focus-visible:ring-offset-[#F5F6F2] rounded-xl"
           >
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#18221F]">
+            <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#D7E0D9] bg-[#E6ECE7]">
               <img
-                src={card.imagem}
-                alt={card.titulo}
+                src={estudo.imagem}
+                alt={estudo.alt}
                 loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
-              <span className="absolute top-2.5 left-2.5 rounded-md bg-black/65 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
-                {card.numero}
-              </span>
-              <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[#255841]/92 px-2.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-xs">
-                {card.destaque}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="text-display text-xl font-medium leading-snug text-[#18221F] transition-colors group-hover:text-[#234B3A]">
+                {estudo.titulo}
+              </h3>
+              <span className="font-mono text-xs font-medium text-[#234B3A]">
+                {estudo.resultado}
               </span>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between p-4">
-              <div>
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-primary">
-                  {card.tag}
-                </span>
-                <h3 className="mt-1 text-sm font-bold leading-snug text-foreground group-hover:text-primary transition-colors">
-                  {card.titulo}
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                  {card.resumo}
-                </p>
-              </div>
-              <span className="mt-3 inline-flex items-center gap-1 pt-2.5 border-t border-border/70 text-[11px] font-bold text-primary">
-                Ver Antes × Depois
-                <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </div>
+            <p className="mt-2 max-w-[60ch] text-sm leading-relaxed text-[#55635D]">
+              {estudo.resumo}
+            </p>
           </Link>
         ))}
       </div>
 
-      <p className="mt-3 text-[11px] text-muted-foreground">
-        *Estudos de caso ilustrativos modelados com referências normativas (ABNT NBR 15220, ISO
-        13788, NBR ISO/CIE 8995-1 e WELL v2). Para diagnóstico específico do seu imóvel ou lote,
-        utilize a análise por endereço.
+      <p className="mt-10 max-w-3xl text-xs leading-relaxed text-[#55635D]">
+        Estudos ilustrativos baseados nas normas ABNT NBR 15220, ISO 13788, NBR ISO/CIE 8995-1 e
+        WELL v2. Para diagnóstico do seu imóvel específico, gere o laudo por endereço.
       </p>
     </section>
   );

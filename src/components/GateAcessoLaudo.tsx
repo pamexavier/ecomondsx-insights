@@ -7,17 +7,10 @@ import {
 } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  Compass,
-  FileText,
   KeyRound,
   Loader2,
   LogOut,
   ShieldCheck,
-  Sparkles,
-  Sun,
 } from "lucide-react";
 import {
   CONTACT_EMAIL,
@@ -312,82 +305,82 @@ export function GateAcessoLaudo({
   )}`;
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F] px-4 py-10 sm:py-16">
-      <div className="mx-auto max-w-5xl space-y-8">
-        <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] items-stretch">
-          {/* Coluna Esquerda: Proposta de Valor Executiva */}
-          <div
-            className="rounded-3xl p-6 sm:p-8 text-white shadow-md flex flex-col justify-between gap-6"
-            style={{
-              background:
-                "linear-gradient(135deg, #12231B 0%, #1B3529 58%, #254B39 100%)",
-            }}
-          >
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F] px-4 py-10 sm:px-8 sm:py-14">
+      <div className="mx-auto max-w-6xl space-y-10">
+        {/* Cabeçalho editorial alinhado ao site */}
+        <header className="border-b-2 border-[#18221F] pb-6">
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <h1 className="text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
+              Diagnóstico Bioclimático &amp; Solar 3D
+            </h1>
+            <p className="max-w-md text-sm leading-relaxed text-[#4A5853]">
+              Dossiê técnico completo do endereço — com relevo solar 3D real, entorno urbano,
+              climograma INMET e laudo executivo em PDF A4.
+            </p>
+          </div>
+        </header>
+
+        <div className="grid gap-6 lg:grid-cols-12 items-stretch">
+          {/* Coluna Esquerda: Proposta de Valor Executiva em areia editorial */}
+          <div className="lg:col-span-7 rounded-2xl border border-[#DCE2DD] bg-[#EFECE4] p-6 sm:p-8 flex flex-col justify-between gap-6">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A96E]/45 bg-[#C9A96E]/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#F6E8C8]">
-                <Sparkles className="size-3" />
-                Vector-X · Diagnóstico Bioclimático &amp; Solar 3D
+              <span className="text-xs font-semibold text-[#C86D51]">
+                O que está incluído no acesso
               </span>
 
-              <h1 className="mt-4 text-display text-2xl sm:text-3xl font-semibold leading-tight text-white">
-                Dossiê técnico completo do seu imóvel — com sol 3D real, entorno e Laudo A4.
-              </h1>
+              <h2 className="mt-2 text-display text-2xl font-medium leading-snug text-[#18221F] sm:text-3xl">
+                Decida com rigor normativo antes de comprar, projetar ou reformar.
+              </h2>
 
-              <p className="mt-3 text-sm leading-relaxed text-emerald-100/90">
-                Antes de comprar, projetar ou reformar, descubra com rigor normativo como o sol, o
-                entorno e o clima real se comportam na fachada e no andar exato do imóvel.
+              <p className="mt-3 text-sm leading-relaxed text-[#4A5853]">
+                Descubra como o sol, a sombra dos prédios vizinhos e o clima real se comportam na
+                fachada e no andar exato do imóvel.
               </p>
 
-              <ul className="mt-5 space-y-2.5 text-xs sm:text-[13px] text-emerald-50">
+              <ul className="mt-6 space-y-3 text-sm text-[#18221F]">
                 {[
-                  "Simulação Solar 3D fotorealística + Simulador de Prédio Novo no entorno",
-                  "Matriz Solar 06h–18h nas 4 estações, Carta Solar e Dimensionamento de Brise (VSA)",
-                  "Climograma real 12 meses (INMET) + Risco de Condensação e Mofo (ISO 13788)",
-                  "Laudo Executivo em PDF A4 pesquisável — com opção White-Label (sua logo e CAU/CRECI)",
+                  "Simulação solar 3D fotorealística e simulador de prédio novo no entorno",
+                  "Matriz solar 06h–18h nas 4 estações, carta solar e dimensionamento de brise (VSA)",
+                  "Climograma real de 12 meses (INMET) e risco de condensação e mofo (ISO 13788)",
+                  "Laudo executivo em PDF A4 pesquisável — com opção White-Label (sua logo e CAU/CRECI)",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#86EFAC]" />
-                    <span>{item}</span>
+                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#255841]" />
+                    <span className="leading-relaxed">{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="border-t border-white/15 pt-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-emerald-100/85">
-                <span className="block font-mono text-[10px] uppercase tracking-wider text-[#E4CFA3]">
-                  Quer testar os dados climáticos da sua cidade grátis?
-                </span>
-                <Link
-                  to="/clima"
-                  className="mt-0.5 inline-flex items-center gap-1 font-bold text-white hover:underline"
-                >
-                  <Compass className="size-3.5" />
-                  Abrir Explorador Clima BR (5.570 municípios)
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </div>
+            <div className="border-t border-[#D7D2C6] pt-4 text-xs text-[#4A5853]">
+              <span className="block">Quer testar os dados climáticos da sua cidade grátis?</span>
+              <Link
+                to="/clima"
+                className="mt-1 inline-block text-sm font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 transition-colors hover:decoration-[#255841]"
+              >
+                Abrir Explorador Clima BR (5.570 municípios)
+              </Link>
             </div>
           </div>
 
           {/* Coluna Direita: Entrada com Código de Acesso + Solicitar no WhatsApp */}
-          <div className="rounded-3xl border border-[#DCE4DF] bg-white p-6 sm:p-8 shadow-sm flex flex-col justify-between gap-6">
+          <div className="lg:col-span-5 rounded-2xl border border-[#DCE2DD] bg-white p-6 sm:p-8 flex flex-col justify-between gap-6">
             <div>
-              <div className="inline-flex size-10 items-center justify-center rounded-2xl bg-[#EBF3EE] text-[#255841]">
-                <KeyRound className="size-5" />
+              <div className="inline-flex size-10 items-center justify-center rounded-xl bg-[#EFECE4] text-[#255841]">
+                <KeyRound className="size-5" aria-hidden="true" />
               </div>
 
-              <h2 className="mt-4 text-display text-2xl font-semibold text-[#18221F]">
+              <h2 className="mt-4 text-display text-2xl font-medium text-[#18221F]">
                 Acesse com seu código
               </h2>
-              <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#52605B]">
-                Digite o código de cliente recebido da EcomindsX para liberar o Simulador 3D e a
-                exportação do Laudo A4.
+              <p className="mt-1.5 text-sm leading-relaxed text-[#55635D]">
+                Digite o código recebido da EcomindsX para liberar o Simulador 3D e a exportação do
+                Laudo A4.
               </p>
 
               <form onSubmit={handleSubmit} className="mt-5 space-y-3">
                 <label className="block">
-                  <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#52605B] mb-1.5">
+                  <span className="mb-1.5 block text-xs font-semibold text-[#18221F]">
                     Código de acesso
                   </span>
                   <input
@@ -397,12 +390,12 @@ export function GateAcessoLaudo({
                     placeholder="EX: ECOMINDS-2026"
                     autoComplete="off"
                     spellCheck={false}
-                    className="w-full rounded-xl border border-[#CFDAD1] bg-[#FAFBF9] px-4 py-3 font-mono text-sm font-bold uppercase tracking-wider text-[#18221F] placeholder:text-[#9AA8A2] focus:border-[#255841] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
+                    className="w-full rounded-xl border border-[#C6D3C9] bg-[#FAFBF8] px-4 py-3 font-mono text-sm font-semibold uppercase tracking-wider text-[#18221F] placeholder:text-[#7A8883] focus:border-[#255841] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
                   />
                 </label>
 
                 {erro && (
-                  <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                  <p className="rounded-xl border border-[#E6C5BC] bg-[#FBF2EF] px-3.5 py-2.5 text-xs font-medium text-[#8C3122]">
                     {erro}
                   </p>
                 )}
@@ -410,93 +403,79 @@ export function GateAcessoLaudo({
                 <button
                   type="submit"
                   disabled={validandoForm}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] hover:bg-[#1D4633] disabled:opacity-60 px-4 py-3 text-xs sm:text-sm font-bold text-white shadow-xs transition cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] hover:bg-[#1D4633] disabled:opacity-60 px-4 py-3 text-sm font-semibold text-white transition-colors cursor-pointer"
                 >
                   {validandoForm ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />
-                      Validando código…
+                      <span>Validando código…</span>
                     </>
                   ) : (
-                    <>
-                      <span>Liberar Diagnóstico 3D</span>
-                      <ArrowRight className="size-4" />
-                    </>
+                    <span>Liberar diagnóstico 3D</span>
                   )}
                 </button>
               </form>
 
-              <p className="mt-3 text-[11px] leading-relaxed text-[#6B7570]">
-                <ShieldCheck className="size-3.5 inline mr-1 text-[#255841]" />
+              <p className="mt-3 text-xs leading-relaxed text-[#55635D]">
+                <ShieldCheck className="size-3.5 inline mr-1 text-[#255841]" aria-hidden="true" />
                 Sem senhas ou cadastro invasivo. Ao acessar, você concorda com nossa{" "}
                 <Link
                   to="/privacidade"
-                  className="font-semibold text-[#255841] underline hover:opacity-80"
+                  className="font-semibold text-[#255841] underline underline-offset-2 hover:opacity-80"
                 >
-                  Política de Privacidade (LGPD) e Termos de Uso
+                  Política de Privacidade (LGPD)
                 </Link>
                 .
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-4 space-y-2.5">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
-                Ainda não tem um código?
-              </p>
-              <p className="text-xs leading-relaxed text-[#52605B]">
+            <div className="rounded-xl border border-[#DCE2DD] bg-[#F5F6F2] p-4 space-y-2.5">
+              <p className="text-xs font-semibold text-[#18221F]">Ainda não tem um código?</p>
+              <p className="text-xs leading-relaxed text-[#55635D]">
                 Atendemos <strong>laudos avulsos</strong> para compradores,{" "}
-                <strong>planos mensais White-Label</strong> para arquitetos/corretores e{" "}
+                <strong>planos mensais White-Label</strong> para arquitetos e corretores e{" "}
                 <strong>estudos para incorporadoras</strong>.
               </p>
               <a
                 href={waSolicitarUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#255841]/30 bg-white hover:border-[#255841] px-4 py-2.5 text-xs font-semibold text-[#18221F] transition-colors"
               >
-                <WhatsAppIcon className="size-4" />
+                <WhatsAppIcon className="size-4 text-[#1FA855]" />
                 <span>Solicitar acesso · {CONTACT_WHATSAPP_DISPLAY}</span>
               </a>
-              <p className="text-center font-mono text-[10px] text-[#7A8883]">
+              <p className="text-center font-mono text-[11px] text-[#55635D]">
                 Ou por e-mail: {CONTACT_EMAIL}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Mini faixa de formatos atendidos */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        {/* Formatos atendidos em colunas limpas separadas por filetes */}
+        <div className="grid grid-cols-1 gap-6 border-t border-[#DCE2DD] pt-8 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[#DCE2DD]">
           {[
             {
-              icon: Sun,
-              titulo: "Laudo Avulso (Comprador / Reforma)",
+              titulo: "Laudo avulso (comprador ou reforma)",
               desc: "Dossiê A4 completo do imóvel com sol 3D, mofo ISO 13788 e checklist de vistoria.",
             },
             {
-              icon: FileText,
-              titulo: "Plano Profissional White-Label",
+              titulo: "Plano profissional White-Label",
               desc: "Gere laudos mensais com a logo do seu escritório e CAU/CREA/CRECI em todas as páginas.",
             },
             {
-              icon: Building2,
-              titulo: "Incorporadoras & Imobiliárias",
-              desc: "Comparativo de torres/andares, cenário de obra vizinha e aderência a selos sustentáveis.",
+              titulo: "Incorporadoras e imobiliárias",
+              desc: "Comparativo de torres e andares, cenário de obra vizinha e aderência a selos sustentáveis.",
             },
-          ].map((c) => {
-            const Icon = c.icon;
-            return (
-              <div
-                key={c.titulo}
-                className="rounded-2xl border border-[#DCE4DF] bg-white p-4 shadow-2xs"
-              >
-                <div className="flex items-center gap-2 text-[#255841]">
-                  <Icon className="size-4 shrink-0" />
-                  <h3 className="text-xs font-bold text-[#18221F]">{c.titulo}</h3>
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#52605B]">{c.desc}</p>
-              </div>
-            );
-          })}
+          ].map((c, idx) => (
+            <div
+              key={c.titulo}
+              className={idx === 0 ? "sm:pr-6" : idx === 1 ? "sm:px-6" : "sm:pl-6"}
+            >
+              <h3 className="text-display text-lg font-medium text-[#18221F]">{c.titulo}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#55635D]">{c.desc}</p>
+            </div>
+          ))}
         </div>
       </div>
     </div>

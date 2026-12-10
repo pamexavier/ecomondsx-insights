@@ -778,6 +778,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             </Link>
             <Link
               to="/wellness-analise-solar"
+              search={{ obraId: undefined, acesso: undefined }}
               className="px-3 py-1.5 rounded-md text-[#5A6862] hover:text-[#18221F] transition-colors whitespace-nowrap"
             >
               Diagnóstico Bioclimático
@@ -876,7 +877,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
                 placeholder="Buscar tecnologia, norma, fonte..."
-                className="w-full sm:w-56 pl-8 pr-6 py-1.5 text-xs bg-white border border-[#DCE2DD] rounded-full text-[#18221F] placeholder:text-[#889690] focus:outline-none focus:border-[#255841]"
+                className="w-full sm:w-56 pl-8 pr-6 py-1.5 text-xs bg-white border border-[#DCE2DD] rounded-full text-[#18221F] placeholder:text-[#55635D]/80 focus:outline-none focus:border-[#255841]"
               />
               {busca && (
                 <button
@@ -913,24 +914,24 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
 
             {config.temData && (
               <div className="hidden xl:flex items-center gap-1.5 bg-white border border-[#DCE2DD] px-3 py-1 rounded-full text-xs">
-                <span className="text-[10px] font-mono-tech uppercase text-[#6E7D77]">
+                <span className="text-[11px] font-mono-tech uppercase text-[#55635D]">
                   De
                 </span>
                 <input
                   type="date"
                   value={dataInicio}
                   onChange={(e) => setDataInicio(e.target.value)}
-                  className="text-[11px] bg-transparent text-[#18221F] focus:outline-none w-[98px]"
+                  className="text-xs bg-transparent text-[#18221F] focus:outline-none w-[104px]"
                 />
                 <span className="text-[#DCE2DD]">|</span>
-                <span className="text-[10px] font-mono-tech uppercase text-[#6E7D77]">
+                <span className="text-[11px] font-mono-tech uppercase text-[#55635D]">
                   Até
                 </span>
                 <input
                   type="date"
                   value={dataFim}
                   onChange={(e) => setDataFim(e.target.value)}
-                  className="text-[11px] bg-transparent text-[#18221F] focus:outline-none w-[98px]"
+                  className="text-xs bg-transparent text-[#18221F] focus:outline-none w-[104px]"
                 />
                 {(dataInicio || dataFim) && (
                   <button
@@ -1083,7 +1084,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                   >
                     <div>
                       {temImagemValida(manchete) ? (
-                        <div className="relative overflow-hidden rounded-xl bg-[#E5EAE6] aspect-[16/9] mb-5 border border-[#DCE2DD]">
+                        <div className="overflow-hidden rounded-xl bg-[#E5EAE6] aspect-[16/9] mb-5 border border-[#DCE2DD]">
                           <img
                             src={manchete.imageUrl!}
                             alt={manchete.title}
@@ -1091,19 +1092,6 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                             className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
                             loading="lazy"
                           />
-                          <div className="absolute top-3.5 left-3.5 flex items-center gap-2">
-                            <span className="px-3 py-1 rounded-full text-[10px] font-mono-tech uppercase tracking-wider font-semibold bg-[#255841] text-white shadow-sm">
-                              Destaque da Edição
-                            </span>
-                            <span className="px-3 py-1 rounded-full text-[10px] font-mono-tech uppercase tracking-wider font-semibold bg-[#F5F6F2]/95 text-[#18221F] backdrop-blur-xs">
-                              {manchete.category}
-                            </span>
-                          </div>
-                          {manchete.relevance > 0 && (
-                            <div className="absolute bottom-3.5 right-3.5 px-2.5 py-1 rounded-md bg-[#18221F]/85 text-[#F5F6F2] font-mono-tech text-[11px] font-medium backdrop-blur-xs">
-                              Score {manchete.relevance}/100
-                            </div>
-                          )}
                         </div>
                       ) : (
                         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#EAEDE8]">
@@ -1123,10 +1111,18 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                         </div>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6E7D77] mb-2.5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#55635D] mb-2.5">
                         <span className="font-semibold text-[#C86D51] uppercase tracking-wider text-[11px]">
                           {manchete.fonte || "Fonte Verificada"}
                         </span>
+                        {temImagemValida(manchete) && (
+                          <>
+                            <span>•</span>
+                            <span className="font-medium text-[#255841]">
+                              {manchete.category}
+                            </span>
+                          </>
+                        )}
                         <span>•</span>
                         <span>
                           {formatShortDate(
@@ -1137,6 +1133,14 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                         <span className="font-mono-tech text-[11px]">
                           Leitura {estimarTempoLeitura(manchete)}
                         </span>
+                        {temImagemValida(manchete) && manchete.relevance > 0 && (
+                          <>
+                            <span>•</span>
+                            <span className="font-mono-tech text-[11px] font-semibold text-[#255841]">
+                              Score {manchete.relevance}/100
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       <h2 className="font-editorial text-2xl sm:text-4xl font-medium text-[#18221F] group-hover:text-[#255841] transition-colors leading-[1.15] mb-3.5">

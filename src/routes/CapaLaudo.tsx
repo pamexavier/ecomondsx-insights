@@ -174,12 +174,12 @@ export default function CapaLaudo({
   const LETRAS_MES = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
   const corScoreAnel = !temNota
-    ? "#6EE7B7"
+    ? "#7CC9A5"
     : percentualRadial >= 75
-      ? "#6EE7B7"
+      ? "#7CC9A5"
       : percentualRadial >= 50
-        ? "#FCD34D"
-        : "#FDA4AF";
+        ? "#E4C37A"
+        : "#E896A4";
   const rotuloScore = !temNota
     ? "Diagnóstico inicial"
     : percentualRadial >= 80
@@ -202,6 +202,7 @@ export default function CapaLaudo({
   const temWhiteLabel = Boolean(nomeMarca || logoMarca);
   const temImagemAerea =
     typeof imagemAerea === "string" && imagemAerea.startsWith("data:image");
+  const temDoisAlertas = Boolean(resumoPrediosSimulados && imagemDsmAntiga);
 
   return (
     <div
@@ -212,7 +213,7 @@ export default function CapaLaudo({
 
       {/* ── BLOCO HERO EDITORIAL (VERDE-FLORESTA PROFUNDO + DOURADO SUTIL) ── */}
       <div
-        className="px-7 pt-6 pb-5 text-white shrink-0"
+        className={`px-7 text-white shrink-0 ${temDoisAlertas ? "pt-5 pb-4" : "pt-6 pb-5"}`}
         style={{
           background:
             "linear-gradient(135deg, #12231B 0%, #1B3529 58%, #254B39 100%)",
@@ -228,7 +229,7 @@ export default function CapaLaudo({
                 className="h-8 max-w-[110px] object-contain rounded bg-white/95 p-1 shrink-0"
               />
             ) : (
-              <div className="size-7 rounded-md bg-white/12 border border-[#C9A96E]/55 flex items-center justify-center text-[#F3E7CE] font-black text-[10.5px] shrink-0">
+              <div className="size-7 rounded-md bg-white/12 border border-[#C9A96E]/55 flex items-center justify-center text-[#F3E7CE] font-bold text-[10.5px] shrink-0">
                 {nomeMarca ? nomeMarca.slice(0, 2).toUpperCase() : "VX"}
               </div>
             )}
@@ -278,7 +279,7 @@ export default function CapaLaudo({
                 )}
               </div>
 
-              <h1 className="text-display text-[24px] font-semibold tracking-tight text-white mt-2 leading-[1.12]">
+              <h1 className="text-display text-[24px] font-medium tracking-tight text-white mt-2 leading-[1.12]">
                 {nomeProjeto || "Imóvel Analisado"}
               </h1>
 
@@ -343,10 +344,10 @@ export default function CapaLaudo({
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-lg font-black text-white leading-none tabular-nums">
+                  <span className="text-lg font-bold text-white leading-none tabular-nums">
                     {temNota ? formatarNumero(valorBruto, escala10 ? 1 : 0) : "—"}
                   </span>
-                  <span className="text-[7px] font-mono text-emerald-100/75">
+                  <span className="text-[7.5px] font-mono text-emerald-100/75">
                     {escala10 ? "/10" : "/100"}
                   </span>
                 </div>
@@ -370,7 +371,11 @@ export default function CapaLaudo({
       </div>
 
       {/* ── CORPO EDITORIAL LIMPO ── */}
-      <div className="flex-1 flex flex-col justify-between gap-2.5 px-7 py-4 bg-white">
+      <div
+        className={`flex-1 min-h-0 flex flex-col justify-between bg-white px-7 ${
+          temDoisAlertas ? "gap-2 py-3" : "gap-2.5 py-4"
+        }`}
+      >
         {resumoPrediosSimulados && (
           <div className="rounded-lg border border-[#EABAC3] bg-[#FDF5F6] px-3 py-1.5 flex items-start gap-2 text-[8.2px] text-[#7A1E30] leading-snug">
             <AlertTriangle className="size-3.5 text-[#A83246] shrink-0 mt-0.5" />
@@ -383,8 +388,8 @@ export default function CapaLaudo({
         )}
 
         {imagemDsmAntiga && (
-          <div className="rounded-lg border border-amber-300/80 bg-amber-50/70 px-3 py-1.5 flex items-start gap-2 text-[8.2px] text-amber-950 leading-snug">
-            <AlertTriangle className="size-3.5 text-amber-700 shrink-0 mt-0.5" />
+          <div className="rounded-lg border border-[#DFC99B] bg-[#FBF6EC] px-3 py-1.5 flex items-start gap-2 text-[8.2px] text-[#5C4114] leading-snug">
+            <AlertTriangle className="size-3.5 text-[#8A6728] shrink-0 mt-0.5" />
             <span>
               <strong>Nota sobre a data do relevo DSM ({anoImagemDsm}):</strong> obstruções
               calculadas sobre o modelo disponível de {anoImagemDsm}; obras ou árvores posteriores
@@ -431,13 +436,13 @@ export default function CapaLaudo({
                 key={kpi.label}
                 className="rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] px-3 py-2"
               >
-                <p className="text-[7.2px] font-mono font-bold uppercase tracking-wider text-[#6B7570]">
+                <p className="text-[7.5px] font-mono font-semibold uppercase tracking-wider text-[#687570]">
                   {kpi.label}
                 </p>
-                <p className="text-[14px] font-black text-[#14261E] mt-0.5 tabular-nums">
+                <p className="text-[14px] font-bold text-[#14261E] mt-0.5 tabular-nums">
                   {kpi.valor}
                 </p>
-                <p className="text-[7.2px] text-[#7A8883]">{kpi.sub}</p>
+                <p className="text-[7.5px] text-[#7A8883]">{kpi.sub}</p>
               </div>
             ))}
           </div>
@@ -500,7 +505,7 @@ export default function CapaLaudo({
                   )}
                 </div>
 
-                <p className="text-[19px] font-black text-[#14261E] tabular-nums mt-1 leading-none">
+                <p className="text-[19px] font-bold text-[#14261E] tabular-nums mt-1 leading-none">
                   {kwhAno ? formatarNumero(kwhAno, 0) : "—"}{" "}
                   <span className="text-[9.5px] font-semibold text-[#52605B]">kWh AC/ano</span>
                 </p>
@@ -547,7 +552,7 @@ export default function CapaLaudo({
                     </div>
                     <div className="grid grid-cols-12 gap-1 mt-0.5 text-center">
                       {LETRAS_MES.map((m, idx) => (
-                        <span key={idx} className="text-[6px] font-mono text-[#7A8883] leading-none">
+                        <span key={idx} className="text-[7px] font-mono text-[#687570] leading-none">
                           {m}
                         </span>
                       ))}
@@ -585,7 +590,7 @@ export default function CapaLaudo({
                   )}
                 </div>
 
-                <p className="text-[19px] font-black text-[#14261E] tabular-nums mt-1 leading-none">
+                <p className="text-[19px] font-bold text-[#14261E] tabular-nums mt-1 leading-none">
                   {aguaAproveitavelM3 != null ? formatarNumero(aguaAproveitavelM3, 0) : "—"}{" "}
                   <span className="text-[9.5px] font-semibold text-[#52605B]">
                     m³/ano aproveitáveis
@@ -601,8 +606,8 @@ export default function CapaLaudo({
                 </p>
 
                 {economiaAgua?.alertaChuva && (
-                  <p className="mt-1 text-[7.5px] text-amber-900 flex items-start gap-1">
-                    <AlertTriangle className="size-3 shrink-0 mt-0.5" />
+                  <p className="mt-1 text-[7.5px] text-[#7A5618] flex items-start gap-1">
+                    <AlertTriangle className="size-3 shrink-0 mt-0.5 text-[#8A6728]" />
                     <span>{economiaAgua.alertaChuva}</span>
                   </p>
                 )}
@@ -638,19 +643,19 @@ export default function CapaLaudo({
               </div>
               <div className="flex items-center gap-3 shrink-0">
                 <div className="text-right">
-                  <span className="block text-[7px] font-mono uppercase text-[#6B7570]">
+                  <span className="block text-[7.5px] font-mono uppercase text-[#687570]">
                     Estimativa anual
                   </span>
-                  <strong className="text-xs font-black text-[#14261E] tabular-nums">
+                  <strong className="text-xs font-bold text-[#14261E] tabular-nums">
                     {formatarMoeda(economiaAnualCombinada)}/ano
                   </strong>
                 </div>
                 <div className="h-6 w-px bg-[#C7D7CD]" />
                 <div className="text-right">
-                  <span className="block text-[7px] font-mono uppercase text-[#255841]">
+                  <span className="block text-[7.5px] font-mono uppercase text-[#255841]">
                     Em 10 anos (linear)
                   </span>
-                  <strong className="text-sm font-black text-[#255841] tabular-nums">
+                  <strong className="text-sm font-bold text-[#255841] tabular-nums">
                     {formatarMoeda(economia10AnosLinear)}
                   </strong>
                 </div>

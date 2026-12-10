@@ -313,28 +313,42 @@ export function corBadgeZona(zonaNumero: number): string {
   return "bg-rose-100 text-rose-900 border-rose-200";
 }
 
-/** Cálculo real de risco de condensação/mofo (ISO 13788 + Magnus-Tetens) usando o inverno da estação INMET */
+/**
+ * Avaliação higrotérmica de estresse noturno (condensação a 100% UR + limiar de mofo a 80% UR — ISO 13788:2012)
+ * usando as mínimas médias mensais da estação INMET e Rsi = 0,25 m²·K/W (cantos/pontes térmicas).
+ */
 export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
   nivel: "alto" | "moderado" | "baixo";
   mesesCriticos: number;
+  mesesRiscoMofo: number;
   mesMaisFrio: NormalMensal;
   tempCantoFrioC: number;
   pontoOrvalhoC: number;
+  tempCriticaMofoC: number;
   margemC: number;
+  metodologia: string;
   resumo: string;
 } {
-  // Referência normativa: quarto fechado de inverno a 20 °C e 72% UR interna (após sono/banho)
+  // Cenário de estresse higrotérmico noturno: dormitório fechado no inverno a 20 °C e 72% UR interna
   const tInt = 20.0;
   const urInt = 0.72;
+  const urCriticaMofo = 0.8; // ISO 13788:2012 (φ_si,cr = 80% UR superficial para germinação de bolor)
   const a = 17.625;
   const b = 243.04;
-  const gamma = Math.log(urInt) + (a * tInt) / (b + tInt);
-  const pontoOrvalhoC = (b * gamma) / (a - gamma); // ~14,8 °C
 
-  // Parede de concreto maciço sem isolamento (U = 3,70 W/m²·K) com Rsi de canto = 0,25 (ISO 13788)
+  // Ponto de orvalho (100% UR superficial → água líquida) via Magnus-Tetens
+  const gammaOrvalho = Math.log(urInt) + (a * tInt) / (b + tInt);
+  const pontoOrvalhoC = (b * gammaOrvalho) / (a - gammaOrvalho); // ~14,8 °C
+
+  // Temperatura crítica de mofo (80% UR superficial — ISO 13788:2012)
+  const gammaMofo = Math.log(urInt / urCriticaMofo) + (a * tInt) / (b + tInt);
+  const tempCriticaMofoC = (b * gammaMofo) / (a - gammaMofo); // ~18,2 °C
+
+  // Parede de concreto maciço sem isolamento (U = 3,70 W/m²·K) com Rsi de canto = 0,25 m²·K/W (ISO 13788)
   const rTotalCanto = 1 / 3.7 - 0.13 + 0.25;
 
   let mesesCriticos = 0;
+  let mesesRiscoMofo = 0;
   let mesMaisFrio = estacao.meses[0];
 
   for (const m of estacao.meses) {
@@ -342,6 +356,9 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
     const tCanto = tInt - (0.25 / rTotalCanto) * (tInt - m.tempMin);
     if (tCanto <= pontoOrvalhoC + 0.5) {
       mesesCriticos += 1;
+    }
+    if (tCanto <= tempCriticaMofoC) {
+      mesesRiscoMofo += 1;
     }
   }
 
@@ -355,20 +372,26 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
         ? "moderado"
         : "baixo";
 
+  const metodologia =
+    "Ensaio de estresse noturno (dormitório fechado a 20 °C / 72% UR, parede U = 3,70 W/m²K, Rsi = 0,25 m²K/W) · limiar de bolor a 80% UR superficial (ISO 13788:2012) e condensação líquida a 100% UR (Magnus-Tetens).";
+
   const resumo =
     nivel === "alto"
-      ? `Em ${mesMaisFrio.mesNome}, a mínima média cai para ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C e um canto de parede sem isolante pode atingir ~${tempCantoFrioC.toFixed(1).replace(".", ",")} °C (abaixo do ponto de orvalho de ${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C). Exige atenção redobrada à face Sul, isolamento interno e controle de umidade.`
+      ? `Em ${mesMaisFrio.mesNome} (mínima média ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C), um canto sem isolante pode cair a ~${tempCantoFrioC.toFixed(1).replace(".", ",")} °C — abaixo do limiar de bolor da ISO 13788 (${tempCriticaMofoC.toFixed(1).replace(".", ",")} °C a 80% UR) e do ponto de orvalho (${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C a 100% UR). Exige isolamento térmico em pontes térmicas, atenção à face Sul e controle ativo de umidade.`
       : nivel === "moderado"
-        ? `Nos meses mais frios (${mesMaisFrio.mesNome}, mínima média de ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C e UR externa ${Math.round(mesMaisFrio.umidadePct)}%), quartos fechados e closets encostados em fachadas sombreadas podem atingir margem estreita de condensação.`
-        : `Com mínimas amenas (${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C em ${mesMaisFrio.mesNome}), a condensação por parede fria é incomum; o foco contra bolor deve ser ventilação cruzada para dissipar a umidade elevada do ar (${Math.round(mesMaisFrio.umidadePct)}% UR).`;
+        ? `Nos meses mais frios (${mesMaisFrio.mesNome}, mínima média ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C e UR externa ${Math.round(mesMaisFrio.umidadePct)}%), cantos frios (${tempCantoFrioC.toFixed(1).replace(".", ",")} °C) já cruzam ou tangenciam o limiar de bolor a 80% UR (${tempCriticaMofoC.toFixed(1).replace(".", ",")} °C, ISO 13788) mesmo antes da condensação líquida (${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C).`
+        : `Com mínimas amenas (${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C em ${mesMaisFrio.mesNome}), a condensação líquida por parede fria é incomum; o foco preventivo contra bolor (80% UR superficial) deve ser ventilação cruzada para dissipar a umidade elevada do ar (${Math.round(mesMaisFrio.umidadePct)}% UR).`;
 
   return {
     nivel,
     mesesCriticos,
+    mesesRiscoMofo,
     mesMaisFrio,
     tempCantoFrioC: Number(tempCantoFrioC.toFixed(1)),
     pontoOrvalhoC: Number(pontoOrvalhoC.toFixed(1)),
+    tempCriticaMofoC: Number(tempCriticaMofoC.toFixed(1)),
     margemC: Number(margemC.toFixed(1)),
+    metodologia,
     resumo,
   };
 }

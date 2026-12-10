@@ -8,6 +8,7 @@ const ITEMS = [
   { label: "Alertas RS", href: "/alertas-rs" },
   { label: "Clima BR", href: "/clima" },
   { label: "Educativo", href: "/educativo" },
+  { label: "Cases", href: "/cases" },
   { label: "Sobre", href: "/sobre" },
   { label: "Certificações", href: "/referencias" },
   { label: "Wellness", href: "/padroes-wellness" },
@@ -20,7 +21,7 @@ export function GlobalNav() {
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/80 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line bg-surface/80 backdrop-blur-md print:hidden">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex items-center justify-between gap-2 py-2.5 sm:py-3">
           <Link
@@ -113,6 +114,18 @@ export function GlobalNav() {
           }}
         >
           <div className="grid gap-1">
+            <Link
+              to="/"
+              onClick={() => setMenuAberto(false)}
+              aria-current={isAtivo("/") ? "page" : undefined}
+              className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                isAtivo("/")
+                  ? "bg-[#EBF3EE] font-semibold text-[#255841]"
+                  : "text-ink-soft hover:bg-surface-soft hover:text-brand-strong"
+              }`}
+            >
+              Início
+            </Link>
             {ITEMS.filter((item) => item.href !== "/alertas-rs").map((item) => {
               const ativo = isAtivo(item.href);
               return (

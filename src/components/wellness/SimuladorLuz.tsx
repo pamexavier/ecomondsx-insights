@@ -190,7 +190,7 @@ export default function SimuladorLuz({
         <span className="mb-1.5 block text-xs font-semibold text-[#18221F]">
           Escolha o tipo de vidro (repare na troca entre claridade e calor solar):
         </span>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {(Object.keys(VIDROS) as TipoVidroKey[]).map((key) => {
             const v = VIDROS[key];
             const ativo = tipoVidro === key;
@@ -212,7 +212,7 @@ export default function SimuladorLuz({
                   <strong>{Math.round(v.fs * 100)}%</strong> do calor
                 </span>
                 <span className="mt-0.5 block font-mono text-[9.5px] text-[#52605B]">
-                  Tv = {v.tv.toFixed(2).replace(".", ",")} · FS = {v.fs.toFixed(2).replace(".", ",")}
+                  U = {v.u.toFixed(1).replace(".", ",")} · Tv = {v.tv.toFixed(2).replace(".", ",")} · FS = {v.fs.toFixed(2).replace(".", ",")}
                 </span>
               </button>
             );

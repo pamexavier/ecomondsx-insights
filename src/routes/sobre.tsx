@@ -1,20 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useId } from "react";
-import {
-  ArrowRight,
-  Award,
-  Building2,
-  CloudRain,
-  Compass,
-  Droplets,
-  FileText,
-  Home,
-  Mail,
-  Ruler,
-  Sparkles,
-  Sun,
-} from "lucide-react";
-import { InstitutionalLayout } from "@/components/InstitutionalLayout";
+import { Building2, Mail } from "lucide-react";
 import {
   CONTACT_EMAIL,
   CONTACT_EMAIL_URL,
@@ -30,90 +16,77 @@ const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
 const PILARES = [
   {
     id: "engenharia",
-    numero: "01",
-    titulo: "Leitura Ambiental",
     subtitulo: "O projeto começa antes da planta",
+    titulo: "Leitura ambiental do lugar",
     corpo:
-      "Clima, sol, vento, chuva e relevo urbano não são pano de fundo. Transformamos essas variáveis em critérios concretos de implantação, orientação solar, envoltória e materiais para que cada decisão responda ao lugar real.",
-    entregas: ["Zoneamento NBR 15220-3:2024", "Leitura solar 3D do entorno"],
-    cor: "#255841",
+      "Clima, sol, vento, chuva e relevo urbano não são pano de fundo. Transformamos essas variáveis em critérios concretos de implantação, orientação solar, envoltória e materiais para que cada decisão responda ao terreno real.",
+    entregas: "NBR 15220-3:2024 · Leitura solar 3D do entorno",
   },
   {
     id: "filosofia",
-    numero: "02",
-    titulo: "Projeto para Pessoas",
-    subtitulo: "O ambiente precisa dialogar com quem o vive",
+    subtitulo: "O ambiente dialoga com quem o vive",
+    titulo: "Engenharia traduzida para pessoas",
     corpo:
       "Entender rotina, conforto visual, acústica e permanência é tão importante quanto dominar a física construtiva. Traduzimos dados complexos em escolhas claras para quem projeta, constrói ou vai morar no espaço.",
-    entregas: ["Experiência do ocupante", "Simuladores visuais interativos"],
-    cor: "#0F766E",
+    entregas: "Experiência do ocupante · Simuladores interativos",
   },
   {
     id: "wellness",
-    numero: "03",
-    titulo: "Wellness Mensurável",
     subtitulo: "Bem-estar também é desempenho",
+    titulo: "Saúde e conforto mensuráveis",
     corpo:
-      "Qualidade do ar, iluminação circadiana, conforto térmico e ausência de mofo impactam diretamente saúde, consumo energético e liquidez do imóvel. Quando medidos com rigor normativo, deixam de ser discurso e viram valor patrimonial.",
-    entregas: ["Conforto higrotérmico (ISO 13788)", "Certificações & valorização"],
-    cor: "#B45309",
+      "Qualidade do ar, iluminação circadiana, conforto térmico e ausência de mofo impactam saúde, consumo energético e liquidez do imóvel. Medidos com rigor normativo, deixam de ser discurso e viram valor patrimonial.",
+    entregas: "ISO 13788 · Certificações e valorização",
   },
 ] as const;
 
 const METODO_ETAPAS = [
   {
     passo: "01",
-    icon: Compass,
-    titulo: "Clima & Zoneamento Oficial",
+    titulo: "Clima e zoneamento oficial",
     desc: "Cruzamos a coordenada exata com as 12 subzonas da ABNT NBR 15220-3:2024 e a série histórica real de 2021–2025 das 521 estações do INMET.",
     norma: "ABNT NBR 15220-3:2024 · INMET",
   },
   {
     passo: "02",
-    icon: Sun,
-    titulo: "Relevo 3D & Insolação Real",
-    desc: "Modelamos a trajetória solar nas 4 estações considerando o gabarito e o sombreamento real de prédios e árvores do entorno via satélite (DSM).",
-    norma: "Satélite DSM · Carta Solar 3D",
+    titulo: "Relevo 3D e insolação real",
+    desc: "Modelamos a trajetória solar nas quatro estações considerando o gabarito e o sombreamento real de prédios e árvores do entorno via satélite (DSM).",
+    norma: "Satélite DSM · Carta solar 3D",
   },
   {
     passo: "03",
-    icon: Droplets,
-    titulo: "Física das Construções",
+    titulo: "Física das construções",
     desc: "Avaliamos risco de condensação e mofo por ponto de orvalho, ganho térmico em fachadas, iluminação em camadas e potencial de captação pluvial.",
     norma: "ISO 13788 · NBR 15575 · NBR 15527",
   },
   {
     passo: "04",
-    icon: FileText,
-    titulo: "Decisão, Laudo & Selos",
+    titulo: "Decisão, laudo e certificações",
     desc: "Entregamos relatórios técnicos claros em A4 e pré-diagnósticos alinhados aos critérios de LEED, WELL, EDGE, AQUA-HQE e Selo Casa Azul + CAIXA.",
-    norma: "Laudo A4 · Roteiro de Certificação",
+    norma: "Laudo PDF A4 · Roteiro de selos",
   },
 ] as const;
 
 const PERFIS_ATENDIDOS = [
   {
-    icon: Ruler,
-    tag: "Arquitetos & Engenheiros",
+    tag: "Arquitetos e engenheiros",
     titulo: "Decisões técnicas respaldadas em minutos",
     desc: "Consulte o zoneamento bioclimático, o climograma real e a carta solar do lote antes de definir aberturas, brises, vidros e especificação de envoltória.",
     ctaLabel: "Explorar Clima BR",
     ctaTo: "/clima" as const,
   },
   {
-    icon: Building2,
-    tag: "Incorporadoras & Construtoras",
+    tag: "Incorporadoras e construtoras",
     titulo: "Menos patologias, crédito verde e mais VGV",
     desc: "Reduza riscos de superaquecimento e mofo no pós-obra, qualifique o produto para financiamentos com juros menores e apresente diferenciais auditáveis.",
-    ctaLabel: "Ver Guia de Certificações",
+    ctaLabel: "Ver guia de certificações",
     ctaTo: "/referencias" as const,
   },
   {
-    icon: Home,
-    tag: "Compradores & Investidores",
+    tag: "Compradores e investidores",
     titulo: "Clareza antes de comprar ou reformar",
     desc: "Descubra como o sol bate em cada fachada e andar ao longo do ano, se há risco de calor excessivo à tarde ou umidade no inverno — sem surpresas após a entrega.",
-    ctaLabel: "Abrir Laboratório Educativo",
+    ctaLabel: "Abrir laboratório educativo",
     ctaTo: "/educativo" as const,
   },
 ] as const;
@@ -122,221 +95,159 @@ function SobreHeroIllustration() {
   const uid = useId().replace(/:/g, "");
   return (
     <svg
-      viewBox="0 0 640 520"
-      className="h-full w-full"
+      viewBox="0 0 600 440"
+      className="h-auto w-full select-none"
       role="img"
-      aria-label="Diagrama de clima, território e bem-estar aplicados à arquitetura"
+      aria-label="Diagrama arquitetônico de leitura solar, ventilação natural e território aplicados ao edifício"
     >
       <defs>
-        <radialGradient id={`${uid}-sobreGlow`} cx="55%" cy="42%" r="65%">
-          <stop offset="0%" stopColor="var(--primary, #255841)" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="var(--primary, #255841)" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${uid}-sobreTerrain`} x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="var(--primary, #255841)" stopOpacity="0.28" />
-          <stop offset="1" stopColor="var(--primary, #255841)" stopOpacity="0.04" />
+        <linearGradient id={`${uid}-terrain`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#E6EFEA" />
+          <stop offset="100%" stopColor="#F5F6F2" />
         </linearGradient>
+        <marker
+          id={`${uid}-wind-arr`}
+          viewBox="0 0 10 10"
+          refX="7"
+          refY="5"
+          markerWidth="5"
+          markerHeight="5"
+          orient="auto"
+        >
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2E5A72" />
+        </marker>
       </defs>
-      <circle cx="330" cy="255" r="250" fill={`url(#${uid}-sobreGlow)`} />
 
-      <g transform="translate(75,75)">
-        {/* território em perspectiva */}
+      {/* Território isométrico limpo */}
+      <g transform="translate(55, 34)">
         <path
-          d="M35 286L244 179 475 287 263 402z"
-          fill={`url(#${uid}-sobreTerrain)`}
-          stroke="var(--primary, #255841)"
-          strokeOpacity="0.58"
-          strokeWidth="1.5"
+          d="M 35 274 L 244 168 L 472 276 L 262 384 Z"
+          fill={`url(#${uid}-terrain)`}
+          stroke="#255841"
+          strokeOpacity="0.4"
+          strokeWidth="1.2"
         />
-        <g fill="none" stroke="var(--primary, #255841)" strokeOpacity="0.3" strokeWidth="1">
-          <path d="M83 310L292 204 426 267M131 333L340 227 378 245M178 357L387 251M244 179v93M190 207v93M137 234v93M85 260v92" />
+        {/* Linhas de malha topográfica */}
+        <g fill="none" stroke="#255841" strokeOpacity="0.18" strokeWidth="1">
+          <path d="M 85 298 L 294 192 M 136 322 L 345 216 M 188 348 L 397 242" />
+          <path d="M 108 238 L 336 346 M 176 203 L 404 311" />
         </g>
 
-        {/* edifício / ambiente */}
+        {/* Sombra projetada do edifício no terreno */}
+        <polygon points="185,244 106,272 198,316 278,288" fill="#18221F" opacity="0.08" />
+
+        {/* Volume arquitetônico isométrico */}
         <path
-          d="M185 251L285 200 378 245 278 298z"
-          fill="var(--primary, #255841)"
-          fillOpacity="0.22"
-          stroke="var(--primary, #255841)"
-          strokeOpacity="0.75"
+          d="M 185 244 V 130 L 285 79 V 193 Z"
+          fill="#255841"
+          stroke="#18221F"
+          strokeWidth="1.2"
         />
         <path
-          d="M185 251v-114l100-51v114z"
-          fill="#15261F"
-          stroke="var(--primary, #255841)"
-          strokeOpacity="0.7"
+          d="M 285 79 L 378 124 V 238 L 285 193 Z"
+          fill="#FFFFFF"
+          stroke="#18221F"
+          strokeWidth="1.2"
         />
         <path
-          d="M285 86l93 45v114l-93-45z"
-          fill="var(--primary, #255841)"
-          fillOpacity="0.14"
-          stroke="var(--primary, #255841)"
-          strokeOpacity="0.7"
+          d="M 185 130 L 285 79 L 378 124 L 278 175 Z"
+          fill="#EFECE4"
+          stroke="#18221F"
+          strokeWidth="1.2"
         />
+
+        {/* Aberturas na fachada sombreada */}
         {[0, 1, 2].map((row) =>
           [0, 1].map((col) => (
             <path
               key={`${row}-${col}`}
-              d={`M${203 + col * 35} ${157 + row * 29}l22-11v23l-22 11z`}
-              fill="#7dd3fc"
-              fillOpacity="0.28"
-              stroke="#7dd3fc"
-              strokeOpacity="0.55"
+              d={`M ${203 + col * 35} ${150 + row * 28} l 22 -11 v 20 l -22 11 z`}
+              fill="#DCE9F0"
+              stroke="#2E5A72"
+              strokeWidth="0.9"
+              opacity="0.9"
             />
           )),
         )}
-        <path
-          d="M302 128l52 25v30l-52-25zM302 193l52 25v18l-52-25z"
-          fill="#f59e0b"
-          fillOpacity="0.38"
-        />
 
-        {/* sol e leitura solar */}
-        <g stroke="#d97706" strokeLinecap="round" strokeWidth="2">
-          <circle cx="413" cy="52" r="21" fill="#f59e0b" fillOpacity="0.18" />
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((d) => {
-            const r = (d * Math.PI) / 180;
-            return (
-              <line
-                key={d}
-                x1={413 + Math.cos(r) * 31}
-                y1={52 + Math.sin(r) * 31}
-                x2={413 + Math.cos(r) * 40}
-                y2={52 + Math.sin(r) * 40}
-              />
-            );
-          })}
-        </g>
-        <path
-          d="M399 73L340 160"
-          stroke="#d97706"
-          strokeOpacity="0.75"
-          strokeWidth="1.5"
-          strokeDasharray="5 5"
-        />
-
-        {/* vegetação e ventilação */}
-        <g fill="var(--primary, #255841)">
-          <path d="M104 293c-35-32-20-77 9-88 24 26 14 65-9 88z" opacity="0.75" />
-          <path d="M112 289c4-39 33-53 55-38-7 26-27 42-55 38z" opacity="0.55" />
-          <path d="M119 303v-74" stroke="var(--primary, #255841)" strokeWidth="3" />
-        </g>
-        <g
-          fill="none"
-          stroke="var(--primary, #255841)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          opacity="0.75"
-        >
-          <path d="M57 143c37-30 66-22 85 0 17 20 37 19 59 2" strokeDasharray="6 7">
-            <animate
-              attributeName="stroke-dashoffset"
-              from="0"
-              to="-39"
-              dur="3s"
-              repeatCount="indefinite"
+        {/* Fachada solar com brises horizontais */}
+        {[0, 1, 2].map((row) => (
+          <g key={row}>
+            <path
+              d={`M 302 ${118 + row * 34} l 56 27 v 18 l -56 -27 z`}
+              fill="#EFECE4"
+              stroke="#B8A98E"
+              strokeWidth="0.9"
             />
-          </path>
-          <path d="M48 165c34-24 60-17 79 1 17 18 34 17 49 4" />
+            <line
+              x1="300"
+              y1={118 + row * 34}
+              x2="360"
+              y2={147 + row * 34}
+              stroke="#C86D51"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
+
+        {/* Arco da trajetória solar e sol em ocre */}
+        <path
+          d="M 122 104 Q 290 -10 434 72"
+          fill="none"
+          stroke="#C58B2B"
+          strokeWidth="1.3"
+          strokeDasharray="4 4"
+          opacity="0.7"
+        />
+        <circle cx="404" cy="52" r="22" fill="#EFECE4" />
+        <circle cx="404" cy="52" r="12" fill="#C58B2B" />
+        <line
+          x1="391"
+          y1="67"
+          x2="342"
+          y2="132"
+          stroke="#C58B2B"
+          strokeWidth="1.4"
+          strokeDasharray="4 4"
+        />
+
+        {/* Vegetação em silhueta botânica sóbria */}
+        <g>
+          <circle cx="116" cy="240" r="22" fill="#DCECE2" stroke="#255841" strokeWidth="1.1" />
+          <circle cx="136" cy="252" r="16" fill="#EBF3EE" stroke="#255841" strokeWidth="1" />
+          <line x1="122" y1="286" x2="122" y2="250" stroke="#255841" strokeWidth="2" />
         </g>
-      </g>
 
-      {/* etiquetas técnicas */}
-      <g transform="translate(32,102)">
-        <rect width="154" height="60" rx="10" fill="#18221F" stroke="#2D4A3E" strokeWidth="1.2" />
-        <circle cx="18" cy="20" r="4" fill="#4ADE80">
-          <animate attributeName="opacity" values="1;.3;1" dur="1.8s" repeatCount="indefinite" />
-        </circle>
-        <text
-          x="30"
-          y="24"
-          fontSize="9"
-          fill="#86EFAC"
-          fontFamily="monospace"
-          fontWeight="bold"
-          letterSpacing="1"
-        >
-          CLIMA E TERRITÓRIO
-        </text>
-        <text x="14" y="44" fontSize="10" fill="#E2E8F0" fontFamily="monospace">
-          sol · vento · água · solo
-        </text>
-      </g>
-      <g transform="translate(414,383)">
-        <rect width="178" height="61" rx="10" fill="#18221F" stroke="#2D4A3E" strokeWidth="1.2" />
-        <text
-          x="14"
-          y="23"
-          fontSize="9"
-          fill="#86EFAC"
-          fontFamily="monospace"
-          fontWeight="bold"
-          letterSpacing="1"
-        >
-          BEM-ESTAR MENSURÁVEL
-        </text>
-        <text x="14" y="44" fontSize="10" fill="#E2E8F0" fontFamily="monospace">
-          luz · ar · conforto · saúde
-        </text>
-      </g>
-    </svg>
-  );
-}
-
-function PilarIcon({ id, color }: { id: (typeof PILARES)[number]["id"]; color: string }) {
-  if (id === "engenharia") {
-    return (
-      <svg viewBox="0 0 80 80" className="size-14" fill="none" aria-hidden="true">
+        {/* Fluxo de ventilação cruzada */}
         <path
-          d="M13 57L39 17l28 40H13z"
-          fill={color}
-          fillOpacity=".12"
-          stroke={color}
-          strokeWidth="1.75"
-        />
-        <path d="M13 57l27-14 27 14M40 17v40" stroke={color} strokeOpacity=".8" strokeWidth="1.5" />
-        <circle cx="40" cy="43" r="4" fill={color}>
-          <animate attributeName="r" values="3;5;3" dur="2s" repeatCount="indefinite" />
-        </circle>
-      </svg>
-    );
-  }
-  if (id === "filosofia") {
-    return (
-      <svg viewBox="0 0 80 80" className="size-14" fill="none" aria-hidden="true">
-        <circle
-          cx="40"
-          cy="27"
-          r="10"
-          fill={color}
-          fillOpacity=".18"
-          stroke={color}
-          strokeWidth="1.75"
+          d="M 42 152 C 88 134, 128 156, 174 146"
+          fill="none"
+          stroke="#2E5A72"
+          strokeWidth="1.8"
+          strokeDasharray="5 4"
+          markerEnd={`url(#${uid}-wind-arr)`}
         />
         <path
-          d="M22 63c1-15 9-23 18-23s17 8 18 23M13 43c8-6 14-7 20-2M67 43c-8-6-14-7-20-2"
-          stroke={color}
-          strokeLinecap="round"
-          strokeWidth="1.75"
+          d="M 52 174 C 94 158, 130 176, 174 168"
+          fill="none"
+          stroke="#2E5A72"
+          strokeWidth="1.6"
+          opacity="0.75"
+          markerEnd={`url(#${uid}-wind-arr)`}
         />
-        <circle cx="14" cy="43" r="3" fill={color} />
-        <circle cx="66" cy="43" r="3" fill={color} />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 80 80" className="size-14" fill="none" aria-hidden="true">
-      <circle cx="40" cy="40" r="25" stroke={color} strokeOpacity=".35" strokeWidth="1.75" />
-      <path
-        d="M22 41h9l5-12 8 24 5-12h10"
-        stroke={color}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2.1"
-      />
-      <circle cx="40" cy="40" r="4" fill={color}>
-        <animate attributeName="opacity" values="1;.3;1" dur="1.8s" repeatCount="indefinite" />
-      </circle>
+
+        {/* Legendas técnicas limpas de prancha */}
+        <text x="44" y="138" fill="#2E5A72" fontSize="10.5" fontWeight="600" fontFamily="sans-serif">
+          Ventilação predominante
+        </text>
+        <text x="404" y="22" textAnchor="middle" fill="#9A6A1B" fontSize="10.5" fontWeight="600" fontFamily="sans-serif">
+          Trajetória solar
+        </text>
+        <text x="262" y="398" textAnchor="middle" fill="#55635D" fontSize="10.5" fontFamily="sans-serif">
+          Clima local, relevo 3D e envoltória lidos em conjunto
+        </text>
+      </g>
     </svg>
   );
 }
@@ -370,329 +281,272 @@ export const Route = createFileRoute("/sobre")({
 
 function SobrePage() {
   return (
-    <InstitutionalLayout>
-      {/* ── 1. Hero Editorial ── */}
-      <section className="grid grid-cols-1 items-center gap-8 pb-12 pt-10 sm:gap-12 sm:pb-16 sm:pt-16 lg:grid-cols-[1.08fr_0.92fr] lg:pt-20">
-        <div className="animate-fade-up">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#255841]">
-            <Sparkles className="size-3.5 text-[#3A7D5E]" />
-            EcomindsX · Plataforma Vector-X
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F] selection:bg-[#255841] selection:text-white">
+      <main className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-8">
+        {/* ── 1. Cabeçalho Editorial de Caderno (padrão Notícias, Educativo & Certificações) ── */}
+        <header className="border-b-2 border-[#18221F] pb-6">
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <h1 className="text-display text-4xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
+              Sobre a EcomindsX
+            </h1>
+            <p className="max-w-md text-sm leading-relaxed text-[#4A5853]">
+              No Vector-X, unimos climatologia oficial do Brasil, relevo urbano 3D e física das
+              construções para orientar edificações mais eficientes e saudáveis.
+            </p>
+          </div>
+        </header>
+
+        {/* ── 2. Manifesto + Prancha Arquitetônica ── */}
+        <section className="grid grid-cols-1 items-center gap-10 border-b border-[#DCE2DD] py-12 lg:grid-cols-12 lg:gap-12 lg:py-16">
+          <div className="lg:col-span-6">
+            <h2 className="text-display text-[clamp(1.85rem,3vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.02em] text-[#18221F]">
+              Inteligência ambiental para transformar dados reais em decisões melhores de projeto.
+            </h2>
+
+            <p className="mt-5 max-w-[58ch] text-base leading-relaxed text-[#4A5853]">
+              A EcomindsX nasceu para tirar a sustentabilidade do discurso abstrato e trazê-la para
+              a engenharia prática — antes que a primeira linha da planta seja fechada ou que um
+              imóvel seja comprado no escuro.
+            </p>
+
+            <p className="mt-3.5 max-w-[58ch] text-sm leading-relaxed text-[#55635D]">
+              Trabalhamos com métricas oficiais, normas brasileiras atualizadas e leitura clara para
+              que arquitetos, engenheiros, incorporadoras e moradores consigam enxergar como sol,
+              umidade, vento e materiais atuam em cada fachada.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              {LIBERAR_ANALISES && (
+                <Link
+                  to="/wellness-analise-solar"
+                  search={{ obraId: undefined, acesso: undefined }}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
+                >
+                  <Building2 className="size-4" aria-hidden="true" />
+                  <span>Gerar laudo solar 3D</span>
+                </Link>
+              )}
+
+              <Link
+                to="/clima"
+                className="inline-flex items-center justify-center rounded-xl border border-[#DCE2DD] bg-white px-4 py-3 text-sm font-semibold text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841]"
+              >
+                Explorar Clima BR
+              </Link>
+
+              <a
+                href={CONTACT_WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 transition-colors hover:decoration-[#255841]"
+              >
+                <WhatsAppIcon className="size-4 text-[#1FA855]" />
+                <span>Falar com a equipe</span>
+              </a>
+            </div>
           </div>
 
-          <h1 className="max-w-3xl text-display text-3xl font-semibold leading-[1.08] tracking-tight text-[#18221F] sm:text-4xl md:text-5xl">
-            Inteligência ambiental para transformar dados em{" "}
-            <span className="text-[#255841]">decisões melhores de projeto.</span>
-          </h1>
-
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#4F5E59] sm:text-lg">
-            Conectamos clima real, relevo urbano 3D e ciência do conforto para orientar edificações
-            mais eficientes, saudáveis e resilientes — antes que a primeira linha da planta seja
-            fechada.
-          </p>
-
-          <p className="mt-3.5 max-w-2xl text-sm leading-relaxed text-[#5D6B66] sm:text-base">
-            A <strong className="font-semibold text-[#18221F]">EcomindsX</strong> nasceu para tirar
-            a sustentabilidade do campo abstrato e levá-la para a engenharia prática: com métricas
-            oficiais, normas brasileiras atualizadas e leitura clara para arquitetos, incorporadoras
-            e clientes finais.
-          </p>
-
-          <div className="mt-7 flex flex-wrap items-center gap-2.5">
-            <Link
-              to="/clima"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#255841] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition hover:bg-[#1D4633]"
-            >
-              <Compass className="size-4" />
-              <span>Explorar Zoneamento (Clima BR)</span>
-              <ArrowRight className="size-4" />
-            </Link>
-            <a
-              href={CONTACT_WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-[#CFDAD1] bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#18221F] transition hover:border-[#255841] hover:text-[#255841]"
-            >
-              <WhatsAppIcon className="size-4 text-[#1FA855]" />
-              <span>Conversar com a equipe</span>
-            </a>
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-[#FAFBF8] p-3 sm:p-5">
+              <SobreHeroIllustration />
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div className="relative mx-auto w-full max-w-[560px] lg:max-w-none">
-          <div className="pointer-events-none absolute inset-[12%] rounded-full bg-[#3A7D5E]/10 blur-3xl" />
-          <div className="relative aspect-[1.2] overflow-hidden rounded-3xl border border-[#DCE4DF] bg-gradient-to-br from-[#F7FAF8] via-white to-[#EEF5EF] p-3 shadow-[0_22px_50px_-28px_rgba(24,34,31,0.28)] sm:p-5">
-            <SobreHeroIllustration />
-          </div>
-        </div>
-      </section>
-
-      {/* ── 2. Faixa de Evidências & Base Técnica ── */}
-      <section className="mb-14 sm:mb-20">
-        <div className="grid grid-cols-2 gap-3 rounded-3xl border border-[#DCE4DF] bg-white p-4 shadow-2xs sm:p-6 lg:grid-cols-4">
+        {/* ── 3. Base Técnica em Números (Faixa Limpa, Sem Caixas Aninhadas) ── */}
+        <dl className="grid grid-cols-2 gap-6 border-b border-[#DCE2DD] py-8 lg:grid-cols-4">
           {[
             {
               valor: MUNICIPIOS_BRASIL.length.toLocaleString("pt-BR"),
               rotulo: "Municípios mapeados",
               detalhe: "ABNT NBR 15220-3:2024",
-              icon: Compass,
             },
             {
               valor: String(ESTACOES_INMET.length),
-              rotulo: "Estações INMET reais",
+              rotulo: "Estações oficiais INMET",
               detalhe: "Série mensal 2021–2025",
-              icon: CloudRain,
             },
             {
               valor: "3D DSM",
-              rotulo: "Relevo & sombra real",
-              detalhe: "Análise solar por fachada",
-              icon: Sun,
+              rotulo: "Relevo e sombra real",
+              detalhe: "Insolação por fachada",
             },
             {
-              valor: "6 Selos",
+              valor: "6 selos",
               rotulo: "Roteiro de certificações",
-              detalhe: "LEED · WELL · EDGE · Casa Azul",
-              icon: Award,
+              detalhe: "LEED, WELL, EDGE e Casa Azul",
             },
-          ].map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <div
-                key={stat.rotulo}
-                className="rounded-2xl border border-[#EEF3F0] bg-[#F7FAF8] p-3.5 sm:p-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-2xl font-bold text-[#255841] sm:text-3xl tabular-nums">
-                    {stat.valor}
-                  </span>
-                  <span className="inline-flex size-8 items-center justify-center rounded-xl bg-white text-[#3A7D5E] border border-[#DCE4DF]">
-                    <Icon className="size-4" />
-                  </span>
-                </div>
-                <p className="mt-2 text-xs sm:text-sm font-bold text-[#18221F]">{stat.rotulo}</p>
-                <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#6B7570]">
-                  {stat.detalhe}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ── 3. Os Três Pilares ── */}
-      <section id="pilares" className="mb-16 sm:mb-24">
-        <div className="mb-3 flex items-center gap-3">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#255841]">
-            Três Pilares
-          </span>
-          <span className="h-px flex-1 bg-[#DCE4DF]" />
-        </div>
-        <h2 className="mb-3 max-w-2xl text-display text-2xl font-semibold leading-tight text-[#18221F] sm:text-3xl md:text-4xl">
-          Projetar melhor é enxergar além da planta.
-        </h2>
-        <p className="mb-8 max-w-2xl text-sm leading-relaxed text-[#52605B] sm:mb-10 sm:text-base">
-          Três leituras se encontram em cada decisão: o lugar onde se constrói, as pessoas que vão
-          viver ali e as condições físicas que sustentam seu conforto e saúde ao longo do tempo.
-        </p>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
-          {PILARES.map((pilar) => (
-            <article
-              key={pilar.id}
-              className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#DCE4DF] bg-white p-5 text-left shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[#3A7D5E]/50 hover:shadow-md sm:p-6"
+          ].map((stat, idx) => (
+            <div
+              key={stat.rotulo}
+              className={idx > 0 ? "lg:border-l lg:border-[#DCE2DD] lg:pl-6" : ""}
             >
-              <span
-                className="absolute inset-x-0 top-0 h-1"
-                style={{ background: pilar.cor, opacity: 0.85 }}
-              />
-
-              <div>
-                <div className="mb-5 flex items-start justify-between gap-3">
-                  <div
-                    className="flex size-14 items-center justify-center rounded-2xl border"
-                    style={{
-                      borderColor: `${pilar.cor}33`,
-                      backgroundColor: `${pilar.cor}10`,
-                    }}
-                  >
-                    <PilarIcon id={pilar.id} color={pilar.cor} />
-                  </div>
-                  <span
-                    className="font-mono text-xs font-bold tracking-[0.2em]"
-                    style={{ color: pilar.cor }}
-                  >
-                    {pilar.numero}
-                  </span>
-                </div>
-
-                <p
-                  className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em]"
-                  style={{ color: pilar.cor }}
-                >
-                  {pilar.subtitulo}
-                </p>
-                <h3 className="mb-2.5 text-display text-xl font-semibold text-[#18221F]">
-                  {pilar.titulo}
-                </h3>
-                <p className="text-sm leading-relaxed text-[#52605B]">{pilar.corpo}</p>
-              </div>
-
-              <div className="mt-5 flex flex-wrap gap-1.5 border-t border-[#EEF3F0] pt-4">
-                {pilar.entregas.map((entrega) => (
-                  <span
-                    key={entrega}
-                    className="rounded-full border px-2.5 py-1 font-mono text-[9.5px] font-semibold"
-                    style={{
-                      color: pilar.cor,
-                      borderColor: `${pilar.cor}35`,
-                      backgroundColor: `${pilar.cor}0D`,
-                    }}
-                  >
-                    {entrega}
-                  </span>
-                ))}
-              </div>
-            </article>
+              <dd className="text-display text-2xl font-medium tabular-nums text-[#255841] sm:text-3xl">
+                {stat.valor}
+              </dd>
+              <dt className="mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
+              <span className="mt-0.5 block font-mono text-xs text-[#55635D]">{stat.detalhe}</span>
+            </div>
           ))}
-        </div>
-      </section>
+        </dl>
 
-      {/* ── 4. Método Vector-X (Do Território ao Laudo) ── */}
-      <section className="mb-16 sm:mb-24 rounded-3xl border border-[#D4E2D8] bg-gradient-to-br from-[#F4F8F5] via-white to-[#EAF2EC] p-6 sm:p-8 lg:p-10">
-        <div className="max-w-2xl">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#255841]">
-            Metodologia · Ciência Aplicada
-          </span>
-          <h2 className="mt-1.5 text-display text-2xl font-semibold leading-tight text-[#18221F] sm:text-3xl">
-            Como o Vector-X transforma física ambiental em clareza prática
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#52605B]">
-            Sem tabelas genéricas nem suposições: cada diagnóstico segue quatro camadas auditáveis,
-            do macroclima brasileiro ao detalhe da fachada.
-          </p>
-        </div>
-
-        <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {METODO_ETAPAS.map((etapa) => {
-            const Icon = etapa.icon;
-            return (
-              <div
-                key={etapa.passo}
-                className="flex flex-col justify-between rounded-2xl border border-[#DCE4DF] bg-white p-5 shadow-2xs"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex size-9 items-center justify-center rounded-xl bg-[#EBF3EE] text-[#255841]">
-                      <Icon className="size-4" />
-                    </span>
-                    <span className="font-mono text-xs font-bold text-[#7A8D84]">
-                      {etapa.passo}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 text-base font-bold text-[#18221F]">{etapa.titulo}</h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#52605B]">{etapa.desc}</p>
-                </div>
-                <span className="mt-4 block border-t border-[#EEF3F0] pt-3 font-mono text-[10px] font-semibold text-[#255841]">
-                  {etapa.norma}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ── 5. Para Quem Construímos ── */}
-      <section className="mb-16 sm:mb-24">
-        <div className="mb-3 flex items-center gap-3">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#255841]">
-            Aplicações Reais
-          </span>
-          <span className="h-px flex-1 bg-[#DCE4DF]" />
-        </div>
-        <h2 className="mb-8 max-w-2xl text-display text-2xl font-semibold leading-tight text-[#18221F] sm:text-3xl">
-          Feito para quem projeta, incorpora ou escolhe um imóvel com critério.
-        </h2>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 sm:gap-5">
-          {PERFIS_ATENDIDOS.map((perfil) => {
-            const Icon = perfil.icon;
-            return (
-              <div
-                key={perfil.tag}
-                className="flex flex-col justify-between rounded-3xl border border-[#DCE4DF] bg-white p-6 shadow-2xs transition hover:border-[#3A7D5E]/50 hover:shadow-md"
-              >
-                <div>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#255841]">
-                    <Icon className="size-3.5" />
-                    {perfil.tag}
-                  </span>
-                  <h3 className="mt-4 text-display text-xl font-semibold leading-snug text-[#18221F]">
-                    {perfil.titulo}
-                  </h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#52605B]">{perfil.desc}</p>
-                </div>
-
-                <Link
-                  to={perfil.ctaTo}
-                  className="mt-6 inline-flex items-center gap-1.5 border-t border-[#EEF3F0] pt-4 text-xs font-bold text-[#255841] hover:underline"
-                >
-                  <span>{perfil.ctaLabel}</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ── 6. CTA Editorial de Contato Direto ── */}
-      <section className="rounded-3xl border border-[#3A7D5E]/30 bg-gradient-to-r from-[#18221F] via-[#1F342B] to-[#255841] p-6 text-white shadow-sm sm:p-9">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200">
-              <Sparkles className="size-3.5 text-amber-300" />
-              Vamos conversar sobre o seu projeto
-            </span>
-            <h2 className="mt-2 text-display text-2xl font-semibold text-white sm:text-3xl">
-              Quer levar inteligência bioclimática ou certificação para o seu empreendimento?
+        {/* ── 4. Três Pilares (Colunas Editoriais com Filetes, Sem Cards Repetitivos) ── */}
+        <section id="pilares" className="py-16">
+          <div className="mb-10 max-w-2xl">
+            <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+              Projetar melhor é enxergar além da planta.
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-emerald-100/90">
-              Fale diretamente com a equipe da EcomindsX para diagnósticos sob medida, estudos de
-              zoneamento, consultoria de conforto ambiental ou parcerias com escritórios e
-              incorporadoras.
+            <p className="mt-2 text-sm leading-relaxed text-[#55635D] sm:text-base">
+              Três leituras se encontram em cada decisão: o lugar onde se constrói, as pessoas que
+              vão viver ali e a física que sustenta o conforto ao longo do tempo.
             </p>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row lg:flex-col shrink-0">
-            <a
-              href={CONTACT_WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#1EBE5D]"
-            >
-              <WhatsAppIcon className="size-4" />
-              <span>WhatsApp · {CONTACT_WHATSAPP_DISPLAY}</span>
-            </a>
-            <a
-              href={CONTACT_EMAIL_URL}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/20"
-            >
-              <Mail className="size-4" />
-              <span>{CONTACT_EMAIL}</span>
-            </a>
-            {LIBERAR_ANALISES && (
-              <Link
-                to="/wellness-analise-solar"
-                search={{} as any}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-[#18221F] transition hover:bg-emerald-50"
+          <div className="grid grid-cols-1 gap-8 border-t border-[#DCE2DD] pt-8 md:grid-cols-3 md:gap-0 md:divide-x md:divide-[#DCE2DD]">
+            {PILARES.map((pilar, idx) => (
+              <article
+                key={pilar.id}
+                className={`flex flex-col justify-between ${
+                  idx === 0
+                    ? "md:pr-8"
+                    : idx === 1
+                      ? "md:px-8"
+                      : "md:pl-8"
+                }`}
               >
-                <span>Gerar Diagnóstico 3D</span>
-                <ArrowRight className="size-3.5" />
-              </Link>
-            )}
+                <div>
+                  <p className="text-xs font-semibold text-[#C86D51]">{pilar.subtitulo}</p>
+                  <h3 className="mt-1.5 text-display text-2xl font-medium leading-snug text-[#18221F]">
+                    {pilar.titulo}
+                  </h3>
+                  <p className="mt-3 text-sm leading-relaxed text-[#4A5853]">{pilar.corpo}</p>
+                </div>
+
+                <p className="mt-5 border-t border-[#EAEDE8] pt-3 font-mono text-xs text-[#255841]">
+                  {pilar.entregas}
+                </p>
+              </article>
+            ))}
           </div>
-        </div>
-      </section>
-    </InstitutionalLayout>
+        </section>
+
+        {/* ── 5. Método Vector-X: Sequência Real em 4 Camadas (Faixa Areia #EFECE4) ── */}
+        <section className="rounded-2xl border border-[#DCE2DD] bg-[#EFECE4] p-6 sm:p-10">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-5">
+              <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+                Como o Vector-X transforma física ambiental em clareza prática
+              </h2>
+              <p className="mt-3 max-w-[44ch] text-sm leading-relaxed text-[#4A5853]">
+                Sem tabelas genéricas nem suposições: cada diagnóstico percorre quatro etapas
+                auditáveis, do macroclima brasileiro ao detalhe de cada fachada.
+              </p>
+            </div>
+
+            <ol className="divide-y divide-[#D7D2C6] border-t border-b border-[#D7D2C6] lg:col-span-7">
+              {METODO_ETAPAS.map((etapa) => (
+                <li key={etapa.passo} className="py-5 first:pt-4 last:pb-4">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                    <div className="flex items-baseline gap-3">
+                      <span className="font-mono text-xs font-semibold text-[#C86D51]">
+                        {etapa.passo}
+                      </span>
+                      <h3 className="text-display text-xl font-medium text-[#18221F]">
+                        {etapa.titulo}
+                      </h3>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs text-[#255841]">{etapa.norma}</span>
+                  </div>
+                  <p className="mt-2 pl-7 text-sm leading-relaxed text-[#4A5853]">{etapa.desc}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* ── 6. Para Quem Construímos ── */}
+        <section className="py-16">
+          <div className="mb-8 max-w-2xl">
+            <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+              Feito para quem projeta, incorpora ou escolhe um imóvel com critério.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+            {PERFIS_ATENDIDOS.map((perfil) => (
+              <div
+                key={perfil.tag}
+                className="flex flex-col justify-between rounded-xl border border-[#DCE2DD] bg-white p-6"
+              >
+                <div>
+                  <span className="text-xs font-semibold text-[#C86D51]">{perfil.tag}</span>
+                  <h3 className="mt-2 text-display text-xl font-medium leading-snug text-[#18221F]">
+                    {perfil.titulo}
+                  </h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[#55635D]">{perfil.desc}</p>
+                </div>
+
+                <div className="mt-6 border-t border-[#EAEDE8] pt-4">
+                  <Link
+                    to={perfil.ctaTo}
+                    className="text-sm font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 transition-colors hover:decoration-[#255841]"
+                  >
+                    {perfil.ctaLabel}
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── 7. Fechamento Editorial de Contato Direto ── */}
+        <section className="border-t-2 border-[#18221F] pt-10">
+          <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+            <div className="max-w-2xl">
+              <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+                Quer levar inteligência bioclimática ou certificação para o seu empreendimento?
+              </h2>
+              <p className="mt-2.5 text-sm leading-relaxed text-[#55635D]">
+                Fale diretamente com a equipe da EcomindsX para diagnósticos sob medida, estudos de
+                zoneamento, consultoria de conforto ambiental ou parcerias com escritórios e
+                incorporadoras.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-col gap-3 sm:items-start lg:items-end">
+              <div className="flex flex-wrap items-center gap-3">
+                {LIBERAR_ANALISES && (
+                  <Link
+                    to="/wellness-analise-solar"
+                    search={{ obraId: undefined, acesso: undefined }}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
+                  >
+                    <Building2 className="size-4" aria-hidden="true" />
+                    <span>Gerar laudo solar 3D</span>
+                  </Link>
+                )}
+                <a
+                  href={CONTACT_WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DCE2DD] bg-white px-4 py-3 text-sm font-semibold text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841]"
+                >
+                  <WhatsAppIcon className="size-4 text-[#1FA855]" />
+                  <span>WhatsApp: {CONTACT_WHATSAPP_DISPLAY}</span>
+                </a>
+              </div>
+
+              <a
+                href={CONTACT_EMAIL_URL}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#55635D] hover:text-[#18221F] hover:underline underline-offset-4"
+              >
+                <Mail className="size-3.5" aria-hidden="true" />
+                <span>{CONTACT_EMAIL}</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

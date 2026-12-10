@@ -1,22 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Award,
-  BookOpen,
-  CheckCircle2,
-  Flame,
-  Images,
-  LayoutGrid,
-  Lightbulb,
-  Sliders,
-  Sparkles,
-  Target,
-  TrendingDown,
-  Wind,
-} from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, Images, TrendingDown } from "lucide-react";
 import { PREMISSAS_SOLAR, formatarMoeda } from "@/utils/calculosBioclimaticos";
-import { InstitutionalLayout } from "@/components/InstitutionalLayout";
 import {
   TIPOS_COMODO,
   VIDROS,
@@ -358,41 +343,31 @@ function ListaOrientacoesPraticas({
 
   return (
     <>
-      <div className="mx-auto w-full max-w-[920px] space-y-2.5 pt-2 print:hidden">
-        <div className="flex items-center justify-between gap-2">
-          <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
-            {tituloSecao}
-          </span>
-          <span className="font-mono text-[9.5px] text-[#7A8883]">
+      <div className="mx-auto w-full max-w-5xl border-t border-[#DCE2DD] pt-6 print:hidden">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h4 className="text-display text-lg font-medium text-[#18221F]">{tituloSecao}</h4>
+          <span className="font-mono text-xs text-[#55635D]">
             {itens.length} guias práticos
           </span>
         </div>
 
-        <div
-          className={`grid gap-2 ${colsClass}`}
-        >
+        <div className={`grid gap-3 ${colsClass}`}>
           {itens.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setAtivoId(item.id)}
-              className="group flex w-full items-center justify-between gap-3 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-3 text-left transition-all hover:-translate-y-0.5 hover:border-[#3A7D5E]/50 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A7D5E] sm:flex-col sm:items-start sm:justify-between cursor-pointer"
+              className="group flex w-full flex-col justify-between rounded-xl border border-[#DCE2DD] bg-[#F5F6F2] px-4 py-3.5 text-left transition-colors hover:border-[#255841] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] cursor-pointer"
             >
               <div className="min-w-0">
-                <span className="inline-block rounded-md bg-[#EBF3EE] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.1em] text-[#255841]">
+                <span className="block font-mono text-[11px] font-medium text-[#C86D51]">
                   {item.selo}
                 </span>
-                <span className="mt-1.5 block text-xs font-bold leading-snug text-[#18221F] group-hover:text-[#255841]">
+                <span className="mt-1 block text-sm font-medium leading-snug text-[#18221F] group-hover:text-[#255841]">
                   {item.botaoCurto}
                 </span>
               </div>
-              <span
-                aria-hidden="true"
-                className="shrink-0 text-sm text-[#7A8883] transition-transform group-hover:translate-x-0.5 group-hover:text-[#255841] sm:mt-2 sm:text-[11px] sm:font-bold sm:text-[#255841]"
-              >
-                <span className="sm:hidden">›</span>
-                <span className="hidden sm:inline">Ler guia →</span>
-              </span>
+              <span className="mt-3 text-xs font-semibold text-[#255841]">Ler guia</span>
             </button>
           ))}
         </div>
@@ -401,33 +376,33 @@ function ListaOrientacoesPraticas({
       {/* Modal em 2 colunas (desktop) / empilhado (mobile) — zero scroll horizontal */}
       {itemAtivo && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/60 p-0 sm:items-center sm:p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#18221F]/60 p-0 sm:items-center sm:p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby={`guia-titulo-${itemAtivo.id}`}
           onClick={() => setAtivoId(null)}
         >
           <div
-            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#DCE4DF] bg-white shadow-2xl sm:rounded-2xl"
+            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#DCE2DD] bg-white shadow-2xl sm:rounded-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[#E2EAE3] bg-[#F7FAF8] px-4 py-3 sm:px-6">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-                Guia Prático · {itemAtivo.selo}
+            <div className="flex items-center justify-between gap-3 border-b border-[#DCE2DD] bg-[#F5F6F2] px-4 py-3 sm:px-6">
+              <span className="font-mono text-xs font-medium text-[#255841]">
+                Guia prático — {itemAtivo.selo}
               </span>
               <button
                 type="button"
                 onClick={() => setAtivoId(null)}
-                className="rounded-lg border border-[#DCE4DF] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#52605B] transition-colors hover:border-[#3A7D5E]/40 hover:text-[#18221F] cursor-pointer"
+                className="rounded-lg border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#55635D] transition-colors hover:border-[#255841] hover:text-[#18221F] cursor-pointer"
                 aria-label="Fechar guia"
               >
-                Fechar ✕
+                Fechar
               </button>
             </div>
 
             <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[220px_1fr] md:overflow-hidden">
-              <aside className="border-b border-border bg-muted/20 p-3 md:overflow-y-auto md:border-r md:border-b-0">
-                <p className="mb-2 px-1.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+              <aside className="border-b border-[#DCE2DD] bg-[#F5F6F2]/70 p-3 md:overflow-y-auto md:border-r md:border-b-0">
+                <p className="mb-2 px-1.5 text-xs font-semibold text-[#55635D]">
                   Tópicos deste tema
                 </p>
                 <div className="grid grid-cols-1 gap-1">
@@ -440,18 +415,18 @@ function ListaOrientacoesPraticas({
                         onClick={() => setAtivoId(tab.id)}
                         className={`rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
                           ativa
-                            ? "bg-primary text-primary-foreground shadow-xs"
-                            : "text-foreground/80 hover:bg-muted/70 hover:text-foreground"
+                            ? "bg-[#255841] text-white"
+                            : "text-[#18221F]/85 hover:bg-[#EFECE4] hover:text-[#18221F]"
                         }`}
                       >
                         <span
-                          className={`block font-mono text-[9px] uppercase tracking-wider ${
-                            ativa ? "text-primary-foreground/80" : "text-muted-foreground"
+                          className={`block font-mono text-[10.5px] ${
+                            ativa ? "text-[#DCECE2]" : "text-[#55635D]"
                           }`}
                         >
                           {tab.selo}
                         </span>
-                        <span className="mt-0.5 block text-xs font-semibold leading-snug">
+                        <span className="mt-0.5 block text-xs font-medium leading-snug">
                           {tab.botaoCurto}
                         </span>
                       </button>
@@ -464,11 +439,11 @@ function ListaOrientacoesPraticas({
                 <div>
                   <h4
                     id={`guia-titulo-${itemAtivo.id}`}
-                    className="text-display text-base sm:text-lg font-extrabold leading-snug text-foreground"
+                    className="text-display text-xl font-medium leading-snug text-[#18221F]"
                   >
                     {itemAtivo.titulo}
                   </h4>
-                  <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#55635D]">
                     {itemAtivo.resumo}
                   </p>
                 </div>
@@ -937,12 +912,22 @@ const TEMAS_FISICA_VALIDOS: TemaFisicaId[] = [
   "acustica",
 ];
 
+const CASOS_EDUCATIVO_VALIDOS: CasoEducativoId[] = [
+  "living-oeste",
+  "suite-mofo",
+  "suite-noite",
+  "office-ar-luz",
+];
+
 function LaboratorioInterativo() {
   const search = Route.useSearch();
   const trilhaInicial: TrilhaEducativoId =
-    search.trilha ?? (search.fisica ? "fisica" : "inicio");
+    search.caso && !search.trilha
+      ? "inicio"
+      : (search.trilha ?? (search.fisica ? "fisica" : "inicio"));
   const fenomenoInicial: TemaFisicaId | null =
     search.fisica ?? (trilhaInicial === "fisica" ? "mofo" : null);
+  const casoInicial: CasoEducativoId = search.caso ?? "living-oeste";
 
   const [hora, setHora] = useState(16);
   const [modoPainel, setModoPainel] = useState<"planta" | "comodo">("planta");
@@ -951,10 +936,51 @@ function LaboratorioInterativo() {
   const [explorados, setExplorados] = useState<string[]>(() =>
     fenomenoInicial ? [fenomenoInicial] : trilhaInicial !== "inicio" ? [trilhaInicial] : [],
   );
-  const [casoRealAtivo, setCasoRealAtivo] = useState<CasoEducativoId>("living-oeste");
-  const [casosVisitados, setCasosVisitados] = useState<CasoEducativoId[]>(["living-oeste"]);
+  const [casoRealAtivo, setCasoRealAtivo] = useState<CasoEducativoId>(casoInicial);
+  const [casosVisitados, setCasosVisitados] = useState<CasoEducativoId[]>(() =>
+    casoInicial === "living-oeste" ? ["living-oeste"] : ["living-oeste", casoInicial],
+  );
   const [missaoAtiva, setMissaoAtiva] = useState<MissaoId | null>(null);
   const [missoesConcluidas, setMissoesConcluidas] = useState<MissaoId[]>([]);
+  const [historicoInterno, setHistoricoInterno] = useState<
+    Array<{
+      destino: "inicio" | "iluminacao" | "planta" | "comodo" | "fisica" | "wellness";
+      fenomeno?: TemaFisicaId | null;
+      label: string;
+    }>
+  >([]);
+
+  const rotuloDestino = (
+    dest: "inicio" | "iluminacao" | "planta" | "comodo" | "fisica" | "wellness",
+    fen?: TemaFisicaId | null,
+  ) => {
+    if (dest === "inicio") return "Estudos de Caso";
+    if (dest === "iluminacao") return "Iluminação";
+    if (dest === "planta") return "Planta 2D/3D";
+    if (dest === "comodo") return "Simulador de Cômodo";
+    if (dest === "wellness") return "Wellness";
+    if (fen) {
+      const tema = TEMAS_FISICA.find((t) => t.id === fen);
+      return tema ? `Física (${tema.titulo})` : "Física (5 Labs)";
+    }
+    return "Física (5 Labs)";
+  };
+
+  const registrarOrigemAtual = (
+    proximoDestino: "inicio" | "iluminacao" | "planta" | "comodo" | "fisica" | "wellness",
+  ) => {
+    const atual: "inicio" | "iluminacao" | "planta" | "comodo" | "fisica" | "wellness" =
+      trilhaAtiva === "inicio"
+        ? "inicio"
+        : trilhaAtiva === "simulador"
+          ? modoPainel
+          : trilhaAtiva;
+    if (atual === proximoDestino) return;
+    setHistoricoInterno((prev) => [
+      ...prev.slice(-8),
+      { destino: atual, fenomeno: fenomenoAtivo, label: rotuloDestino(atual, fenomenoAtivo) },
+    ]);
+  };
 
   const marcarExplorado = (chave: string) => {
     setExplorados((prev) => (prev.includes(chave) ? prev : [...prev, chave]));
@@ -964,6 +990,7 @@ function LaboratorioInterativo() {
     setCasoRealAtivo(id);
     setCasosVisitados((prev) => (prev.includes(id) ? prev : [...prev, id]));
     if (irParaGaleria) {
+      registrarOrigemAtual("inicio");
       setTrilhaAtiva("inicio");
       setFenomenoAtivo(null);
       window.setTimeout(() => {
@@ -981,12 +1008,14 @@ function LaboratorioInterativo() {
       return;
     }
     if (destino === "fisica-mofo") {
+      registrarOrigemAtual("fisica");
       setTrilhaAtiva("fisica");
       setFenomenoAtivo("mofo");
       marcarExplorado("mofo");
       return;
     }
     if (destino === "fisica-parede") {
+      registrarOrigemAtual("fisica");
       setTrilhaAtiva("fisica");
       setFenomenoAtivo("parede");
       marcarExplorado("parede");
@@ -997,7 +1026,11 @@ function LaboratorioInterativo() {
 
   const abrirDestino = (
     destino: "inicio" | "iluminacao" | "planta" | "comodo" | "fisica" | "wellness",
+    opcoes?: { registrarHistorico?: boolean; fenomeno?: TemaFisicaId | null },
   ) => {
+    if (opcoes?.registrarHistorico !== false) {
+      registrarOrigemAtual(destino);
+    }
     if (destino === "inicio") {
       setTrilhaAtiva("inicio");
       setFenomenoAtivo(null);
@@ -1022,6 +1055,11 @@ function LaboratorioInterativo() {
     }
     if (destino === "fisica") {
       setTrilhaAtiva("fisica");
+      if (opcoes?.fenomeno !== undefined) {
+        setFenomenoAtivo(opcoes.fenomeno);
+        if (opcoes.fenomeno) marcarExplorado(opcoes.fenomeno);
+        return;
+      }
       setFenomenoAtivo((atual) => {
         const alvo = atual ?? "mofo";
         marcarExplorado(alvo);
@@ -1033,11 +1071,34 @@ function LaboratorioInterativo() {
     marcarExplorado("wellness");
   };
 
+  const voltarInterno = () => {
+    const ultimo = historicoInterno[historicoInterno.length - 1];
+    if (ultimo) {
+      setHistoricoInterno((prev) => prev.slice(0, -1));
+      abrirDestino(ultimo.destino, {
+        registrarHistorico: false,
+        fenomeno: ultimo.fenomeno,
+      });
+    } else {
+      abrirDestino("inicio", { registrarHistorico: false });
+    }
+    document.getElementById("laboratorio-3d")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
   useEffect(() => {
-    if (!search.trilha && !search.fisica) return;
+    if (!search.trilha && !search.fisica && !search.caso) return;
     const proxTrilha: TrilhaEducativoId =
-      search.trilha ?? (search.fisica ? "fisica" : "inicio");
+      search.caso && !search.trilha
+        ? "inicio"
+        : (search.trilha ?? (search.fisica ? "fisica" : "inicio"));
     setTrilhaAtiva(proxTrilha);
+    if (search.caso) {
+      setCasoRealAtivo(search.caso);
+      setCasosVisitados((prev) => (prev.includes(search.caso!) ? prev : [...prev, search.caso!]));
+    }
     if (proxTrilha === "fisica") {
       const alvo = search.fisica ?? "mofo";
       setFenomenoAtivo(alvo);
@@ -1045,8 +1106,17 @@ function LaboratorioInterativo() {
     } else if (proxTrilha !== "inicio") {
       marcarExplorado(proxTrilha);
     }
+    if (search.caso && proxTrilha === "inicio") {
+      window.setTimeout(() => {
+        document.getElementById("palco-caso-ativo")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 90);
+      return;
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [search.trilha, search.fisica]);
+  }, [search.trilha, search.fisica, search.caso]);
 
   useEffect(() => {
     if (window.location.hash !== "#laboratorio-3d") return;
@@ -1541,24 +1611,38 @@ function LaboratorioInterativo() {
         : trilhaAtiva;
 
   return (
-    <section id="laboratorio-3d" className="mb-16 sm:mb-24 scroll-mt-24">
-      {/* Barra fixa de navegação sempre visível no topo (desktop + mobile) */}
+    <section id="laboratorio-3d" className="scroll-mt-24">
+      {/* Cabeçalho de Caderno — mesma assinatura editorial de Notícias */}
+      <header className="border-b-2 border-[#18221F] pb-6">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <h1 className="text-display text-4xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
+              Educativo &amp; Laboratórios
+            </h1>
+          </div>
+          <p className="max-w-md text-sm leading-relaxed text-[#4A5853]">
+            Estudos fotográficos comparativos, planta 2D/3D auditada e simuladores de conforto
+            térmico, ar interior, acústica e iluminação.
+          </p>
+        </div>
+      </header>
+
+      {/* Barra de Navegação Editorial com sublinhado verde-floresta (igual Notícias) */}
       <nav
         aria-label="Ferramentas do Espaço Educativo"
-        className="sticky top-16 z-30 mb-5 flex flex-col gap-2 rounded-2xl border border-[#DCE4DF] bg-white/95 p-2 shadow-sm backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
+        className="sticky top-[57px] z-30 mb-6 flex flex-col justify-between gap-3 border-b border-[#DCE2DD] bg-[#F5F6F2]/95 pt-3 backdrop-blur-md lg:flex-row lg:items-center"
       >
-        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <div className="flex items-center gap-5 overflow-x-auto no-scrollbar sm:gap-6">
           {(
             [
-              { id: "inicio", label: "Estudos de Caso", icon: Images },
-              { id: "iluminacao", label: "Iluminação", icon: Lightbulb },
-              { id: "planta", label: "Planta 2D/3D", icon: LayoutGrid },
-              { id: "comodo", label: "Cômodo", icon: Sliders },
-              { id: "fisica", label: "Física (5 Labs)", icon: Flame },
-              { id: "wellness", label: "Wellness", icon: Wind },
+              { id: "inicio", label: "Estudos de Caso" },
+              { id: "iluminacao", label: "Iluminação" },
+              { id: "planta", label: "Planta 2D/3D" },
+              { id: "comodo", label: "Simulador de Cômodo" },
+              { id: "fisica", label: "Física (5 Labs)" },
+              { id: "wellness", label: "Wellness" },
             ] as const
           ).map((tab) => {
-            const Icon = tab.icon;
             const ativo = destinoAtual === tab.id;
             return (
               <button
@@ -1571,95 +1655,63 @@ function LaboratorioInterativo() {
                     ?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
                 aria-pressed={ativo}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                  ativo
-                    ? "bg-[#255841] text-white shadow-xs"
-                    : "text-[#52605B] hover:bg-[#EEF5EF] hover:text-[#18221F]"
+                className={`relative whitespace-nowrap pb-3 pt-1 text-sm font-semibold transition-colors cursor-pointer sm:!min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] rounded-xs ${
+                  ativo ? "text-[#255841]" : "text-[#55635D] hover:text-[#18221F]"
                 }`}
               >
-                <Icon className="size-3.5" />
-                <span>{tab.label}</span>
+                {tab.label}
+                {ativo && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#255841]" />
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className="hidden lg:inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-2.5 py-1 text-[10.5px] font-mono font-bold text-[#255841]">
-          <CheckCircle2 className="size-3.5 text-[#3A7D5E]" />
-          <span>{explorados.length}/9 explorados</span>
+        <div className="hidden shrink-0 items-center gap-4 pb-3 text-xs text-[#55635D] lg:flex">
+          <button
+            type="button"
+            onClick={() => iniciarMissao("quarto-oeste")}
+            className="font-semibold text-[#C86D51] underline decoration-[#C86D51]/40 underline-offset-4 transition-colors hover:decoration-[#C86D51] cursor-pointer sm:!min-h-0"
+          >
+            Modo desafio ({missoesConcluidas.length}/3)
+          </button>
+          <span className="font-mono text-xs text-[#55635D]">
+            {explorados.length}/9 explorados
+          </span>
         </div>
       </nav>
 
+      {/* Retorno contextual dentro das trilhas/simuladores do Educativo */}
+      {trilhaAtiva !== "inicio" && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={voltarInterno}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#255841] transition-colors hover:border-[#255841] hover:bg-[#EFECE4] cursor-pointer sm:!min-h-0"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            <span>
+              Voltar para{" "}
+              {historicoInterno[historicoInterno.length - 1]?.label ?? "Estudos de Caso"}
+            </span>
+          </button>
+
+          {trilhaAtiva === "fisica" && temaFisicaSelecionado && (
+            <button
+              type="button"
+              onClick={() => setFenomenoAtivo(null)}
+              className="text-xs font-semibold text-[#55635D] underline decoration-[#C6D3C9] underline-offset-4 transition-colors hover:text-[#18221F] hover:decoration-[#18221F] cursor-pointer sm:!min-h-0"
+            >
+              Ver lista dos 5 laboratórios
+            </button>
+          )}
+        </div>
+      )}
+
       {trilhaAtiva === "inicio" && (
-        <div className="space-y-6">
-          {/* Hero Editorial do Espaço Educativo */}
-          <div className="relative overflow-hidden rounded-3xl border border-[#DCE4DF] bg-gradient-to-br from-[#F7FAF8] via-white to-[#EBF3EE] p-6 sm:p-8 shadow-sm">
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-              <div className="max-w-2xl">
-                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#255841]">
-                  <Sparkles className="size-3" />
-                  <span>Laboratório Educativo · Arquitetura & Bem-Estar</span>
-                </div>
-                <h2 className="text-display text-2xl sm:text-3xl md:text-4xl font-extrabold leading-[1.15] text-[#18221F]">
-                  Entenda na prática como o sol, os materiais e o ar transformam o conforto.
-                </h2>
-                <p className="mt-3 text-xs sm:text-sm leading-relaxed text-[#52605B]">
-                  Simule ambientes reais, compare especificações em uma planta 2D/3D auditada e visualize
-                  os fenômenos físicos por trás de mofo, calor excessivo, CO₂ e iluminação saudável.
-                </p>
-
-                <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => abrirDestino("planta")}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#255841] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#1D4633] cursor-pointer"
-                  >
-                    <LayoutGrid className="size-3.5" />
-                    <span>Explorar Planta 2D/3D</span>
-                    <ArrowRight className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => abrirDestino("comodo")}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4DF] bg-white px-4 py-2.5 text-xs font-bold text-[#18221F] shadow-2xs transition-colors hover:border-[#3A7D5E]/50 hover:bg-[#F7FAF8] cursor-pointer"
-                  >
-                    <Sliders className="size-3.5 text-[#3A7D5E]" />
-                    <span>Simular um Cômodo</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => iniciarMissao("quarto-oeste")}
-                    className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-2xs transition-colors hover:bg-amber-100 cursor-pointer"
-                  >
-                    <Target className="size-3.5 text-amber-700" />
-                    <span>Modo Desafio (3 missões)</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:min-w-[330px]">
-                {[
-                  { valor: "4", label: "Casos fotográficos" },
-                  { valor: "11", label: "Ambientes na planta" },
-                  { valor: `${missoesConcluidas.length}/3`, label: "Desafios resolvidos" },
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-2xl border border-[#DCE4DF] bg-white/90 p-3 text-center shadow-2xs"
-                  >
-                    <div className="font-mono text-lg sm:text-xl font-black text-[#255841] tabular-nums">
-                      {stat.valor}
-                    </div>
-                    <div className="mt-0.5 text-[10px] font-medium leading-tight text-[#52605B]">
-                      {stat.label}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Galeria de 4 Casos Reais Fotográficos Interativos */}
+        <div className="space-y-14">
+          {/* Galeria de 4 Casos Reais Fotográficos Interativos logo no topo (protagonista) */}
           <GaleriaCasosReais
             casoAtivoId={casoRealAtivo}
             onSelectCaso={(id) => selecionarCasoReal(id)}
@@ -1667,206 +1719,178 @@ function LaboratorioInterativo() {
             casosVisitados={casosVisitados}
           />
 
-          {/* Atalho editorial para o Estúdio de Iluminação (também no menu fixo superior) */}
-          <button
-            type="button"
-            onClick={() => abrirDestino("iluminacao")}
-            className="group flex w-full flex-col gap-3 rounded-2xl border border-[#3A7D5E]/30 bg-gradient-to-r from-[#18221F] via-[#1F342B] to-[#255841] p-5 text-left text-white shadow-sm transition-all hover:shadow-md sm:flex-row sm:items-center sm:justify-between cursor-pointer"
-          >
-            <div className="flex items-start gap-3.5">
-              <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-amber-400/20 text-amber-300">
-                <Lightbulb className="size-5" />
-              </span>
+          {/* Cadernos e Simuladores Interativos — paleta editorial unificada */}
+          <div className="border-t border-[#DCE2DD] pt-12">
+            <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200">
-                  Estúdio Interativo · Living à Noite (21h)
-                </span>
-                <h3 className="mt-0.5 text-base font-extrabold text-white">
-                  Simulador de Iluminação: Spots × Camadas, Reflexo na TV & Degradê Kelvin
-                </h3>
-                <p className="mt-1 text-xs text-emerald-100/90">
-                  Compare 120 W de spots (com reflexo na TV) contra 56 W de iluminação em camadas e
-                  deslize o degradê de 2200K a 6500K ao vivo.
+                <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+                  Simuladores e cadernos práticos
+                </h2>
+                <p className="mt-1.5 max-w-[64ch] text-sm leading-relaxed text-[#55635D]">
+                  Aprofunde cada decisão de projeto com ferramentas interativas de iluminação,
+                  planta auditada, carga térmica, física construtiva e qualidade do ar.
                 </p>
               </div>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-[#18221F] transition-transform group-hover:translate-x-0.5">
-              <span>Abrir Estúdio de Iluminação</span>
-              <ArrowRight className="size-3.5" />
-            </span>
-          </button>
-
-          {/* 4 Cards Visuais com Mini-Previews Arquitetônicos */}
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-wrap items-end justify-between gap-2 px-1">
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-                  Laboratórios & Trilhas Interativas
-                </p>
-                <h3 className="mt-0.5 text-display text-lg font-extrabold text-[#18221F] sm:text-xl">
-                  Aprofunde na planta, no cômodo, na física e na trilha Wellness
-                </h3>
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-            {[
-              {
-                id: "planta" as const,
-                number: "01",
-                title: "Planta Interativa 2D/3D",
-                description:
-                  "Inspecione um apartamento modelo de 11 ambientes em camadas (térmica, ar, luz, acústica, água) e compare Projeto Base × Proposta Wellness.",
-                tags: ["Planta 2D/3D", "7 RFIs", "Vidros & LED"],
-                color: "#255841",
-                feito: explorados.includes("planta"),
-                preview: (
-                  <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
-                    <rect x="6" y="8" width="208" height="60" rx="8" fill="#F4F7F3" stroke="#DCE4DF" />
-                    <rect x="18" y="16" width="54" height="44" fill="#FFFFFF" stroke="#255841" strokeWidth="1.5" />
-                    <rect x="72" y="16" width="38" height="22" fill="#EBF3EE" stroke="#255841" strokeWidth="1.2" />
-                    <rect x="72" y="38" width="38" height="22" fill="#FFFFFF" stroke="#255841" strokeWidth="1.2" />
-                    <rect x="110" y="16" width="88" height="44" fill="#FFFFFF" stroke="#255841" strokeWidth="1.5" />
-                    <line x1="198" y1="16" x2="198" y2="60" stroke="#3B82F6" strokeWidth="3.5" />
-                    <circle cx="154" cy="36" r="5" fill="#F59E0B" />
-                    <circle cx="44" cy="36" r="4" fill="#255841" />
-                    <circle cx="91" cy="49" r="3.5" fill="#E11D48" />
-                  </svg>
-                ),
-              },
-              {
-                id: "comodo" as const,
-                number: "02",
-                title: "Simulador Bioclimático de Cômodo",
-                description:
-                  "Altere orientação solar, espessura da parede, cor da tinta, tipo de vidro e brise para ver o corte arquitetônico e a carga térmica reagirem ao vivo.",
-                tags: ["Corte ao vivo", "BTU/h & kWh", "Modo Avançado"],
-                color: "#0F766E",
-                feito: explorados.includes("comodo"),
-                preview: (
-                  <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
-                    <rect x="6" y="8" width="208" height="60" rx="8" fill="#EBF3EE" stroke="#DCE4DF" />
-                    <path d="M 24 58 Q 110 8 196 58" fill="none" stroke="#94A3B8" strokeDasharray="3 3" strokeWidth="1" />
-                    <circle cx="52" cy="24" r="7" fill="#F59E0B" />
-                    <polygon points="58,28 84,38 118,58 84,54" fill="#FDE68A" opacity="0.7" />
-                    <rect x="78" y="32" width="64" height="28" fill="#FFFFFF" stroke="#1E293B" strokeWidth="1.6" />
-                    <rect x="74" y="28" width="72" height="5" fill="#334155" />
-                    <rect x="77" y="39" width="4" height="14" fill="#38BDF8" />
-                  </svg>
-                ),
-              },
-              {
-                id: "fisica" as const,
-                number: "03",
-                title: "Física Descomplicada (5 Labs)",
-                description:
-                  "Mini-laboratórios interativos com física normativa: mofo e ponto de orvalho, onda de calor 24h, espectro solar no vidro, ventilação cruzada e acústica.",
-                tags: ["Orvalho", "Relógio 24h", "UV/Luz/IR", "Ventilação", "Acústica"],
-                color: "#2563EB",
-                feito: ["mofo", "parede", "estufa", "ventilacao", "acustica"].some((k) =>
-                  explorados.includes(k),
-                ),
-                preview: (
-                  <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
-                    <rect x="6" y="8" width="208" height="60" rx="8" fill="#EFF6FF" stroke="#DBEAFE" />
-                    <rect x="96" y="16" width="16" height="44" rx="2" fill="#94A3B8" />
-                    <rect x="112" y="16" width="8" height="44" rx="1" fill="#FDE68A" />
-                    <path d="M 38 30 C 48 22 58 38 68 30 S 82 24 88 30" fill="none" stroke="#F97316" strokeWidth="2.2" strokeLinecap="round" />
-                    <path d="M 38 46 C 48 38 58 54 68 46 S 82 40 88 46" fill="none" stroke="#F97316" strokeWidth="2.2" strokeLinecap="round" />
-                    <path d="M 132 38 H 180" stroke="#2563EB" strokeWidth="2" strokeDasharray="4 3" />
-                    <circle cx="182" cy="38" r="4" fill="#2563EB" />
-                  </svg>
-                ),
-              },
-              {
-                id: "wellness" as const,
-                number: "04",
-                title: "Trilha Wellness (Ar, VOCs & Luz)",
-                description:
-                  "Explore guias visuais e 3 simuladores dedicados sobre renovação de ar e CO₂, diluição de compostos orgânicos (VOCs) e conforto luminoso.",
-                tags: ["Simulador CO₂", "Simulador VOCs", "Simulador Luz"],
-                color: "#7C3AED",
-                feito: explorados.includes("wellness"),
-                preview: (
-                  <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
-                    <rect x="6" y="8" width="208" height="60" rx="8" fill="#F5F3FF" stroke="#EDE9FE" />
-                    <path d="M 24 44 Q 56 26 88 42 T 152 38 T 196 30" fill="none" stroke="#7C3AED" strokeWidth="2.2" strokeLinecap="round" />
-                    <path d="M 24 54 Q 60 40 96 52 T 164 48 T 196 42" fill="none" stroke="#10B981" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
-                    <circle cx="56" cy="34" r="3.5" fill="#7C3AED" />
-                    <circle cx="122" cy="40" r="3.5" fill="#F59E0B" />
-                    <circle cx="176" cy="34" r="3.5" fill="#10B981" />
-                  </svg>
-                ),
-              },
-            ].map((card) => (
               <button
-                key={card.id}
                 type="button"
-                onClick={() => abrirDestino(card.id)}
-                className="group flex flex-col justify-between rounded-2xl border border-[#DCE4DF] bg-white p-5 text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#3A7D5E]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A7D5E] cursor-pointer"
+                onClick={() => iniciarMissao("quarto-oeste")}
+                className="inline-flex shrink-0 items-center self-start rounded-full border border-[#DCE2DD] bg-[#EFECE4] px-4 py-2 text-xs font-semibold text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841] cursor-pointer sm:self-auto"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="inline-flex items-center gap-2 font-mono text-xs font-bold"
-                      style={{ color: card.color }}
-                    >
-                      <span
-                        className="grid size-8 place-items-center rounded-lg"
-                        style={{ backgroundColor: `${card.color}14` }}
-                      >
-                        {card.number}
-                      </span>
-                    </span>
-                    <div className="flex items-center gap-1.5">
+                Iniciar desafios de projeto ({missoesConcluidas.length}/3)
+              </button>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {(
+                [
+                  {
+                    id: "iluminacao",
+                    title: "Estúdio de iluminação",
+                    description:
+                      "Compare 120 W de spots com reflexo na TV contra 56 W de iluminação em camadas e teste o degradê de 2200K a 6500K ao vivo.",
+                    meta: "Living à noite · UGR 15",
+                    feito: explorados.includes("iluminacao"),
+                    preview: (
+                      <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
+                        <rect x="6" y="8" width="208" height="60" rx="8" fill="#EFECE4" stroke="#DCE2DD" />
+                        <defs>
+                          <linearGradient id="kelvinPreview" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stopColor="#D98A4E" />
+                            <stop offset="50%" stopColor="#F4DFB8" />
+                            <stop offset="100%" stopColor="#DCE8F2" />
+                          </linearGradient>
+                        </defs>
+                        <rect x="20" y="22" width="180" height="10" rx="5" fill="url(#kelvinPreview)" stroke="#C6D3C9" />
+                        <circle cx="88" cy="27" r="6" fill="#255841" stroke="#FFFFFF" strokeWidth="2" />
+                        <rect x="24" y="42" width="52" height="16" rx="3" fill="#FFFFFF" stroke="#255841" strokeWidth="1.2" />
+                        <rect x="86" y="42" width="110" height="16" rx="3" fill="#FFFFFF" stroke="#DCE2DD" strokeWidth="1.2" />
+                        <line x1="96" y1="50" x2="184" y2="50" stroke="#255841" strokeWidth="2" strokeDasharray="4 4" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: "planta",
+                    title: "Planta interativa 2D/3D",
+                    description:
+                      "Inspecione um apartamento modelo de 11 ambientes em camadas (térmica, ar, luz, acústica e água) e compare Projeto Base × Wellness.",
+                    meta: "11 ambientes · 7 RFIs",
+                    feito: explorados.includes("planta"),
+                    preview: (
+                      <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
+                        <rect x="6" y="8" width="208" height="60" rx="8" fill="#F5F6F2" stroke="#DCE2DD" />
+                        <rect x="18" y="16" width="54" height="44" fill="#FFFFFF" stroke="#255841" strokeWidth="1.4" />
+                        <rect x="72" y="16" width="38" height="22" fill="#EBF1EC" stroke="#255841" strokeWidth="1.1" />
+                        <rect x="72" y="38" width="38" height="22" fill="#FFFFFF" stroke="#255841" strokeWidth="1.1" />
+                        <rect x="110" y="16" width="88" height="44" fill="#FFFFFF" stroke="#255841" strokeWidth="1.4" />
+                        <line x1="198" y1="16" x2="198" y2="60" stroke="#255841" strokeWidth="3.5" />
+                        <circle cx="154" cy="36" r="4.5" fill="#C86D51" />
+                        <circle cx="44" cy="36" r="4" fill="#255841" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: "comodo",
+                    title: "Simulador bioclimático de cômodo",
+                    description:
+                      "Altere orientação solar, espessura da parede, cor externa, vidro e brise para ver o corte arquitetônico e a carga térmica reagirem ao vivo.",
+                    meta: "Corte ao vivo · BTU/h e kWh",
+                    feito: explorados.includes("comodo"),
+                    preview: (
+                      <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
+                        <rect x="6" y="8" width="208" height="60" rx="8" fill="#F5F6F2" stroke="#DCE2DD" />
+                        <path d="M 24 58 Q 110 10 196 58" fill="none" stroke="#8D9B94" strokeDasharray="3 3" strokeWidth="1" />
+                        <circle cx="52" cy="24" r="6.5" fill="#C86D51" />
+                        <polygon points="58,28 84,38 118,58 84,54" fill="#EFECE4" />
+                        <rect x="78" y="32" width="64" height="28" fill="#FFFFFF" stroke="#18221F" strokeWidth="1.5" />
+                        <rect x="74" y="28" width="72" height="5" fill="#255841" />
+                        <rect x="77" y="39" width="4" height="14" fill="#3A7D5E" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: "fisica",
+                    title: "Física descomplicada",
+                    description:
+                      "Cinco laboratórios interativos: mofo e ponto de orvalho, onda de calor 24h, espectro solar no vidro, ventilação cruzada e acústica.",
+                    meta: "5 laboratórios normativos",
+                    feito: ["mofo", "parede", "estufa", "ventilacao", "acustica"].some((k) =>
+                      explorados.includes(k),
+                    ),
+                    preview: (
+                      <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
+                        <rect x="6" y="8" width="208" height="60" rx="8" fill="#F5F6F2" stroke="#DCE2DD" />
+                        <rect x="96" y="16" width="16" height="44" rx="2" fill="#8D9B94" />
+                        <rect x="112" y="16" width="8" height="44" rx="1" fill="#EFECE4" stroke="#C6D3C9" />
+                        <path d="M 38 30 C 48 22 58 38 68 30 S 82 24 88 30" fill="none" stroke="#C86D51" strokeWidth="2" strokeLinecap="round" />
+                        <path d="M 38 46 C 48 38 58 54 68 46 S 82 40 88 46" fill="none" stroke="#C86D51" strokeWidth="2" strokeLinecap="round" />
+                        <path d="M 132 38 H 180" stroke="#255841" strokeWidth="2" strokeDasharray="4 3" />
+                        <circle cx="182" cy="38" r="4" fill="#255841" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: "wellness",
+                    title: "Trilha Wellness (ar, VOCs e luz)",
+                    description:
+                      "Guias visuais e 3 simuladores dedicados sobre renovação de ar e CO₂, diluição de compostos orgânicos (VOCs) e luz natural.",
+                    meta: "CO₂ · VOCs · Luz natural",
+                    feito: explorados.includes("wellness"),
+                    preview: (
+                      <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
+                        <rect x="6" y="8" width="208" height="60" rx="8" fill="#F5F6F2" stroke="#DCE2DD" />
+                        <path d="M 24 44 Q 56 26 88 42 T 152 38 T 196 30" fill="none" stroke="#255841" strokeWidth="2" strokeLinecap="round" />
+                        <path d="M 24 54 Q 60 40 96 52 T 164 48 T 196 42" fill="none" stroke="#C86D51" strokeWidth="1.6" strokeLinecap="round" opacity="0.75" />
+                        <circle cx="56" cy="34" r="3.5" fill="#255841" />
+                        <circle cx="122" cy="40" r="3.5" fill="#C86D51" />
+                        <circle cx="176" cy="34" r="3.5" fill="#255841" />
+                      </svg>
+                    ),
+                  },
+                ] as const
+              ).map((card) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => abrirDestino(card.id)}
+                  className="group flex flex-col justify-between rounded-xl border border-[#DCE2DD] bg-white p-5 text-left transition-colors hover:border-[#255841] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] cursor-pointer"
+                >
+                  <div>
+                    <div className="overflow-hidden rounded-lg">{card.preview}</div>
+                    <div className="mt-4 flex items-baseline justify-between gap-2">
+                      <h3 className="text-display text-xl font-medium leading-snug text-[#18221F] transition-colors group-hover:text-[#255841]">
+                        {card.title}
+                      </h3>
                       {card.feito && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF3EE] px-2 py-0.5 text-[10px] font-bold text-[#255841]">
-                          <CheckCircle2 className="size-3" /> Explorado
+                        <span className="shrink-0 font-mono text-[11px] font-medium text-[#255841]">
+                          Visto
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#255841] opacity-80 group-hover:opacity-100">
-                        Abrir
-                        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </span>
                     </div>
+                    <p className="mt-2 text-sm leading-relaxed text-[#55635D]">
+                      {card.description}
+                    </p>
                   </div>
 
-                  <div className="mt-3 overflow-hidden rounded-xl">{card.preview}</div>
-
-                  <h3 className="mt-3.5 text-base font-extrabold text-[#18221F] group-hover:text-[#255841] transition-colors">
-                    {card.title}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#52605B]">
-                    {card.description}
-                  </p>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-1.5 pt-3 border-t border-[#EEF3F0]">
-                  {card.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-md bg-[#F7FAF8] border border-[#E2EAE3] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#52605B]"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </button>
-            ))}
+                  <div className="mt-5 flex items-center justify-between border-t border-[#EAEDE8] pt-3 text-xs">
+                    <span className="font-mono text-[#55635D]">{card.meta}</span>
+                    <span className="font-semibold text-[#255841]">Abrir</span>
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
         </div>
       )}
 
       {trilhaAtiva === "iluminacao" && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <EstudioIluminacaoVisual />
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#3A7D5E]/25 bg-[#F4F7F3] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 rounded-xl border border-[#DCE2DD] bg-[#EFECE4] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
-                Aprofunde na luz natural & cálculo de lúmens
+              <p className="text-sm font-semibold text-[#18221F]">
+                Quer aprofundar na luz natural e no cálculo de lúmens?
               </p>
-              <p className="mt-0.5 text-xs text-[#52605B]">
+              <p className="mt-0.5 text-xs leading-relaxed text-[#4A5853]">
                 Abra a Trilha Wellness para calcular Fator de Luz do Dia (BRE), alcance útil pela
                 janela e densidade de potência de iluminação (W/m²).
               </p>
@@ -1874,38 +1898,32 @@ function LaboratorioInterativo() {
             <button
               type="button"
               onClick={() => abrirDestino("wellness")}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#255841] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#1D4633] cursor-pointer"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[#255841] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1D4633] cursor-pointer"
             >
-              <span>Abrir Trilha Wellness</span>
-              <ArrowRight className="size-3.5" />
+              Abrir Trilha Wellness
             </button>
           </div>
         </div>
       )}
 
       {trilhaAtiva === "wellness" && (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#3A7D5E]/25 bg-[#F4F7F3] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[#255841] text-white">
-                <Images className="size-4" />
-              </span>
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
-                  Veja na cena fotográfica real
-                </p>
-                <p className="text-xs text-[#52605B]">
-                  Compare ar viciado (CO₂/VOCs) e luz fria 6500K contra ERV filtrado + luz 3000K em um home office real.
-                </p>
-              </div>
+        <div className="space-y-6">
+          <div className="flex flex-col gap-4 rounded-xl border border-[#DCE2DD] bg-[#EFECE4] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-[#18221F]">
+                Veja ar interior e iluminação em cena real
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-[#4A5853]">
+                Compare ar viciado (CO₂/VOCs) e luz fria 6500K contra ERV filtrado e luz 3000K no
+                estudo de caso do home office.
+              </p>
             </div>
             <button
               type="button"
               onClick={() => selecionarCasoReal("office-ar-luz", true)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#255841] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#1D4633] cursor-pointer"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[#255841] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1D4633] cursor-pointer"
             >
-              <span>Abrir Caso 04 · Home Office</span>
-              <ArrowRight className="size-3.5" />
+              Ver estudo do Home Office
             </button>
           </div>
           <Suspense
@@ -1960,26 +1978,21 @@ function LaboratorioInterativo() {
           </div>
 
           <div className={modoPainel === "comodo" ? "space-y-4" : "hidden"}>
-          {/* Barra compacta de Desafios Práticos (Modo Missão) */}
-          <div className="rounded-2xl border border-[#DCE4DF] bg-gradient-to-r from-[#F7FAF8] via-white to-[#EEF5EF] p-3.5 shadow-2xs">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2.5">
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[#255841] text-white">
-                  <Target className="size-4" />
-                </span>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
-                      Desafios práticos de projeto
-                    </p>
-                    <span className="rounded-full bg-[#EBF3EE] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#255841]">
-                      {missoesConcluidas.length}/3 resolvidos
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#52605B]">
-                    Escolha uma missão real para testar decisões de fachada e ver a economia ao vivo.
+          {/* Barra editorial de Desafios Práticos (Modo Missão) */}
+          <div className="rounded-xl border border-[#DCE2DD] bg-[#EFECE4] p-4 sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="flex items-baseline gap-2.5">
+                  <p className="text-sm font-semibold text-[#18221F]">
+                    Desafios práticos de projeto
                   </p>
+                  <span className="font-mono text-xs text-[#255841]">
+                    {missoesConcluidas.length}/3 resolvidos
+                  </span>
                 </div>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#4A5853]">
+                  Escolha uma missão real para testar decisões de fachada e ver a economia ao vivo.
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1991,16 +2004,15 @@ function LaboratorioInterativo() {
                       key={m.id}
                       type="button"
                       onClick={() => iniciarMissao(m.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:!min-h-0 ${
                         ativa
-                          ? "border-[#255841] bg-[#255841] text-white shadow-xs"
+                          ? "border-[#255841] bg-[#255841] text-white font-semibold"
                           : feita
-                            ? "border-[#3A7D5E]/40 bg-[#EBF3EE] text-[#255841] hover:bg-[#DCEFE3]"
-                            : "border-[#DCE4DF] bg-white text-[#18221F] hover:border-[#3A7D5E]/50"
+                            ? "border-[#255841]/35 bg-[#EBF1EC] text-[#255841] hover:bg-[#DCECE2]"
+                            : "border-[#DCE2DD] bg-white text-[#18221F] hover:border-[#255841]"
                       }`}
                     >
-                      {feita && <CheckCircle2 className="size-3 shrink-0" />}
-                      <span className="font-mono text-[10px] opacity-80">{m.numero}</span>
+                      {feita && <CheckCircle2 className="size-3.5 shrink-0" />}
                       <span>{m.titulo.split(" (")[0]}</span>
                     </button>
                   );
@@ -2009,7 +2021,7 @@ function LaboratorioInterativo() {
                   <button
                     type="button"
                     onClick={() => setMissaoAtiva(null)}
-                    className="rounded-xl border border-[#DCE4DF] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#7A8883] hover:text-[#18221F] cursor-pointer"
+                    className="rounded-full border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-medium text-[#55635D] hover:text-[#18221F] cursor-pointer sm:!min-h-0"
                   >
                     Modo livre
                   </button>
@@ -2019,37 +2031,37 @@ function LaboratorioInterativo() {
 
             {statusMissao && (
               <div
-                className={`mt-3 rounded-xl border p-3 transition-colors ${
+                className={`mt-3.5 rounded-xl border p-3.5 transition-colors ${
                   statusMissao.concluida
-                    ? "border-emerald-300 bg-emerald-50/90"
+                    ? "border-[#255841]/40 bg-[#EBF1EC]"
                     : !statusMissao.regraOk
-                      ? "border-amber-300 bg-amber-50/85"
-                      : "border-[#DCE4DF] bg-white"
+                      ? "border-[#C86D51]/50 bg-[#FDF5F1]"
+                      : "border-[#DCE2DD] bg-white"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-extrabold text-[#18221F]">
-                        Missão {statusMissao.info.numero} · {statusMissao.info.titulo}
+                      <span className="text-sm font-semibold text-[#18221F]">
+                        {statusMissao.info.titulo}
                       </span>
                       {statusMissao.concluida ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#255841] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                          <Award className="size-3" /> Missão concluída!
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#255841] px-2.5 py-0.5 text-xs font-medium text-white">
+                          <Award className="size-3" /> Concluída
                         </span>
                       ) : !statusMissao.regraOk ? (
-                        <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-950">
+                        <span className="rounded-full bg-[#F7E1D7] px-2.5 py-0.5 text-xs font-medium text-[#8C3B22]">
                           Atenção à regra: {statusMissao.info.regra}
                         </span>
                       ) : (
-                        <span className="rounded-full bg-[#EBF3EE] px-2 py-0.5 text-[10px] font-semibold text-[#255841]">
-                          ✓ Regra respeitada
+                        <span className="rounded-full bg-[#EBF1EC] px-2.5 py-0.5 text-xs font-medium text-[#255841]">
+                          Regra respeitada
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-[11px] text-[#52605B]">
+                    <p className="mt-1 text-xs leading-relaxed text-[#4A5853]">
                       <strong className="text-[#18221F]">Meta:</strong> {statusMissao.info.objetivo}{" "}
-                      <span className="text-[#7A8883]">· Dica: {statusMissao.info.dica}</span>
+                      <span className="text-[#55635D]">— Dica: {statusMissao.info.dica}</span>
                     </p>
                   </div>
 
@@ -2061,28 +2073,27 @@ function LaboratorioInterativo() {
                         const prox = MISSOES_EDUCATIVAS[(idx + 1) % MISSOES_EDUCATIVAS.length];
                         iniciarMissao(prox.id);
                       }}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#255841] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#1D4633] cursor-pointer"
+                      className="inline-flex shrink-0 items-center rounded-lg bg-[#255841] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1D4633] cursor-pointer"
                     >
-                      <span>Próximo desafio</span>
-                      <ArrowRight className="size-3" />
+                      Próximo desafio
                     </button>
                   )}
                 </div>
 
                 <div className="mt-2.5 flex items-center gap-3">
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#E2EAE3]">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#DCE2DD]">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         statusMissao.concluida
                           ? "bg-[#255841]"
                           : !statusMissao.regraOk
-                            ? "bg-amber-500"
+                            ? "bg-[#C86D51]"
                             : "bg-[#3A7D5E]"
                       }`}
                       style={{ width: `${statusMissao.progresso}%` }}
                     />
                   </div>
-                  <span className="shrink-0 font-mono text-[10.5px] font-bold text-[#18221F] tabular-nums">
+                  <span className="shrink-0 font-mono text-xs font-semibold text-[#18221F] tabular-nums">
                     {statusMissao.leitura}
                   </span>
                 </div>
@@ -2092,13 +2103,13 @@ function LaboratorioInterativo() {
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-display text-xl sm:text-2xl font-extrabold text-foreground">
+              <h2 className="text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
                 Análise bioclimática do cômodo
               </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-[#55635D]">
                 {comprimentoM.toFixed(1).replace(".", ",")} ×{" "}
                 {larguraM.toFixed(1).replace(".", ",")} m ({areaPisoM2.toFixed(1).replace(".", ",")}{" "}
-                m²) · fachada {dadosOri.nome} · estimativa educativa
+                m²) — fachada {dadosOri.nome} (estimativa educativa)
               </p>
             </div>
 
@@ -2923,7 +2934,7 @@ function LaboratorioInterativo() {
                           <p className="mb-1.5 text-xs text-muted-foreground">
                             Tipo de vidro (quanto menor o FS, menos calor solar entra)
                           </p>
-                          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
                             {(Object.keys(VIDROS) as TipoVidroKey[]).map((tipo) => {
                               const vidro = VIDROS[tipo];
                               const ativo = tipoVidro === tipo;
@@ -3288,20 +3299,20 @@ function LaboratorioInterativo() {
           TRILHA 02: FÍSICA DESCOMPLICADA — COM NAVEGAÇÃO RÁPIDA E PONTE PRÁTICA
       ══════════════════════════════════════════════════════════════════ */}
       {trilhaAtiva === "fisica" && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {!temaFisicaSelecionado ? (
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div>
-                <h2 className="text-display text-xl sm:text-2xl font-extrabold text-foreground">
+                <h2 className="text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
                   Física descomplicada
                 </h2>
-                <p className="mt-1 max-w-2xl text-xs sm:text-sm text-muted-foreground">
-                  Escolha um assunto abaixo para abrir a animação interativa e ver o que fazer na
-                  prática.
+                <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-[#55635D]">
+                  Escolha um fenômeno abaixo para abrir a simulação interativa e entender como agir
+                  no projeto.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {TEMAS_FISICA.map((tema) => (
                   <button
                     key={tema.id}
@@ -3310,46 +3321,39 @@ function LaboratorioInterativo() {
                       setFenomenoAtivo(tema.id);
                       marcarExplorado(tema.id);
                     }}
-                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#DCE4DF] bg-white text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#3A7D5E]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A7D5E] cursor-pointer"
+                    className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#DCE2DD] bg-white text-left transition-colors hover:border-[#255841] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] cursor-pointer"
                   >
                     <div>
-                      <div className="relative aspect-[16/8] w-full overflow-hidden bg-[#18221F]">
+                      <div className="aspect-[16/9] w-full overflow-hidden bg-[#E5EAE6]">
                         <img
                           src={tema.imagemThumb}
                           alt={tema.titulo}
                           loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
-                        <span className="absolute top-2.5 left-2.5 rounded-md bg-[#255841] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                          {tema.numero}
-                        </span>
-                        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/65 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-white backdrop-blur-xs">
-                          {tema.etiqueta}
-                        </span>
                       </div>
-                      <div className="p-4">
-                        <h3 className="text-base font-bold text-[#18221F] group-hover:text-[#255841]">
+                      <div className="p-5">
+                        <span className="font-mono text-xs text-[#C86D51]">{tema.etiqueta}</span>
+                        <h3 className="mt-1 text-display text-xl font-medium text-[#18221F] transition-colors group-hover:text-[#255841]">
                           {tema.titulo}
                         </h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#52605B]">
+                        <p className="mt-2 text-sm leading-relaxed text-[#55635D]">
                           {tema.resumoCard}
                         </p>
                       </div>
                     </div>
-                    <span className="mx-4 mb-4 inline-flex items-center gap-1 border-t border-[#EEF3F0] pt-3 text-xs font-semibold text-[#255841]">
-                      <span>Abrir laboratório</span>
-                      <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                    <span className="mx-5 mb-4 border-t border-[#EAEDE8] pt-3 text-xs font-semibold text-[#255841]">
+                      Abrir laboratório
                     </span>
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="rounded-3xl border border-[#DCE4DF] bg-white p-4 sm:p-6 shadow-sm space-y-5">
-              {/* Barra superior com troca rápida entre os 5 laboratórios de física */}
-              <div className="mx-auto flex w-full max-w-[920px] flex-wrap items-center justify-between gap-2 border-b border-[#E2EAE3] pb-3.5">
-                <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="space-y-6 rounded-2xl border border-[#DCE2DD] bg-white p-5 sm:p-7">
+              {/* Sub-abas editoriais limpas entre os 5 laboratórios de física */}
+              <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 border-b border-[#DCE2DD] sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-5 overflow-x-auto no-scrollbar">
                   {TEMAS_FISICA.map((tema) => {
                     const ativo = tema.id === fenomenoAtivo;
                     const lido = explorados.includes(tema.id);
@@ -3362,30 +3366,31 @@ function LaboratorioInterativo() {
                           marcarExplorado(tema.id);
                         }}
                         aria-pressed={ativo}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11.5px] font-semibold transition-all cursor-pointer ${
-                          ativo
-                            ? "border-[#255841] bg-[#255841] text-white shadow-xs"
-                            : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B] hover:border-[#3A7D5E]/40 hover:text-[#18221F]"
+                        className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-3 pt-1 text-sm font-semibold transition-colors cursor-pointer sm:!min-h-0 ${
+                          ativo ? "text-[#255841]" : "text-[#55635D] hover:text-[#18221F]"
                         }`}
                       >
-                        <span className="font-mono text-[10px] opacity-80">{tema.numero}</span>
-                        <span className="truncate">{tema.titulo}</span>
-                        {lido && !ativo && <CheckCircle2 className="size-3 shrink-0 text-[#3A7D5E]" />}
+                        <span>{tema.titulo}</span>
+                        {lido && !ativo && (
+                          <span className="size-1.5 rounded-full bg-[#3A7D5E]" aria-hidden="true" />
+                        )}
+                        {ativo && (
+                          <span className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#255841]" />
+                        )}
                       </button>
                     );
                   })}
                 </div>
-                <span className="hidden md:inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#7A8883]">
-                  <BookOpen className="size-3.5 text-[#3A7D5E]" />
-                  {temaFisicaSelecionado.numero} de 05 · {temaFisicaSelecionado.etiqueta}
+                <span className="hidden shrink-0 pb-3 font-mono text-xs text-[#55635D] md:inline">
+                  {temaFisicaSelecionado.etiqueta}
                 </span>
               </div>
 
-              <div className="mx-auto w-full max-w-[920px]">
-                <h3 className="text-display text-lg sm:text-xl font-extrabold leading-snug text-[#18221F]">
+              <div className="mx-auto w-full max-w-5xl">
+                <h3 className="text-display text-2xl font-medium leading-snug text-[#18221F] sm:text-3xl">
                   {temaFisicaSelecionado.headline}
                 </h3>
-                <p className="mt-1.5 max-w-3xl text-xs sm:text-sm leading-relaxed text-[#52605B]">
+                <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-[#55635D]">
                   {temaFisicaSelecionado.intro}
                 </p>
               </div>
@@ -3420,17 +3425,17 @@ function LaboratorioInterativo() {
               {fenomenoAtivo === "ventilacao" && <FisicaVentilacaoLab />}
               {fenomenoAtivo === "acustica" && <FisicaAcusticaLab />}
 
-              {/* Ponte Teoria → Prática + Próximo Tema */}
-              <div className="mx-auto flex w-full max-w-[920px] flex-col gap-3 rounded-2xl border border-[#3A7D5E]/25 bg-[#F4F7F3] p-4 sm:flex-row sm:items-center sm:justify-between">
+              {/* Ponte Teoria → Prática em tom areia editorial */}
+              <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 rounded-xl border border-[#DCE2DD] bg-[#EFECE4] p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
-                    Da teoria para a prática
+                  <p className="text-sm font-semibold text-[#18221F]">
+                    Aplicar esse fenômeno na prática
                   </p>
-                  <p className="mt-0.5 text-xs text-[#52605B]">
-                    Quer ver o impacto desse fenômeno em um estudo de caso fotográfico ou testar no simulador?
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#4A5853]">
+                    Veja o impacto em um estudo de caso fotográfico ou teste no simulador de cômodo.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {fenomenoAtivo && (
                     <button
                       type="button"
@@ -3446,20 +3451,18 @@ function LaboratorioInterativo() {
                           true,
                         )
                       }
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#3A7D5E]/40 bg-white px-3.5 py-2 text-xs font-bold text-[#255841] transition-colors hover:bg-[#EEF5EF] cursor-pointer"
+                      className="inline-flex items-center rounded-lg border border-[#255841]/35 bg-white px-3.5 py-2 text-xs font-semibold text-[#255841] transition-colors hover:border-[#255841] cursor-pointer"
                     >
-                      <Images className="size-3.5" />
-                      <span>Ver estudo de caso</span>
+                      Ver estudo de caso
                     </button>
                   )}
                   {fenomenoAtivo && (
                     <button
                       type="button"
                       onClick={() => testarFenomenoNoSimulador(fenomenoAtivo)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#255841] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#1D4633] cursor-pointer"
+                      className="inline-flex items-center rounded-lg bg-[#255841] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1D4633] cursor-pointer"
                     >
-                      <Sliders className="size-3.5" />
-                      <span>Testar no simulador</span>
+                      Testar no simulador
                     </button>
                   )}
                   {proximoTemaFisica && (
@@ -3469,10 +3472,9 @@ function LaboratorioInterativo() {
                         setFenomenoAtivo(proximoTemaFisica.id);
                         marcarExplorado(proximoTemaFisica.id);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-white px-3.5 py-2 text-xs font-semibold text-[#18221F] transition-colors hover:border-[#3A7D5E]/50 hover:text-[#255841] cursor-pointer"
+                      className="inline-flex items-center rounded-lg border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841] cursor-pointer"
                     >
-                      <span>Próximo: {proximoTemaFisica.titulo}</span>
-                      <ArrowRight className="size-3.5" />
+                      Próximo: {proximoTemaFisica.titulo}
                     </button>
                   )}
                 </div>
@@ -3487,30 +3489,38 @@ function LaboratorioInterativo() {
 
 function EducativoPage() {
   return (
-    <InstitutionalLayout>
-      <LaboratorioInterativo />
-    </InstitutionalLayout>
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F] selection:bg-[#255841] selection:text-white">
+      <main className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-8">
+        <LaboratorioInterativo />
+      </main>
+    </div>
   );
 }
 
 export interface EducativoSearch {
   trilha?: TrilhaEducativoId;
   fisica?: TemaFisicaId;
+  caso?: CasoEducativoId;
 }
 
 export const Route = createFileRoute("/educativo")({
   validateSearch: (search: Record<string, unknown>): EducativoSearch => {
     const trilhaRaw = typeof search.trilha === "string" ? search.trilha : undefined;
     const fisicaRaw = typeof search.fisica === "string" ? search.fisica : undefined;
+    const casoRaw = typeof search.caso === "string" ? search.caso : undefined;
     const trilha = TRILHAS_EDUCATIVO_VALIDAS.includes(trilhaRaw as TrilhaEducativoId)
       ? (trilhaRaw as TrilhaEducativoId)
       : undefined;
     const fisica = TEMAS_FISICA_VALIDOS.includes(fisicaRaw as TemaFisicaId)
       ? (fisicaRaw as TemaFisicaId)
       : undefined;
+    const caso = CASOS_EDUCATIVO_VALIDOS.includes(casoRaw as CasoEducativoId)
+      ? (casoRaw as CasoEducativoId)
+      : undefined;
     return {
       ...(trilha ? { trilha } : {}),
       ...(fisica ? { fisica } : {}),
+      ...(caso ? { caso } : {}),
     };
   },
   component: EducativoPage,

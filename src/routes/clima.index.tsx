@@ -3,14 +3,11 @@ import { useMemo, useState } from "react";
 import {
   ArrowRight,
   CloudRain,
-  Compass,
   MapPin,
   Search,
-  Sparkles,
   Sun,
   Thermometer,
 } from "lucide-react";
-import { InstitutionalLayout } from "@/components/InstitutionalLayout";
 import { MapaZonasBrasil, TabelaComparativaZonas } from "@/components/clima/MapaZonasBrasil";
 import {
   buscarMunicipios,
@@ -154,64 +151,71 @@ function ExploradorClimaticoPage() {
   );
 
   return (
-    <InstitutionalLayout>
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <section className="mx-auto max-w-6xl space-y-8 py-8 sm:py-12">
-        {/* Hero Editorial */}
-        <div className="rounded-3xl border border-[#DCE4DF] bg-gradient-to-br from-[#F7FAF8] via-white to-[#EEF5EF] p-6 sm:p-8 shadow-xs">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-10 space-y-10">
+        {/* Masthead Editorial */}
+        <header className="border-b-2 border-[#18221F] pb-6 sm:pb-8">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-                <Compass className="size-3.5 text-[#3A7D5E]" />
-                Zoneamento Bioclimático · NBR 15220-3:2024 + INMET
-              </span>
-              <h1 className="mt-3 text-display text-3xl font-semibold leading-[1.12] text-[#18221F] sm:text-4xl">
-                Zoneamento Bioclimático e clima real dos 5.570 municípios do Brasil
+              <p className="font-mono text-[11px] font-medium text-[#255841]">
+                ABNT NBR 15220-3:2024 · Série climática INMET 2021–2025
+              </p>
+              <h1 className="mt-2 text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
+                Zoneamento bioclimático e clima real do Brasil
               </h1>
-              <p className="mt-3 text-sm leading-relaxed text-[#52605B] sm:text-base">
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#4A5853] sm:text-base">
                 Consulte o mapa e o{" "}
-                <strong className="text-[#18221F]">
+                <strong className="font-semibold text-[#18221F]">
                   zoneamento bioclimático brasileiro (ABNT NBR 15220-3:2024)
                 </strong>{" "}
-                de qualquer cidade, com{" "}
-                <strong className="text-[#18221F]">climograma mensal real (INMET 2021–2025)</strong>,
-                risco de condensação/mofo (ISO 13788), potencial de captação de chuva e estratégias
-                de arquitetura bioclimática e conforto térmico.
+                de qualquer um dos 5.570 municípios, com climograma mensal real do INMET, risco de
+                condensação e mofo (ISO 13788), captação de chuva e estratégias construtivas.
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5 lg:min-w-[330px]">
-              {[
-                { v: MUNICIPIOS_BRASIL.length.toLocaleString("pt-BR"), l: "Municípios" },
-                { v: String(ESTACOES_INMET.length), l: "Estações INMET" },
-                { v: "12", l: "Subzonas 2024" },
-              ].map((s) => (
-                <div
-                  key={s.l}
-                  className="rounded-2xl border border-[#DCE4DF] bg-white/90 p-3 text-center"
-                >
-                  <span className="block font-mono text-lg font-black text-[#255841] tabular-nums">
-                    {s.v}
-                  </span>
-                  <span className="mt-0.5 block text-[10px] font-medium text-[#52605B]">{s.l}</span>
-                </div>
-              ))}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#DCE2DD] pt-4 lg:border-t-0 lg:pt-0 text-sm">
+              <div>
+                <span className="block font-mono text-lg font-semibold text-[#18221F] tabular-nums">
+                  {MUNICIPIOS_BRASIL.length.toLocaleString("pt-BR")}
+                </span>
+                <span className="text-xs text-[#55635D]">municípios</span>
+              </div>
+              <div className="h-7 w-px bg-[#DCE2DD]" />
+              <div>
+                <span className="block font-mono text-lg font-semibold text-[#255841] tabular-nums">
+                  {ESTACOES_INMET.length}
+                </span>
+                <span className="text-xs text-[#55635D]">estações INMET</span>
+              </div>
+              <div className="h-7 w-px bg-[#DCE2DD]" />
+              <div>
+                <span className="block font-mono text-lg font-semibold text-[#18221F] tabular-nums">
+                  12
+                </span>
+                <span className="text-xs text-[#55635D]">subzonas 2024</span>
+              </div>
             </div>
           </div>
+        </header>
 
-          {/* Barra de Busca Instantânea + Filtro por UF e Zona */}
-          <div className="mt-6 grid gap-2.5 md:grid-cols-[1fr_180px_210px]">
+        {/* Faixa de Busca Instantânea + Filtros em Areia Editorial */}
+        <section
+          aria-label="Buscar município e filtrar por estado ou subzona"
+          className="rounded-2xl border border-[#DFDCD2] bg-[#EFECE4] p-4 sm:p-6"
+        >
+          <div className="grid gap-2.5 md:grid-cols-[1fr_190px_220px]">
             <label className="relative block">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#6B7570]" />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#55635D]" />
               <input
                 type="search"
                 value={termo}
                 onChange={(e) => setTermo(e.target.value)}
                 placeholder="Buscar cidade ou estado (ex: Curitiba, Gramado, Recife, SP...)"
-                className="w-full rounded-xl border border-[#CFDAD1] bg-white py-3 pr-4 pl-10 text-sm text-[#18221F] placeholder:text-[#7A8883] focus:border-[#3A7D5E] focus:outline-none focus:ring-2 focus:ring-[#3A7D5E]/20"
+                className="w-full rounded-xl border border-[#D4D2C7] bg-white py-3 pr-4 pl-10 text-sm text-[#18221F] placeholder:text-[#7A8883] focus:border-[#255841] focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
               />
             </label>
 
@@ -219,7 +223,7 @@ function ExploradorClimaticoPage() {
               value={ufFiltro}
               onChange={(e) => setUfFiltro(e.target.value)}
               aria-label="Filtrar por estado"
-              className="rounded-xl border border-[#CFDAD1] bg-white px-3.5 py-3 text-sm font-medium text-[#18221F] focus:border-[#3A7D5E] focus:outline-none focus:ring-2 focus:ring-[#3A7D5E]/20"
+              className="rounded-xl border border-[#D4D2C7] bg-white px-3.5 py-3 text-sm font-medium text-[#18221F] focus:border-[#255841] focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
             >
               <option value="">Todos os estados</option>
               {UFS_ORDENADAS.map((uf) => (
@@ -233,7 +237,7 @@ function ExploradorClimaticoPage() {
               value={zonaFiltro}
               onChange={(e) => setZonaFiltro(e.target.value)}
               aria-label="Filtrar por zona bioclimática"
-              className="rounded-xl border border-[#CFDAD1] bg-white px-3.5 py-3 text-sm font-medium text-[#18221F] focus:border-[#3A7D5E] focus:outline-none focus:ring-2 focus:ring-[#3A7D5E]/20"
+              className="rounded-xl border border-[#D4D2C7] bg-white px-3.5 py-3 text-sm font-medium text-[#18221F] focus:border-[#255841] focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
             >
               <option value="">Todas as 12 subzonas</option>
               {CODIGOS_ZONA_ORDENADOS.map((cod) => (
@@ -244,9 +248,8 @@ function ExploradorClimaticoPage() {
             </select>
           </div>
 
-          {/* Atalhos rápidos por Subzona */}
           <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#6B7570]">
+            <span className="mr-1 font-mono text-[11px] font-medium text-[#55635D]">
               Subzonas 2024:
             </span>
             {CODIGOS_ZONA_ORDENADOS.map((cod) => {
@@ -256,10 +259,10 @@ function ExploradorClimaticoPage() {
                   key={cod}
                   type="button"
                   onClick={() => setZonaFiltro(ativo ? "" : cod)}
-                  className={`rounded-full border px-2.5 py-1 font-mono text-[10.5px] font-bold transition-all cursor-pointer ${
+                  className={`rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer ${
                     ativo
-                      ? "border-[#255841] bg-[#255841] text-white shadow-2xs"
-                      : "border-[#DCE4DF] bg-white text-[#52605B] hover:border-[#3A7D5E]"
+                      ? "border-[#255841] bg-[#255841] text-white"
+                      : "border-[#D4D2C7] bg-white text-[#4A5853] hover:border-[#255841] hover:text-[#18221F]"
                   }`}
                 >
                   {cod}
@@ -274,15 +277,15 @@ function ExploradorClimaticoPage() {
                   setUfFiltro("");
                   setZonaFiltro("");
                 }}
-                className="ml-auto text-xs font-bold text-[#255841] hover:underline cursor-pointer"
+                className="ml-auto text-xs font-semibold text-[#255841] hover:underline cursor-pointer"
               >
                 Limpar filtros
               </button>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Quando NÃO há filtro ativo, o Mapa Interativo brilha logo abaixo da busca! */}
+        {/* Quando NÃO há filtro ativo, o Mapa Interativo brilha logo abaixo da busca */}
         {!temFiltro && (
           <MapaZonasBrasil
             onFiltrarZona={(zona) => {
@@ -301,31 +304,31 @@ function ExploradorClimaticoPage() {
         )}
 
         {/* Grade de Resultados / 27 Capitais */}
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#DCE2DD] pb-3">
             <div>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-                {temFiltro ? "Resultados da busca" : "27 Capitais Brasileiras em destaque"}
-              </span>
-              <h2 className="mt-0.5 text-display text-xl font-semibold text-[#18221F] sm:text-2xl">
+              <p className="font-mono text-[11px] font-medium text-[#255841]">
+                {temFiltro ? "Resultados filtrados" : "27 capitais brasileiras"}
+              </p>
+              <h2 className="mt-0.5 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
                 {temFiltro
                   ? `${listaExibida.length} município(s) encontrado(s)`
-                  : "Explore o clima real e o zoneamento por capital"}
+                  : "Clima real e zoneamento por capital"}
               </h2>
             </div>
             {temFiltro && listaExibida.length === 48 && (
-              <span className="text-xs text-[#6B7570]">
+              <span className="text-xs text-[#55635D]">
                 Mostrando os 48 primeiros · refine pelo nome ou UF
               </span>
             )}
           </div>
 
           {listaExibida.length === 0 ? (
-            <div className="rounded-2xl border border-[#DCE4DF] bg-white p-8 text-center">
-              <p className="text-sm font-bold text-[#18221F]">
+            <div className="rounded-2xl border border-[#DCE2DD] bg-white p-8 text-center">
+              <p className="text-sm font-semibold text-[#18221F]">
                 Nenhum município encontrado com esses filtros.
               </p>
-              <p className="mt-1 text-xs text-[#52605B]">
+              <p className="mt-1 text-xs text-[#55635D]">
                 Tente buscar apenas pelo nome da cidade (sem acento ou pontuação).
               </p>
             </div>
@@ -339,62 +342,62 @@ function ExploradorClimaticoPage() {
                     key={m.slug}
                     to="/clima/$slug"
                     params={{ slug: m.slug }}
-                    className="group flex flex-col justify-between rounded-2xl border border-[#DCE4DF] bg-white p-4 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#3A7D5E]/60 hover:shadow-md"
+                    className="group flex flex-col justify-between rounded-2xl border border-[#DCE2DD] bg-white p-4 transition-colors hover:border-[#255841]/60"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#6B7570]">
-                            <MapPin className="size-3 text-[#3A7D5E]" />
+                          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-medium text-[#55635D]">
+                            <MapPin className="size-3 text-[#255841]" />
                             {m.uf} · {NOMES_UFS[m.uf]}
                           </span>
-                          <h3 className="mt-0.5 truncate text-base font-extrabold text-[#18221F] group-hover:text-[#255841] transition-colors">
+                          <h3 className="mt-0.5 truncate text-display text-lg font-medium text-[#18221F] group-hover:text-[#255841] transition-colors">
                             {m.nome}
                           </h3>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold ${corBadgeZona(m.zonaNumero)}`}
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${corBadgeZona(m.zonaNumero)}`}
                         >
                           Zona {m.zonaCodigo}
                         </span>
                       </div>
 
                       {zona && (
-                        <p className="mt-1.5 line-clamp-1 text-xs text-[#52605B]">{zona.nome}</p>
+                        <p className="mt-1 line-clamp-1 text-xs text-[#55635D]">{zona.nome}</p>
                       )}
 
-                      <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border border-[#EEF3F0] bg-[#F7FAF8] p-2.5 text-center">
+                      <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] p-2.5 text-center">
                         <div>
-                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9px] uppercase text-[#6B7570]">
-                            <Thermometer className="size-2.5 text-rose-500" /> Média
+                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9.5px] text-[#55635D]">
+                            <Thermometer className="size-2.5 text-[#A84432]" /> Média
                           </span>
-                          <strong className="mt-0.5 block font-mono text-xs font-extrabold text-[#18221F] tabular-nums">
+                          <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums">
                             {m.tempMediaAnual != null
-                              ? `${m.tempMediaAnual.toFixed(1).replace(".", ",")}°C`
+                              ? `${m.tempMediaAnual.toFixed(1).replace(".", ",")} °C`
                               : "—"}
                           </strong>
                         </div>
                         <div>
-                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9px] uppercase text-[#6B7570]">
-                            <Sun className="size-2.5 text-amber-500" /> Sol
+                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9.5px] text-[#55635D]">
+                            <Sun className="size-2.5 text-[#C58B2B]" /> Sol
                           </span>
-                          <strong className="mt-0.5 block font-mono text-xs font-extrabold text-[#18221F] tabular-nums">
+                          <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums">
                             {m.radiacaoMediaWm2 != null ? `${Math.round(m.radiacaoMediaWm2)} W` : "—"}
                           </strong>
                         </div>
                         <div>
-                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9px] uppercase text-[#6B7570]">
-                            <CloudRain className="size-2.5 text-sky-600" /> Chuva
+                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9.5px] text-[#55635D]">
+                            <CloudRain className="size-2.5 text-[#2E5A72]" /> Chuva
                           </span>
-                          <strong className="mt-0.5 block font-mono text-xs font-extrabold text-[#18221F] tabular-nums">
+                          <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums">
                             {est.chuvaAnualMm.toLocaleString("pt-BR")} mm
                           </strong>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between border-t border-[#EEF3F0] pt-2.5 text-[11px] font-bold text-[#255841]">
-                      <span className="truncate font-mono text-[10px] font-medium text-[#6B7570]">
+                    <div className="mt-3 flex items-center justify-between border-t border-[#ECEFE9] pt-2.5 text-xs font-semibold text-[#255841]">
+                      <span className="truncate font-mono text-[10.5px] font-normal text-[#55635D]">
                         INMET {est.codigoWmo} ·{" "}
                         {m.distanciaEstacaoKm < 1
                           ? "local"
@@ -410,7 +413,7 @@ function ExploradorClimaticoPage() {
               })}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Quando há filtro ativo, o Mapa fica logo abaixo dos resultados filtrados */}
         {temFiltro && (
@@ -436,49 +439,43 @@ function ExploradorClimaticoPage() {
         {/* FAQ Editorial para Busca Orgânica (Zoneamento Bioclimático / NBR 15220) */}
         <section
           aria-labelledby="faq-zoneamento-titulo"
-          className="rounded-3xl border border-[#DCE4DF] bg-white p-6 sm:p-8 shadow-xs space-y-5"
+          className="border-t border-[#DCE2DD] pt-8 space-y-6"
         >
           <div>
-            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-              Guia Rápido · Arquitetura Bioclimática & Conforto Térmico
-            </span>
+            <p className="font-mono text-[11px] font-medium text-[#255841]">
+              Guia rápido · Arquitetura bioclimática e conforto térmico
+            </p>
             <h2
               id="faq-zoneamento-titulo"
-              className="mt-1 text-display text-xl font-semibold text-[#18221F] sm:text-2xl"
+              className="mt-1 text-display text-2xl font-medium text-[#18221F] sm:text-3xl"
             >
-              Perguntas frequentes sobre o Zoneamento Bioclimático Brasileiro
+              Perguntas frequentes sobre o Zoneamento Bioclimático
             </h2>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
             {FAQ_ZONEAMENTO.map((item) => (
-              <div
-                key={item.pergunta}
-                className="rounded-2xl border border-[#EEF3F0] bg-[#F7FAF8] p-4 sm:p-5"
-              >
-                <h3 className="text-sm font-bold leading-snug text-[#18221F]">
+              <div key={item.pergunta} className="border-t border-[#DCE2DD] pt-4">
+                <h3 className="text-base font-semibold leading-snug text-[#18221F]">
                   {item.pergunta}
                 </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#52605B] sm:text-[13px]">
-                  {item.resposta}
-                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">{item.resposta}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Banner Ponte Macro (Cidade) → Micro (Endereço 3D) */}
-        <div className="rounded-3xl border border-[#3A7D5E]/30 bg-gradient-to-r from-[#18221F] via-[#1F342B] to-[#255841] p-6 sm:p-8 text-white shadow-sm">
+        {/* Ponte Editorial Macro (Cidade) → Micro (Endereço 3D) */}
+        <section className="rounded-2xl border border-[#DFDCD2] bg-[#EFECE4] p-6 sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200">
-                <Sparkles className="size-3.5 text-amber-300" />
-                Da escala da cidade para o seu imóvel exato
-              </span>
-              <h2 className="mt-2 text-display text-2xl font-semibold text-white sm:text-3xl">
-                Precisa do diagnóstico solar 3D de um endereço ou fachada específica?
+              <p className="font-mono text-[11px] font-medium text-[#255841]">
+                Da escala da cidade para o seu endereço exato
+              </p>
+              <h2 className="mt-1.5 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
+                Precisa do diagnóstico solar 3D de um lote ou fachada específica?
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-emerald-100/90">
+              <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
                 O clima da cidade é o ponto de partida. No imóvel real, a orientação da fachada, o
                 andar e a sombra dos prédios vizinhos (medida por satélite 3D/DSM) definem o conforto
                 térmico e o dimensionamento exato de brises e envoltória.
@@ -488,25 +485,25 @@ function ExploradorClimaticoPage() {
               {LIBERAR_ANALISES ? (
                 <Link
                   to="/wellness-analise-solar"
-                  search={{} as any}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-xs font-extrabold text-[#18221F] shadow-sm transition-transform hover:scale-[1.02]"
+                  search={{ obraId: undefined, acesso: undefined }}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
-                  <span>Gerar Diagnóstico do meu endereço</span>
+                  <span>Gerar laudo solar 3D</span>
                   <ArrowRight className="size-4" />
                 </Link>
               ) : (
                 <Link
                   to="/educativo"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-xs font-extrabold text-[#18221F] shadow-sm transition-transform hover:scale-[1.02]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
-                  <span>Explorar Laboratório Educativo</span>
+                  <span>Explorar laboratórios</span>
                   <ArrowRight className="size-4" />
                 </Link>
               )}
             </div>
           </div>
-        </div>
-      </section>
-    </InstitutionalLayout>
+        </section>
+      </main>
+    </div>
   );
 }

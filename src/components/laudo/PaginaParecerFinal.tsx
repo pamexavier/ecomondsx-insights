@@ -5,7 +5,6 @@ import {
   Compass,
   Mail,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { formatarMoeda, formatarNumero } from "@/utils/calculosBioclimaticos";
 import {
@@ -14,6 +13,7 @@ import {
   LaudoTopBar,
   type MarcaLaudoConfig,
 } from "@/components/laudo/LaudoChrome";
+import type { ResumoWellnessParecer } from "@/components/laudo/PaginaWellnessInterno";
 
 interface PaginaParecerFinalProps {
   nomeProjeto: string;
@@ -29,8 +29,10 @@ interface PaginaParecerFinalProps {
   riscoCondensacao?: {
     nivel: "alto" | "moderado" | "baixo";
     mesesCriticos: number;
+    mesesRiscoMofo?: number;
     tempCantoFrioC: number;
     pontoOrvalhoC: number;
+    tempCriticaMofoC?: number;
     mesMaisFrio: { mesCurto: string; tempMin: number };
   } | null;
   desafioInverno?: string | null;
@@ -45,6 +47,7 @@ interface PaginaParecerFinalProps {
   marcaLaudo?: MarcaLaudoConfig;
   codigoLaudo: string;
   resumoPrediosSimulados?: string | null;
+  resumoWellness?: ResumoWellnessParecer | null;
 }
 
 function montarPlanoAcao(props: PaginaParecerFinalProps) {
@@ -95,17 +98,18 @@ function montarPlanoAcao(props: PaginaParecerFinalProps) {
     const rc = props.riscoCondensacao;
     const tCanto = rc.tempCantoFrioC.toFixed(1).replace(".", ",");
     const tOrv = rc.pontoOrvalhoC.toFixed(1).replace(".", ",");
+    const tMofo = (rc.tempCriticaMofoC ?? 18.2).toFixed(1).replace(".", ",");
     if (rc.nivel === "alto") {
-      p2Titulo = `Prevenção ativa contra condensação e mofo (${rc.mesesCriticos}/12 meses críticos)`;
-      p2Detalhe = `No mês mais frio (${rc.mesMaisFrio.mesCurto}), a parede sem isolante pode atingir ${tCanto} °C frente ao ponto de orvalho de ${tOrv} °C. Recomenda-se isolamento interno em cantos frios, afastamento de armários embutidos de paredes externas e renovação de ar (ERV ou ventilação diária).`;
+      p2Titulo = `Prevenção ativa contra bolor e condensação (${rc.mesesCriticos}/12 meses críticos)`;
+      p2Detalhe = `No mês mais frio (${rc.mesMaisFrio.mesCurto}), a parede sem isolante pode atingir ${tCanto} °C — abaixo do limiar de mofo da ISO 13788 (${tMofo} °C a 80% UR) e do ponto de orvalho (${tOrv} °C). Recomenda-se isolamento interno em cantos frios, afastamento de marcenaria de paredes externas e renovação de ar (ERV ou ventilação diária).`;
     } else if (rc.nivel === "moderado") {
       p2Titulo = `Mitigação preventiva de umidade no inverno (${rc.mesesCriticos}/12 meses de atenção)`;
-      p2Detalhe = `Em ${rc.mesMaisFrio.mesCurto}, a superfície estimada sem isolante chega a ${tCanto} °C (orvalho ${tOrv} °C). Tratar cantos sombreados, garantir ventilação cruzada pós-banho e esquadrias com boa vedação.`;
+      p2Detalhe = `Em ${rc.mesMaisFrio.mesCurto}, a superfície estimada sem isolante chega a ${tCanto} °C (limiar de mofo ${tMofo} °C a 80% UR; orvalho ${tOrv} °C). Tratar cantos sombreados, garantir ventilação cruzada pós-banho e esquadrias com boa vedação.`;
     } else {
       p2Titulo = "Ventilação permanente e dissipação de carga térmica/umidade";
-      p2Detalhe = `Baixo risco de condensação por parede fria (${tCanto} °C vs orvalho ${tOrv} °C em ${rc.mesMaisFrio.mesCurto}). Focar em ventilação natural cruzada e exaustão dedicada em banheiros e cozinhas.`;
+      p2Detalhe = `Baixo risco de condensação por parede fria (${tCanto} °C vs orvalho ${tOrv} °C em ${rc.mesMaisFrio.mesCurto}). Focar em ventilação natural cruzada e exaustão dedicada em banheiros e cozinhas para manter UR abaixo de 80% nas superfícies.`;
     }
-    p2Norma = `ISO 13788 · Risco ${rc.nivel.toUpperCase()} (${rc.mesMaisFrio.mesCurto})`;
+    p2Norma = `ISO 13788:2012 · Risco ${rc.nivel.toUpperCase()} (${rc.mesMaisFrio.mesCurto})`;
   }
 
   // P3 — Recursos do Telhado (Solar AC / Água NBR 15527 — usando somente valores reais)
@@ -133,11 +137,22 @@ function montarPlanoAcao(props: PaginaParecerFinalProps) {
     p3Norma = "ABNT NBR 15527 · Gestão Hídrica";
   }
 
-  return [
+  const lista = [
     { prioridade: "P1", titulo: p1Titulo, detalhe: p1Detalhe, norma: p1Norma },
     { prioridade: "P2", titulo: p2Titulo, detalhe: p2Detalhe, norma: p2Norma },
     { prioridade: "P3", titulo: p3Titulo, detalhe: p3Detalhe, norma: p3Norma },
   ];
+
+  if (props.resumoWellness) {
+    lista.push({
+      prioridade: "P4",
+      titulo: props.resumoWellness.tituloAcao,
+      detalhe: props.resumoWellness.detalheAcao,
+      norma: props.resumoWellness.normaAcao,
+    });
+  }
+
+  return lista;
 }
 
 export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
@@ -160,6 +175,7 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
   } = props;
 
   const acoes = montarPlanoAcao(props);
+  const temP4 = acoes.length >= 4;
   const nomeMarca = marcaLaudo?.nomeEscritorio?.trim() || "";
   const registroMarca = marcaLaudo?.registroProfissional?.trim() || "";
   const logoMarca = marcaLaudo?.logoDataUrl || "";
@@ -209,11 +225,17 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
   return (
     <div
       id="pdf-page-parecer"
-      className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col justify-between"
+      className={`pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 flex flex-col justify-between ${
+        temP4 ? "pt-6 pb-5" : "pt-7 pb-6"
+      }`}
     >
       <LaudoTopBar />
 
-      <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 py-1.5">
+      <div
+        className={`flex-1 min-h-0 flex flex-col justify-between py-1 ${
+          temP4 ? "gap-2" : "gap-2.5"
+        }`}
+      >
         <LaudoPageHeader
           secao="PARECER EXECUTIVO & PLANO DE AÇÃO"
           titulo={`Síntese de Decisão · ${nomeProjeto || "Imóvel Analisado"}`}
@@ -221,33 +243,36 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
           totalPaginas={totalPaginas}
           marcaLaudo={marcaLaudo}
           codigoLaudo={codigoLaudo}
+          compacto={temP4}
         />
 
-        {/* 1. PLANO DE AÇÃO PRIORIZADO (P1 · P2 · P3) */}
+        {/* 1. PLANO DE AÇÃO PRIORIZADO (P1 · P2 · P3 · P4) */}
         <section>
           <p className="text-[8.2px] font-mono font-bold uppercase tracking-[0.16em] text-[#255841] mb-1.5 flex items-center gap-1.5">
-            <Sparkles className="size-3 text-[#B89352]" />
+            <Compass className="size-3 text-[#B89352]" />
             1. Plano de Ação Priorizado (Baseado nos Dados Reais do Imóvel)
           </p>
-          <div className="space-y-1.5">
+          <div className={temP4 ? "space-y-1" : "space-y-1.5"}>
             {acoes.map((acao) => (
               <div
                 key={acao.prioridade}
-                className="rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] px-3 py-2 flex items-start gap-2.5"
+                className={`rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] px-3 flex items-start gap-2.5 ${
+                  temP4 ? "py-1.5" : "py-2"
+                }`}
               >
                 <span className="shrink-0 mt-0.5 rounded-md bg-[#14261E] px-2 py-0.5 font-mono text-[8px] font-bold text-[#F3E7CE]">
                   {acao.prioridade}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-[9.8px] font-bold text-[#14261E] leading-snug">
+                    <h3 className="text-[9.5px] font-semibold text-[#14261E] leading-snug">
                       {acao.titulo}
                     </h3>
-                    <span className="shrink-0 font-mono text-[7.2px] font-semibold text-[#255841]">
+                    <span className="shrink-0 font-mono text-[7.4px] font-semibold text-[#255841]">
                       {acao.norma}
                     </span>
                   </div>
-                  <p className="text-[8.3px] text-[#52605B] leading-snug mt-0.5">
+                  <p className="text-[8.1px] text-[#52605B] leading-snug mt-0.5">
                     {acao.detalhe}
                   </p>
                 </div>
@@ -263,7 +288,7 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
               <Award className="size-3 text-[#255841]" />
               2. Aderência Preliminar a Normas &amp; Certificações
             </p>
-            <span className="text-[7px] font-mono text-[#7A8883]">
+            <span className="text-[7.5px] font-mono text-[#687570]">
               Apoio ao pré-projeto · não substitui auditoria formal
             </span>
           </div>
@@ -271,9 +296,11 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
             {aderenciaNormas.map((item) => (
               <div
                 key={item.selo}
-                className="rounded-xl border border-[#DCE4DF] border-l-2 border-l-[#B89352] bg-white px-3 py-2"
+                className={`rounded-xl border border-[#DCE4DF] border-l-2 border-l-[#B89352] bg-white px-3 ${
+                  temP4 ? "py-1.5" : "py-2"
+                }`}
               >
-                <p className="text-[8.5px] font-bold text-[#14261E] flex items-center gap-1.5">
+                <p className="text-[8.5px] font-semibold text-[#14261E] flex items-center gap-1.5">
                   <ShieldCheck className="size-3 text-[#255841] shrink-0" />
                   {item.selo}
                 </p>
@@ -286,16 +313,20 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
         </section>
 
         {/* 3. CHECKLIST PRÁTICO DE VISTORIA / ANTEPROJETO */}
-        <section className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2.5">
+        <section
+          className={`rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 ${
+            temP4 ? "py-2" : "py-2.5"
+          }`}
+        >
           <p className="text-[8.2px] font-mono font-bold uppercase tracking-[0.16em] text-[#14261E] mb-1.5 flex items-center gap-1.5">
             <ClipboardCheck className="size-3.5 text-[#255841]" />
             3. Checklist Prático de Validação (Vistoria ou Anteprojeto)
           </p>
-          <ul className="space-y-1">
+          <ul className={temP4 ? "space-y-0.5" : "space-y-1"}>
             {checklist.map((item) => (
               <li
                 key={item}
-                className="flex items-start gap-2 text-[8.3px] text-[#2B3B34] leading-snug"
+                className="flex items-start gap-2 text-[8.2px] text-[#2B3B34] leading-snug"
               >
                 <CheckCircle2 className="size-3 text-[#255841] shrink-0 mt-0.5" />
                 <span>{item}</span>
@@ -306,7 +337,9 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
 
         {/* 4. BLOCO DE ENCERRAMENTO, ASSINATURA & CONTATO */}
         <section
-          className="rounded-2xl border border-[#255841]/25 p-3.5 text-white"
+          className={`rounded-2xl border border-[#255841]/25 text-white ${
+            temP4 ? "p-3" : "p-3.5"
+          }`}
           style={{
             background:
               "linear-gradient(135deg, #12231B 0%, #1C392B 65%, #254B39 100%)",

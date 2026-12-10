@@ -1,16 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  ArrowRight,
-  Award,
-  Building2,
-  CheckCircle2,
-  Compass,
-  Mail,
-  Sparkles,
-  Sun,
-} from "lucide-react";
-import { InstitutionalLayout } from "@/components/InstitutionalLayout";
+import { Building2, Mail } from "lucide-react";
 import {
   CONTACT_EMAIL,
   CONTACT_EMAIL_URL,
@@ -935,635 +925,405 @@ function ReferenciasPage() {
       : REFERENCIAS_GLOBAIS.filter((r) => r.seloRelacionado === filtroCaseSelo);
 
   return (
-    <InstitutionalLayout>
-      <>
-        <>
-          {/* ── 1. Hero Editorial de Certificações ── */}
-          <section className="pt-12 sm:pt-20 pb-12 sm:pb-16">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="h-px w-8 bg-primary" />
-              <span className="text-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.25em] text-primary">
-                Guia Técnico & Financeiro · Selos de Desempenho
-              </span>
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F] selection:bg-[#255841] selection:text-white">
+      <main className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-8">
+        {/* ── 1. Cabeçalho Editorial de Caderno (padrão Notícias & Educativo) ── */}
+        <header className="border-b-2 border-[#18221F] pb-6">
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div className="max-w-2xl">
+              <h1 className="text-display text-4xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
+                Certificações de Desempenho
+              </h1>
+            </div>
+            <p className="max-w-md text-sm leading-relaxed text-[#4A5853]">
+              LEED, WELL, BREEAM, EDGE, Casa Azul e AQUA-HQE traduzem decisões de engenharia em
+              critérios auditáveis — destravando crédito verde e protegendo o valor do ativo.
+            </p>
+          </div>
+        </header>
+
+        {/* Faixa de indicadores financeiros de mercado */}
+        <dl className="grid grid-cols-1 gap-5 border-b border-[#DCE2DD] py-6 sm:grid-cols-3 sm:gap-6">
+          {[
+            {
+              valor: "+4% a 8%",
+              rotulo: "Prêmio médio de locação",
+              fonte: "CBRE / MIT Real Estate Lab",
+            },
+            {
+              valor: "+14% a 16%",
+              rotulo: "Valorização patrimonial",
+              fonte: "Ativos certificados (BREEAM / LEED)",
+            },
+            {
+              valor: "−0,25% a 1% a.a.",
+              rotulo: "Redução de juros de obra",
+              fonte: "Funding SBPE / Finanças Verdes",
+            },
+          ].map((stat, idx) => (
+            <div
+              key={stat.rotulo}
+              className={idx > 0 ? "sm:border-l sm:border-[#DCE2DD] sm:pl-6" : ""}
+            >
+              <dd className="text-display text-2xl font-medium text-[#255841] sm:text-3xl">
+                {stat.valor}
+              </dd>
+              <dt className="mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
+              <span className="mt-0.5 block text-xs text-[#55635D]">{stat.fonte}</span>
+            </div>
+          ))}
+        </dl>
+
+        {/* ── 2. Assistente Rápido em 2 Cliques (em faixa areia editorial #EFECE4) ── */}
+        <section className="mt-10 rounded-2xl border border-[#DCE2DD] bg-[#EFECE4] p-5 sm:p-8">
+          <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+                Qual selo combina com o seu empreendimento?
+              </h2>
+              <p className="mt-1 text-sm text-[#4A5853]">
+                Escolha tipologia e prioridade de negócio para receber uma recomendação imediata.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
+            <div className="space-y-5 lg:col-span-7">
+              <div>
+                <p className="mb-2.5 text-xs font-semibold text-[#18221F]">
+                  1. Tipologia do empreendimento
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {TIPOLOGIAS_GUIA.map((t) => {
+                    const ativo = tipologiaGuia === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTipologiaGuia(t.id)}
+                        className={`rounded-full border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer sm:!min-h-0 ${
+                          ativo
+                            ? "border-[#255841] bg-[#255841] text-white"
+                            : "border-[#DCE2DD] bg-white text-[#18221F] hover:border-[#255841]"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2.5 text-xs font-semibold text-[#18221F]">
+                  2. Principal objetivo de negócio
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {PRIORIDADES_GUIA.map((p) => {
+                    const ativo = prioridadeGuia === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setPrioridadeGuia(p.id)}
+                        className={`rounded-full border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer sm:!min-h-0 ${
+                          ativo
+                            ? "border-[#18221F] bg-[#18221F] text-white"
+                            : "border-[#DCE2DD] bg-white text-[#18221F] hover:border-[#255841]"
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            <div className="max-w-3xl">
-              <h1 className="text-display text-3xl sm:text-4xl md:text-5xl font-extrabold leading-[1.08] tracking-tight">
-                Certificações que transformam{" "}
-                <span className="text-primary">intenção em evidência.</span>
-              </h1>
-              <p className="mt-5 text-sm sm:text-base leading-relaxed text-muted-foreground">
-                Um edifício eficiente precisa comprovar como performa em campo. Selos como{" "}
-                <strong className="text-foreground font-semibold">
-                  LEED, WELL, BREEAM, EDGE, Casa Azul e AQUA-HQE
-                </strong>{" "}
-                traduzem decisões de engenharia em critérios auditáveis — destravando linhas de
-                crédito verde, reduzindo vacância e protegendo o valor do ativo contra
-                obsolescência.
+            {certPrincipal && (
+              <div className="flex flex-col justify-between rounded-xl border border-[#DCE2DD] bg-white p-5 sm:p-6 lg:col-span-5">
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#C86D51]">
+                      Indicação principal
+                    </span>
+                    {certComplementar && (
+                      <button
+                        type="button"
+                        onClick={() => setCertSelecionada(certComplementar)}
+                        className="text-xs font-medium text-[#55635D] underline decoration-[#C6D3C9] underline-offset-4 transition-colors hover:text-[#255841] hover:decoration-[#255841] cursor-pointer sm:!min-h-0"
+                      >
+                        Complementar: {certComplementar.sigla}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="text-display text-3xl font-medium tracking-tight text-[#18221F]">
+                      {certPrincipal.sigla}
+                    </h3>
+                    <span className="font-mono text-xs font-medium text-[#255841]">
+                      {certPrincipal.destaqueValor}
+                    </span>
+                  </div>
+
+                  <p className="mt-2.5 text-sm leading-relaxed text-[#55635D]">
+                    {recomendacao.motivo}
+                  </p>
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[#EAEDE8] pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setCertSelecionada(certPrincipal)}
+                    className="inline-flex items-center justify-center rounded-lg bg-[#255841] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1D4633] cursor-pointer"
+                  >
+                    Ver auditoria e níveis
+                  </button>
+                  <a
+                    href={`https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent(`Olá! Quero saber mais sobre a certificação ${certPrincipal.sigla} para um projeto ${TIPOLOGIAS_GUIA.find((t) => t.id === tipologiaGuia)?.label ?? ""}.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#18221F] underline decoration-[#C6D3C9] underline-offset-4 transition-colors hover:text-[#255841] hover:decoration-[#255841]"
+                  >
+                    <WhatsAppIcon className="size-3.5 text-[#1FA855]" />
+                    <span>Falar sobre {certPrincipal.sigla}</span>
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ── 3. Os 6 Selos com Filtro Editorial Limpo ── */}
+        <section id="certificacoes" className="mt-14 scroll-mt-24">
+          <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[#DCE2DD] pb-4 lg:flex-row lg:items-end">
+            <div>
+              <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+                Selos auditáveis no mercado brasileiro
+              </h2>
+              <p className="mt-1 text-sm text-[#55635D]">
+                Toque em qualquer certificação para consultar critérios, faixas de pontuação e
+                retorno estimado.
               </p>
             </div>
 
-            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6 border-y border-border/70 py-4">
-              {[
-                {
-                  valor: "+4% a 8%",
-                  rotulo: "Prêmio médio de locação",
-                  fonte: "CBRE / MIT Real Estate Lab",
-                },
-                {
-                  valor: "+14% a 16%",
-                  rotulo: "Valorização patrimonial",
-                  fonte: "Ativos certificados (BREEAM/LEED)",
-                },
-                {
-                  valor: "-0,25% a 1% a.a.",
-                  rotulo: "Redução de juros de obra",
-                  fonte: "Funding SBPE / Finanças Verdes",
-                },
-              ].map((stat, idx) => (
-                <div
-                  key={stat.rotulo}
-                  className={`flex items-baseline gap-3 ${
-                    idx > 0 ? "sm:border-l sm:border-border/70 sm:pl-6" : ""
-                  }`}
-                >
-                  <span className="text-display text-xl sm:text-2xl font-extrabold text-primary whitespace-nowrap">
-                    {stat.valor}
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block text-xs sm:text-sm font-bold text-foreground leading-tight">
-                      {stat.rotulo}
-                    </span>
-                    <span className="block text-mono text-[9px] sm:text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
-                      {stat.fonte}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Assistente Rápido: Qual selo combina com seu empreendimento? */}
-            <div className="mt-10 rounded-3xl border border-[#CFE0D5] bg-gradient-to-br from-[#F4F8F5] via-white to-[#EDF5F0] p-5 sm:p-7 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-                  <Sparkles className="size-3.5 text-[#3A7D5E]" />
-                  Assistente Rápido · Qual selo escolher em 2 cliques?
-                </span>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#52605B]">
-                  Recomendação instantânea
-                </span>
-              </div>
-
-              <div className="mt-4 grid gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-stretch">
-                <div className="space-y-4">
-                  <div>
-                    <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#52605B]">
-                      1. Tipologia do empreendimento
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {TIPOLOGIAS_GUIA.map((t) => {
-                        const ativo = tipologiaGuia === t.id;
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => setTipologiaGuia(t.id)}
-                            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
-                              ativo
-                                ? "border-[#255841] bg-[#255841] text-white shadow-2xs"
-                                : "border-[#DCE4DF] bg-white text-[#18221F] hover:border-[#3A7D5E]"
-                            }`}
-                          >
-                            {t.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#52605B]">
-                      2. Principal objetivo de negócio
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {PRIORIDADES_GUIA.map((p) => {
-                        const ativo = prioridadeGuia === p.id;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => setPrioridadeGuia(p.id)}
-                            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
-                              ativo
-                                ? "border-[#255841] bg-[#EBF3EE] text-[#1D4633] ring-1 ring-[#255841]/30"
-                                : "border-[#DCE4DF] bg-white text-[#18221F] hover:border-[#3A7D5E]"
-                            }`}
-                          >
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {certPrincipal && (
-                  <div className="flex flex-col justify-between rounded-2xl border border-[#DCE4DF] bg-white p-5 shadow-2xs">
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF3EE] px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#255841]">
-                          <Award className="size-3" />
-                          Indicação Principal
-                        </span>
-                        {certComplementar && (
-                          <button
-                            type="button"
-                            onClick={() => setCertSelecionada(certComplementar)}
-                            className="font-mono text-[10px] font-semibold text-[#52605B] hover:text-[#255841] hover:underline cursor-pointer"
-                          >
-                            + Complementar: {certComplementar.sigla}
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="mt-3 flex items-baseline justify-between gap-2">
-                        <h3
-                          className="text-display text-2xl sm:text-3xl font-black tracking-tight"
-                          style={{ color: certPrincipal.cor }}
-                        >
-                          {certPrincipal.sigla}
-                        </h3>
-                        <span
-                          className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold"
-                          style={{
-                            color: certPrincipal.cor,
-                            borderColor: `${certPrincipal.cor}45`,
-                            backgroundColor: `${certPrincipal.cor}10`,
-                          }}
-                        >
-                          {certPrincipal.destaqueValor}
-                        </span>
-                      </div>
-
-                      <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-[#52605B]">
-                        {recomendacao.motivo}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#EEF3F0] pt-3.5">
-                      <button
-                        type="button"
-                        onClick={() => setCertSelecionada(certPrincipal)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#255841] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#1D4633] cursor-pointer"
-                      >
-                        <span>Ver auditoria e níveis</span>
-                        <ArrowRight className="size-3.5" />
-                      </button>
-                      <a
-                        href={`https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent(`Olá! Quero saber mais sobre a certificação ${certPrincipal.sigla} para um projeto ${TIPOLOGIAS_GUIA.find((t) => t.id === tipologiaGuia)?.label ?? ""}.`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3.5 py-2 text-xs font-semibold text-[#18221F] transition hover:border-[#255841] hover:text-[#255841]"
-                      >
-                        <WhatsAppIcon className="size-3.5 text-[#1FA855]" />
-                        <span>Falar sobre {certPrincipal.sigla}</span>
-                      </a>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-6 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <span className="text-mono text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-primary">
-                  Bússola de Decisão · Filtre pelo objetivo do empreendimento:
-                </span>
-                <span className="rounded-full border border-border bg-background px-3 py-1 text-mono text-[11px] font-semibold text-foreground/80">
-                  Exibindo {certificacoesFiltradas.length} de {CERTIFICACOES.length} certificações
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {FILTROS_OBJETIVO.map((f) => {
-                  const ativo = filtroObjetivo === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setFiltroObjetivo(f.id)}
-                      className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-                        ativo
-                          ? "border-primary bg-primary/12 shadow-sm ring-1 ring-primary/30"
-                          : "border-border bg-background/60 hover:border-primary/45 hover:bg-background"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm sm:text-base font-extrabold text-foreground">
-                          {f.titulo}
-                        </span>
-                        <span
-                          className={`size-2.5 shrink-0 rounded-full ${
-                            ativo ? "bg-primary" : "bg-border"
-                          }`}
-                        />
-                      </div>
-                      <p className="mt-1.5 text-xs sm:text-sm font-medium leading-snug text-foreground/75">
-                        {f.subtitulo}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* ── 2. Grid de Cards de Certificações ── */}
-          <section id="certificacoes" className="mb-16 sm:mb-24">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {certificacoesFiltradas.map((cert) => {
-                const destacado = seloDestacado === cert.sigla;
+            <div className="flex flex-wrap items-center gap-2">
+              {FILTROS_OBJETIVO.map((f) => {
+                const ativo = filtroObjetivo === f.id;
                 return (
                   <button
-                    key={cert.sigla}
-                    id={seloAnchorId(cert.sigla)}
+                    key={f.id}
                     type="button"
-                    onClick={() => setCertSelecionada(cert)}
-                    className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border p-5 sm:p-6 transition-all duration-500 scroll-mt-24 border-border bg-card text-left hover:-translate-y-1 hover:shadow-lg focus:outline-none cursor-pointer ${
-                      destacado ? "border-primary" : ""
+                    onClick={() => setFiltroObjetivo(f.id)}
+                    title={f.subtitulo}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:!min-h-0 ${
+                      ativo
+                        ? "bg-[#255841] text-white font-semibold"
+                        : "bg-[#EFECE4] text-[#4A5853] hover:bg-[#E2DDD2]"
                     }`}
-                    style={{
-                      borderColor: destacado ? cert.cor : undefined,
-                      boxShadow: destacado ? `0 0 0 3px ${cert.cor}35` : undefined,
-                    }}
                   >
-                    <div
-                      className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full blur-3xl transition-opacity duration-500 group-hover:opacity-100"
-                      style={{ backgroundColor: cert.cor, opacity: 0.1 }}
-                    />
-                    <span
-                      className="absolute left-0 right-0 top-0 h-1.5"
-                      style={{ backgroundColor: cert.cor, opacity: 0.9 }}
-                    />
-
-                    <div>
-                      <div className="relative flex items-center justify-between gap-2">
-                        <span className="text-mono text-[8px] sm:text-[9px] uppercase tracking-[0.14em] text-muted-foreground">
-                          {cert.origem}
-                        </span>
-                        <span
-                          className="rounded-full border px-2.5 py-0.5 text-mono text-[8px] font-bold uppercase tracking-[0.14em]"
-                          style={{
-                            color: cert.cor,
-                            borderColor: cert.cor + "55",
-                            backgroundColor: cert.cor + "12",
-                          }}
-                        >
-                          {cert.complexidade}
-                        </span>
-                      </div>
-
-                      <div className="relative mt-3">
-                        <h3
-                          className="text-display text-3xl font-black leading-none tracking-tight sm:text-4xl"
-                          style={{ color: cert.cor }}
-                        >
-                          {cert.sigla}
-                        </h3>
-                        <p className="mt-2 text-xs sm:text-sm font-bold leading-snug text-foreground">
-                          {cert.nome}
-                        </p>
-                      </div>
-
-                      <div
-                        className="relative mt-3.5 border-l-2 pl-3"
-                        style={{ borderColor: cert.cor }}
-                      >
-                        <span className="text-mono text-[8px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
-                          Por que escolher
-                        </span>
-                        <p className="mt-0.5 text-xs font-semibold leading-snug text-foreground">
-                          {cert.porQueEscolher}
-                        </p>
-                      </div>
-
-                      <div className="relative mt-4 rounded-2xl border border-border/70 bg-background/60 p-3">
-                        <span className="block text-mono text-[8px] font-bold uppercase tracking-[0.15em] text-primary">
-                          Estrutura Oficial do Manual
-                        </span>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          {cert.regraFactual}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="relative mt-5 pt-3.5 border-t border-border/60 flex items-center justify-between gap-2">
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-mono text-[9px] font-bold tracking-[0.03em]"
-                        style={{
-                          color: cert.cor,
-                          borderColor: cert.cor + "55",
-                          backgroundColor: cert.cor + "10",
-                        }}
-                      >
-                        <span aria-hidden="true">↑</span>
-                        <span>
-                          <span className="opacity-75">{cert.destaqueRotulo}: </span>
-                          {cert.destaqueValor}
-                        </span>
-                      </span>
-
-                      <span
-                        className="text-mono text-[9px] font-bold uppercase tracking-[0.12em] group-hover:translate-x-0.5 transition-transform"
-                        style={{ color: cert.cor }}
-                      >
-                        Auditoria e níveis →
-                      </span>
-                    </div>
+                    {f.titulo}
                   </button>
                 );
               })}
             </div>
-          </section>
+          </div>
 
-          {/* ── 3. Matriz de Decisão Executiva ── */}
-          <section className="mb-16 sm:mb-24">
-            <div className="flex items-center gap-3 mb-3">
-              <span className="text-mono text-[9px] sm:text-[10px] uppercase tracking-[0.25em] text-primary">
-                Comparativo Direto
-              </span>
-              <span className="h-px flex-1 bg-border" />
-            </div>
-            <h2 className="text-display text-2xl sm:text-3xl font-extrabold mb-2">
-              Matriz de decisão: qual selo escolher e o que você ganha?
-            </h2>
-            <p className="text-muted-foreground text-xs sm:text-sm max-w-3xl leading-relaxed mb-6">
-              Compare rapidamente quando indicar cada certificação e qual é o retorno prático para o
-              empreendimento. Para consultar o processo de{" "}
-              <strong>verificação, auditoria e faixas de pontuação</strong>, clique em{" "}
-              <strong>Ver detalhes e auditoria</strong>.
-            </p>
-
-            <div className="mb-8 overflow-x-auto rounded-3xl border border-border bg-card shadow-2xs">
-              <table className="w-full min-w-[720px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-border bg-[#F7FAF8] font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#52605B]">
-                    <th className="px-4 py-3.5">Certificação</th>
-                    <th className="px-4 py-3.5">Foco Principal</th>
-                    <th className="px-4 py-3.5">Tipo de Auditoria</th>
-                    <th className="px-4 py-3.5">Destaque Financeiro</th>
-                    <th className="px-4 py-3.5 text-right">Detalhes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70 text-xs">
-                  {CERTIFICACOES.map((cert) => (
-                    <tr
-                      key={`tbl-${cert.sigla}`}
-                      onClick={() => setCertSelecionada(cert)}
-                      className="cursor-pointer transition-colors hover:bg-[#F7FAF8]"
-                    >
-                      <td className="px-4 py-3.5">
-                        <span
-                          className="font-display text-sm font-black"
-                          style={{ color: cert.cor }}
-                        >
-                          {cert.sigla}
-                        </span>
-                        <span className="mt-0.5 block font-mono text-[9.5px] text-muted-foreground">
-                          {cert.origem.split("·")[0].trim()}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 font-medium text-foreground max-w-[260px]">
-                        {cert.foco}
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">{cert.complexidade}</td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className="inline-block rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold whitespace-nowrap"
-                          style={{
-                            color: cert.cor,
-                            borderColor: `${cert.cor}45`,
-                            backgroundColor: `${cert.cor}10`,
-                          }}
-                        >
-                          {cert.destaqueValor}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-primary hover:underline">
-                          Abrir →
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="space-y-3">
-              {CERTIFICACOES.map((cert) => (
-                <div
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {certificacoesFiltradas.map((cert) => {
+              const destacado = seloDestacado === cert.sigla;
+              return (
+                <button
                   key={cert.sigla}
+                  id={seloAnchorId(cert.sigla)}
+                  type="button"
                   onClick={() => setCertSelecionada(cert)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setCertSelecionada(cert);
-                    }
-                  }}
-                  className="group relative grid grid-cols-1 gap-4 rounded-3xl border border-border bg-card p-4 sm:p-6 transition-all duration-300 hover:border-primary/45 hover:shadow-md lg:grid-cols-[190px_1.15fr_1fr_auto] lg:items-center cursor-pointer"
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-white p-6 text-left transition-colors scroll-mt-24 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] cursor-pointer ${
+                    destacado
+                      ? "border-[#255841] ring-2 ring-[#255841]/20"
+                      : "border-[#DCE2DD] hover:border-[#255841]"
+                  }`}
                 >
                   <span
-                    className="absolute left-0 top-4 bottom-4 w-1 rounded-r-full"
+                    className="absolute inset-x-0 top-0 h-[3px]"
                     style={{ backgroundColor: cert.cor }}
                   />
 
-                  <div className="pl-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="size-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: cert.cor }}
-                      />
-                      <span
-                        className="text-display text-xl sm:text-2xl font-black tracking-tight"
-                        style={{ color: cert.cor }}
-                      >
-                        {cert.sigla}
-                      </span>
+                  <div>
+                    <div className="flex items-baseline justify-between gap-2 text-xs text-[#55635D]">
+                      <span className="truncate">{cert.origem.split("·")[0].trim()}</span>
+                      <span className="shrink-0 font-mono text-[11px]">{cert.complexidade}</span>
                     </div>
-                    <span className="mt-1 block text-mono text-[9px] uppercase tracking-wider text-muted-foreground">
-                      {cert.origem}
-                    </span>
-                    <span className="mt-1.5 inline-block rounded-md border border-border bg-background/70 px-2 py-0.5 text-[10px] font-semibold text-foreground/80">
-                      {cert.perfilIdeal.split(",")[0]}
-                    </span>
-                  </div>
 
-                  <div className="pl-2 lg:pl-0 lg:border-l lg:border-border/60 lg:px-5">
-                    <span className="block text-mono text-[9px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-                      Por que escolher (Quando usar)
-                    </span>
-                    <p className="mt-1 text-xs sm:text-sm font-medium leading-relaxed text-foreground">
+                    <div className="mt-3">
+                      <h3 className="text-display text-3xl font-medium leading-none text-[#18221F] transition-colors group-hover:text-[#255841]">
+                        {cert.sigla}
+                      </h3>
+                      <p className="mt-1.5 text-sm font-medium leading-snug text-[#4A5853]">
+                        {cert.nome}
+                      </p>
+                    </div>
+
+                    <p className="mt-4 border-l-2 border-[#DCE2DD] pl-3 text-sm leading-relaxed text-[#18221F]">
                       {cert.porQueEscolher}
                     </p>
-                  </div>
 
-                  <div className="pl-2 lg:pl-0 lg:border-l lg:border-border/60 lg:px-5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-mono text-[9px] font-bold uppercase tracking-[0.16em] text-primary">
-                        O que ganha (Retorno)
-                      </span>
-                      <span
-                        className="rounded-full border px-2 py-0.5 text-mono text-[9px] font-extrabold"
-                        style={{
-                          color: cert.cor,
-                          borderColor: cert.cor + "50",
-                          backgroundColor: cert.cor + "12",
-                        }}
-                      >
-                        {cert.destaqueValor}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
-                      {cert.ganhoPrincipal}
+                    <p className="mt-3 text-xs leading-relaxed text-[#55635D]">
+                      {cert.regraFactual}
                     </p>
                   </div>
 
-                  <div className="pl-2 lg:pl-0 flex items-center justify-end">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCertSelecionada(cert);
-                      }}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 py-2.5 text-mono text-[10px] font-bold uppercase tracking-[0.14em] text-foreground group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all cursor-pointer whitespace-nowrap"
-                    >
-                      <span>Ver auditoria e níveis</span>
-                      <span aria-hidden="true">→</span>
-                    </button>
+                  <div className="mt-5 flex items-baseline justify-between gap-3 border-t border-[#EAEDE8] pt-3.5 text-xs">
+                    <span className="font-mono font-medium text-[#255841]">
+                      {cert.destaqueRotulo}: {cert.destaqueValor}
+                    </span>
+                    <span className="shrink-0 font-semibold text-[#18221F] group-hover:text-[#255841]">
+                      Ver auditoria
+                    </span>
                   </div>
-                </div>
-              ))}
-            </div>
-          </section>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-          {/* ── 4. Referências Globais ── */}
-          <section id="referencias" className="mb-16 sm:mb-24 pt-4">
-            <div className="flex items-center gap-3 mb-3">
-              <span className="text-mono text-[9px] sm:text-[10px] uppercase tracking-[0.25em] text-primary">
-                Referências Globais · Cases Reais Auditados
-              </span>
-              <span className="h-px flex-1 bg-border" />
-            </div>
+        {/* ── 4. Comparativo Direto (Tabela Executiva Única — sem cards duplicados) ── */}
+        <section className="mt-16 border-t border-[#DCE2DD] pt-12">
+          <div className="mb-6 max-w-2xl">
+            <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+              Comparativo direto entre os selos
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#55635D]">
+              Visão executiva de foco, modelo de auditoria e principal retorno financeiro. Clique em
+              qualquer linha para abrir os níveis de certificação.
+            </p>
+          </div>
 
-            <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-              <div>
-                <h2 className="text-display text-xl sm:text-2xl md:text-3xl font-extrabold mb-2">
-                  Empreendimentos que definem o padrão.
-                </h2>
-                <p className="text-muted-foreground text-xs sm:text-sm max-w-xl leading-relaxed">
-                  Os selos acima não são teoria — são edifícios reais que provam a viabilidade
-                  técnica e financeira da engenharia bioclimática e biofílica. Navegue pelas fotos
-                  ou abra o estudo técnico.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {["TODOS", "LEED", "WELL", "BREEAM"].map((selo) => {
-                  const ativo = filtroCaseSelo === selo;
-                  return (
-                    <button
-                      key={selo}
-                      type="button"
-                      onClick={() => setFiltroCaseSelo(selo)}
-                      className={`rounded-full border px-3 py-1 text-mono text-[9px] font-bold uppercase tracking-[0.14em] transition-all cursor-pointer ${
-                        ativo
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                      }`}
-                    >
-                      {selo === "TODOS" ? "Todos os Cases (6)" : `Exemplo ${selo}`}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {referenciasFiltradas.map((ref) => {
-                const idxAtivo = fotoCardMap[ref.nome] ?? 0;
-                const fotoAtual = ref.imagens[idxAtivo] ?? ref.imagens[0];
-
-                return (
-                  <div
-                    key={ref.nome}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setRefSelecionada(ref)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setRefSelecionada(ref);
-                      }
-                    }}
-                    className="group relative flex flex-col justify-between text-left overflow-hidden border border-border bg-card rounded-3xl transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg focus:outline-none cursor-pointer"
+          <div className="overflow-x-auto rounded-xl border border-[#DCE2DD] bg-white">
+            <table className="w-full min-w-[720px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[#DCE2DD] bg-[#F5F6F2] text-xs font-semibold text-[#4A5853]">
+                  <th className="px-4 py-3.5">Certificação</th>
+                  <th className="px-4 py-3.5">Foco principal</th>
+                  <th className="px-4 py-3.5">Auditoria</th>
+                  <th className="px-4 py-3.5">Destaque financeiro</th>
+                  <th className="px-4 py-3.5 text-right">Manual</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAEDE8] text-sm">
+                {CERTIFICACOES.map((cert) => (
+                  <tr
+                    key={`tbl-${cert.sigla}`}
+                    onClick={() => setCertSelecionada(cert)}
+                    className="cursor-pointer transition-colors hover:bg-[#F5F6F2]"
                   >
-                    <div>
-                      <div className="relative h-52 sm:h-56 overflow-hidden bg-background">
-                        <img
-                          src={fotoAtual.url}
-                          alt={`${ref.nome} - ${fotoAtual.legenda}`}
-                          loading="lazy"
-                          onError={(e) => {
-                            const target = e.currentTarget;
-                            if (target.src !== window.location.origin + ref.imagem) {
-                              target.src = ref.imagem;
-                            }
-                          }}
-                          className="h-full w-full object-cover group-hover:scale-105 transition-all duration-700"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/15 to-transparent" />
+                    <td className="px-4 py-3.5">
+                      <span className="text-display text-base font-medium text-[#18221F]">
+                        {cert.sigla}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-[#55635D]">
+                        {cert.origem.split("·")[0].trim()}
+                      </span>
+                    </td>
+                    <td className="max-w-[260px] px-4 py-3.5 text-xs leading-relaxed text-[#18221F]">
+                      {cert.foco}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs text-[#55635D]">{cert.complexidade}</td>
+                    <td className="px-4 py-3.5">
+                      <span className="font-mono text-xs font-medium text-[#255841] whitespace-nowrap">
+                        {cert.destaqueValor}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-right text-xs font-semibold text-[#255841]">
+                      Abrir
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-                        <span
-                          className="absolute top-3 left-3 rounded-md text-mono text-[8px] font-bold uppercase tracking-[0.14em] px-2.5 py-1 border bg-[#090F0C]/80 backdrop-blur-sm"
-                          style={{ color: "#00C67A", borderColor: "rgba(0,198,122,0.45)" }}
-                        >
-                          {ref.certificacao}
-                        </span>
-                        <span className="absolute top-3 right-3 rounded-md text-mono text-[8px] font-bold uppercase tracking-[0.14em] px-2.5 py-1 border bg-[#090F0C]/80 backdrop-blur-sm text-amber-300 border-amber-400/40">
-                          {ref.metricaChave}
-                        </span>
+        {/* ── 5. Referências Globais Auditadas (Fotos Limpas, Sem Neon) ── */}
+        <section id="referencias" className="mt-16 border-t border-[#DCE2DD] pt-12">
+          <div className="mb-8 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+            <div className="max-w-2xl">
+              <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+                Empreendimentos reais que definem o padrão
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#55635D]">
+                Edifícios auditados que comprovam a viabilidade técnica e financeira da engenharia
+                bioclimática. Navegue pelas imagens ou abra a ficha técnica completa.
+              </p>
+            </div>
 
-                        <div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between">
-                          <div className="flex items-center gap-1 rounded-full bg-[#090F0C]/75 px-2 py-1 backdrop-blur-sm border border-white/10">
-                            {ref.imagens.map((_, i) => (
-                              <button
-                                key={i}
-                                type="button"
-                                aria-label={`Foto ${i + 1}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setFotoCardMap((prev) => ({ ...prev, [ref.nome]: i }));
-                                }}
-                                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                  i === idxAtivo
-                                    ? "w-4 bg-[#00C67A]"
-                                    : "w-1.5 bg-white/40 hover:bg-white/75"
-                                }`}
-                              />
-                            ))}
-                            <span className="ml-1 text-mono text-[8px] text-emerald-50/90">
-                              {idxAtivo + 1}/{ref.imagens.length}
-                            </span>
-                          </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {["TODOS", "LEED", "WELL", "BREEAM"].map((selo) => {
+                const ativo = filtroCaseSelo === selo;
+                return (
+                  <button
+                    key={selo}
+                    type="button"
+                    onClick={() => setFiltroCaseSelo(selo)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:!min-h-0 ${
+                      ativo
+                        ? "bg-[#18221F] text-white font-semibold"
+                        : "bg-[#EFECE4] text-[#4A5853] hover:bg-[#E2DDD2]"
+                    }`}
+                  >
+                    {selo === "TODOS" ? "Todos (6)" : selo}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {referenciasFiltradas.map((ref) => {
+              const idxAtivo = fotoCardMap[ref.nome] ?? 0;
+              const fotoAtual = ref.imagens[idxAtivo] ?? ref.imagens[0];
+
+              return (
+                <article
+                  key={ref.nome}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setRefSelecionada(ref)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setRefSelecionada(ref);
+                    }
+                  }}
+                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#DCE2DD] bg-white text-left transition-colors hover:border-[#255841] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] cursor-pointer"
+                >
+                  <div>
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E5EAE6]">
+                      <img
+                        src={fotoAtual.url}
+                        alt={`${ref.nome} — ${fotoAtual.legenda}`}
+                        loading="lazy"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (target.src !== window.location.origin + ref.imagem) {
+                            target.src = ref.imagem;
+                          }
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+
+                      {ref.imagens.length > 1 && (
+                        <div className="absolute inset-x-3 bottom-3 flex items-center justify-between">
+                          <span className="rounded-md bg-[#18221F]/75 px-2 py-0.5 font-mono text-[11px] text-white backdrop-blur-xs">
+                            {idxAtivo + 1}/{ref.imagens.length}
+                          </span>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
                               aria-label="Foto anterior"
                               onClick={(e) => trocarFotoCard(e, ref.nome, ref.imagens.length, -1)}
-                              className="flex size-6 items-center justify-center rounded-full bg-[#090F0C]/80 text-[10px] text-white border border-white/15 hover:border-[#00C67A] transition-colors cursor-pointer"
+                              className="flex size-7 items-center justify-center rounded-full bg-[#18221F]/75 text-xs text-white transition-colors hover:bg-[#255841] cursor-pointer sm:!min-h-0"
                             >
                               ‹
                             </button>
@@ -1571,140 +1331,126 @@ function ReferenciasPage() {
                               type="button"
                               aria-label="Próxima foto"
                               onClick={(e) => trocarFotoCard(e, ref.nome, ref.imagens.length, 1)}
-                              className="flex size-6 items-center justify-center rounded-full bg-[#090F0C]/80 text-[10px] text-white border border-white/15 hover:border-[#00C67A] transition-colors cursor-pointer"
+                              className="flex size-7 items-center justify-center rounded-full bg-[#18221F]/75 text-xs text-white transition-colors hover:bg-[#255841] cursor-pointer sm:!min-h-0"
                             >
                               ›
                             </button>
                           </div>
                         </div>
-                      </div>
-
-                      <div className="p-5">
-                        <div className="flex items-center justify-between gap-2 text-mono text-[8px] sm:text-[9px] uppercase tracking-[0.16em] text-muted-foreground">
-                          <span>
-                            {ref.local} · {ref.ano}
-                          </span>
-                          <span className="text-primary font-bold">Ref. {ref.seloRelacionado}</span>
-                        </div>
-                        <h3 className="text-display text-lg sm:text-xl font-extrabold mt-1.5 mb-1">
-                          {ref.nome}
-                        </h3>
-                        <p className="text-mono text-[9px] uppercase tracking-wider text-muted-foreground mb-2.5">
-                          {ref.tipologia} · {ref.arquiteto}
-                        </p>
-                        <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
-                          {ref.destaque}
-                        </p>
-                      </div>
+                      )}
                     </div>
 
-                    <div className="px-5 pb-4 pt-2 border-t border-border/50 flex items-center justify-between">
-                      <span className="text-mono text-[8px] uppercase tracking-[0.15em] text-muted-foreground">
-                        {ref.imagens.length} fotos + ficha técnica
-                      </span>
-                      <span className="text-mono text-[9px] font-bold uppercase tracking-[0.15em] text-primary group-hover:translate-x-1 transition-transform">
-                        Abrir galeria →
-                      </span>
-                    </div>
+                    <div className="p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#C86D51]">{ref.certificacao}</span>
+                        <span className="text-[#55635D]">
+                          {ref.local} ({ref.ano})
+                        </span>
+                      </div>
 
-                    <span className="absolute bottom-0 left-0 right-0 h-1 scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left bg-primary" />
+                      <h3 className="mt-2 text-display text-xl font-medium leading-snug text-[#18221F] transition-colors group-hover:text-[#255841]">
+                        {ref.nome}
+                      </h3>
+
+                      <p className="mt-1 text-xs text-[#55635D]">
+                        {ref.tipologia} — {ref.arquiteto}
+                      </p>
+
+                      <p className="mt-3 text-sm leading-relaxed text-[#4A5853]">{ref.destaque}</p>
+                    </div>
                   </div>
-                );
-              })}
+
+                  <div className="flex items-baseline justify-between gap-3 border-t border-[#EAEDE8] px-5 py-3.5 text-xs">
+                    <span className="font-mono font-medium text-[#255841]">{ref.metricaChave}</span>
+                    <span className="shrink-0 font-semibold text-[#18221F] group-hover:text-[#255841]">
+                      Abrir ficha
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ── 6. Fechamento Editorial de Conversão ── */}
+        <section className="mt-16 border-t-2 border-[#18221F] pt-10">
+          <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-7">
+              <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+                Comece sua certificação pela física do terreno — não no fim da obra.
+              </h2>
+              <p className="mt-3 max-w-[62ch] text-sm leading-relaxed text-[#55635D]">
+                Até 40% dos créditos de conforto, energia e clima no LEED, WELL, EDGE, Casa Azul e
+                AQUA-HQE dependem de implantação, orientação solar e envoltória. O Vector-X entrega
+                esse diagnóstico antes do projeto executivo.
+              </p>
+
+              <ul className="mt-5 grid gap-2 text-xs text-[#4A5853] sm:grid-cols-2">
+                {[
+                  "Zoneamento oficial NBR 15220-3:2024 por cidade",
+                  "Simulação solar 3D com sombra real do entorno",
+                  "Risco higrotérmico de mofo (ISO 13788)",
+                  "Potencial de captação pluvial e brises por fachada",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#255841]" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </section>
 
-          {/* ── 5. Como o Vector-X acelera sua certificação + CTA Consultoria ── */}
-          <section className="mb-12 rounded-3xl border border-[#3A7D5E]/30 bg-gradient-to-r from-[#18221F] via-[#1F342B] to-[#255841] p-6 text-white shadow-sm sm:p-9">
-            <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
-              <div>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200">
-                  <Building2 className="size-3.5 text-amber-300" />
-                  Da Teoria à Aprovação · Pré-Diagnóstico Vector-X
-                </span>
-                <h2 className="mt-2 text-display text-2xl font-semibold text-white sm:text-3xl">
-                  Comece sua certificação pela física do terreno — não no fim da obra.
-                </h2>
-                <p className="mt-2.5 text-sm leading-relaxed text-emerald-100/90">
-                  Até 40% dos créditos de conforto, energia e clima no{" "}
-                  <strong className="text-white">LEED, WELL, EDGE, Casa Azul e AQUA-HQE</strong>{" "}
-                  dependem de decisões de implantação, orientação solar e envoltória. O Vector-X
-                  entrega esse diagnóstico antes do projeto executivo.
-                </p>
-
-                <ul className="mt-5 grid gap-2 sm:grid-cols-2 text-xs text-emerald-50/95">
-                  {[
-                    "Zoneamento oficial NBR 15220-3:2024 por cidade",
-                    "Simulação solar 3D com sombra real do entorno",
-                    "Risco higrotérmico de mofo (ISO 13788)",
-                    "Potencial de captação pluvial e brises por fachada",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-300" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+            <div className="flex flex-col gap-3 lg:col-span-5 lg:items-end">
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  to="/wellness-analise-solar"
+                  search={{ obraId: undefined, acesso: undefined }}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
+                >
+                  <Building2 className="size-4" aria-hidden="true" />
+                  <span>Gerar laudo solar 3D</span>
+                </Link>
+                <Link
+                  to="/clima"
+                  className="inline-flex items-center justify-center rounded-xl border border-[#DCE2DD] bg-white px-4 py-3 text-sm font-semibold text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841]"
+                >
+                  Consultar clima da cidade
+                </Link>
               </div>
 
-              <div className="rounded-2xl border border-white/15 bg-white/8 p-5 backdrop-blur-xs space-y-3">
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200">
-                  Próximo passo recomendado
-                </p>
-                <div className="flex flex-col gap-2.5">
-                  <Link
-                    to="/clima"
-                    className="inline-flex items-center justify-between gap-2 rounded-xl bg-white px-4 py-3 text-xs font-bold text-[#18221F] transition hover:bg-emerald-50"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Compass className="size-4 text-[#255841]" />
-                      Consultar Zoneamento da Cidade (Grátis)
-                    </span>
-                    <ArrowRight className="size-4" />
-                  </Link>
-                  <Link
-                    to="/wellness-analise-solar"
-                    search={{} as any}
-                    className="inline-flex items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-bold text-white transition hover:bg-white/20"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Sun className="size-4 text-amber-300" />
-                      Gerar Diagnóstico Solar 3D do Endereço
-                    </span>
-                    <ArrowRight className="size-4" />
-                  </Link>
-                  <a
-                    href={`https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent("Olá! Vim pela página de Certificações da EcomindsX e gostaria de conversar sobre qual selo faz sentido para o meu projeto.")}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#1EBE5D]"
-                  >
-                    <WhatsAppIcon className="size-4" />
-                    <span>Falar no WhatsApp · {CONTACT_WHATSAPP_DISPLAY}</span>
-                  </a>
-                  <a
-                    href={CONTACT_EMAIL_URL}
-                    className="inline-flex items-center justify-center gap-2 text-[11px] font-medium text-emerald-100/85 hover:text-white transition"
-                  >
-                    <Mail className="size-3.5" />
-                    <span>{CONTACT_EMAIL}</span>
-                  </a>
-                </div>
+              <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-[#55635D]">
+                <a
+                  href={`https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent("Olá! Vim pela página de Certificações da EcomindsX e gostaria de conversar sobre qual selo faz sentido para o meu projeto.")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#255841] hover:underline underline-offset-4"
+                >
+                  <WhatsAppIcon className="size-3.5 text-[#1FA855]" />
+                  <span>WhatsApp: {CONTACT_WHATSAPP_DISPLAY}</span>
+                </a>
+                <a
+                  href={CONTACT_EMAIL_URL}
+                  className="inline-flex items-center gap-1.5 hover:text-[#18221F] hover:underline underline-offset-4"
+                >
+                  <Mail className="size-3.5" aria-hidden="true" />
+                  <span>{CONTACT_EMAIL}</span>
+                </a>
               </div>
             </div>
-          </section>
-        </>
+          </div>
+        </section>
 
+        {/* Modal de Referência Global */}
         {refSelecionada && (
           <div
             role="dialog"
             aria-modal="true"
             aria-label={`Detalhes: ${refSelecionada.nome}`}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#18221F]/70 p-4 backdrop-blur-xs"
           >
             <div className="absolute inset-0" onClick={() => setRefSelecionada(null)} />
-            <div className="relative w-full max-w-2xl bg-card border border-border shadow-2xl rounded-3xl animate-in slide-in-from-bottom duration-300 overflow-hidden max-h-[92vh] overflow-y-auto">
-              <div className="relative h-64 sm:h-80 overflow-hidden bg-[#090F0C]">
+            <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#DCE2DD] bg-white shadow-2xl">
+              <div className="relative aspect-[16/10] overflow-hidden bg-[#18221F]">
                 <img
                   src={(refSelecionada.imagens[fotoModalIdx] ?? refSelecionada.imagens[0]).url}
                   alt={refSelecionada.nome}
@@ -1714,32 +1460,24 @@ function ReferenciasPage() {
                       target.src = refSelecionada.imagem;
                     }
                   }}
-                  className="h-full w-full object-cover transition-all duration-500"
+                  className="h-full w-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
                 <button
                   ref={fecharRef}
                   type="button"
                   onClick={() => setRefSelecionada(null)}
-                  className="absolute top-3.5 right-3.5 rounded-full text-mono text-[10px] px-3.5 py-1.5 border border-white/20 bg-black/75 backdrop-blur-sm text-white hover:border-[#00C67A] hover:text-[#00C67A] transition-colors cursor-pointer"
+                  className="absolute top-3.5 right-3.5 rounded-full bg-[#18221F]/80 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-xs transition-colors hover:bg-[#255841] cursor-pointer sm:!min-h-0"
                 >
-                  ✕ FECHAR
+                  Fechar
                 </button>
 
-                <span
-                  className="absolute top-3.5 left-3.5 rounded-md text-mono text-[8px] font-bold uppercase tracking-[0.18em] px-2.5 py-1 border bg-black/75 backdrop-blur-sm"
-                  style={{ color: "#00C67A", borderColor: "rgba(0,198,122,0.45)" }}
-                >
-                  {refSelecionada.certificacao}
-                </span>
-
                 <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-3">
-                  <p className="text-mono text-[10px] text-emerald-50/95 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/10">
+                  <p className="rounded-md bg-[#18221F]/75 px-2.5 py-1 text-xs text-white backdrop-blur-xs">
                     {(refSelecionada.imagens[fotoModalIdx] ?? refSelecionada.imagens[0]).legenda}
                   </p>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
                       aria-label="Foto anterior"
@@ -1750,9 +1488,9 @@ function ReferenciasPage() {
                             refSelecionada.imagens.length,
                         )
                       }
-                      className="flex size-8 items-center justify-center rounded-full bg-black/75 text-white border border-white/20 hover:border-[#00C67A] cursor-pointer"
+                      className="flex size-8 items-center justify-center rounded-full bg-[#18221F]/80 text-white transition-colors hover:bg-[#255841] cursor-pointer sm:!min-h-0"
                     >
-                      ←
+                      ‹
                     </button>
                     <button
                       type="button"
@@ -1760,15 +1498,15 @@ function ReferenciasPage() {
                       onClick={() =>
                         setFotoModalIdx((prev) => (prev + 1) % refSelecionada.imagens.length)
                       }
-                      className="flex size-8 items-center justify-center rounded-full bg-black/75 text-white border border-white/20 hover:border-[#00C67A] cursor-pointer"
+                      className="flex size-8 items-center justify-center rounded-full bg-[#18221F]/80 text-white transition-colors hover:bg-[#255841] cursor-pointer sm:!min-h-0"
                     >
-                      →
+                      ›
                     </button>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 bg-background/70 px-6 py-3 border-b border-border">
+              <div className="grid grid-cols-3 gap-2 border-b border-[#DCE2DD] bg-[#F5F6F2] px-5 py-3">
                 {refSelecionada.imagens.map((imgItem, idx) => {
                   const selecionada = idx === fotoModalIdx;
                   return (
@@ -1776,10 +1514,10 @@ function ReferenciasPage() {
                       key={imgItem.legenda}
                       type="button"
                       onClick={() => setFotoModalIdx(idx)}
-                      className={`group relative h-14 sm:h-16 overflow-hidden rounded-xl border transition-all cursor-pointer ${
+                      className={`h-14 overflow-hidden rounded-lg border transition-all cursor-pointer sm:h-16 ${
                         selecionada
-                          ? "border-primary ring-2 ring-primary/35"
-                          : "border-border opacity-65 hover:opacity-100"
+                          ? "border-[#255841] ring-2 ring-[#255841]/30"
+                          : "border-[#DCE2DD] opacity-65 hover:opacity-100"
                       }`}
                     >
                       <img
@@ -1798,52 +1536,51 @@ function ReferenciasPage() {
                 })}
               </div>
 
-              <div className="p-6 sm:p-8 space-y-5">
+              <div className="space-y-5 p-6 sm:p-8">
                 <div>
-                  <span className="text-mono text-[8px] uppercase tracking-[0.2em] text-muted-foreground">
-                    {refSelecionada.local} · {refSelecionada.ano} · {refSelecionada.tipologia}
-                  </span>
-                  <h2 className="text-display text-2xl font-extrabold mt-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-semibold text-[#C86D51]">
+                      {refSelecionada.certificacao}
+                    </span>
+                    <span className="text-[#55635D]">
+                      {refSelecionada.local} ({refSelecionada.ano}) — {refSelecionada.tipologia}
+                    </span>
+                  </div>
+                  <h2 className="mt-1.5 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
                     {refSelecionada.nome}
                   </h2>
-                  <p className="text-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground mt-1">
-                    {refSelecionada.arquiteto}
-                  </p>
+                  <p className="mt-1 text-xs text-[#55635D]">{refSelecionada.arquiteto}</p>
                 </div>
-                <p className="text-muted-foreground text-sm leading-relaxed">
-                  {refSelecionada.destaque}
-                </p>
 
-                <div className="rounded-2xl border border-border bg-background/40 p-4 sm:p-5">
-                  <span className="text-mono text-[8px] font-bold uppercase tracking-[0.18em] text-primary">
-                    Solucionática & Engenharia Comprovada
-                  </span>
+                <p className="text-sm leading-relaxed text-[#4A5853]">{refSelecionada.destaque}</p>
+
+                <div className="rounded-xl border border-[#DCE2DD] bg-[#F5F6F2] p-5">
+                  <p className="text-xs font-semibold text-[#255841]">
+                    Soluções de engenharia aplicadas
+                  </p>
                   <ul className="mt-3 space-y-2.5">
                     {refSelecionada.caracteristicas.map((c) => (
                       <li
                         key={c}
-                        className="flex items-start gap-2.5 text-xs sm:text-sm text-foreground leading-relaxed"
+                        className="flex items-start gap-2.5 text-sm leading-relaxed text-[#18221F]"
                       >
-                        <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#255841]" />
                         {c}
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap pt-1">
-                  <span
-                    className="rounded-full text-mono text-[9px] font-bold uppercase tracking-[0.15em] border px-3 py-1.5"
-                    style={{ color: "#00C67A", borderColor: "rgba(0,198,122,0.4)" }}
-                  >
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <span className="font-mono text-xs font-semibold text-[#255841]">
                     {refSelecionada.metricaChave}
                   </span>
                   <button
                     type="button"
                     onClick={() => irParaSelo(refSelecionada.seloRelacionado)}
-                    className="rounded-full text-mono text-[9px] font-bold uppercase tracking-[0.15em] border px-3.5 py-1.5 border-primary/40 text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                    className="rounded-lg border border-[#255841]/35 px-3.5 py-2 text-xs font-semibold text-[#255841] transition-colors hover:border-[#255841] hover:bg-[#EFECE4] cursor-pointer"
                   >
-                    Destacar selo {refSelecionada.seloRelacionado} na lista ↑
+                    Destacar selo {refSelecionada.seloRelacionado} na lista
                   </button>
                 </div>
               </div>
@@ -1851,202 +1588,156 @@ function ReferenciasPage() {
           </div>
         )}
 
+        {/* Modal de Auditoria da Certificação */}
         {certSelecionada && detalhesCertSelecionada && (
           <div
             role="dialog"
             aria-modal="true"
             aria-label={`Certificação ${certSelecionada.sigla}`}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#18221F]/70 p-4 backdrop-blur-xs"
           >
             <div className="absolute inset-0" onClick={() => setCertSelecionada(null)} />
-            <article className="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-300">
+            <article className="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#DCE2DD] bg-white shadow-2xl">
               <button
                 ref={fecharCertRef}
                 type="button"
                 onClick={() => setCertSelecionada(null)}
-                className="absolute right-4 top-4 z-10 rounded-full border border-border bg-background/80 px-3 py-2 text-mono text-[10px] tracking-[0.14em] text-muted-foreground backdrop-blur-sm transition-colors hover:text-foreground cursor-pointer"
+                className="absolute top-4 right-4 z-10 rounded-full border border-[#DCE2DD] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#55635D] transition-colors hover:border-[#255841] hover:text-[#18221F] cursor-pointer sm:!min-h-0"
               >
-                ✕ FECHAR
+                Fechar
               </button>
-              <div className="grid grid-cols-1 border-b border-border lg:grid-cols-[.9fr_1.1fr]">
-                <div className="relative flex flex-col justify-between min-h-[260px] overflow-hidden bg-background p-6 sm:p-8">
-                  <div
-                    className="pointer-events-none absolute inset-0 opacity-60"
-                    style={{
-                      background: `radial-gradient(circle at 50% 50%, ${certSelecionada.cor}22, transparent 68%)`,
-                    }}
-                  />
-                  <div className="relative h-full min-h-[190px]">
+
+              <div className="grid grid-cols-1 border-b border-[#DCE2DD] lg:grid-cols-[0.85fr_1.15fr]">
+                <div className="flex min-h-[240px] flex-col justify-between bg-[#F5F6F2] p-6 sm:p-8">
+                  <div className="h-full min-h-[180px]">
                     <CertificacaoIllustration
                       sigla={certSelecionada.sigla}
                       color={certSelecionada.cor}
                     />
                   </div>
-                  <div className="relative mt-4 rounded-xl border border-border bg-card/80 p-3">
-                    <span className="block text-mono text-[8px] uppercase tracking-wider text-muted-foreground">
-                      Tipologia & Perfil Ideal
-                    </span>
-                    <p className="mt-0.5 text-xs font-bold text-foreground">
+                  <div className="mt-4 rounded-xl border border-[#DCE2DD] bg-white p-3.5">
+                    <span className="block text-xs font-medium text-[#55635D]">Perfil ideal</span>
+                    <p className="mt-0.5 text-xs font-semibold text-[#18221F]">
                       {certSelecionada.perfilIdeal}
                     </p>
                   </div>
                 </div>
-                <div className="p-7 sm:p-9">
-                  <span
-                    className="text-mono text-xs uppercase tracking-[0.2em] font-semibold"
-                    style={{ color: certSelecionada.cor }}
-                  >
+
+                <div className="p-6 sm:p-8">
+                  <span className="text-xs font-semibold text-[#C86D51]">
                     Certificação de desempenho
                   </span>
-                  <h2
-                    className="mt-2 text-display text-4xl font-black tracking-tight sm:text-5xl"
-                    style={{ color: certSelecionada.cor }}
-                  >
+                  <h2 className="mt-1.5 text-display text-4xl font-medium tracking-tight text-[#18221F] sm:text-5xl">
                     {certSelecionada.sigla}
                   </h2>
-                  <p className="mt-3 text-lg font-semibold leading-snug text-foreground">
+                  <p className="mt-2 text-base font-medium leading-snug text-[#18221F]">
                     {certSelecionada.nome}
                   </p>
-                  <p className="mt-2 text-mono text-xs uppercase tracking-[0.15em] text-muted-foreground">
-                    {certSelecionada.origem} · {certSelecionada.auditoriaCampo}
+                  <p className="mt-1 text-xs text-[#55635D]">
+                    {certSelecionada.origem} — {certSelecionada.auditoriaCampo}
                   </p>
-                  <p className="mt-5 text-sm sm:text-base leading-relaxed text-muted-foreground">
+                  <p className="mt-4 text-sm leading-relaxed text-[#4A5853]">
                     {certSelecionada.descricao}
                   </p>
-                  <div className="mt-5 rounded-xl border border-border bg-background/40 p-4 sm:p-5">
-                    <span
-                      className="text-mono text-xs font-bold uppercase tracking-[0.18em]"
-                      style={{ color: certSelecionada.cor }}
-                    >
-                      Como funciona, em resumo
+                  <div className="mt-5 rounded-xl border border-[#DCE2DD] bg-[#EFECE4] p-4">
+                    <span className="text-xs font-semibold text-[#255841]">
+                      Como funciona em resumo
                     </span>
-                    <p className="mt-2 text-sm sm:text-base leading-relaxed text-foreground">
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#18221F]">
                       {detalhesCertSelecionada.comoFunciona}
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 p-7 sm:grid-cols-2 sm:p-9">
-                <section className="rounded-2xl border border-border bg-background/35 p-5">
-                  <span
-                    className="text-mono text-xs font-bold uppercase tracking-[0.18em]"
-                    style={{ color: certSelecionada.cor }}
-                  >
+              <div className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2 sm:p-8">
+                <section className="rounded-xl border border-[#DCE2DD] bg-[#FAFBF8] p-5">
+                  <h3 className="text-xs font-semibold text-[#255841]">
                     Principais critérios avaliados
-                  </span>
-                  <ul className="mt-4 space-y-3">
+                  </h3>
+                  <ul className="mt-3.5 space-y-2.5">
                     {detalhesCertSelecionada.criterios.map((criterio) => (
                       <li
                         key={criterio}
-                        className="flex items-start gap-3 text-sm sm:text-base text-foreground"
+                        className="flex items-start gap-2.5 text-sm text-[#18221F]"
                       >
-                        <span
-                          className="mt-2 size-1.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: certSelecionada.cor }}
-                        />
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#255841]" />
                         {criterio}
                       </li>
                     ))}
                   </ul>
                 </section>
-                <section className="rounded-2xl border border-border bg-background/35 p-5">
-                  <span
-                    className="text-mono text-xs font-bold uppercase tracking-[0.18em]"
-                    style={{ color: certSelecionada.cor }}
-                  >
+
+                <section className="rounded-xl border border-[#DCE2DD] bg-[#FAFBF8] p-5">
+                  <h3 className="text-xs font-semibold text-[#255841]">
                     Níveis e pontuação oficiais
-                  </span>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  </h3>
+                  <div className="mt-3.5 flex flex-wrap gap-2">
                     {detalhesCertSelecionada.niveis.map((nivel) => (
                       <span
                         key={nivel}
-                        className="rounded-lg border px-3 py-2 text-mono text-xs leading-tight font-medium"
-                        style={{
-                          color: certSelecionada.cor,
-                          borderColor: certSelecionada.cor + "55",
-                          backgroundColor: certSelecionada.cor + "0E",
-                        }}
+                        className="rounded-lg border border-[#DCE2DD] bg-white px-3 py-2 font-mono text-xs font-medium text-[#18221F]"
                       >
                         {nivel}
                       </span>
                     ))}
                   </div>
                 </section>
-                <section
-                  className="rounded-2xl border p-5 sm:col-span-2"
-                  style={{
-                    borderColor: certSelecionada.cor + "48",
-                    backgroundColor: certSelecionada.cor + "08",
-                  }}
-                >
-                  <span
-                    className="text-mono text-xs font-bold uppercase tracking-[0.18em]"
-                    style={{ color: certSelecionada.cor }}
-                  >
-                    Quanto isso pode valorizar o ativo (ROI & Funding)
-                  </span>
-                  <p className="mt-2 text-sm sm:text-base leading-relaxed text-foreground">
+
+                <section className="rounded-xl border border-[#DCE2DD] bg-[#EFECE4] p-5 sm:col-span-2">
+                  <h3 className="text-xs font-semibold text-[#255841]">
+                    Valorização do ativo (ROI e funding)
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#18221F]">
                     {detalhesCertSelecionada.valorizacao}
                   </p>
                 </section>
-                <section
-                  className="rounded-2xl border p-5 sm:col-span-2"
-                  style={{
-                    borderColor: certSelecionada.cor + "48",
-                    backgroundColor: certSelecionada.cor + "08",
-                  }}
-                >
+
+                <section className="rounded-xl border border-[#DCE2DD] bg-[#FAFBF8] p-5 sm:col-span-2">
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div>
-                      <span
-                        className="text-mono text-xs font-bold uppercase tracking-[0.18em]"
-                        style={{ color: certSelecionada.cor }}
-                      >
-                        Impacto no ativo
-                      </span>
-                      <p className="mt-2 text-sm sm:text-base leading-relaxed text-foreground">
+                      <h3 className="text-xs font-semibold text-[#255841]">Impacto no ativo</h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[#18221F]">
                         {detalhesCertSelecionada.impacto}
                       </p>
                     </div>
                     <div>
-                      <span
-                        className="text-mono text-xs font-bold uppercase tracking-[0.18em]"
-                        style={{ color: certSelecionada.cor }}
-                      >
+                      <h3 className="text-xs font-semibold text-[#255841]">
                         Olhar de investidores e construtoras
-                      </span>
-                      <p className="mt-2 text-sm sm:text-base leading-relaxed text-foreground">
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[#18221F]">
                         {detalhesCertSelecionada.olharInvestidor}
                       </p>
                     </div>
                   </div>
                 </section>
               </div>
+
               {detalhesCertSelecionada.fonte && (
-                <div className="border-t border-border px-7 py-4 sm:px-9 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE2DD] px-6 py-4 sm:px-8">
                   <a
                     href={detalhesCertSelecionada.fonte}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-mono text-xs font-bold uppercase tracking-[0.15em] text-primary transition-colors hover:opacity-80"
+                    className="text-xs font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 transition-colors hover:decoration-[#255841]"
                   >
-                    Consultar critérios na fonte oficial ↗
+                    Consultar critérios na fonte oficial
                   </a>
                   <Link
                     to="/wellness-analise-solar"
+                    search={{ obraId: undefined, acesso: undefined }}
                     onClick={() => setCertSelecionada(null)}
-                    className="text-mono text-xs uppercase tracking-[0.15em] text-muted-foreground hover:text-primary transition-colors"
+                    className="inline-flex items-center rounded-lg bg-[#255841] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1D4633]"
                   >
-                    Testar pré-diagnóstico bioclimático para este selo →
+                    Gerar pré-diagnóstico bioclimático
                   </Link>
                 </div>
               )}
             </article>
           </div>
         )}
-      </>
-    </InstitutionalLayout>
+      </main>
+    </div>
   );
 }
 

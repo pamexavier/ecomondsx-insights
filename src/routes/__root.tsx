@@ -2,6 +2,7 @@ import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/r
 
 import appCss from "../styles.css?url";
 import { GlobalNav } from "@/components/GlobalNav";
+import { PageBackBar } from "@/components/PageBackBar";
 import { GlobalFooter } from "@/components/GlobalFooter";
 import { FloatingContact } from "@/components/FloatingContact";
 
@@ -88,6 +89,7 @@ function RootComponent() {
   return (
     <>
       <GlobalNav />
+      <PageBackBar />
       <Outlet />
       <GlobalFooter />
       <FloatingContact />

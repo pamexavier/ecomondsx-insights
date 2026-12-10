@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcervoRouteImport } from './routes/acervo'
 import { Route as AlertasRsRouteImport } from './routes/alertas-rs'
+import { Route as CasesRouteImport } from './routes/cases'
 import { Route as EducativoRouteImport } from './routes/educativo'
 import { Route as InteligenciaRouteImport } from './routes/inteligencia'
 import { Route as NoticiasRouteImport } from './routes/noticias'
@@ -43,6 +44,11 @@ const AcervoRoute = AcervoRouteImport.update({
 const AlertasRsRoute = AlertasRsRouteImport.update({
   id: '/alertas-rs',
   path: '/alertas-rs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CasesRoute = CasesRouteImport.update({
+  id: '/cases',
+  path: '/cases',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EducativoRoute = EducativoRouteImport.update({
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acervo': typeof AcervoRoute
   '/alertas-rs': typeof AlertasRsRoute
+  '/cases': typeof CasesRoute
   '/educativo': typeof EducativoRoute
   '/inteligencia': typeof InteligenciaRoute
   '/noticias': typeof NoticiasRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acervo': typeof AcervoRoute
   '/alertas-rs': typeof AlertasRsRoute
+  '/cases': typeof CasesRoute
   '/educativo': typeof EducativoRoute
   '/inteligencia': typeof InteligenciaRoute
   '/noticias': typeof NoticiasRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/acervo': typeof AcervoRoute
   '/alertas-rs': typeof AlertasRsRoute
+  '/cases': typeof CasesRoute
   '/educativo': typeof EducativoRoute
   '/inteligencia': typeof InteligenciaRoute
   '/noticias': typeof NoticiasRoute
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/'
     | '/acervo'
     | '/alertas-rs'
+    | '/cases'
     | '/educativo'
     | '/inteligencia'
     | '/noticias'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/'
     | '/acervo'
     | '/alertas-rs'
+    | '/cases'
     | '/educativo'
     | '/inteligencia'
     | '/noticias'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/'
     | '/acervo'
     | '/alertas-rs'
+    | '/cases'
     | '/educativo'
     | '/inteligencia'
     | '/noticias'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcervoRoute: typeof AcervoRoute
   AlertasRsRoute: typeof AlertasRsRoute
+  CasesRoute: typeof CasesRoute
   EducativoRoute: typeof EducativoRoute
   InteligenciaRoute: typeof InteligenciaRoute
   NoticiasRoute: typeof NoticiasRoute
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       path: '/alertas-rs'
       fullPath: '/alertas-rs'
       preLoaderRoute: typeof AlertasRsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cases': {
+      id: '/cases'
+      path: '/cases'
+      fullPath: '/cases'
+      preLoaderRoute: typeof CasesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/educativo': {
@@ -439,6 +459,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcervoRoute: AcervoRoute,
   AlertasRsRoute: AlertasRsRoute,
+  CasesRoute: CasesRoute,
   EducativoRoute: EducativoRoute,
   InteligenciaRoute: InteligenciaRoute,
   NoticiasRoute: NoticiasRoute,

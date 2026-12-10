@@ -45,23 +45,37 @@ function formatarData(valor: string | null): string {
   }).format(new Date(valor));
 }
 
-function nivelVisual(nivel: number): { label: string; className: string } {
+function nivelVisual(nivel: number): {
+  label: string;
+  badgeClass: string;
+  accentClass: string;
+} {
   if (nivel === 3) {
     return {
       label: "Vermelho · Grande perigo",
-      className: "border-red-300 bg-red-50 text-red-800",
+      badgeClass: "border-[#EABAC3] bg-[#FDF2F4] text-[#8E1B2B]",
+      accentClass: "border-l-4 border-l-[#B91C1C]",
     };
   }
   if (nivel === 2) {
-    return { label: "Laranja · Perigo", className: "border-orange-300 bg-orange-50 text-orange-800" };
+    return {
+      label: "Laranja · Perigo",
+      badgeClass: "border-[#EDC8AE] bg-[#FEF5EE] text-[#9A3D10]",
+      accentClass: "border-l-4 border-l-[#C2531A]",
+    };
   }
   if (nivel === 1) {
     return {
       label: "Amarelo · Perigo potencial",
-      className: "border-amber-300 bg-amber-50 text-amber-800",
+      badgeClass: "border-[#E3D2AE] bg-[#FBF6EC] text-[#7A5414]",
+      accentClass: "border-l-4 border-l-[#C58B2B]",
     };
   }
-  return { label: "Nível não informado", className: "border-line bg-surface-soft text-ink-soft" };
+  return {
+    label: "Nível não informado",
+    badgeClass: "border-line bg-surface-soft text-ink-soft",
+    accentClass: "border-l-4 border-l-[#7A8883]",
+  };
 }
 
 function AlertCard({
@@ -76,21 +90,21 @@ function AlertCard({
 
   return (
     <article
-      className={`rounded-2xl border bg-surface p-5 shadow-sm transition-colors ${
+      className={`rounded-2xl border bg-surface p-5 shadow-2xs transition-colors ${nivel.accentClass} ${
         destaque
-          ? "border-brand-strong bg-orange-50/60 ring-2 ring-brand-strong/20"
-          : "border-orange-200 bg-orange-50/60"
+          ? "border-[#255841] ring-2 ring-[#255841]/15"
+          : "border-line"
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${nivel.className}`}>
+            <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${nivel.badgeClass}`}>
               {nivel.label}
             </span>
             {destaque && (
-              <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-strong">
-                Região do município selecionado
+              <span className="rounded-full bg-[#EBF3EE] border border-[#C7D9CE] px-3 py-1 text-xs font-semibold text-[#255841]">
+                Atinge a região selecionada
               </span>
             )}
           </div>
@@ -211,19 +225,27 @@ function AlertasRsPage() {
   );
   const agora = Date.now();
   const alertas = resposta?.alerts ?? [];
-  const alertasOrdenados = [...alertas].sort((a, b) => b.nivel - a.nivel || (b.inicio ?? "").localeCompare(a.inicio ?? ""));
+  const alertasOrdenados = [...alertas].sort((a, b) => {
+    const aNaRegiao = regiaoSelecionada && a.areas.includes(regiaoSelecionada) ? 1 : 0;
+    const bNaRegiao = regiaoSelecionada && b.areas.includes(regiaoSelecionada) ? 1 : 0;
+    if (aNaRegiao !== bNaRegiao) return bNaRegiao - aNaRegiao;
+    return b.nivel - a.nivel || (b.inicio ?? "").localeCompare(a.inicio ?? "");
+  });
   const emVigor = alertasOrdenados.filter(
     (alerta) => !alerta.inicio || new Date(alerta.inicio).getTime() <= agora,
   );
   const previstos = alertasOrdenados.filter(
     (alerta) => alerta.inicio && new Date(alerta.inicio).getTime() > agora,
   );
+  const qtdAlertasNaRegiao = regiaoSelecionada
+    ? alertasOrdenados.filter((alerta) => alerta.areas.includes(regiaoSelecionada)).length
+    : 0;
   const canalDaRegiao = regiaoSelecionada
     ? CANAIS_TELEGRAM_RS[regiaoSelecionada as keyof typeof CANAIS_TELEGRAM_RS]
     : null;
   const topicoNtfy = regiaoSelecionada
-  ? TOPICOS_NTFY_RS[regiaoSelecionada as keyof typeof TOPICOS_NTFY_RS]
-  : null;
+    ? TOPICOS_NTFY_RS[regiaoSelecionada as keyof typeof TOPICOS_NTFY_RS]
+    : null;
 
   function selecionarMunicipio(valor: string) {
     const municipioEncontrado = municipios.find(
@@ -231,8 +253,6 @@ function AlertasRsPage() {
     );
     setMunicipio(municipioEncontrado?.nome ?? valor);
     setCopiado(false);
-    setMostrarTodos(false);
-    setMostrarTodos(false);
     if (municipioEncontrado) {
       window.localStorage.setItem(CHAVE_MUNICIPIO, municipioEncontrado.nome);
     } else {
@@ -247,8 +267,6 @@ function AlertasRsPage() {
       window.setTimeout(() => setCopiado(false), 2500);
     } catch {
       setCopiado(false);
-    setMostrarTodos(false);
-    setMostrarTodos(false);
     }
   }
 
@@ -278,13 +296,22 @@ function AlertasRsPage() {
       <aside
         role="note"
         aria-label="Aviso importante"
-        className="mt-3 rounded-xl border-2 border-brand-strong bg-orange-50 px-3 py-2.5 text-xs leading-[1.4] text-ink sm:mt-5 sm:px-4 sm:py-3 sm:text-sm sm:leading-relaxed"
+        className="mt-4 rounded-xl border border-[#E3D2AE] border-l-4 border-l-[#C2531A] bg-[#FBF6EC] px-4 py-3 text-xs leading-relaxed text-[#2C2418] sm:mt-5 sm:text-sm"
       >
-        <strong>Serviço experimental e informativo:</strong> não substitui os avisos oficiais da
-        Defesa Civil. Em caso de risco severo, abrigue-se em local seguro e{" "}
-        <strong>não deixe animais acorrentados ou presos ao ar livre</strong> (solte-os e coloque-os
-        em abrigo seguro). Emergência: 199 (Defesa Civil) e 193 (Bombeiros). Alertas oficiais por
-        SMS: envie seu CEP para 40199.
+        <p>
+          <strong className="text-[#18221F]">Serviço experimental e informativo:</strong> não
+          substitui os avisos oficiais da Defesa Civil. Em caso de risco severo, abrigue-se em local
+          seguro e{" "}
+          <strong className="text-[#18221F]">
+            não deixe animais acorrentados ou presos ao ar livre
+          </strong>{" "}
+          (solte-os e coloque-os em abrigo seguro).
+        </p>
+        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] font-semibold text-[#7A3410]">
+          <span>Defesa Civil: 199</span>
+          <span>Bombeiros: 193</span>
+          <span>SMS oficial: envie seu CEP para 40199</span>
+        </p>
       </aside>
 
       <section className="mt-4 grid gap-5 lg:mt-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)]">
@@ -316,10 +343,31 @@ function AlertasRsPage() {
             O Inmet emite o aviso para a região inteira, não para um ponto exato.
           </p>
           {municipio && regiaoSelecionada && (
-            <p className="mt-3 rounded-xl bg-brand-soft px-4 py-3 text-sm text-brand-strong">
-              <strong>{municipio}</strong> pertence à região <strong>{regiaoSelecionada}</strong>.
-              O município fica salvo apenas neste navegador.
-            </p>
+            <div
+              className={`mt-3 rounded-xl border px-4 py-3 text-sm ${
+                !carregando && qtdAlertasNaRegiao > 0
+                  ? "border-[#EDC8AE] bg-[#FEF5EE] text-[#7A3410]"
+                  : "border-[#C7D9CE] bg-[#EBF3EE] text-[#255841]"
+              }`}
+            >
+              <p>
+                <strong>{municipio}</strong> pertence à região{" "}
+                <strong>{regiaoSelecionada}</strong>.
+                {!carregando && (
+                  <>
+                    {" "}
+                    {qtdAlertasNaRegiao > 0
+                      ? `Há ${qtdAlertasNaRegiao} ${
+                          qtdAlertasNaRegiao === 1 ? "alerta ativo" : "alertas ativos"
+                        } para esta região (listados primeiro abaixo).`
+                      : "Sem alertas severos ativos para esta região no momento."}
+                  </>
+                )}
+              </p>
+              <p className="mt-1 text-xs opacity-80">
+                O município fica salvo apenas neste navegador.
+              </p>
+            </div>
           )}
         </div>
 
@@ -475,9 +523,9 @@ function AlertasRsPage() {
       {resposta?.isStale && (
         <div
           role="alert"
-          className="mt-4 flex items-start gap-3 rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm text-orange-950"
+          className="mt-4 flex items-start gap-3 rounded-xl border border-[#E3D2AE] bg-[#FBF6EC] p-4 text-sm text-[#5C4114]"
         >
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[#8A6728]" />
           <p>
             Os dados salvos têm mais de 30 minutos ou ainda não há atualização disponível.
             {resposta.error && ` ${resposta.error}`}
@@ -487,7 +535,7 @@ function AlertasRsPage() {
       {!resposta?.isStale && resposta?.error && (
         <p
           role="status"
-          className="mt-4 rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm text-orange-950"
+          className="mt-4 rounded-xl border border-[#E3D2AE] bg-[#FBF6EC] p-4 text-sm text-[#5C4114]"
         >
           {resposta.error}
         </p>

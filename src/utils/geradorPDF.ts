@@ -3,6 +3,22 @@ import { toPng } from "html-to-image";
 import { jsPDF } from "jspdf";
 import { toast } from "sonner";
 
+function normalizarTextoPesquisavel(valor: string): string {
+  return valor
+    .replace(/₂/g, "2")
+    .replace(/₃/g, "3")
+    .replace(/[—–−]/g, "-")
+    .replace(/≥/g, ">=")
+    .replace(/≤/g, "<=")
+    .replace(/≈/g, "~")
+    .replace(/θ/g, "theta")
+    .replace(/Δ/g, "Delta")
+    .replace(/[•●■✓✕◐]/g, "")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[^\u0000-\u00ff]/g, "");
+}
+
 // Mantém pesquisa e cópia de texto sem alterar a composição visual rasterizada.
 function adicionarCamadaTextoPesquisavel(pdf: jsPDF, pagina: HTMLElement) {
   const limites = pagina.getBoundingClientRect();
@@ -36,6 +52,7 @@ function adicionarCamadaTextoPesquisavel(pdf: jsPDF, pagina: HTMLElement) {
     }
 
     const tamanhoFonte = Number.parseFloat(estilo.fontSize) || 10;
+    const tamanhoFontePt = Math.max(4, tamanhoFonte * escalaY * 2.83464567);
     const pesoFonte = Number.parseInt(estilo.fontWeight, 10);
     const negrito = estilo.fontWeight === "bold" || pesoFonte >= 600;
     const italico = estilo.fontStyle === "italic";
@@ -48,7 +65,7 @@ function adicionarCamadaTextoPesquisavel(pdf: jsPDF, pagina: HTMLElement) {
         : "normal";
 
     for (const correspondencia of conteudo.matchAll(/\S+/gu)) {
-      const palavra = correspondencia[0].replace(/[^\u0000-\u00ff]/g, "");
+      const palavra = normalizarTextoPesquisavel(correspondencia[0]);
       const inicio = correspondencia.index;
       if (!palavra || inicio == null) continue;
 
@@ -63,7 +80,7 @@ function adicionarCamadaTextoPesquisavel(pdf: jsPDF, pagina: HTMLElement) {
       if (x < 0 || y < 0 || x > 210 || y > 297) continue;
 
       pdf.setFont("helvetica", varianteFonte);
-      pdf.setFontSize(tamanhoFonte * 0.75);
+      pdf.setFontSize(tamanhoFontePt);
       pdf.text(palavra, x, y, { renderingMode: "invisible" });
     }
   }

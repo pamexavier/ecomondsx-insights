@@ -1,5 +1,4 @@
 import { useRef } from "react";
-import { CheckCircle2, Images } from "lucide-react";
 import CenaEducativaInterativa from "@/components/educativo/CenaEducativaInterativa";
 import {
   CASOS_EDUCATIVOS,
@@ -31,33 +30,27 @@ export default function GaleriaCasosReais({
   };
 
   return (
-    <div id="casos-reais" className="space-y-4 scroll-mt-24">
-      {/* Cabeçalho da Galeria + Seletor Visual dos 4 Casos Reais */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+    <div id="casos-reais" className="space-y-6 scroll-mt-24">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-              <Images className="size-3.5 text-[#3A7D5E]" />
-              <span>Estudos de Caso Ilustrativos · Cenas Fotográficas Interativas</span>
-            </p>
-            <h3 className="mt-0.5 text-display text-lg font-extrabold text-[#18221F] sm:text-xl">
-              Explore cenários de estudo e compare o erro comum contra a solução bioclimática
-            </h3>
-            <p className="mt-1 text-xs text-[#52605B]">
-              Cenários didáticos baseados em modelagem física normativa (ABNT NBR 15220, ISO 13788 e
-              WELL v2) — valores reais variam conforme clima, orientação e especificação de cada
-              obra.
+            <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+              Estudos de caso em cena real
+            </h2>
+            <p className="mt-1.5 max-w-[65ch] text-sm leading-relaxed text-[#55635D]">
+              Selecione um ambiente abaixo para comparar o erro comum contra a solução bioclimática
+              com referências da ABNT NBR 15220, ISO 13788 e WELL v2.
             </p>
           </div>
-          <span className="font-mono text-[10.5px] font-semibold text-[#52605B]">
-            {casosVisitados.length}/{CASOS_EDUCATIVOS.length} casos explorados
+          <span className="shrink-0 font-mono text-xs text-[#55635D]">
+            {casosVisitados.length} de {CASOS_EDUCATIVOS.length} vistos
           </span>
         </div>
 
         <div
-          className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
           role="tablist"
-          aria-label="Selecionar caso real educativo"
+          aria-label="Selecionar estudo de caso educativo"
         >
           {CASOS_EDUCATIVOS.map((item) => {
             const ativo = item.id === casoAtual.id;
@@ -70,51 +63,43 @@ export default function GaleriaCasosReais({
                 role="tab"
                 aria-selected={ativo}
                 onClick={() => handleSelecionarCaso(item.id)}
-                className={`group relative overflow-hidden rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`group flex flex-col overflow-hidden rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] ${
                   ativo
-                    ? "border-[#255841] bg-[#255841] text-white shadow-sm ring-2 ring-[#255841]/20"
-                    : "border-[#DCE4DF] bg-white text-[#18221F] hover:border-[#3A7D5E]/50 hover:bg-[#F7FAF8]"
+                    ? "border-[#255841] bg-[#EFECE4] shadow-xs"
+                    : "border-[#DCE2DD] bg-white hover:border-[#255841]/45"
                 }`}
               >
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#18221F]">
+                <div className="aspect-[16/9] w-full overflow-hidden bg-[#E5EAE6]">
                   <img
                     src={item.cenarios.solucao.imagem}
                     alt={item.tituloCurtoNav}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
-                  <span
-                    className={`absolute top-2 left-2 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                      ativo ? "bg-[#255841] text-white" : "bg-black/60 text-white backdrop-blur-xs"
-                    }`}
-                  >
-                    {item.numero}
-                  </span>
-                  {visitado && (
-                    <span
-                      title="Explorado"
-                      className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-emerald-600/90 text-white shadow-xs"
+                </div>
+                <div className="flex flex-1 flex-col justify-between px-3.5 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className={`truncate text-sm font-semibold ${
+                        ativo ? "text-[#255841]" : "text-[#18221F] group-hover:text-[#255841]"
+                      }`}
                     >
-                      <CheckCircle2 className="size-3" />
-                    </span>
-                  )}
+                      {item.tituloCurtoNav}
+                    </p>
+                    {visitado && !ativo && (
+                      <span
+                        className="size-1.5 shrink-0 rounded-full bg-[#3A7D5E]"
+                        title="Já visitado"
+                        aria-label="Já visitado"
+                      />
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-[#55635D]">{item.subtituloNav}</p>
                 </div>
-                <div className="px-3 py-2.5">
-                  <p
-                    className={`truncate text-xs font-extrabold ${
-                      ativo ? "text-white" : "text-[#18221F]"
-                    }`}
-                  >
-                    {item.tituloCurtoNav}
-                  </p>
-                  <p
-                    className={`mt-0.5 truncate font-mono text-[10px] ${
-                      ativo ? "text-emerald-100" : "text-[#6B7570]"
-                    }`}
-                  >
-                    {item.subtituloNav}
-                  </p>
-                </div>
+                <div
+                  className={`h-[3px] w-full transition-colors ${
+                    ativo ? "bg-[#255841]" : "bg-transparent"
+                  }`}
+                />
               </button>
             );
           })}
