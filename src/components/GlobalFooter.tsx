@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
-import { EcomondsLogo } from "@/components/EcomondsLogo";
+import { EcomindsLogo } from "@/components/EcomindsLogo";
 import {
   CONTACT_EMAIL,
   CONTACT_EMAIL_URL,
@@ -15,7 +15,7 @@ export function GlobalFooter() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-3">
-            <EcomondsLogo size={28} />
+            <EcomindsLogo size={28} />
             <div>
               <p className="text-sm font-semibold leading-none text-ink">
                 Vector-X <span className="font-normal text-ink-soft">by EcomindsX</span>

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { EcomondsLogo } from "@/components/EcomondsLogo";
+import { EcomindsLogo } from "@/components/EcomindsLogo";
 import { KeywordMarquee } from "@/components/KeywordMarquee";
 import { supabase } from "@/lib/supabase";
 
@@ -749,7 +749,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
               className="flex items-center gap-3 hover:opacity-90 transition-opacity shrink-0 group"
             >
               <div className="w-9 h-9 rounded-lg bg-[#255841] flex items-center justify-center text-white shadow-sm">
-                <EcomondsLogo size={24} />
+                <EcomindsLogo size={24} />
               </div>
               <div className="flex items-baseline gap-2.5">
                 <span className="font-bold text-lg tracking-tight text-[#18221F]">

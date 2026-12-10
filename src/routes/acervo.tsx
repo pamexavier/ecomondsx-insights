@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
-import { EcomondsLogo } from "@/components/EcomondsLogo";
+import { EcomindsLogo } from "@/components/EcomindsLogo";
 import { TrendCard, TrendCardSkeleton } from "@/components/TrendCard";
 import { supabase } from "@/lib/supabase";
 
@@ -256,7 +256,7 @@ function Acervo() {
           
           {/* Logo Vector-X - mais compacta no mobile */}
           <Link to="/" className="flex items-center gap-2 sm:gap-3 group transition-opacity hover:opacity-80 shrink-0">
-            <EcomondsLogo size={32} />
+            <EcomindsLogo size={32} />
             <div className="flex flex-col justify-center">
               <span className="text-display text-sm sm:text-xl font-extrabold tracking-tight text-foreground leading-none uppercase">
                 Vector-X

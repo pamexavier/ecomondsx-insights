@@ -7,6 +7,8 @@ export interface GuiaSecao {
     texto: string;
   };
   tabela?: {
+    /** Frase curta que descreve a tabela (acessibilidade + contexto para o Google). */
+    legenda?: string;
     colunas: string[];
     linhas: string[][];
   };
@@ -17,11 +19,23 @@ export interface GuiaFaq {
   resposta: string;
 }
 
+export interface GuiaAutor {
+  nome: string;
+  /** Ex.: "Arquiteta e Urbanista · CAU A000000-0" */
+  registro?: string;
+}
+
 export interface GuiaSeo {
   slug: string;
   categoria: string;
   tempoLeitura: string;
   dataPublicacao: string;
+  /** Data da última revisão do conteúdo (AAAA-MM-DD). */
+  dataAtualizacao?: string;
+  /** Preencher com o responsável técnico pelo texto. */
+  autor?: GuiaAutor;
+  /** Slugs de outros guias para a seção "Veja também". */
+  relacionados?: string[];
   titulo: string;
   metaTitle: string;
   metaDescription: string;
@@ -38,17 +52,32 @@ export interface GuiaSeo {
   faqs: GuiaFaq[];
 }
 
+/*
+ * Autor padrão dos guias. Preencha e descomente, depois adicione
+ * `autor: AUTOR_PADRAO,` em cada guia abaixo.
+ *
+ * const AUTOR_PADRAO: GuiaAutor = {
+ *   nome: "Nome do(a) responsável técnico(a)",
+ *   registro: "Arquiteto(a) e Urbanista · CAU A000000-0",
+ * };
+ */
+
 export const GUIAS_SEO: GuiaSeo[] = [
   {
     slug: "melhor-posicao-solar-apartamento-terreno",
     categoria: "Orientação Solar · Hemisfério Sul",
     tempoLeitura: "6 min de leitura",
     dataPublicacao: "2026-12-10",
+    dataAtualizacao: "2026-12-10",
+    relacionados: [
+      "estudo-insolacao-sombreamento-3d-predios-vizinhos",
+      "como-evitar-mofo-condensacao-paredes-iso-13788",
+      "nbr-15220-2024-o-que-mudou-zoneamento-bioclimatico",
+    ],
     titulo: "Qual a melhor posição solar para apartamento ou terreno no Brasil?",
-    metaTitle:
-      "Melhor Posição Solar para Apartamento e Terreno (Norte, Sul, Leste, Oeste) | Vector-X EcomindsX",
+    metaTitle: "Melhor Posição Solar para Apartamento e Terreno | Vector-X",
     metaDescription:
-      "Entenda a diferença real entre face Norte, Sul, Leste e Oeste no Brasil (Hemisfério Sul), como o clima da sua Zona Bioclimática muda a escolha e por que a sombra de prédios vizinhos altera tudo.",
+      "Norte, Sul, Leste ou Oeste? Veja qual fachada é melhor no Brasil, como a zona bioclimática muda a escolha e por que prédios vizinhos alteram tudo.",
     keywords:
       "melhor posição solar apartamento, face norte ou leste, apartamento face sul dá mofo, sol da tarde oeste, orientação solar terreno Brasil, estudo de insolação",
     resumo:
@@ -70,6 +99,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
           "Por isso, a orientação solar define três coisas decisivas no imóvel: temperatura interna (conta de ar-condicionado e aquecedor), risco de umidade/mofo nas paredes e liquidez na revenda.",
         ],
         tabela: {
+          legenda: "Comparativo das quatro orientações de fachada no Brasil",
           colunas: ["Fachada", "Quando pega sol", "Ponto forte", "Principal cuidado"],
           linhas: [
             [
@@ -92,7 +122,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
             ],
             [
               "Sul",
-              "Pouco ou nenhum sol direto no inverno (em latitudes ao sul do Trópico)",
+              "Pouco ou nenhum sol direto no inverno (em latitudes ao sul do Trópico); no verão, apenas no início da manhã e no fim da tarde",
               "Mais fresca em regiões muito quentes (Zonas 5 e 6)",
               "No Sul e Sudeste, maior risco de parede fria, condensação e mofo em dormitórios",
             ],
@@ -102,7 +132,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
       {
         subtitulo: "Por que a Zona Bioclimática da cidade muda o ranking",
         paragrafos: [
-          "Uma regra que funciona em Porto Alegre ou Curitiba (Zonas Bioclimáticas 1 e 2 da ABNT NBR 15220-3:2024) pode gerar desconforto em Recife, Fortaleza ou Cuiabá (Zonas 5 e 6).",
+          "Uma regra que funciona em Curitiba (subzona 1M) ou Porto Alegre (subzona 2R) da ABNT NBR 15220-3:2024 pode gerar desconforto em Recife, Fortaleza ou Cuiabá (Zonas 5 e 6).",
           "Em cidades frias no inverno, ganhar sol gratuito na face Norte reduz drasticamente a umidade interna e o risco de bolor. Já em cidades quentes o ano inteiro, prioriza-se sombreamento total, proteção do sol poente (Oeste/Noroeste) e captação dos ventos dominantes.",
         ],
         destaque: {
@@ -147,11 +177,15 @@ export const GUIAS_SEO: GuiaSeo[] = [
     categoria: "Patologias & Saúde · ISO 13788",
     tempoLeitura: "5 min de leitura",
     dataPublicacao: "2026-12-10",
+    dataAtualizacao: "2026-12-10",
+    relacionados: [
+      "melhor-posicao-solar-apartamento-terreno",
+      "nbr-15220-2024-o-que-mudou-zoneamento-bioclimatico",
+    ],
     titulo: "Como evitar mofo e condensação em paredes e quartos (Guia ISO 13788)",
-    metaTitle:
-      "Como Evitar Mofo e Condensação em Paredes (ISO 13788) | Vector-X EcomindsX",
+    metaTitle: "Como Evitar Mofo e Condensação nas Paredes | Vector-X",
     metaDescription:
-      "Descubra por que o mofo aparece nos cantos frios mesmo sem infiltração, como funciona o limiar de 80% de umidade superficial da ISO 13788 e as soluções definitivas de projeto.",
+      "Por que o mofo surge em cantos frios mesmo sem vazamento, o limite de 80% de umidade superficial da ISO 13788 e as soluções definitivas de projeto.",
     keywords:
       "como evitar mofo parede, condensação parede fria, mofo quarto inverno, ISO 13788 mofo, ponte térmica condensação, tinta antimofo funciona",
     resumo:
@@ -195,7 +229,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
       {
         pergunta: "Qual é a temperatura em que a parede começa a criar mofo?",
         resposta:
-          "Depende da temperatura e da umidade interna do cômodo. Em um quarto fechado a 20 °C com 72% de umidade relativa, a temperatura crítica de mofo (80% UR superficial, ISO 13788) já ocorre por volta de 18,2 °C na parede — antes mesmo de aparecer gotículas de água (~14,8 °C).",
+          "Depende da temperatura e da umidade interna do cômodo. Em um quarto fechado a 20 °C com 72% de umidade relativa, a temperatura crítica de mofo (80% UR superficial, ISO 13788) já ocorre por volta de 18,3 °C na parede — antes mesmo de aparecer gotículas de água (~14,8 °C).",
       },
       {
         pergunta: "Desumidificador elétrico resolve o problema de mofo?",
@@ -209,11 +243,15 @@ export const GUIAS_SEO: GuiaSeo[] = [
     categoria: "Normas Técnicas · ABNT",
     tempoLeitura: "6 min de leitura",
     dataPublicacao: "2026-12-10",
+    dataAtualizacao: "2026-12-10",
+    relacionados: [
+      "melhor-posicao-solar-apartamento-terreno",
+      "como-evitar-mofo-condensacao-paredes-iso-13788",
+    ],
     titulo: "ABNT NBR 15220-3:2024: o que mudou no Zoneamento Bioclimático Brasileiro",
-    metaTitle:
-      "ABNT NBR 15220-3:2024: O Que Mudou no Zoneamento Bioclimático do Brasil | Vector-X",
+    metaTitle: "NBR 15220-3:2024: O Que Mudou no Zoneamento Bioclimático",
     metaDescription:
-      "Guia direto sobre a atualização da ABNT NBR 15220-3:2024: fim das antigas 8 zonas (2005), chegada das 6 zonas e 12 subzonas (1M a 6B), impacto na NBR 15575 e consulta grátis dos 5.570 municípios.",
+      "A NBR 15220-3:2024 trocou as 8 zonas de 2005 por 6 zonas e 12 subzonas (1R a 6B). Veja o impacto na NBR 15575 e consulte grátis os 5.570 municípios.",
     keywords:
       "NBR 15220 2024, NBR 15220-3:2024 o que mudou, 12 subzonas bioclimáticas, zoneamento bioclimático atualizado, NBR 15575 desempenho térmico",
     resumo:
@@ -235,6 +273,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
           "Com estudos atualizados do LabEEE/UFSC e bases climáticas recentes para todos os 5.570 municípios brasileiros, a ABNT NBR 15220-3:2024 trouxe um retrato muito mais preciso de temperatura, umidade e severidade sazonal.",
         ],
         tabela: {
+          legenda: "Comparativo entre a NBR 15220-3:2005 e a NBR 15220-3:2024",
           colunas: ["Aspecto", "NBR 15220-3:2005 (antiga)", "NBR 15220-3:2024 (atual)"],
           linhas: [
             ["Divisão climática", "8 zonas (ZB 1 a ZB 8)", "6 zonas principais divididas em 12 subzonas (1R, 1M, 2R, 2M, 3A, 3B, 4A, 4B, 5A, 5B, 6A, 6B)"],
@@ -274,11 +313,15 @@ export const GUIAS_SEO: GuiaSeo[] = [
     categoria: "Análise Solar 3D · Satélite DSM",
     tempoLeitura: "5 min de leitura",
     dataPublicacao: "2026-12-10",
+    dataAtualizacao: "2026-12-10",
+    relacionados: [
+      "melhor-posicao-solar-apartamento-terreno",
+      "como-evitar-mofo-condensacao-paredes-iso-13788",
+    ],
     titulo: "Estudo de insolação e sombreamento 3D: como prédios vizinhos afetam seu imóvel",
-    metaTitle:
-      "Estudo de Insolação e Sombreamento 3D de Prédios Vizinhos | Vector-X EcomindsX",
+    metaTitle: "Estudo de Insolação 3D e Sombra de Prédios | Vector-X",
     metaDescription:
-      "Entenda o que é um estudo de insolação 3D com modelo digital de superfície (DSM), por que a carta solar tradicional sozinha não basta em áreas urbanas e quando contratar um laudo solar.",
+      "O que é um estudo de insolação 3D com modelo digital de superfície (DSM), por que a carta solar sozinha falha na cidade e quando contratar um laudo.",
     keywords:
       "estudo de insolação, análise solar 3D, sombreamento prédios vizinhos, laudo solar apartamento, carta solar fachada, impacto de novo prédio na sombra",
     resumo:
@@ -335,4 +378,82 @@ export const GUIAS_SEO: GuiaSeo[] = [
 
 export function buscarGuiaPorSlug(slug: string): GuiaSeo | null {
   return GUIAS_SEO.find((g) => g.slug === slug) ?? null;
+}
+
+/** Guias da seção "Veja também", na ordem definida em `relacionados`. */
+export function buscarGuiasRelacionados(guia: GuiaSeo): GuiaSeo[] {
+  return (guia.relacionados ?? [])
+    .map((slug) => buscarGuiaPorSlug(slug))
+    .filter((g): g is GuiaSeo => g !== null);
+}
+
+/** Estima o tempo de leitura a partir do texto do guia (~200 palavras/min). */
+export function calcularTempoLeitura(guia: GuiaSeo): string {
+  const textos = [
+    guia.resumo,
+    ...guia.secoes.flatMap((s) => [
+      s.subtitulo,
+      ...s.paragrafos,
+      ...(s.lista ?? []),
+      s.destaque?.titulo ?? "",
+      s.destaque?.texto ?? "",
+      ...(s.tabela?.linhas.flat() ?? []),
+    ]),
+    ...guia.faqs.flatMap((f) => [f.pergunta, f.resposta]),
+  ];
+  const palavras = textos.join(" ").split(/\s+/).filter(Boolean).length;
+  return `${Math.max(1, Math.round(palavras / 200))} min de leitura`;
+}
+
+/**
+ * Dados estruturados (JSON-LD) para o Google entender a página como
+ * artigo + perguntas frequentes. Inserir na página dentro de
+ * <script type="application/ld+json">.
+ */
+export function gerarJsonLd(guia: GuiaSeo, urlBase: string) {
+  const url = `${urlBase.replace(/\/$/, "")}/guias/${guia.slug}`;
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: guia.titulo,
+      description: guia.metaDescription,
+      datePublished: guia.dataPublicacao,
+      dateModified: guia.dataAtualizacao ?? guia.dataPublicacao,
+      mainEntityOfPage: url,
+      ...(guia.autor
+        ? { author: { "@type": "Person", name: guia.autor.nome } }
+        : {}),
+      publisher: { "@type": "Organization", name: "Vector-X EcomindsX" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: guia.faqs.map((f) => ({
+        "@type": "Question",
+        name: f.pergunta,
+        acceptedAnswer: { "@type": "Answer", text: f.resposta },
+      })),
+    },
+  ];
+}
+
+/* Conferência automática em desenvolvimento: avisa se algo sair do padrão. */
+if (typeof process !== "undefined" && process.env?.NODE_ENV !== "production") {
+  const slugs = new Set<string>();
+  for (const g of GUIAS_SEO) {
+    if (slugs.has(g.slug)) console.warn(`[guias] Slug duplicado: ${g.slug}`);
+    slugs.add(g.slug);
+    if (g.metaTitle.length > 60)
+      console.warn(`[guias] metaTitle com ${g.metaTitle.length} caracteres (máx. 60): ${g.slug}`);
+    if (g.metaDescription.length > 160)
+      console.warn(`[guias] metaDescription com ${g.metaDescription.length} caracteres (máx. 160): ${g.slug}`);
+    for (const r of g.relacionados ?? [])
+      if (!GUIAS_SEO.some((x) => x.slug === r))
+        console.warn(`[guias] Relacionado inexistente "${r}" em ${g.slug}`);
+    for (const s of g.secoes)
+      for (const linha of s.tabela?.linhas ?? [])
+        if (linha.length !== s.tabela!.colunas.length)
+          console.warn(`[guias] Linha de tabela com nº de células errado em ${g.slug}`);
+  }
 }

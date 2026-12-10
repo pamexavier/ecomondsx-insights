@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
-import { EcomondsLogo } from "@/components/EcomondsLogo";
+import { EcomindsLogo } from "@/components/EcomindsLogo";
 
 const ITEMS = [
   { label: "Notícias", href: "/noticias" },
   { label: "Alertas RS", href: "/alertas-rs" },
   { label: "Clima BR", href: "/clima" },
   { label: "Educativo", href: "/educativo" },
+  { label: "Guias", href: "/guias" },
   { label: "Cases", href: "/cases" },
   { label: "Sobre", href: "/sobre" },
   { label: "Certificações", href: "/referencias" },
@@ -28,7 +29,7 @@ export function GlobalNav() {
             to="/"
             className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80 sm:gap-2.5"
           >
-            <EcomondsLogo size={30} />
+            <EcomindsLogo size={30} />
             <div className="flex flex-col">
               <span className="font-sans text-sm font-semibold leading-none tracking-tight sm:text-lg">
                 Vector-X

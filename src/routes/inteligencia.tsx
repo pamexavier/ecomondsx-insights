@@ -1,5 +1,5 @@
  import { createFileRoute } from "@tanstack/react-router";
-import { EcomondsLogo } from "@/components/EcomondsLogo";
+import { EcomindsLogo } from "@/components/EcomindsLogo";
 import { useEffect, useRef, useState } from "react";
 
 export const Route = createFileRoute("/inteligencia")({
@@ -164,7 +164,7 @@ function Inteligencia() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           {/* Logo Vector-X */}
           <a href="/" className="flex items-center gap-3 group transition-opacity hover:opacity-80">
-            <EcomondsLogo size={36} />
+            <EcomindsLogo size={36} />
             <div className="flex flex-col justify-center">
               <span className="text-display text-xl font-extrabold tracking-tight text-foreground leading-none uppercase">
                 Vector-X
@@ -295,7 +295,7 @@ function Inteligencia() {
       <footer className="relative border-t border-border">
         <div className="mx-auto max-w-7xl px-6 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <EcomondsLogo size={24} />
+            <EcomindsLogo size={24} />
             <span className="text-mono text-xs text-muted-foreground">
               EcomindsX — Inteligência Sustentável
             </span>

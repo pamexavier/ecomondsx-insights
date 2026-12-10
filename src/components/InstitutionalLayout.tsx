@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { EcomondsLogo } from "@/components/EcomondsLogo";
+import { EcomindsLogo } from "@/components/EcomindsLogo";
 
 export function InstitutionalLayout({ children }: { children: ReactNode }) {
   return (
@@ -20,7 +20,7 @@ export function InstitutionalLayout({ children }: { children: ReactNode }) {
             to="/"
             className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80 sm:gap-3"
           >
-            <EcomondsLogo size={32} />
+            <EcomindsLogo size={32} />
             <div className="flex flex-col">
               <span className="text-display text-sm font-extrabold uppercase leading-none tracking-tight sm:text-xl">
                 Vector-X

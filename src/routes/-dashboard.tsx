@@ -60,14 +60,11 @@ export default function Home() {
   };
 
   return (
-    <div className="home-theme relative min-h-screen bg-background text-foreground selection:bg-[#234B3A] selection:text-white">
+    <div className="home-theme relative min-h-screen bg-background font-sans text-foreground selection:bg-[#234B3A] selection:text-white">
       <style
         dangerouslySetInnerHTML={{
           __html: `
             .home-theme {
-              --font-display: 'Newsreader', Georgia, serif;
-              --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-              --font-mono: 'JetBrains Mono', monospace;
               --background: #F5F6F2;
               --foreground: #18221F;
               --card: #FFFFFF;
@@ -84,7 +81,6 @@ export default function Home() {
               --border-strong: #C6D3C9;
               --input: #C6D3C9;
               --ring: #234B3A;
-              font-family: var(--font-sans);
             }
             body:has(.home-theme) > header {
               --color-line: #D7E0D9;
@@ -92,9 +88,7 @@ export default function Home() {
               --color-ink-soft: #55635D;
               --color-brand-strong: #234B3A;
               --color-brand: #2F664F;
-              --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
               background-color: rgb(245 246 242 / 94%);
-              font-family: var(--font-sans);
             }
           `,
         }}
