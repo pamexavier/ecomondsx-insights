@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from "react";
 import { Loader2, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
+import { criarMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
+import type { EntornoMaquete, LonLat } from "@/utils/entornoMaquete";
 
 const CESIUM_VERSION = "1.124";
 const CESIUM_BASE = `https://cesium.com/downloads/cesiumjs/releases/${CESIUM_VERSION}/Build/Cesium/`;
@@ -94,6 +96,10 @@ type Props = {
   mostrarSombras: boolean;
   mostrarArcos: boolean;
   prediosSimulados?: PredioSimulado[];
+  modoMaquete: boolean;
+  entornoMaquete: EntornoMaquete | null;
+  estadoEntornoMaquete: "inativo" | "carregando" | "pronto" | "erro";
+  poligonoImovel: LonLat[];
   onFallbackSatelite?: () => void;
 };
 
@@ -187,6 +193,10 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       mostrarSombras,
       mostrarArcos,
       prediosSimulados = [],
+      modoMaquete,
+      entornoMaquete,
+      estadoEntornoMaquete,
+      poligonoImovel,
       onFallbackSatelite,
     },
     ref,
@@ -208,6 +218,9 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     const simEntitiesRef = useRef<any[]>([]);
     const sunEntitiesRef = useRef<any[]>([]);
     const pinoEntityRef = useRef<any>(null);
+    const arcosRef = useRef<any[]>([]);
+    const maqueteRef = useRef<ControleMaquete | null>(null);
+    const [imovelComContorno, setImovelComContorno] = useState(false);
     const mostrarSombrasRef = useRef<boolean>(mostrarSombras);
     mostrarSombrasRef.current = mostrarSombras;
 
@@ -495,10 +508,10 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             { key: apiKey },
             {
               showCreditsOnScreen: true,
-              maximumScreenSpaceError: 24,
+              maximumScreenSpaceError: modoMaquete ? 24 : 12,
               skipLevelOfDetail: true,
               baseScreenSpaceError: 1024,
-              skipScreenSpaceErrorFactor: 16,
+              skipScreenSpaceErrorFactor: modoMaquete ? 16 : 8,
               skipLevels: 1,
               immediatelyLoadDesiredScreenSpaceError: false,
               progressiveResolutionHeightFraction: 0.5,
@@ -686,6 +699,96 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       solicitarRender(viewer);
     }, [estacao, horaSlider, longitude, uf, mostrarSombras]);
 
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (!viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
+
+      maqueteRef.current?.destruir();
+      maqueteRef.current = null;
+      setImovelComContorno(false);
+      if (!entornoMaquete) return;
+
+      try {
+        maqueteRef.current = criarMaquete(Cesium, viewer, {
+          longitude,
+          latitude,
+          alturaSoloM: alturaAlvoRef.current - Math.max(0, alturaPredioMetros),
+          raioM: entornoMaquete.raioM,
+          imovel: { anel: poligonoImovel, alturaM: alturaPredioMetros },
+          alturaJanelaM: alturaJanelaMetros,
+          azimuteFachada,
+          entorno: entornoMaquete,
+          sombras: mostrarSombras,
+          modoArvores: "perene",
+          estacao,
+        });
+        setImovelComContorno(maqueteRef.current.resumo.imovelComContorno);
+        maqueteRef.current.mostrar(modoMaquete);
+        solicitarRender(viewer);
+      } catch (err) {
+        console.warn("[PalcoGoogle3D] Erro ao renderizar maquete:", err);
+        maqueteRef.current?.destruir();
+        maqueteRef.current = null;
+        setImovelComContorno(false);
+      }
+
+      return () => {
+        maqueteRef.current?.destruir();
+        maqueteRef.current = null;
+        setImovelComContorno(false);
+      };
+    }, [
+      status,
+      alturaVersion,
+      entornoMaquete,
+      latitude,
+      longitude,
+      alturaPredioMetros,
+      alturaJanelaMetros,
+      azimuteFachada,
+      poligonoImovel,
+      mostrarSombras,
+      estacao,
+      modoMaquete,
+    ]);
+
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (!viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
+      const tileset = tilesetRef.current;
+      if (tileset) {
+        tileset.show = !modoMaquete;
+        tileset.maximumScreenSpaceError = modoMaquete ? 24 : 12;
+        tileset.skipScreenSpaceErrorFactor = modoMaquete ? 16 : 8;
+      }
+      maqueteRef.current?.mostrar(modoMaquete);
+      for (const ent of staticEntitiesRef.current) ent.show = !modoMaquete;
+      for (const ent of sunEntitiesRef.current) ent.show = !modoMaquete;
+      if (modoMaquete && entornoMaquete) {
+        const alvo = Cesium.Cartesian3.fromDegrees(
+          longitude,
+          latitude,
+          alturaAlvoRef.current - Math.min(3.5, Math.max(0, alturaPredioMetros) * 0.25),
+        );
+        const headingDeg = norm360(azimuteFachada + 180 - 38);
+        const range = Math.max(145, entornoMaquete.raioM * 1.35);
+        cameraStateRef.current = { headingDeg, pitchDeg: -42, range };
+        viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(alvo, 12), {
+          offset: new Cesium.HeadingPitchRange(
+            Cesium.Math.toRadians(headingDeg),
+            Cesium.Math.toRadians(-42),
+            range,
+          ),
+          duration: 0.75,
+        });
+      } else if (!modoMaquete) {
+        posicionarCamera("fachada", true);
+      }
+      solicitarRender(viewer);
+    }, [modoMaquete, entornoMaquete, status, alturaVersion, latitude, longitude, alturaPredioMetros, azimuteFachada]);
+
     // 3a. Marcadores estáticos 3D (pino do imóvel, seta da fachada e arco solar da estação)
     useEffect(() => {
       const viewer = viewerRef.current;
@@ -696,6 +799,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         viewer.entities.remove(ent);
       }
       staticEntitiesRef.current = [];
+      arcosRef.current = [];
       pinoEntityRef.current = null;
 
       const hTopo = alturaAlvoRef.current;
@@ -749,11 +853,14 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       });
       staticEntitiesRef.current.push(setaFachada);
 
-      if (mostrarArcos && amostrasEstacao.length >= 2) {
+      const amostrasArco = amostrasEstacao.filter(
+        (am) => Number(am.elevacao) > 0,
+      );
+      if (mostrarArcos && amostrasArco.length >= 2) {
         const R = 52;
-        const ptsArco = amostrasEstacao.map((am) => {
+        const ptsArco = amostrasArco.map((am) => {
           const az = rad(Number(am.azimute) || 0);
-          const el = rad(Math.max(2, Number(am.elevacao) || 0));
+          const el = rad(Number(am.elevacao));
           return enuParaMundo(
             R * Math.cos(el) * Math.sin(az),
             R * Math.cos(el) * Math.cos(az),
@@ -763,11 +870,19 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         const arco = viewer.entities.add({
           polyline: {
             positions: ptsArco,
-            width: 3,
+            width: modoMaquete ? 4 : 3,
             material: Cesium.Color.fromCssColorString(corEstacao).withAlpha(0.88),
+            depthFailMaterial: Cesium.Color.fromCssColorString(corEstacao).withAlpha(0.42),
           },
         });
         staticEntitiesRef.current.push(arco);
+        arcosRef.current.push(arco);
+      }
+
+      if (modoMaquete) {
+        for (const ent of staticEntitiesRef.current) {
+          ent.show = arcosRef.current.includes(ent) && mostrarArcos;
+        }
       }
 
       viewer.scene.requestRender();
@@ -780,6 +895,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       corEstacao,
       mostrarArcos,
       alturaVersion,
+      modoMaquete,
     ]);
 
     // 3c. Prédios simulados em 3D (caixas arquitetônicas que projetam sombra real no Cesium)
@@ -950,6 +1066,10 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         sunEntitiesRef.current.push(solEnt, raioEnt);
       }
 
+      if (modoMaquete) {
+        for (const ent of sunEntitiesRef.current) ent.show = false;
+      }
+
       viewer.scene.requestRender();
     }, [
       status,
@@ -960,6 +1080,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       solInterpolado,
       estadoHorario,
       alturaVersion,
+      modoMaquete,
     ]);
 
     return (
@@ -968,6 +1089,69 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           ref={containerRef}
           className="absolute inset-0 w-full h-full [&_.cesium-viewer-bottom]:!left-1.5 [&_.cesium-viewer-bottom]:!right-auto [&_.cesium-viewer-bottom]:!bottom-1.5 sm:[&_.cesium-viewer-bottom]:!left-auto sm:[&_.cesium-viewer-bottom]:!right-2 sm:[&_.cesium-viewer-bottom]:!bottom-12 [&_.cesium-viewer-bottom]:!max-w-[260px] sm:[&_.cesium-viewer-bottom]:!max-w-[340px] [&_.cesium-widget-credits]:!m-0 [&_.cesium-widget-credits]:!opacity-75 [&_.cesium-widget-credits]:!scale-[0.62] sm:[&_.cesium-widget-credits]:!scale-75 [&_.cesium-widget-credits]:!origin-bottom-left sm:[&_.cesium-widget-credits]:!origin-bottom-right"
         />
+
+        {modoMaquete && status === "pronto" && estadoEntornoMaquete === "carregando" && (
+          <div className="absolute inset-0 z-20 grid place-items-center bg-[#F2F5EF]/90 p-5 text-center backdrop-blur-[2px]">
+            <div className="max-w-sm rounded-xl border border-[#D5DED2] bg-white px-5 py-4 shadow-md">
+              <Loader2 className="mx-auto mb-2 size-5 animate-spin text-[#255841]" />
+              <p className="text-sm font-semibold text-[#18221F]">Preparando a maquete do entorno</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#52605B]">
+                Buscando contornos de prédios, vias e vegetação para este ponto.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {modoMaquete && status === "pronto" && estadoEntornoMaquete === "erro" && (
+          <div className="absolute inset-0 z-20 grid place-items-center bg-[#F2F5EF]/92 p-5 text-center">
+            <div className="max-w-sm rounded-xl border border-[#D5DED2] bg-white px-5 py-4 shadow-md">
+              <AlertTriangle className="mx-auto mb-2 size-5 text-amber-700" />
+              <p className="text-sm font-semibold text-[#18221F]">Entorno indisponível</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#52605B]">
+                Não foi possível carregar os dados do OpenStreetMap. Selecione “3D Real” para voltar à cena anterior.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {modoMaquete && status === "pronto" && estadoEntornoMaquete === "pronto" && entornoMaquete && (
+          <div className="pointer-events-auto absolute bottom-[58px] left-3 z-10 max-w-[min(92%,290px)]">
+            <details className="group flex flex-col-reverse items-start">
+              <summary className="flex max-w-full cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-full border border-white/80 bg-white/85 px-2.5 py-1 text-[10px] text-[#34423B] shadow-sm backdrop-blur-sm hover:bg-white [&::-webkit-details-marker]:hidden">
+                <span className="font-semibold text-[#18221F]">Maquete</span>
+                <span className="text-[#75817B]">·</span>
+                <span>{entornoMaquete.predios.length} prédios</span>
+                <span className="text-[#75817B]">·</span>
+                <span>{entornoMaquete.arvores.length} árvores</span>
+                <span className="ml-1 font-semibold text-[#255841] underline decoration-dotted underline-offset-2">ⓘ Detalhes</span>
+                <span aria-hidden="true" className="text-[#75817B] transition-transform group-open:rotate-180">⌄</span>
+              </summary>
+              <div className="mb-1 max-w-[min(92vw,280px)] rounded-lg border border-[#D5DED2]/90 bg-white/90 px-2.5 py-2 text-[10px] leading-snug text-[#52605B] shadow-sm backdrop-blur-sm">
+                <p>
+                  {imovelComContorno
+                    ? "Imóvel em laranja · pavimento analisado em amarelo"
+                    : "Ponto laranja indica o local; contorno do imóvel indisponível"}
+                  {" · "}
+                  {entornoMaquete.fonte === "OpenStreetMap" ? "© OpenStreetMap contributors" : "posições do perfil DSM"}
+                </p>
+                <p className="mt-1">O estado de sol por andar segue o cálculo atual do DSM.</p>
+                {entornoMaquete.arvores.some((a) => a.leve) && (
+                  <p className="mt-1">Árvores em parques e matas são uma representação aproximada.</p>
+                )}
+                {entornoMaquete.predios.some((b) => b.estimada) && (
+                  <p className="mt-1 text-[#8A5B11]">
+                    Algumas alturas são estimadas; o DSM calibra quando há amostras correspondentes.
+                  </p>
+                )}
+                {entornoMaquete.predios.some((b) => b.geometriaAproximada) && (
+                  <p className="mt-1 text-[#8A5B11]">
+                    Volumes aproximados nas posições de obstáculos do DSM.
+                  </p>
+                )}
+              </div>
+            </details>
+          </div>
+        )}
 
         {status === "carregando" && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#EAF4FB]/92 backdrop-blur-sm text-[#18221F] p-5 text-center">
@@ -978,10 +1162,12 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold text-[#18221F] leading-tight">
-                    Preparando cidade 3D fotorealística
+                    {modoMaquete ? "Preparando a maquete do entorno" : "Preparando cidade 3D fotorealista"}
                   </p>
                   <p className="text-[11px] text-[#52605B] mt-0.5 truncate">
-                    {ETAPAS_CARREGAMENTO_3D[etapaLoad3d]}
+                    {modoMaquete
+                      ? "Conectando ao viewer solar e mantendo o modo 3D Real disponível."
+                      : ETAPAS_CARREGAMENTO_3D[etapaLoad3d]}
                   </p>
                 </div>
               </div>

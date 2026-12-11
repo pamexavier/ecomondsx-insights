@@ -6533,7 +6533,9 @@ export default function VectorZoneamento() {
                               : vista3DLaudo.texturaSatelite
                                 ? "Relevo DSM 3D com Foto Aérea Real (Satélite)"
                                 : "Malha Digital de Superfície (DSM 3D)"
-                            : "Maquete Arquitetônica 3D · Medidas Reais"
+                            : vista3DLaudo.fonteMaquete === "dsm"
+                              ? "Maquete 3D Simplificada · Perfil DSM"
+                              : "Maquete 3D do Entorno · OSM e DSM"
                         }
                         paginaAtual={numPagina3D}
                         totalPaginas={totalPaginas}
@@ -6603,8 +6605,11 @@ export default function VectorZoneamento() {
                         <strong className="text-[#18221F]">
                           {formatarNumero(vista3DLaudo.alturaJanelaM, 1)} m
                         </strong>{" "}
-                        do solo. A projeção de sombra reflete a posição solar calculada e os
-                        obstáculos mapeados no modelo digital de superfície (DSM).
+                        do solo. {vista3DLaudo.modoVisual === "maquete"
+                          ? vista3DLaudo.fonteMaquete === "dsm"
+                            ? "Os volumes representam pontos de obstáculo do perfil DSM, com geometria simplificada. A condição da janela permanece vinculada ao cálculo solar atual do DSM."
+                            : "Os volumes do entorno usam contornos do OpenStreetMap e alturas do DSM quando há amostras correspondentes; alturas sem medição são estimadas. Fonte: © OpenStreetMap contributors. A condição da janela permanece vinculada ao cálculo solar atual do DSM."
+                          : "A projeção de sombra reflete a posição solar calculada e os obstáculos mapeados no modelo digital de superfície (DSM)."}
                       </aside>
                     </div>
 

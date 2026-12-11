@@ -1,0 +1,436 @@
+/**
+ * Maquete 3D dentro do viewer Cesium: chão claro, prédios brancos extrudados,
+ * imóvel em laranja e árvores, tudo projetando e recebendo as sombras do sol do Cesium.
+ *
+ * Usa um CustomDataSource, então liga e desliga com um único `show` e some inteiro
+ * com `destruir()`. Não depende de React.
+ */
+import type { EntornoMaquete, LonLat } from "./entornoMaquete";
+import { M_LAT, metrosPorGrauLon } from "./entornoMaquete";
+
+export type ModoArvores = "perene" | "caduca" | "nenhuma";
+
+export type ParamsMaquete = {
+  longitude: number;
+  latitude: number;
+  /** Altura elipsoidal do chão (m). Todos os volumes nascem daqui. */
+  alturaSoloM: number;
+  raioM: number;
+  imovel: { anel: LonLat[] | null; alturaM: number };
+  alturaJanelaM?: number;
+  azimuteFachada?: number;
+  entorno: EntornoMaquete;
+  /** Imagem de mapa limpo colocada no chão (opcional). */
+  base?: { url: string; meioAlcanceM: number } | null;
+  sombras: boolean;
+  modoArvores: ModoArvores;
+  estacao: string;
+};
+
+export type ControleMaquete = {
+  mostrar(v: boolean): void;
+  definirSombras(v: boolean): void;
+  definirArvores(modo: ModoArvores, estacao: string): void;
+  destruir(): void;
+  resumo: {
+    predios: number;
+    estimados: number;
+    arvores: number;
+    imovelComContorno: boolean;
+  };
+};
+
+/** Mapa de ruas sem rótulos nem pontos de interesse, alinhado ao ponto (Static Maps). */
+export function montarBaseMaquete(lat: number, lng: number, apiKey: string) {
+  const zoom = 17;
+  const metrosPorPx = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
+  const meioAlcanceM = (640 * metrosPorPx) / 2;
+  const estilos = [
+    "feature:poi|visibility:off",
+    "feature:transit|visibility:off",
+    "feature:administrative|visibility:off",
+    "element:labels|visibility:off",
+  ];
+  const url =
+    `https://maps.googleapis.com/maps/api/staticmap?center=${lat.toFixed(6)},${lng.toFixed(6)}` +
+    `&zoom=${zoom}&size=640x640&scale=2&maptype=roadmap&` +
+    estilos.map((s) => "style=" + encodeURIComponent(s)).join("&") +
+    `&key=${encodeURIComponent(apiKey)}`;
+  return { url, meioAlcanceM };
+}
+
+function pontoNoAnelLL(lon: number, lat: number, anel: LonLat[]): boolean {
+  let dentro = false;
+  for (let i = 0, j = anel.length - 1; i < anel.length; j = i++) {
+    const [xi, yi] = anel[i];
+    const [xj, yj] = anel[j];
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      dentro = !dentro;
+    }
+  }
+  return dentro;
+}
+
+function centroide(anel: LonLat[]): LonLat {
+  let sx = 0;
+  let sy = 0;
+  for (const [x, y] of anel) {
+    sx += x;
+    sy += y;
+  }
+  return [sx / anel.length, sy / anel.length];
+}
+
+export function criarMaquete(Cesium: any, viewer: any, p: ParamsMaquete): ControleMaquete {
+  const ds = new Cesium.CustomDataSource("maquete-vectorx");
+  viewer.dataSources.add(ds);
+
+  const h0 = p.alturaSoloM;
+  let sombras = p.sombras;
+  let modoArv: ModoArvores = p.modoArvores;
+  let estArv = p.estacao;
+
+  const SM = Cesium.ShadowMode;
+  type Tipo = "ENABLED" | "RECEIVE_ONLY";
+  const graficos: Array<{ g: any; modo: Tipo }> = [];
+  const aplicaSombra = (g: any, modo: Tipo) => {
+    g.shadows = sombras ? SM[modo] : SM.DISABLED;
+  };
+  const registrar = (g: any, modo: Tipo) => {
+    graficos.push({ g, modo });
+    aplicaSombra(g, modo);
+  };
+
+  const COR = (hex: string) => Cesium.Color.fromCssColorString(hex);
+  const CONTORNO_PREDIO = COR("#A8B0AA").withAlpha(0.72);
+  const LARANJA = COR("#E08A2B");
+  const COPAS_PERENES = ["#4F8060", "#5B8C66", "#668F68"].map(COR);
+  const COPAS_CADUCAS = ["#849D56", "#91A85E", "#9BAE68"].map(COR);
+  const COPA_NUA = COR("#B9A98A").withAlpha(0.25);
+  const TRONCO = COR("#6B4A2F");
+  const VERDE_PARQUE = COR("#DCEBDD");
+  const VERDE_MATA = COR("#CBDCCB");
+  const PAVIMENTO = COR("#FFC928");
+
+  const mLon = metrosPorGrauLon(p.latitude);
+  const ll = (anel: LonLat[]) => Cesium.Cartesian3.fromDegreesArray(anel.flat());
+
+  ds.entities.suspendEvents();
+  try {
+    /* Chão: placa cinza ligeiramente abaixo + mapa de ruas por cima, ambos recebem sombra */
+    const R = p.raioM + 120;
+    const dLat = R / M_LAT;
+    const dLon = R / mLon;
+    const placa = ds.entities.add({
+      rectangle: {
+        coordinates: Cesium.Rectangle.fromDegrees(
+          p.longitude - dLon, p.latitude - dLat, p.longitude + dLon, p.latitude + dLat,
+        ),
+        height: h0 - 0.3,
+        material: COR("#E9ECE6"),
+      },
+    });
+    registrar(placa.rectangle, "RECEIVE_ONLY");
+
+    for (const via of p.entorno.vias ?? []) {
+      if (via.anel.length < 2) continue;
+      const rua = ds.entities.add({
+        polyline: {
+          positions: via.anel.map(([lon, lat]) =>
+            Cesium.Cartesian3.fromDegrees(lon, lat, h0 + 0.05),
+          ),
+          width: via.tipo === "motorway" || via.tipo === "trunk" ? 8 : 5,
+          material: COR("#D2D6D0"),
+          clampToGround: false,
+        },
+      });
+      registrar(rua.polyline, "RECEIVE_ONLY");
+    }
+
+    for (const area of p.entorno.areasVerdes ?? []) {
+      if (area.anel.length < 3) continue;
+      try {
+        const areaEnt = ds.entities.add({
+          polygon: {
+            hierarchy: new Cesium.PolygonHierarchy(ll(area.anel)),
+            height: h0 + 0.02,
+            material: area.tipo === "mata" ? VERDE_MATA : VERDE_PARQUE,
+            outline: true,
+            outlineColor: COR(area.tipo === "mata" ? "#A2BBA3" : "#B1C9AE").withAlpha(0.85),
+          },
+        });
+        registrar(areaEnt.polygon, "RECEIVE_ONLY");
+      } catch {
+        // ignora contornos de área inválidos
+      }
+    }
+
+    if (p.base) {
+      const mLatDeg = p.base.meioAlcanceM / M_LAT;
+      const mLonDeg = p.base.meioAlcanceM / mLon;
+      const mapa = ds.entities.add({
+        rectangle: {
+          coordinates: Cesium.Rectangle.fromDegrees(
+            p.longitude - mLonDeg, p.latitude - mLatDeg, p.longitude + mLonDeg, p.latitude + mLatDeg,
+          ),
+          height: h0,
+          material: new Cesium.ImageMaterialProperty({ image: p.base.url, color: Cesium.Color.WHITE }),
+        },
+      });
+      registrar(mapa.rectangle, "RECEIVE_ONLY");
+    }
+
+    /* Usa o contorno vindo do DSM; se faltar, tenta o footprint OSM que contém o pino. */
+    const predioOSMNoPino = p.entorno.predios.find((b) =>
+      pontoNoAnelLL(p.longitude, p.latitude, b.anel),
+    );
+    const anelImovel: LonLat[] =
+      p.imovel.anel && p.imovel.anel.length >= 3
+        ? p.imovel.anel
+        : predioOSMNoPino?.anel ?? [];
+    const imovelComContorno = anelImovel.length >= 3;
+    const centroImovel = imovelComContorno
+      ? centroide(anelImovel)
+      : ([p.longitude, p.latitude] as LonLat);
+
+    if (imovelComContorno) {
+      const imovel = ds.entities.add({
+        name: "Imóvel (maquete)",
+        polygon: {
+          hierarchy: new Cesium.PolygonHierarchy(ll(anelImovel)),
+          height: h0 - 0.5,
+          extrudedHeight: h0 + p.imovel.alturaM,
+          material: LARANJA,
+          outline: true,
+          outlineColor: COR("#A95712"),
+        },
+      });
+      registrar(imovel.polygon, "ENABLED");
+      ds.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(
+          centroImovel[0],
+          centroImovel[1],
+          h0 + p.imovel.alturaM + 4,
+        ),
+        label: {
+          text: "IMÓVEL ANALISADO",
+          font: "700 11px sans-serif",
+          fillColor: COR("#5B3213"),
+          showBackground: true,
+          backgroundColor: Cesium.Color.WHITE.withAlpha(0.94),
+          backgroundPadding: new Cesium.Cartesian2(8, 5),
+          pixelOffset: new Cesium.Cartesian2(0, -18),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      });
+    } else {
+      ds.entities.add({
+        name: "Local do imóvel (sem contorno disponível)",
+        position: Cesium.Cartesian3.fromDegrees(p.longitude, p.latitude, h0 + 1.5),
+        point: {
+          pixelSize: 13,
+          color: LARANJA,
+          outlineColor: Cesium.Color.WHITE,
+          outlineWidth: 3,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+        label: {
+          text: "IMÓVEL ANALISADO",
+          font: "700 11px sans-serif",
+          fillColor: COR("#5B3213"),
+          showBackground: true,
+          backgroundColor: Cesium.Color.WHITE.withAlpha(0.94),
+          backgroundPadding: new Cesium.Cartesian2(8, 5),
+          pixelOffset: new Cesium.Cartesian2(0, -20),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      });
+    }
+
+    // A linha na altura da janela mantém visível o pavimento que está sendo analisado.
+    const hJanela = Math.max(0, Math.min(p.alturaJanelaM ?? 1.5, p.imovel.alturaM));
+    if (imovelComContorno && hJanela > 0.5) {
+      const anelBanda = anelImovel.map(([lon, lat]) =>
+        Cesium.Cartesian3.fromDegrees(lon, lat, h0 + hJanela),
+      );
+      anelBanda.push(anelBanda[0]);
+      const bandaAndar = ds.entities.add({
+        name: "Altura da janela analisada",
+        polyline: {
+          positions: anelBanda,
+          width: 5,
+          material: PAVIMENTO,
+          clampToGround: false,
+        },
+      });
+      registrar(bandaAndar.polyline, "ENABLED");
+    }
+
+    if (typeof p.azimuteFachada === "number") {
+      const azimute = (p.azimuteFachada * Math.PI) / 180;
+      const alcanceSetaM = 14;
+      const hSeta = h0 + (imovelComContorno ? hJanela : 2);
+      const fimLon = centroImovel[0] + (alcanceSetaM * Math.sin(azimute)) / mLon;
+      const fimLat = centroImovel[1] + (alcanceSetaM * Math.cos(azimute)) / M_LAT;
+      ds.entities.add({
+        name: "Orientação da fachada analisada",
+        polyline: {
+          positions: [
+            Cesium.Cartesian3.fromDegrees(centroImovel[0], centroImovel[1], hSeta),
+            Cesium.Cartesian3.fromDegrees(fimLon, fimLat, hSeta),
+          ],
+          width: 7,
+          material: new Cesium.PolylineArrowMaterialProperty(COR("#0F766E")),
+          clampToGround: false,
+        },
+      });
+    }
+
+    /* Vizinhos */
+    let nPredios = 0;
+    let nEstimados = 0;
+    for (const b of p.entorno.predios) {
+      if (b.anel.length < 3) continue;
+      // evita duplicar o próprio imóvel
+      const [cx, cy] = centroide(b.anel);
+      if (
+        pontoNoAnelLL(cx, cy, anelImovel) ||
+        pontoNoAnelLL(centroImovel[0], centroImovel[1], b.anel)
+      ) continue;
+      const tipo = b.tipo.toLowerCase();
+      const corPredio = b.geometriaAproximada
+        ? COR("#DCD6CB")
+        : b.estimada
+          ? COR("#E5E0D6")
+          : /industrial|warehouse|garage|shed/.test(tipo)
+            ? COR("#DDE3DF")
+            : /commercial|retail|office|hotel/.test(tipo)
+              ? COR("#E2E7E3")
+              : /church|school|hospital/.test(tipo)
+                ? COR("#EAE4D8")
+                : COR("#EEE9DF");
+      try {
+        const ent = ds.entities.add({
+          polygon: {
+            hierarchy: new Cesium.PolygonHierarchy(
+              ll(b.anel),
+              b.furos.map((f) => new Cesium.PolygonHierarchy(ll(f))),
+            ),
+            height: h0 - 0.5,
+            extrudedHeight: h0 + b.alturaM,
+            material: corPredio,
+            outline: true,
+            outlineColor: CONTORNO_PREDIO,
+          },
+        });
+        registrar(ent.polygon, "ENABLED");
+        nPredios++;
+        if (b.estimada) nEstimados++;
+      } catch {
+        // polígono inválido: ignora este prédio
+      }
+    }
+
+    /* Árvores */
+    const arv: Array<{ copa: any; tronco: any | null; ciclo: ArvoreCiclo; tom: number }> = [];
+    type ArvoreCiclo = "evergreen" | "deciduous" | null;
+    for (const a of p.entorno.arvores) {
+      const r = a.copaM / 2;
+      const tH = a.leve ? a.alturaM * 0.3 : a.alturaM * 0.45;
+      const ry = Math.max(r * 0.9, (a.alturaM - tH) / 2);
+      const tom = Math.floor(Math.abs(a.lon * 10000 + a.lat * 1000)) % COPAS_PERENES.length;
+      const escalaX = [0.96, 1.04, 1][tom];
+      const escalaY = [1.04, 0.96, 1][tom];
+      const posCopa = Cesium.Cartesian3.fromDegrees(a.lon, a.lat, h0 + tH + ry);
+      const orientacaoLocal = Cesium.Transforms.headingPitchRollQuaternion(
+        posCopa,
+        new Cesium.HeadingPitchRoll((tom * 22.5 * Math.PI) / 180, 0, 0),
+      );
+      const copa = ds.entities.add({
+        position: posCopa,
+        orientation: orientacaoLocal,
+        ellipsoid: {
+          radii: new Cesium.Cartesian3(r * escalaX, r * escalaY, ry),
+          material: COPAS_PERENES[tom],
+          slicePartitions: a.leve ? 7 : 10,
+          stackPartitions: a.leve ? 5 : 7,
+        },
+      });
+      let tronco: any = null;
+      if (!a.leve) {
+        const rt = Math.max(0.25, a.copaM / 16);
+        const posTronco = Cesium.Cartesian3.fromDegrees(a.lon, a.lat, h0 + tH / 2);
+        tronco = ds.entities.add({
+          position: posTronco,
+          orientation: Cesium.Transforms.headingPitchRollQuaternion(
+            posTronco,
+            new Cesium.HeadingPitchRoll(0, 0, 0),
+          ),
+          cylinder: { length: tH, topRadius: rt * 0.8, bottomRadius: rt, material: TRONCO },
+        });
+        registrar(tronco.cylinder, "ENABLED");
+      }
+      arv.push({ copa, tronco, ciclo: a.ciclo, tom });
+    }
+
+    const aplicarArvores = () => {
+      const inverno = estArv === "Inverno";
+      for (const a of arv) {
+        const visivel = modoArv !== "nenhuma";
+        a.copa.show = visivel;
+        if (a.tronco) a.tronco.show = visivel;
+        const perene = a.ciclo === "evergreen" || (a.ciclo === null && modoArv === "perene");
+        const caduca = !perene && (modoArv === "caduca" || a.ciclo === "deciduous");
+        const nua = caduca && inverno;
+        a.copa.ellipsoid.material = nua
+          ? COPA_NUA
+          : caduca
+            ? COPAS_CADUCAS[a.tom]
+            : COPAS_PERENES[a.tom];
+        a.copa.ellipsoid.shadows =
+          visivel && sombras && !nua ? SM.ENABLED : SM.DISABLED;
+        a.copa.ellipsoid.outline = nua;
+        a.copa.ellipsoid.outlineColor = TRONCO.withAlpha(0.45);
+      }
+    };
+    aplicarArvores();
+
+    ds.entities.resumeEvents();
+    return {
+      mostrar(v: boolean) {
+        ds.show = v;
+      },
+      definirSombras(v: boolean) {
+        sombras = v;
+        for (const x of graficos) aplicaSombra(x.g, x.modo);
+        aplicarArvores();
+      },
+      definirArvores(modo: ModoArvores, estacao: string) {
+        modoArv = modo;
+        estArv = estacao;
+        aplicarArvores();
+      },
+      destruir() {
+        try {
+          viewer.dataSources.remove(ds, true);
+        } catch {
+          // viewer já destruído
+        }
+      },
+      resumo: {
+        predios: nPredios,
+        estimados: nEstimados,
+        arvores: arv.length,
+        imovelComContorno,
+      },
+    };
+  } catch (err) {
+    ds.entities.resumeEvents();
+    try {
+      viewer.dataSources.remove(ds, true);
+    } catch {
+      // ignora
+    }
+    throw err;
+  }
+}

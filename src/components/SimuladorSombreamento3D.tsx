@@ -32,6 +32,14 @@ import PalcoGoogle3D, {
   type VistaGoogle3D,
 } from "@/components/PalcoGoogle3D";
 import { useSimulacaoRuntimeConfig } from "@/components/GateAcessoLaudo";
+import {
+  carregarEntornoMaquete,
+  calibrarAlturasComDSM,
+  acrescentarVegetacaoDSM,
+  criarEntornoMaqueteDoPerfil,
+  xyLocalParaLonLat,
+  type EntornoMaquete,
+} from "@/utils/entornoMaquete";
 
 const GOOGLE_MAPS_API_KEY =
   import.meta.env.VITE_GOOGLE_3D_TILES_KEY ||
@@ -128,6 +136,7 @@ export type CapturaSimulador3D = {
   hora: string;
   alturaJanelaM: number;
   modoVisual: "dsm" | "maquete";
+  fonteMaquete?: "osm" | "dsm";
   texturaSatelite: boolean;
   mapaFluxoSolar?: boolean;
   orientacao: string;
@@ -655,6 +664,11 @@ export default function SimuladorSombreamento3D({
   const [camadaMapa, setCamadaMapa] = useState<CamadaMapa>(
     temGoogle3D ? "google3d" : "satelite",
   );
+  const [modoMaquete, setModoMaquete] = useState<boolean>(temGoogle3D);
+  const [entornoMaquete, setEntornoMaquete] = useState<EntornoMaquete | null>(null);
+  const [estadoEntornoMaquete, setEstadoEntornoMaquete] = useState<
+    "inativo" | "carregando" | "pronto" | "erro"
+  >(temGoogle3D ? "carregando" : "inativo");
   const [camada2D, setCamada2D] = useState<"satelite" | "fluxo" | "tecnico">(
     "satelite",
   );
@@ -727,6 +741,69 @@ export default function SimuladorSombreamento3D({
   };
   const raioMapa = Number(mapaHorizonte?.raioMetros ?? modelo3D?.raioMetros) || 60;
 
+  useEffect(() => {
+    if (!modoMaquete || !Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
+    let cancelado = false;
+    setEntornoMaquete(null);
+    setEstadoEntornoMaquete("carregando");
+    carregarEntornoMaquete(latNum, lngNum, Math.max(80, Math.min(180, raioMapa * 2)))
+      .then((entorno) => {
+        if (cancelado) return;
+        const perfilDSM = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
+        const calibrado = {
+          ...entorno,
+          predios: calibrarAlturasComDSM(
+            entorno.predios,
+            perfilDSM,
+            null,
+            latNum,
+            lngNum,
+          ),
+        };
+        const osmComDSM = acrescentarVegetacaoDSM(
+          calibrado,
+          perfilDSM,
+          latNum,
+          lngNum,
+        );
+        const visual =
+          osmComDSM.predios.length ||
+          osmComDSM.arvores.length ||
+          osmComDSM.areasVerdes?.length
+            ? osmComDSM
+            : criarEntornoMaqueteDoPerfil(
+                perfilDSM,
+                latNum,
+                lngNum,
+                entorno.raioM,
+              );
+        if (!visual.predios.length && !visual.arvores.length && !visual.areasVerdes?.length) {
+          throw new Error("Sem geometria disponível para a maquete.");
+        }
+        setEntornoMaquete(visual);
+        setEstadoEntornoMaquete("pronto");
+      })
+      .catch(() => {
+        if (cancelado) return;
+        const perfilDSM = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
+        const fallback = criarEntornoMaqueteDoPerfil(
+          perfilDSM,
+          latNum,
+          lngNum,
+          Math.max(80, Math.min(180, raioMapa * 2)),
+        );
+        if (!fallback.predios.length && !fallback.arvores.length) {
+          setEstadoEntornoMaquete("erro");
+          return;
+        }
+        setEntornoMaquete(fallback);
+        setEstadoEntornoMaquete("pronto");
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [modoMaquete, latNum, lngNum, raioMapa, perfilHorizonte]);
+
   // Foto de satélite atual (Google Static Maps) alinhada metricamente ao ponto (lat, lng),
   // evitando divergência quando a ortofoto do DSM é antiga (ex: 2012), com fallback automático.
   const [erroSateliteAtual, setErroSateliteAtual] = useState(false);
@@ -788,6 +865,15 @@ export default function SimuladorSombreamento3D({
           )
         : [],
     [mapaHorizonte?.poligonoXY],
+  );
+  const poligonoImovelLL: [number, number][] = useMemo(
+    () => {
+      if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return [];
+      return poligonoXY.map(([x, y]) =>
+        xyLocalParaLonLat(Number(x), Number(y), null, latNum, lngNum),
+      );
+    },
+    [poligonoXY, latNum, lngNum],
   );
   const poligonoSvg: Array<[number, number]> = useMemo(
     () => poligonoXY.map(([x, y]) => [Number(x), -Number(y)]),
@@ -1374,6 +1460,7 @@ export default function SimuladorSombreamento3D({
       estacao,
       horaSlider,
       alturaJanelaSim,
+      modoMaquete,
     ],
   );
 
@@ -1411,9 +1498,15 @@ export default function SimuladorSombreamento3D({
         estacao: ROTULO_ESTACAO[estacao],
         hora: formatarHoraDecimal(horaSlider),
         alturaJanelaM: alturaJanelaSim,
-        modoVisual: "dsm",
+        modoVisual: modoMaquete ? "maquete" : "dsm",
+        fonteMaquete: modoMaquete
+          ? entornoMaquete?.fonte === "OpenStreetMap"
+            ? "osm"
+            : "dsm"
+          : undefined,
         texturaSatelite:
-          camadaEfetiva === "satelite" || camadaEfetiva === "google3d",
+          !modoMaquete &&
+          (camadaEfetiva === "satelite" || camadaEfetiva === "google3d"),
         mapaFluxoSolar: camadaEfetiva === "fluxo",
         orientacao: nomeOrient,
         azimute: Math.round(azReal),
@@ -1432,6 +1525,8 @@ export default function SimuladorSombreamento3D({
     renderizarMapaParaDataUrl,
     estadoHorario,
     tipoBloqueador,
+    modoMaquete,
+    entornoMaquete,
     estacao,
     horaSlider,
     alturaJanelaSim,
@@ -1550,10 +1645,11 @@ export default function SimuladorSombreamento3D({
                   type="button"
                   onClick={() => {
                     setLadoALado(false);
+                    setModoMaquete(false);
                     setCamadaMapa("google3d");
                   }}
                   className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
-                    !modoLadoALado && camadaEfetiva === "google3d"
+                    !modoMaquete && !modoLadoALado && camadaEfetiva === "google3d"
                       ? "bg-[#255841] text-white shadow-xs"
                       : "text-[#52605B] hover:bg-white hover:text-[#18221F]"
                   }`}
@@ -1566,7 +1662,29 @@ export default function SimuladorSombreamento3D({
               {temGoogle3D && (
                 <button
                   type="button"
-                  onClick={() => setLadoALado((v) => !v)}
+                  onClick={() => {
+                    setLadoALado(false);
+                    setModoMaquete(true);
+                    setCamadaMapa("google3d");
+                  }}
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+                    modoMaquete && !modoLadoALado && camadaEfetiva === "google3d"
+                      ? "bg-[#255841] text-white shadow-xs"
+                      : "text-[#52605B] hover:bg-white hover:text-[#18221F]"
+                  }`}
+                  title="Maquete vetorial do entorno com sombras solares e dados calibrados pelo DSM"
+                >
+                  <Layers className="size-3 shrink-0" />
+                  Maquete
+                </button>
+              )}
+              {temGoogle3D && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoMaquete(false);
+                    setLadoALado((v) => !v);
+                  }}
                   className={`hidden md:flex px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all items-center gap-1 cursor-pointer ${
                     modoLadoALado
                       ? "bg-[#18221F] text-white shadow-xs"
@@ -1720,6 +1838,10 @@ export default function SimuladorSombreamento3D({
                     mostrarSombras={mostrarSombras}
                     mostrarArcos={mostrarArcos}
                     prediosSimulados={prediosSimulados}
+                    modoMaquete={modoMaquete}
+                    entornoMaquete={entornoMaquete}
+                    estadoEntornoMaquete={estadoEntornoMaquete}
+                    poligonoImovel={poligonoImovelLL}
                     onFallbackSatelite={() => {
                       const prox = temSateliteRGB ? "satelite" : "tecnico";
                       setLadoALado(false);
