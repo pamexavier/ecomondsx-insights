@@ -285,8 +285,13 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   // Desafios Sazonais (Verão x Inverno)
   if (zona?.desafio_verao || zona?.desafio_inverno) {
     const halfW = (CW - 3) / 2;
-    const vText = doc.splitTextToSize(pdfSafe(zona?.desafio_verao || "-"), halfW - 7);
-    const iText = doc.splitTextToSize(pdfSafe(zona?.desafio_inverno || "-"), halfW - 7);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.8);
+    // Use uma largura interna conservadora para preservar a margem mesmo
+    // quando o PDF for renderizado com pequenas diferenças de fonte.
+    const desafioTextW = halfW - 14;
+    const vText = doc.splitTextToSize(pdfSafe(zona?.desafio_verao || "-"), desafioTextW);
+    const iText = doc.splitTextToSize(pdfSafe(zona?.desafio_inverno || "-"), desafioTextW);
     const sBoxH = Math.max(vText.length, iText.length) * 3.8 + 10;
 
     // Verão
@@ -300,7 +305,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     doc.setTextColor(...DARK);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.8);
-    doc.text(vText, M + 3.5, y + 10);
+    doc.text(vText, M + 3.5, y + 10, { maxWidth: desafioTextW });
 
     // Inverno
     doc.setFillColor(242, 247, 250);
@@ -313,7 +318,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     doc.setTextColor(...DARK);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.8);
-    doc.text(iText, M + halfW + 6.5, y + 10);
+    doc.text(iText, M + halfW + 6.5, y + 10, { maxWidth: desafioTextW });
 
     y += sBoxH + 5;
   }
@@ -334,19 +339,23 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     doc.setDrawColor(...BORDER);
     doc.roundedRect(x0, y, colW, dirBoxH, 2.5, 2.5, "FD");
 
-    doc.setTextColor(...GREEN);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
-    doc.text(pdfSafe(titulo), x0 + 4, y + 6);
-
-    let cy = y + 11;
+    const titleLines = doc.splitTextToSize(pdfSafe(titulo), colW - 8);
+    const titleLineHeight = 3.4;
+    let cy = y + 5 + titleLines.length * titleLineHeight + 2;
     const limitY = y + dirBoxH - 4;
+
+    doc.setTextColor(...GREEN);
+    doc.text(titleLines, x0 + 4, y + 6);
 
     for (const item of itens) {
       if (cy > limitY - 4) break;
       const texto = item.detalhamento
         ? `${item.diretriz}: ${item.detalhamento}`
         : item.diretriz;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.4);
       const lines = doc.splitTextToSize(pdfSafe(texto), colW - 10);
       const needed = lines.length * 3.5 + 2.2;
       if (cy + needed > limitY) break;
@@ -355,8 +364,6 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
       doc.circle(x0 + 5, cy - 1.1, 0.8, "F");
 
       doc.setTextColor(...DARK);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.4);
       doc.text(lines, x0 + 7.5, cy);
       cy += needed;
     }
