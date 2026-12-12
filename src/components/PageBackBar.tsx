@@ -2,6 +2,7 @@ import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 const ROTULOS_ROTAS: Array<{ prefixo: string; label: string; pai: { to: string; label: string } }> = [
+  { prefixo: "/comparador-materiais", label: "Comparador de Materiais", pai: { to: "/", label: "Início" } },
   { prefixo: "/clima/", label: "Município", pai: { to: "/clima", label: "Clima BR" } },
   { prefixo: "/clima", label: "Clima BR", pai: { to: "/", label: "Início" } },
   { prefixo: "/educativo", label: "Educativo & Laboratórios", pai: { to: "/", label: "Início" } },
