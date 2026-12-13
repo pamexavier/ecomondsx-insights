@@ -3956,7 +3956,7 @@ export default function VectorZoneamento() {
                         : "text-[#52605B] hover:text-[#18221F]"
                     }`}
                   >
-                    Apenas Relatório A4
+                    Relatório orientativo
                   </button>
                 </div>
 

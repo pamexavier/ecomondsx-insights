@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { jsPDF } from "jspdf";
 import {
   ArrowDown, ArrowRight, Check, ChevronDown, CircleAlert, FileDown, Leaf,
@@ -57,55 +57,67 @@ function exportarPdf(a: Material, b: Material) {
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = 210;
   const margin = 14;
-  const gap = 6;
-  const colW = (pageW - margin * 2 - gap) / 2;
+  const contentW = pageW - margin * 2;
   const colors = { green: [27, 67, 50] as [number, number, number], sage: [216, 230, 220] as [number, number, number], ink: [37, 48, 42] as [number, number, number] };
-  pdf.setFillColor(...colors.green);
-  pdf.rect(0, 0, pageW, 34, "F");
-  pdf.setTextColor(255, 255, 255);
-  pdf.setFont("helvetica", "bold"); pdf.setFontSize(9);
-  pdf.text("ECOMINDSX  |  VECTOR", margin, 11);
-  pdf.setFontSize(17); pdf.text("Comparativo de materiais", margin, 21);
-  pdf.setFont("helvetica", "normal"); pdf.setFontSize(8);
-  pdf.text(`Gerado em ${new Date().toLocaleDateString("pt-BR")}`, margin, 28);
-  pdf.setTextColor(...colors.ink);
+  let y = 0;
+  const novaPagina = () => {
+    pdf.addPage();
+    y = 20;
+  };
+  const garantirEspaco = (altura: number) => {
+    if (y + altura > 280) novaPagina();
+  };
 
-  const cards = [a, b];
-  const columns = [margin, margin + colW + gap];
-  const columnBottoms: number[] = [];
-  cards.forEach((material, index) => {
-    const x = columns[index];
-    let y = 42;
-    pdf.setFillColor(248, 246, 241); pdf.setDrawColor(220, 230, 222);
-    pdf.roundedRect(x, y, colW, 214, 2, 2, "FD");
-    y += 9;
+  const desenharCabecalho = () => {
+    pdf.setFillColor(...colors.green);
+    pdf.rect(0, 0, pageW, 34, "F");
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(9);
+    pdf.text("ECOMINDSX  |  VECTOR", margin, 11);
+    pdf.setFontSize(17); pdf.text("Comparativo de materiais", margin, 21);
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8);
+    pdf.text(`Gerado em ${new Date().toLocaleDateString("pt-BR")}`, margin, 28);
+    y = 42;
+  };
+
+  desenharCabecalho();
+
+  [a, b].forEach((material, index) => {
+    garantirEspaco(28);
+    pdf.setTextColor(...colors.ink);
+    pdf.setDrawColor(...colors.sage);
+    pdf.setFillColor(248, 246, 241);
+    const inicioBloco = y;
     pdf.setTextColor(...colors.green); pdf.setFont("helvetica", "bold"); pdf.setFontSize(11);
-    y = adicionarTexto(pdf, nomeMaterial(material), x + 5, y, colW - 10, 10);
+    y = adicionarTexto(pdf, `Material ${index === 0 ? "A" : "B"} · ${nomeMaterial(material)}`, margin, y, contentW, 11);
     pdf.setTextColor(...colors.ink); pdf.setFont("helvetica", "normal");
     const fabricante = [texto(material, "fabricante"), texto(material, "linha_modelo", "linha")].filter(Boolean).join(" · ");
-    if (fabricante) y = adicionarTexto(pdf, fabricante, x + 5, y, colW - 10, 7.5);
-    y += 1;
+    if (fabricante) y = adicionarTexto(pdf, fabricante, margin, y, contentW, 7.5);
     const sections: Array<[string, string]> = [
       ["Composição", texto(material, "composicao_exata") || "N/D na fonte"],
       ...metricas.filter((m) => !naoSeAplica(material, m.key)).map((m) => [m.label, formatarMetrica(material[m.key], m.unit)] as [string, string]),
       ["Faixa de custo", texto(material, "faixa_custo") || "N/D na fonte"],
       ["Onde brilha", texto(material, "onde_brilha") || "N/D na fonte"],
       ["Atenção", texto(material, "onde_pega") || "N/D na fonte"],
+      ["Normas / ISOs", texto(material, "isos", "iso", "normas", "normas_referencia", "normas_iso") || "N/D na fonte"],
       ["Fonte", [texto(material, "fonte_documento"), texto(material, "pagina_ou_tabela")].filter(Boolean).join(" · ") || "N/D na fonte"],
     ];
     sections.forEach(([label, value]) => {
+      garantirEspaco(18);
       pdf.setFont("helvetica", "bold"); pdf.setFontSize(7); pdf.setTextColor(...colors.green);
-      pdf.text(label, x + 5, y); y += 3.5;
+      pdf.text(label, margin, y); y += 3.5;
       pdf.setFont("helvetica", "normal"); pdf.setTextColor(...colors.ink);
-      y = adicionarTexto(pdf, value, x + 5, y, colW - 10, 7.2);
+      y = adicionarTexto(pdf, value, margin, y, contentW, 7.2);
     });
-    columnBottoms.push(y);
+    pdf.setDrawColor(...colors.sage);
+    pdf.line(margin, y, pageW - margin, y);
+    y += 7;
   });
-  const refY = Math.max(...columnBottoms) + 5;
-  pdf.setDrawColor(...colors.sage); pdf.line(margin, refY, pageW - margin, refY);
+  garantirEspaco(12);
   pdf.setFont("helvetica", "normal"); pdf.setFontSize(7); pdf.setTextColor(...colors.ink);
-  pdf.text("Dados e referências conforme fontes cadastradas para cada material.", margin, refY + 5);
-  pdf.setTextColor(...colors.green); pdf.text("Cruzamento climático: vector.ecomindsx.com.br", margin, refY + 10);
+  pdf.text("Dados e referências conforme fontes cadastradas para cada material.", margin, y);
+  y += 5;
+  pdf.setTextColor(...colors.green); pdf.text("Cruzamento climático: vector.ecomindsx.com.br", margin, y);
   pdf.save("comparativo-materiais-vector.pdf");
 }
 
@@ -121,10 +133,20 @@ function ComparadorMateriaisPage() {
   const [cityLoading, setCityLoading] = useState(false);
   const [zone, setZone] = useState<Zona | null>(null);
   const [guidelines, setGuidelines] = useState<Diretriz[]>([]);
-  const [form, setForm] = useState({ nome: "", contato: "", orientacao: "" });
+  const [climateError, setClimateError] = useState("");
+  const [form, setForm] = useState({
+    nome: "",
+    contato: "",
+    orientacao: "",
+    cep: "",
+    logradouro: "",
+    bairro: "",
+    consentimento: false,
+  });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const cityRequestRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -141,24 +163,86 @@ function ComparadorMateriaisPage() {
   useEffect(() => {
     const query = cityQuery.trim();
     if (query.length < 2 || selectedCity) { setCities([]); return; }
+    const requestId = ++cityRequestRef.current;
     const timer = window.setTimeout(async () => {
       setCityLoading(true);
-      const { data } = await supabase.schema("normas").from("municipios")
-        .select("id,nome,uf,zona,subzona").ilike("nome", `%${query}%`).limit(8);
-      setCities((data ?? []) as Municipio[]); setCityLoading(false);
+      const { data, error } = await supabase.schema("normas").rpc("buscar_municipios", {
+        termo: query,
+      });
+      if (requestId === cityRequestRef.current) {
+        setCities(error ? [] : ((data ?? []) as Municipio[]));
+        setCityLoading(false);
+        if (error) setSubmitError("Não foi possível buscar a cidade. Use o CEP ou tente novamente.");
+      }
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [cityQuery, selectedCity]);
 
   useEffect(() => {
+    const cep = form.cep.replace(/\D/g, "");
+    if (cep.length !== 8) return;
+    const controller = new AbortController();
     let active = true;
-    if (!selectedCity) { setZone(null); setGuidelines([]); return; }
+
+    (async () => {
+      try {
+        const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("CEP indisponível");
+        const endereco = await response.json();
+        if (!active || endereco.erro) throw new Error("CEP não encontrado");
+
+        setForm((atual) => ({
+          ...atual,
+          logradouro: endereco.logradouro || "",
+          bairro: endereco.bairro || "",
+        }));
+
+        const { data } = await supabase.schema("normas").rpc("buscar_municipios", {
+          termo: endereco.localidade,
+        });
+        const municipio = ((data ?? []) as Municipio[]).find(
+          (item) => item.uf?.toUpperCase() === String(endereco.uf).toUpperCase(),
+        );
+        if (municipio) {
+          setSelectedCity(municipio);
+          setCityQuery("");
+          setCities([]);
+          cityRequestRef.current += 1;
+        } else {
+          setSubmitError("CEP encontrado, mas o município não foi localizado na base. Use a busca manual.");
+        }
+      } catch (error) {
+        if (!active || (error instanceof DOMException && error.name === "AbortError")) return;
+        setSubmitError("Não foi possível consultar o CEP. Use a busca manual por cidade.");
+      }
+    })();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [form.cep]);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedCity) { setZone(null); setGuidelines([]); setClimateError(""); return; }
     (async () => {
       const [zoneResult, guidelinesResult] = await Promise.all([
         supabase.schema("normas").from("zonas_bioclimaticas").select("*").eq("zona", selectedCity.zona).eq("subzona", selectedCity.subzona).limit(1),
-        supabase.schema("normas").from("diretrizes_bioclimaticas").select("*").eq("zona", selectedCity.zona).limit(3),
+        supabase.schema("normas").from("diretrizes_bioclimaticas").select("*").eq("zona", selectedCity.zona).eq("subzona", selectedCity.subzona).limit(3),
       ]);
       if (!active) return;
+      if (zoneResult.error || guidelinesResult.error) {
+        setZone(null);
+        setGuidelines([]);
+        setClimateError("Não foi possível carregar os dados climáticos da cidade. Tente novamente.");
+        return;
+      }
+      setClimateError("");
       setZone(((zoneResult.data ?? [])[0] ?? null) as Zona | null);
       setGuidelines((guidelinesResult.data ?? []) as Diretriz[]);
     })();
@@ -168,17 +252,23 @@ function ComparadorMateriaisPage() {
   const materialA = useMemo(() => materials.find((m) => String(m.id) === selectedA) ?? null, [materials, selectedA]);
   const materialB = useMemo(() => materials.find((m) => String(m.id) === selectedB) ?? null, [materials, selectedB]);
   const materiaisDisponiveis = materials.length > 0;
-  const cruzamentoEmBreve = true;
 
   const enviarSolicitacao = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (cruzamentoEmBreve || !materialA || !materialB || !selectedCity) return;
+    if (!materialA || !materialB || !selectedCity || !form.consentimento) return;
     setSubmitting(true); setSubmitError("");
+    const endereco = [form.logradouro, form.bairro, `${selectedCity.nome}/${selectedCity.uf}`]
+      .map((parte) => parte.trim())
+      .filter(Boolean)
+      .join(", ");
     const { error } = await supabase.schema("normas").from("solicitacoes_cruzamento_climatico").insert({
       nome: form.nome.trim(), contato: form.contato.trim(), municipio_id: selectedCity.id,
       cidade_nome: selectedCity.nome, uf: selectedCity.uf, zona: selectedCity.zona, subzona: selectedCity.subzona,
       material_a_id: String(materialA.id), material_a_nome: nomeMaterial(materialA),
       material_b_id: String(materialB.id), material_b_nome: nomeMaterial(materialB), orientacao_fachada: form.orientacao || null,
+      cep: form.cep.replace(/\D/g, "") || null,
+      endereco: endereco || null,
+      consentimento_em: new Date().toISOString(),
     });
     setSubmitting(false);
     if (error) setSubmitError("Não foi possível registrar a solicitação. Confira a conexão e tente novamente.");
@@ -210,29 +300,33 @@ function ComparadorMateriaisPage() {
             <div className="mt-4 grid gap-2 sm:grid-cols-2">{metricas.filter(m=>!naoSeAplica(material,m.key)).map(m=><div key={m.key} className="rounded-xl border border-[#e8eee8] px-3 py-3"><p className="text-xs text-[#68756d]">{m.label}</p><p className="mt-1 text-sm font-semibold">{formatarMetrica(material[m.key],m.unit)}</p></div>)}</div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-[#edf4ee] p-4"><p className="text-xs font-bold text-[#1b4332]">Onde brilha</p><p className="mt-2 text-sm leading-6">{texto(material,"onde_brilha")||"N/D na fonte"}</p></div><div className="rounded-xl bg-[#f8f6f1] p-4"><p className="text-xs font-bold text-[#526157]">Onde pega / atenção</p><p className="mt-2 text-sm leading-6">{texto(material,"onde_pega")||"N/D na fonte"}</p></div></div>
             <p className="mt-3 rounded-xl border border-[#e8eee8] px-4 py-3 text-sm"><strong>Faixa de custo:</strong> {texto(material,"faixa_custo")||"N/D na fonte"}</p>
-            <details className="mt-4 rounded-xl border border-[#dce5dd] p-4"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-[#1b4332]">Ver parâmetros técnicos e normas <ChevronDown size={16}/></summary><div className="mt-4 grid gap-3 text-sm"><div><strong>Fonte do material</strong><p className="mt-1 text-[#526157]">{texto(material,"fonte_documento")||"N/D na fonte"}{texto(material,"pagina_ou_tabela")?` · ${texto(material,"pagina_ou_tabela")}`:""}</p></div>{metricas.filter(m=>naoSeAplica(material,m.key)).map(m=><p key={m.key} className="text-[#68756d]">{m.label}: Não se aplica</p>)}<p className="text-[#526157]">Código de rastreio: {texto(material,"codigo_rastreabilidade")||String(material.id)}</p></div></details>
+            <details className="mt-4 rounded-xl border border-[#dce5dd] p-4"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-[#1b4332]">Ver parâmetros técnicos, normas e ISOs <ChevronDown size={16}/></summary><div className="mt-4 grid gap-3 text-sm"><div><strong>Fonte do material</strong><p className="mt-1 text-[#526157]">{texto(material,"fonte_documento")||"N/D na fonte"}{texto(material,"pagina_ou_tabela")?` · ${texto(material,"pagina_ou_tabela")}`:""}</p></div><p className="text-[#526157]"><strong>Normas / ISOs:</strong> {texto(material,"isos","iso","normas","normas_referencia","normas_iso")||"N/D na fonte"}</p>{metricas.filter(m=>naoSeAplica(material,m.key)).map(m=><p key={m.key} className="text-[#68756d]">{m.label}: Não se aplica</p>)}<p className="text-[#526157]">Código de rastreio: {texto(material,"codigo_rastreabilidade")||String(material.id)}</p></div></details>
           </article>)}</div>
         </section>}
 
         <section className="overflow-hidden rounded-[1.75rem] border border-[#dce5dd] bg-[#edf3ed] text-[#26342c]">
           <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-[1fr_.85fr] lg:p-10">
-            <div><span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#d8e6dc] bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#256a4a]"><Sparkles size={14} className="shrink-0"/>Análise técnica personalizada · Serviço pago</span><h2 className="mt-5 max-w-xl font-display text-3xl leading-tight text-[#1b4332] sm:text-4xl">Qual desses dois funciona melhor no clima da sua obra?</h2><p className="mt-4 max-w-2xl text-sm leading-6 text-[#526157]">Solicite o cruzamento dos materiais com a zona bioclimática oficial da cidade, incluindo leitura de superaquecimento, mofo e condensação, orientação de fachada e laudo comparativo em PDF.</p><div className="mt-6 grid gap-2 sm:grid-cols-2">{["Zona bioclimática da cidade","Leitura de risco higrotérmico","Orientação Norte, Sul, Leste e Oeste","Laudo PDF sem marca d’água"].map(x=><p key={x} className="flex items-center gap-2 text-sm text-[#405047]"><Check size={15} className="shrink-0 text-[#4e8060]"/>{x}</p>)}</div>
-              <div className="relative mt-7 overflow-hidden rounded-2xl border border-[#dce5dd] bg-white/80 p-5"><div className="pointer-events-none select-none blur-[3px]" aria-hidden="true"><p className="text-xs text-[#68756d]">PRÉVIA DO LAUDO</p><div className="mt-3 h-3 w-3/5 rounded bg-[#d8e6dc]"/><div className="mt-3 h-2 rounded bg-[#e7eee8]"/><div className="mt-2 h-2 w-4/5 rounded bg-[#e7eee8]"/><div className="mt-2 h-2 w-2/3 rounded bg-[#e7eee8]"/></div><div className="absolute inset-0 flex flex-wrap items-center justify-center gap-2 bg-white/45 px-4 text-center text-sm font-semibold text-[#1b4332]"><LockKeyhole size={16}/>Resultado personalizado após análise</div></div>
+            <div><span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#d8e6dc] bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#256a4a]"><Sparkles size={14} className="shrink-0"/>Análise técnica personalizada · Lista de espera</span><h2 className="mt-5 max-w-xl font-display text-3xl leading-tight text-[#1b4332] sm:text-4xl">Qual desses dois funciona melhor no clima da sua obra?</h2><p className="mt-4 max-w-2xl text-sm leading-6 text-[#526157]">Entre na lista de espera para receber o cruzamento dos materiais com a zona bioclimática oficial da cidade, orientação de fachada e relatório orientativo em PDF.</p><p className="mt-3 rounded-xl bg-white/70 px-3 py-2 text-sm font-bold text-[#256a4a]">R$ 19,90 no lançamento</p><div className="mt-6 grid gap-2 sm:grid-cols-2">{["Zona bioclimática da cidade","Leitura técnica da localização","Orientação Norte, Sul, Leste e Oeste","Relatório orientativo em PDF"].map(x=><p key={x} className="flex items-center gap-2 text-sm text-[#405047]"><Check size={15} className="shrink-0 text-[#4e8060]"/>{x}</p>)}</div>
+              <div className="relative mt-7 overflow-hidden rounded-2xl border border-[#dce5dd] bg-white/80 p-5"><div className="pointer-events-none select-none blur-[3px]" aria-hidden="true"><p className="text-xs text-[#68756d]">PRÉVIA DO RELATÓRIO ORIENTATIVO</p><div className="mt-3 h-3 w-3/5 rounded bg-[#d8e6dc]"/><div className="mt-3 h-2 rounded bg-[#e7eee8]"/><div className="mt-2 h-2 w-4/5 rounded bg-[#e7eee8]"/><div className="mt-2 h-2 w-2/3 rounded bg-[#e7eee8]"/></div><div className="absolute inset-0 flex flex-wrap items-center justify-center gap-2 bg-white/45 px-4 text-center text-sm font-semibold text-[#1b4332]"><LockKeyhole size={16}/>Resultado personalizado após análise</div></div>
             </div>
             <div className="rounded-2xl bg-white p-5 text-[#26342c] sm:p-6">
-              {submitted ? <div className="flex min-h-64 flex-col items-center justify-center text-center"><span className="flex size-12 items-center justify-center rounded-full bg-[#edf4ee] text-[#256a4a]"><Check/></span><h3 className="mt-4 text-xl font-bold text-[#1b4332]">Solicitação recebida</h3><p className="mt-2 text-sm text-[#68756d]">Nossa equipe entrará em contato para explicar os próximos passos.</p></div> : <form onSubmit={enviarSolicitacao} className="grid gap-3">
+              {submitted ? <div className="flex min-h-64 flex-col items-center justify-center text-center"><span className="flex size-12 items-center justify-center rounded-full bg-[#edf4ee] text-[#256a4a]"><Check/></span><h3 className="mt-4 text-xl font-bold text-[#1b4332]">Você está na lista de espera</h3><p className="mt-2 text-sm text-[#68756d]">Avisaremos você antes do lançamento. Nada foi cobrado.</p></div> : <form onSubmit={enviarSolicitacao} className="grid gap-3">
                 <h3 className="text-lg font-bold text-[#1b4332]">Solicite seu cruzamento</h3><p className="text-sm text-[#68756d]">Seus materiais já ficam vinculados ao pedido.</p>
                 <label className="text-xs font-semibold">Nome<input required value={form.nome} onChange={e=>setForm({...form,nome:e.target.value})} className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-sm" autoComplete="name"/></label>
                 <label className="text-xs font-semibold">WhatsApp ou e-mail<input required value={form.contato} onChange={e=>setForm({...form,contato:e.target.value})} className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-sm" autoComplete="email"/></label>
+                <label className="text-xs font-semibold">CEP (opcional)<input value={form.cep} onChange={e=>setForm({...form,cep:e.target.value.replace(/\D/g,"").slice(0,8)})} placeholder="00000-000" inputMode="numeric" maxLength={9} className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-sm" autoComplete="postal-code"/></label>
+                {form.logradouro&&<div className="grid gap-2 rounded-xl bg-[#f8f6f1] p-3 text-xs text-[#526157]"><p><strong>Logradouro:</strong> {form.logradouro}</p><p><strong>Bairro:</strong> {form.bairro||"Não informado"}</p></div>}
                 <label className="text-xs font-semibold">Cidade/UF da obra<div className="relative mt-1.5"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#68756d]"/><input required value={selectedCity?`${selectedCity.nome}/${selectedCity.uf}`:cityQuery} onChange={e=>{setSelectedCity(null);setCityQuery(e.target.value)}} placeholder="Digite o nome da cidade" className="w-full rounded-xl border border-[#dce5dd] py-3 pl-9 pr-3 text-sm" autoComplete="off"/></div></label>
                 {cityLoading&&<p className="text-xs text-[#68756d]">Buscando municípios…</p>}
                 {cities.length>0&&<div className="-mt-2 max-h-44 overflow-auto rounded-xl border border-[#dce5dd] bg-white">{cities.map(city=><button type="button" key={String(city.id)} onClick={()=>{setSelectedCity(city);setCityQuery("");setCities([])}} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-[#edf4ee]"><span>{city.nome}/{city.uf}</span><span className="shrink-0 rounded-full bg-[#edf4ee] px-2 py-1 text-xs text-[#1b4332]">Zona {city.zona}{city.subzona}</span></button>)}</div>}
                 {selectedCity&&<div className="rounded-xl bg-[#edf4ee] p-3 text-sm"><p className="flex items-center gap-2 font-semibold text-[#1b4332]"><MapPin size={15}/>Zona {selectedCity.zona}{selectedCity.subzona} · {selectedCity.nome}/{selectedCity.uf}</p>{zone&&<p className="mt-1 text-xs text-[#526157]">{texto(zone as Material,"nome","descricao","resumo_climatico")}</p>}{guidelines.length>0&&<ul className="mt-2 list-disc pl-5 text-xs text-[#526157]">{guidelines.slice(0,2).map((g,i)=><li key={String(g.id??i)}>{texto(g as Material,"diretriz","nome")}</li>)}</ul>}</div>}
+                {climateError&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{climateError}</p>}
                 <label className="text-xs font-semibold">Orientação principal da fachada <span className="font-normal text-[#68756d]">(opcional)</span><select value={form.orientacao} onChange={e=>setForm({...form,orientacao:e.target.value})} className="mt-1.5 w-full rounded-xl border border-[#dce5dd] bg-white px-3 py-3 text-sm"><option value="">Ainda não sei</option>{["Norte","Sul","Leste","Oeste"].map(x=><option key={x}>{x}</option>)}</select></label>
+                <label className="flex items-start gap-2 rounded-xl border border-[#dce5dd] p-3 text-xs leading-5 text-[#526157]"><input required type="checkbox" checked={form.consentimento} onChange={e=>setForm({...form,consentimento:e.target.checked})} className="mt-0.5 size-4 shrink-0 accent-[#256a4a]"/><span>Autorizo o uso do meu contato e endereço para informar sobre o lançamento. Leia a <Link to="/privacidade" target="_blank" className="font-semibold text-[#256a4a] underline">política de privacidade</Link>.</span></label>
                 {submitError&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{submitError}</p>}
-                <button type="submit" disabled={cruzamentoEmBreve||!materialA||!materialB||!selectedCity||submitting} className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#256a4a] px-5 py-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{submitting?<LoaderCircle size={17} className="animate-spin"/>:null}{cruzamentoEmBreve?"EM BREVE":submitting?"Enviando…":"Solicitar análise técnica"}{!cruzamentoEmBreve&&<ArrowRight size={16}/>}</button>
+                <button type="submit" disabled={!materialA||!materialB||!selectedCity||!form.consentimento||submitting} className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#256a4a] px-5 py-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{submitting?<LoaderCircle size={17} className="animate-spin"/>:null}{submitting?"Enviando…":"Me avise quando lançar"}<ArrowRight size={16}/></button>
                 {(!materialA||!materialB)&&<p className="text-xs text-[#68756d]">Escolha os materiais no comparador acima para continuar.</p>}
-                <p className="text-xs leading-5 text-[#68756d]">O cruzamento dos materiais com a localização estará disponível em breve.</p>
+                <p className="text-xs leading-5 text-[#68756d]">Nada é cobrado agora. Você será avisado antes do lançamento.</p>
               </form>}
             </div>
           </div>

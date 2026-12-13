@@ -4236,7 +4236,7 @@ export default function VectorZoneamento() {
                       }`}
                     >
                       <FileText className="size-3.5 shrink-0" />
-                      <span className="truncate">Prévia A4</span>
+                      <span className="truncate">Relatório orientativo</span>
                     </button>
                   </div>
 
@@ -4985,7 +4985,7 @@ export default function VectorZoneamento() {
                             onClick={() => setAbaAtiva("laudo")}
                             className="rounded-full h-8 text-[11px] font-bold border-[#DCE4DF] cursor-pointer"
                           >
-                            <FileText className="size-3.5 mr-1.5" /> Prévia A4 (
+                            <FileText className="size-3.5 mr-1.5" /> Relatório orientativo (
                             {totalPaginas} págs.)
                           </Button>
                           <Button

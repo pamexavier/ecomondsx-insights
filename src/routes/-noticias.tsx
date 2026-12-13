@@ -30,6 +30,7 @@ export interface MetricaItem {
 
 export interface Noticia {
   id: string;
+  tabela_origem?: "noticias" | "wellness_noticias";
   titulo: string;
   titulo_pt?: string;
   resumo_executivo?: string;
@@ -117,9 +118,13 @@ function resolverUrlImagem(imagem_url?: string | null): string | null {
   return data?.publicUrl || null;
 }
 
-function formatarNoticia(n: any): Noticia {
+function formatarNoticia(
+  n: any,
+  tabelaOrigem: "noticias" | "wellness_noticias",
+): Noticia {
   return {
     ...n,
+    tabela_origem: tabelaOrigem,
     title: n.titulo_pt || n.titulo,
     description:
       n.resumo_executivo ||
@@ -304,7 +309,7 @@ const ABA_CONFIG: Record<
 > = {
   Geral: {
     tabela: "noticias",
-    tipos: ["aberto"],
+    tipos: ["aberto", "estrategia", "radar"],
     descricao:
       "Varredura contínua sobre tecnologias inovadoras, materiais e novos métodos que estão redesenhando a construção civil em tempo real.",
     temData: true,
@@ -435,6 +440,31 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
   useEffect(() => {
     async function fetchDataRecente() {
       try {
+        if (aba === "Geral") {
+          const [noticiasGerais, wellness] = await Promise.all([
+            supabase
+              .from("noticias")
+              .select("atualizado_em")
+              .in("tipo", ["aberto", "estrategia", "radar"])
+              .order("atualizado_em", { ascending: false })
+              .limit(1),
+            supabase
+              .from("wellness_noticias")
+              .select("atualizado_em")
+              .order("atualizado_em", { ascending: false })
+              .limit(1),
+          ]);
+          const datas = [
+            noticiasGerais.data?.[0]?.atualizado_em,
+            wellness.data?.[0]?.atualizado_em,
+          ].filter((valor): valor is string => !!valor);
+          if (datas.length) {
+            datas.sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+            setDataMaisRecente(datas[0]);
+          }
+          return;
+        }
+
         const tabela = ABA_CONFIG[aba].tabela;
         let query = supabase
           .from(tabela)
@@ -454,6 +484,33 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
     async function fetchCategorias() {
       setLoadingCategorias(true);
       try {
+        if (aba === "Geral") {
+          const [noticiasGerais, wellness] = await Promise.all([
+            supabase
+              .from("noticias")
+              .select("categoria")
+              .not("categoria", "is", null)
+              .in("tipo", ["aberto", "estrategia", "radar"]),
+            supabase
+              .from("wellness_noticias")
+              .select("categoria")
+              .not("categoria", "is", null),
+          ]);
+          const contagem: Record<string, number> = {};
+          [...(noticiasGerais.data ?? []), ...(wellness.data ?? [])].forEach(
+            (n: any) => {
+              const c = n.categoria?.trim();
+              if (c) contagem[c] = (contagem[c] || 0) + 1;
+            },
+          );
+          const lista = Object.entries(contagem)
+            .map(([nome, total]) => ({ nome, total }))
+            .sort((a, b) => b.total - a.total);
+          setCategorias(lista);
+          setKeywords(lista.slice(0, 12).map((c) => c.nome));
+          return;
+        }
+
         const tabela = ABA_CONFIG[aba].tabela;
         let query = supabase
           .from(tabela)
@@ -491,13 +548,21 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         const camposSemImagem =
           "id, titulo, titulo_pt, resumo_executivo, resumo_pt, categoria, fonte, atualizado_em, pub_date, link, score_tecnico, metricas";
 
-        const montarQuery = (colunas: string) => {
+        const montarQuery = (
+          tabelaConsulta: "noticias" | "wellness_noticias",
+          colunas: string,
+        ) => {
           let q = supabase
-            .from(tabela)
+            .from(tabelaConsulta)
             .select(colunas, { count: "exact" })
             .order("atualizado_em", { ascending: false });
 
-          if (tabela === "noticias") q = q.in("tipo", ABA_CONFIG[aba].tipos);
+          if (tabelaConsulta === "noticias") {
+            q = q.in(
+              "tipo",
+              aba === "Geral" ? ["aberto", "estrategia", "radar"] : ABA_CONFIG[aba].tipos,
+            );
+          }
           if (categoriaFiltro) q = q.ilike("categoria", categoriaFiltro);
           if (dataInicio)
             q = q.gte("atualizado_em", new Date(dataInicio).toISOString());
@@ -540,24 +605,50 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
           return q.range(pageNum * PAGE_SIZE, (pageNum + 1) * PAGE_SIZE - 1);
         };
 
-        let { data, error, count } = await montarQuery(camposComImagem);
+        let formatadas: Noticia[] = [];
+        let totalCount = 0;
 
-        // Fallback seguro caso `wellness_noticias` ainda não possua a coluna `imagem_url`
-        if (error) {
-          const retry = await montarQuery(camposSemImagem);
-          data = retry.data;
-          error = retry.error;
-          count = retry.count;
+        const executarConsulta = async (
+          tabelaConsulta: "noticias" | "wellness_noticias",
+        ) => {
+          let resposta = await montarQuery(tabelaConsulta, camposComImagem);
+          if (resposta.error) {
+            resposta = await montarQuery(tabelaConsulta, camposSemImagem);
+          }
+          if (resposta.error) throw resposta.error;
+          totalCount += resposta.count ?? 0;
+          return (resposta.data ?? []).map((item) =>
+            formatarNoticia(item, tabelaConsulta),
+          );
+        };
+
+        if (aba === "Geral") {
+          const [noticiasGerais, wellness] = await Promise.all([
+            executarConsulta("noticias"),
+            executarConsulta("wellness_noticias"),
+          ]);
+          formatadas = [...noticiasGerais, ...wellness]
+            .sort(
+              (a, b) =>
+                new Date(b.atualizado_em).getTime() -
+                new Date(a.atualizado_em).getTime(),
+            )
+            .slice(0, PAGE_SIZE);
+        } else {
+          formatadas = await executarConsulta(
+            tabela as "noticias" | "wellness_noticias",
+          );
         }
 
-        if (error) throw error;
-
-        const formatadas = (data ?? []).map(formatarNoticia);
         if (reset || pageNum === 0) setNoticias(formatadas);
         else setNoticias((prev) => [...prev, ...formatadas]);
 
-        setHasMore(formatadas.length === PAGE_SIZE);
-        if (count !== null) setTotalRegistros(count);
+        setHasMore(
+          aba === "Geral"
+            ? formatadas.length === PAGE_SIZE && totalCount > (pageNum + 1) * PAGE_SIZE
+            : formatadas.length === PAGE_SIZE,
+        );
+        if (totalCount > 0) setTotalRegistros(totalCount);
       } catch (err) {
         console.error("Erro ao buscar notícias:", err);
         setNoticias([]);
@@ -596,7 +687,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
       setSelectedNews(news);
       setLoadingDetalhes(true);
       try {
-        const tabela = ABA_CONFIG[aba].tabela;
+        const tabela = news.tabela_origem ?? ABA_CONFIG[aba].tabela;
         const { data, error } = await supabase
           .from(tabela)
           .select(

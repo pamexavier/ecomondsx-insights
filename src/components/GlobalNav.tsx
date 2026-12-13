@@ -20,7 +20,7 @@ type DropdownName = "conteudo" | "projetos";
 
 const DROPDOWNS = [
   { name: "conteudo", label: "Conteúdo", items: CONTENT_ITEMS },
-  { name: "projetos", label: "Projetos", items: PROJECT_ITEMS },
+  { name: "projetos", label: "Referencias", items: PROJECT_ITEMS },
 ] as const;
 
 export function GlobalNav() {

@@ -107,22 +107,22 @@ def load_dotenv(path: Path) -> dict[str, str]:
 def get_supabase_config() -> tuple[str, str]:
     env_file = load_dotenv(ROOT_DIR / ".env")
     url = (
-        os.environ.get("NORMAS_SUPABASE_URL")
-        or env_file.get("NORMAS_SUPABASE_URL")
-        or os.environ.get("VITE_SUPABASE_URL")
+        os.environ.get("VITE_SUPABASE_URL")
         or env_file.get("VITE_SUPABASE_URL")
+        or os.environ.get("NORMAS_SUPABASE_URL")
+        or env_file.get("NORMAS_SUPABASE_URL")
         or ""
     )
     key = (
-        os.environ.get("NORMAS_SUPABASE_SERVICE_ROLE_KEY")
-        or env_file.get("NORMAS_SUPABASE_SERVICE_ROLE_KEY")
-        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
         or env_file.get("SUPABASE_SERVICE_ROLE_KEY")
+        or os.environ.get("NORMAS_SUPABASE_SERVICE_ROLE_KEY")
+        or env_file.get("NORMAS_SUPABASE_SERVICE_ROLE_KEY")
         or ""
     )
     if not url or not key:
         raise RuntimeError(
-            "Configure NORMAS_SUPABASE_URL e NORMAS_SUPABASE_SERVICE_ROLE_KEY no .env ou no ambiente."
+            "Configure VITE_SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY no .env ou no ambiente."
         )
     return url.rstrip("/"), key
 
