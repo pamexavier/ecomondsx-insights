@@ -1,0 +1,987 @@
+import { jsPDF } from "jspdf";
+import {
+  buscarMunicipioPorNomeUf,
+  calcularRiscoCondensacao,
+  obterEstacaoDoMunicipio,
+  type EstacaoInmetResumo,
+  type MunicipioClima,
+} from "@/lib/climaBrasil";
+import type { Material } from "@/components/SeletorMateriais";
+
+export type MunicipioSelecionado = {
+  id: string | number;
+  nome: string;
+  uf: string;
+  zona: number;
+  subzona: string;
+};
+
+export type MetricaConfig = {
+  key: string;
+  label: string;
+  labelCurto: string;
+  unit: string;
+  melhor: "menor" | "maior";
+  dicaHumana: string;
+  seloVencedor: string;
+};
+
+export const METRICAS_COMPARADOR: readonly MetricaConfig[] = [
+  {
+    key: "u_w_m2k",
+    label: "Transmitância térmica (U)",
+    labelCurto: "Isolamento térmico",
+    unit: "W/m²K",
+    melhor: "menor",
+    dicaHumana: "Menor valor = barra mais calor no verão e frio no inverno",
+    seloVencedor: "Mais isolamento térmico",
+  },
+  {
+    key: "fs_fator_solar",
+    label: "Fator solar (FS)",
+    labelCurto: "Proteção solar no vidro",
+    unit: "",
+    melhor: "menor",
+    dicaHumana: "Menor valor = deixa menos calor do sol entrar",
+    seloVencedor: "Bloqueia mais calor",
+  },
+  {
+    key: "ct_kj_m2k",
+    label: "Capacidade térmica (CT)",
+    labelCurto: "Inércia térmica",
+    unit: "kJ/m²K",
+    melhor: "maior",
+    dicaHumana: "Maior valor = estabiliza melhor a temperatura ao longo do dia",
+    seloVencedor: "Maior inércia térmica",
+  },
+  {
+    key: "tl_luz_visivel_pct",
+    label: "Luz visível (TL)",
+    labelCurto: "Entrada de luz natural",
+    unit: "%",
+    melhor: "maior",
+    dicaHumana: "Maior valor = ambiente mais iluminado naturalmente",
+    seloVencedor: "Mais luz natural",
+  },
+  {
+    key: "rw_acustico_db",
+    label: "Desempenho acústico (Rw)",
+    labelCurto: "Isolamento acústico",
+    unit: "dB",
+    melhor: "maior",
+    dicaHumana: "Maior valor = mais silêncio interno contra ruídos externos",
+    seloVencedor: "Mais silêncio",
+  },
+] as const;
+
+export type ItemPlacar = MetricaConfig & {
+  valA: number;
+  valB: number;
+  pctA: number;
+  pctB: number;
+  vencedor: "A" | "B" | "empate";
+  vantagemTexto: string;
+};
+
+export type CardImpactoFisico = {
+  id: string;
+  titulo: string;
+  subtitulo: string;
+  valorA: string;
+  valorB: string;
+  destaque: string;
+  explicacao: string;
+  vencedor: "A" | "B" | "empate";
+};
+
+export type ItemConformidade = {
+  criterio: string;
+  referencia: string;
+  statusA: "Atende" | "Atenção" | "Crítico" | "N/A";
+  statusB: "Atende" | "Atenção" | "Crítico" | "N/A";
+  nota: string;
+};
+
+export type DossieComparativoCompleto = {
+  categoria: "Paredes" | "Coberturas" | "Vidros" | "Outro";
+  scoreA: number;
+  scoreB: number;
+  vencedorGeral: "A" | "B" | "empate";
+  tituloVeredito: string;
+  resumoExecutivo: string;
+  placar: ItemPlacar[];
+  impactosFisicos: CardImpactoFisico[];
+  conformidade: ItemConformidade[];
+  quandoEscolherA: string[];
+  quandoEscolherB: string[];
+  checklistObra: string[];
+  climaInmet: {
+    estacaoNome: string;
+    distanciaKm: number;
+    tempMaxVerao: number;
+    tempMinInverno: number;
+    umidadeMediaPct: number | null;
+    chuvaAnualMm: number;
+    riscoMofoNivel: string;
+  } | null;
+};
+
+export function textoCampo(material: Material, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = material[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  }
+  return "";
+}
+
+export function numeroCampo(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value.replace(",", "."));
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+export function nomeMaterial(material: Material): string {
+  return textoCampo(material, "nome_simples", "nome_material") || "Material sem nome";
+}
+
+export function formatarNumeroBr(val: number, maxDec = 2): string {
+  return val.toLocaleString("pt-BR", { maximumFractionDigits: maxDec });
+}
+
+export function formatarMetrica(value: unknown, unit: string): string {
+  const num = numeroCampo(value);
+  if (num === null) return "N/D na fonte";
+  return `${formatarNumeroBr(num, 2)}${unit ? ` ${unit}` : ""}`;
+}
+
+export function naoSeAplica(material: Material, key: string): boolean {
+  const cat = textoCampo(material, "categoria", "grupo").toLowerCase();
+  const envoltoriaOpaca = /parede|cobertura|telhado/.test(cat);
+  const vidro = /vidro|esquadria/.test(cat);
+  return (
+    (envoltoriaOpaca && (key === "fs_fator_solar" || key === "tl_luz_visivel_pct")) ||
+    (vidro && key === "ct_kj_m2k")
+  );
+}
+
+function detectarCategoria(a: Material): "Paredes" | "Coberturas" | "Vidros" | "Outro" {
+  const cat = textoCampo(a, "categoria", "grupo").toLowerCase();
+  if (/vidro|esquadria/.test(cat)) return "Vidros";
+  if (/cobertura|telha/.test(cat)) return "Coberturas";
+  if (/parede|alvenaria|drywall/.test(cat)) return "Paredes";
+  return "Outro";
+}
+
+export function calcularPlacar(a: Material, b: Material): ItemPlacar[] {
+  return METRICAS_COMPARADOR.filter((m) => !naoSeAplica(a, m.key) && !naoSeAplica(b, m.key))
+    .map((m) => {
+      const valA = numeroCampo(a[m.key]);
+      const valB = numeroCampo(b[m.key]);
+      if (valA === null || valB === null) return null;
+
+      let vencedor: "A" | "B" | "empate" = "empate";
+      if (Math.abs(valA - valB) > 0.001) {
+        vencedor = m.melhor === "menor" ? (valA < valB ? "A" : "B") : valA > valB ? "A" : "B";
+      }
+
+      const maxVal = Math.max(valA, valB, 0.0001);
+      const pctA = Math.max(10, Math.round((valA / maxVal) * 100));
+      const pctB = Math.max(10, Math.round((valB / maxVal) * 100));
+
+      let vantagemTexto = "Empate técnico";
+      if (vencedor !== "empate") {
+        const menor = Math.min(valA, valB);
+        const maior = Math.max(valA, valB);
+        if (m.key === "rw_acustico_db") {
+          const diff = Math.round((maior - menor) * 10) / 10;
+          vantagemTexto = `+${formatarNumeroBr(diff, 1)} dB de silêncio`;
+        } else if (m.key === "tl_luz_visivel_pct") {
+          const diff = Math.round(maior - menor);
+          vantagemTexto = `+${diff} p.p. de luz natural`;
+        } else if (menor > 0 && maior / menor >= 1.25) {
+          const ratio = formatarNumeroBr(maior / menor, 1);
+          vantagemTexto =
+            m.melhor === "menor"
+              ? `${ratio}× melhor bloqueio térmico`
+              : `${ratio}× maior capacidade térmica`;
+        } else {
+          vantagemTexto = m.seloVencedor;
+        }
+      }
+
+      return { ...m, valA, valB, pctA, pctB, vencedor, vantagemTexto };
+    })
+    .filter((item): item is ItemPlacar => item !== null);
+}
+
+function resolverClimaInmet(cidade: MunicipioSelecionado | null): {
+  municipioClima: MunicipioClima;
+  estacao: EstacaoInmetResumo;
+  tempMaxVerao: number;
+  tempMinInverno: number;
+  riscoMofoNivel: string;
+} | null {
+  if (!cidade) return null;
+  const mun = buscarMunicipioPorNomeUf(cidade.nome, cidade.uf);
+  if (!mun) return null;
+  const estacao = obterEstacaoDoMunicipio(mun);
+  const meses = estacao.meses ?? [];
+  if (meses.length === 0) return null;
+  const tempMaxVerao = Math.max(...meses.map((m) => m.tempMax));
+  const tempMinInverno = Math.min(...meses.map((m) => m.tempMin));
+  const riscoMofo = calcularRiscoCondensacao(estacao);
+  return {
+    municipioClima: mun,
+    estacao,
+    tempMaxVerao,
+    tempMinInverno,
+    riscoMofoNivel: riscoMofo.nivel,
+  };
+}
+
+export function gerarDossieComparativo(
+  a: Material,
+  b: Material,
+  cidade: MunicipioSelecionado | null,
+  orientacao: string,
+  diretrizes: Array<Record<string, unknown>>,
+): DossieComparativoCompleto {
+  const categoria = detectarCategoria(a);
+  const placar = calcularPlacar(a, b);
+  const clima = resolverClimaInmet(cidade);
+
+  const nomeA = nomeMaterial(a);
+  const nomeB = nomeMaterial(b);
+
+  const uA = numeroCampo(a.u_w_m2k);
+  const uB = numeroCampo(b.u_w_m2k);
+  const ctA = numeroCampo(a.ct_kj_m2k);
+  const ctB = numeroCampo(b.ct_kj_m2k);
+  const fsA = numeroCampo(a.fs_fator_solar);
+  const fsB = numeroCampo(b.fs_fator_solar);
+  const tlA = numeroCampo(a.tl_luz_visivel_pct);
+  const tlB = numeroCampo(b.tl_luz_visivel_pct);
+  const rwA = numeroCampo(a.rw_acustico_db);
+  const rwB = numeroCampo(b.rw_acustico_db);
+
+  // ── 1. Simulação Física Real (Impacto no Dia a Dia) ──
+  const impactosFisicos: CardImpactoFisico[] = [];
+  const tempExtVerao = clima ? Math.max(30, clima.tempMaxVerao) : 34;
+  const tempExtInverno = clima ? Math.min(16, clima.tempMinInverno) : 10;
+
+  if (categoria === "Vidros" && fsA !== null && fsB !== null) {
+    // Radiação incidente em fachada ensolarada: 600 W/m² (4 m² de janela típica)
+    const areaJanela = 4;
+    const radIncidente = orientacao === "Sul" ? 200 : orientacao === "Oeste" ? 680 : 560;
+    const wattsA = Math.round(fsA * radIncidente * areaJanela);
+    const wattsB = Math.round(fsB * radIncidente * areaJanela);
+    const btuDiff = Math.round(Math.abs(wattsA - wattsB) * 3.412);
+    const venc = wattsA === wattsB ? "empate" : wattsA < wattsB ? "A" : "B";
+    const reducaoPct =
+      Math.max(wattsA, wattsB) > 0
+        ? Math.round((Math.abs(wattsA - wattsB) / Math.max(wattsA, wattsB)) * 100)
+        : 0;
+
+    impactosFisicos.push({
+      id: "carga-solar-vidro",
+      titulo: `Calor entrando por uma janela de ${areaJanela} m²`,
+      subtitulo: `Cenário de pico solar (${radIncidente} W/m²${orientacao ? ` · Fachada ${orientacao}` : ""})`,
+      valorA: `${formatarNumeroBr(wattsA, 0)} W`,
+      valorB: `${formatarNumeroBr(wattsB, 0)} W`,
+      destaque:
+        venc === "empate"
+          ? "Carga solar equivalente"
+          : `Vence ${venc} · -${reducaoPct}% de calor (~${formatarNumeroBr(btuDiff, 0)} BTU/h a menos no AC)`,
+      explicacao:
+        "Quanto menos Watts solares atravessam o vidro, menor o esforço do ar-condicionado nos horários de pico.",
+      vencedor: venc,
+    });
+
+    if (tlA !== null && tlB !== null && fsA > 0 && fsB > 0) {
+      const lsgA = (tlA / 100) / fsA;
+      const lsgB = (tlB / 100) / fsB;
+      const vencLsg = Math.abs(lsgA - lsgB) < 0.05 ? "empate" : lsgA > lsgB ? "A" : "B";
+      impactosFisicos.push({
+        id: "seletividade-lsg",
+        titulo: "Índice de Seletividade (Luz vs Calor · LSG)",
+        subtitulo: "Padrão internacional LEED / WELL (ideal > 1,50)",
+        valorA: `${formatarNumeroBr(lsgA, 2)}`,
+        valorB: `${formatarNumeroBr(lsgB, 2)}`,
+        destaque:
+          vencLsg === "empate"
+            ? "Eficiência luminosa equivalente"
+            : `Vence ${vencLsg} · Entrega mais luz natural por unidade de calor`,
+        explicacao:
+          "Vidros com LSG alto deixam o ambiente claro e agradável sem transformá-lo em estufa.",
+        vencedor: vencLsg,
+      });
+    }
+  } else if (uA !== null && uB !== null) {
+    // Envoltória opaca (Parede 20 m² ou Cobertura 40 m²): temperatura sol-ar no verão
+    const areaRef = categoria === "Coberturas" ? 40 : 20;
+    const tempSolAr =
+      categoria === "Coberturas"
+        ? tempExtVerao + 18
+        : orientacao === "Oeste"
+          ? tempExtVerao + 12
+          : tempExtVerao + 8;
+    const deltaT = Math.max(8, tempSolAr - 24);
+    const wattsA = Math.round(uA * deltaT * areaRef);
+    const wattsB = Math.round(uB * deltaT * areaRef);
+    const btuDiff = Math.round(Math.abs(wattsA - wattsB) * 3.412);
+    const venc = wattsA === wattsB ? "empate" : wattsA < wattsB ? "A" : "B";
+    const reducaoPct =
+      Math.max(wattsA, wattsB) > 0
+        ? Math.round((Math.abs(wattsA - wattsB) / Math.max(wattsA, wattsB)) * 100)
+        : 0;
+
+    impactosFisicos.push({
+      id: "fluxo-calor-verao",
+      titulo: `Calor atravessando ${areaRef} m² de ${categoria === "Coberturas" ? "telhado" : "parede"} no pico`,
+      subtitulo: `Estimativa física q = U × ΔT (T_ext ≈ ${formatarNumeroBr(tempExtVerao, 1)} °C + sol)`,
+      valorA: `${formatarNumeroBr(wattsA, 0)} W`,
+      valorB: `${formatarNumeroBr(wattsB, 0)} W`,
+      destaque:
+        venc === "empate"
+          ? "Fluxo térmico equivalente"
+          : `Vence ${venc} · -${reducaoPct}% de calor (~${formatarNumeroBr(btuDiff, 0)} BTU/h economizados)`,
+      explicacao:
+        "Simulação do ganho térmico por condução no horário mais quente. Reduzir essa carga diminui diretamente a conta de energia.",
+      vencedor: venc,
+    });
+  }
+
+  // Temperatura superficial interna no inverno / risco de mofo (ISO 13788)
+  if (uA !== null && uB !== null) {
+    const tInt = 20;
+    const rsi = 0.13;
+    const tsiA = tInt - rsi * uA * (tInt - tempExtInverno);
+    const tsiB = tInt - rsi * uB * (tInt - tempExtInverno);
+    const diffTsi = Math.abs(tsiA - tsiB);
+    const vencInverno = diffTsi < 0.2 ? "empate" : tsiA > tsiB ? "A" : "B";
+
+    impactosFisicos.push({
+      id: "parede-fria-mofo",
+      titulo: "Temperatura interna da superfície no inverno (ISO 13788)",
+      subtitulo: `T_int = 20 °C · T_ext mínima = ${formatarNumeroBr(tempExtInverno, 1)} °C${clima ? ` (${clima.estacao.nome})` : ""}`,
+      valorA: `${formatarNumeroBr(tsiA, 1)} °C`,
+      valorB: `${formatarNumeroBr(tsiB, 1)} °C`,
+      destaque:
+        vencInverno === "empate"
+          ? "Proteção contra condensação equivalente"
+          : `Vence ${vencInverno} · Superfície +${formatarNumeroBr(diffTsi, 1)} °C mais quente (menor risco de mofo)`,
+      explicacao:
+        "Quanto mais quente fica a face interna no inverno, mais longe ela fica do ponto de orvalho — evitando condensação e mofo.",
+      vencedor: vencInverno,
+    });
+  }
+
+  // Conforto acústico traduzido em percepção humana
+  if (rwA !== null && rwB !== null) {
+    const diffDb = Math.abs(rwA - rwB);
+    const vencRw = diffDb < 0.5 ? "empate" : rwA > rwB ? "A" : "B";
+    const reducaoEnergiaPct = Math.round((1 - Math.pow(10, -diffDb / 10)) * 100);
+    impactosFisicos.push({
+      id: "acustica-real",
+      titulo: "Atenuação real de ruído externo (Acústica)",
+      subtitulo: "Escala logarítmica: cada +3 dB corta metade da energia sonora",
+      valorA: `${formatarNumeroBr(rwA, 0)} dB`,
+      valorB: `${formatarNumeroBr(rwB, 0)} dB`,
+      destaque:
+        vencRw === "empate"
+          ? "Isolamento acústico equivalente"
+          : `Vence ${vencRw} · +${formatarNumeroBr(diffDb, 0)} dB (~${reducaoEnergiaPct}% menos energia sonora)`,
+      explicacao:
+        diffDb >= 8
+          ? "Diferença altamente perceptível ao ouvido humano — reduz quase pela metade a sensação de ruído da rua."
+          : diffDb >= 3
+            ? "Diferença claramente perceptível no dia a dia em quartos, home offices e ruas movimentadas."
+            : "Diferença sutil ao ouvido humano; a vedação das esquadrias e frestas pesa mais.",
+      vencedor: vencRw,
+    });
+  }
+
+  // ── 2. Quadro de Conformidade Normativa (ABNT NBR 15220-3 / NBR 15575) ──
+  const conformidade: ItemConformidade[] = [];
+  if (categoria === "Paredes" && uA !== null && uB !== null) {
+    const limiteU = 2.5;
+    const evalU = (u: number): "Atende" | "Atenção" | "Crítico" =>
+      u <= limiteU ? "Atende" : u <= 3.7 ? "Atenção" : "Crítico";
+    conformidade.push({
+      criterio: "Transmitância térmica de parede (U)",
+      referencia: `≤ ${formatarNumeroBr(limiteU, 1)} W/m²K (NBR 15575 / NBR 15220)`,
+      statusA: evalU(uA),
+      statusB: evalU(uB),
+      nota: "Valores acima de 2,5 W/m²K exigem pintura clara (α ≤ 0,6) ou isolamento adicional.",
+    });
+    if (ctA !== null && ctB !== null) {
+      const exigeInercia = !cidade || cidade.zona <= 4;
+      const evalCT = (ct: number): "Atende" | "Atenção" => (ct >= 130 ? "Atende" : "Atenção");
+      conformidade.push({
+        criterio: "Capacidade térmica / Inércia (CT)",
+        referencia: "≥ 130 kJ/m²K (referência de inércia média/alta)",
+        statusA: evalCT(ctA),
+        statusB: evalCT(ctB),
+        nota: exigeInercia
+          ? "Sistemas leves (CT < 130) compensam com U muito baixo (isolamento), mas aquecem/esfriam mais rápido."
+          : "Em zonas muito quentes e úmidas, paredes leves com bom isolamento evitam acumular calor à noite.",
+      });
+    }
+  } else if (categoria === "Coberturas" && uA !== null && uB !== null) {
+    const evalUCob = (u: number): "Atende" | "Atenção" | "Crítico" =>
+      u <= 1.5 ? "Atende" : u <= 2.3 ? "Atenção" : "Crítico";
+    conformidade.push({
+      criterio: "Transmitância térmica de cobertura (U)",
+      referencia: "≤ 1,5 W/m²K (alto desempenho) · ≤ 2,3 W/m²K (mínimo)",
+      statusA: evalUCob(uA),
+      statusB: evalUCob(uB),
+      nota: "A cobertura recebe radiação solar o dia inteiro e costuma ser o maior ponto de ganho de calor em casas e últimos andares.",
+    });
+  } else if (categoria === "Vidros" && uA !== null && uB !== null) {
+    const evalUVidro = (u: number): "Atende" | "Atenção" => (u <= 2.8 ? "Atende" : "Atenção");
+    conformidade.push({
+      criterio: "Isolamento térmico do envidraçamento (U)",
+      referencia: "≤ 2,8 W/m²K (vidro duplo / insulado)",
+      statusA: evalUVidro(uA),
+      statusB: evalUVidro(uB),
+      nota: "Vidros monolíticos têm U ~5,6 W/m²K; vidros duplos Low-E cortam a troca térmica por condução pela metade.",
+    });
+    if (fsA !== null && fsB !== null) {
+      const limiteFS = orientacao === "Oeste" || (cidade && cidade.zona >= 4) ? 0.4 : 0.55;
+      const evalFS = (fs: number): "Atende" | "Atenção" => (fs <= limiteFS ? "Atende" : "Atenção");
+      conformidade.push({
+        criterio: "Controle de ganho solar (Fator Solar)",
+        referencia: `≤ ${formatarNumeroBr(limiteFS, 2)} para o cenário selecionado`,
+        statusA: evalFS(fsA),
+        statusB: evalFS(fsB),
+        nota: "Em fachadas Oeste ou cidades quentes, FS acima de 0,40 pede brise ou cortina externa complementar.",
+      });
+    }
+  }
+
+  if (rwA !== null && rwB !== null) {
+    const limiteRw = categoria === "Vidros" ? 35 : 40;
+    const evalRw = (rw: number): "Atende" | "Atenção" => (rw >= limiteRw ? "Atende" : "Atenção");
+    conformidade.push({
+      criterio: "Desempenho acústico (Rw)",
+      referencia: `≥ ${limiteRw} dB (conforto intermediário/superior NBR 15575)`,
+      statusA: evalRw(rwA),
+      statusB: evalRw(rwB),
+      nota: "Considere sempre o conjunto completo (vedação de esquadrias, encontros e frestas).",
+    });
+  }
+
+  // ── 3. Score Ponderado de Adequação (0 a 10) ──
+  let ptsA = 0;
+  let ptsB = 0;
+  let pesoTotal = 0;
+
+  const zonaNum = cidade?.zona ?? 3;
+  const pesoU = zonaNum <= 2 || zonaNum >= 5 || orientacao === "Oeste" ? 4.0 : 3.2;
+  const pesoFS = categoria === "Vidros" ? (orientacao === "Oeste" || zonaNum >= 4 ? 4.0 : 3.0) : 0;
+  const pesoCT = categoria === "Paredes" ? (zonaNum <= 4 ? 2.0 : 1.0) : 0.8;
+  const pesoTL = categoria === "Vidros" ? 1.8 : 0;
+  const pesoRw = rwA !== null && rwB !== null ? 2.5 : 0;
+
+  const pontuarMenorMelhor = (va: number | null, vb: number | null, peso: number) => {
+    if (va === null || vb === null || peso <= 0) return;
+    pesoTotal += peso;
+    const min = Math.min(va, vb);
+    ptsA += peso * Math.min(1, min / Math.max(va, 0.01));
+    ptsB += peso * Math.min(1, min / Math.max(vb, 0.01));
+  };
+
+  const pontuarMaiorMelhor = (va: number | null, vb: number | null, peso: number) => {
+    if (va === null || vb === null || peso <= 0) return;
+    pesoTotal += peso;
+    const max = Math.max(va, vb, 0.01);
+    ptsA += peso * (va / max);
+    ptsB += peso * (vb / max);
+  };
+
+  pontuarMenorMelhor(uA, uB, pesoU);
+  pontuarMenorMelhor(fsA, fsB, pesoFS);
+  pontuarMaiorMelhor(ctA, ctB, pesoCT);
+  pontuarMaiorMelhor(tlA, tlB, pesoTL);
+  pontuarMaiorMelhor(rwA, rwB, pesoRw);
+
+  const scoreA = pesoTotal > 0 ? Math.round((ptsA / pesoTotal) * 100) / 10 : 7.5;
+  const scoreB = pesoTotal > 0 ? Math.round((ptsB / pesoTotal) * 100) / 10 : 7.5;
+  const vencedorGeral: "A" | "B" | "empate" =
+    Math.abs(scoreA - scoreB) < 0.3 ? "empate" : scoreA > scoreB ? "A" : "B";
+
+  const nomeVencedor = vencedorGeral === "A" ? nomeA : nomeB;
+  const tituloVeredito =
+    vencedorGeral === "empate"
+      ? "Empate técnico — escolha conforme prioridade de obra e orçamento"
+      : `${nomeVencedor} entrega melhor desempenho técnico para este cenário`;
+
+  const contextoLocal = cidade
+    ? `${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}${clima ? ` · T_máx ${formatarNumeroBr(clima.tempMaxVerao, 1)} °C / T_mín ${formatarNumeroBr(clima.tempMinInverno, 1)} °C INMET` : ""})`
+    : "cenário bioclimático brasileiro padrão (selecione uma cidade para personalizar)";
+
+  const resumoExecutivo =
+    vencedorGeral === "empate"
+      ? `Avaliando ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeA} (${formatarNumeroBr(scoreA, 1)}/10) e ${nomeB} (${formatarNumeroBr(scoreB, 1)}/10) apresentam desempenho equilibrado, cada um vencendo em critérios distintos.`
+      : `Para ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeVencedor} atingiu ${formatarNumeroBr(Math.max(scoreA, scoreB), 1)}/10 contra ${formatarNumeroBr(Math.min(scoreA, scoreB), 1)}/10 do concorrente, destacando-se nos indicadores críticos de conforto térmico e acústico.`;
+
+  // ── 4. Quando escolher A vs Quando escolher B ──
+  const quandoEscolherA: string[] = [];
+  const quandoEscolherB: string[] = [];
+  for (const item of placar) {
+    if (item.vencedor === "A") quandoEscolherA.push(`${item.labelCurto}: ${item.vantagemTexto}`);
+    if (item.vencedor === "B") quandoEscolherB.push(`${item.labelCurto}: ${item.vantagemTexto}`);
+  }
+  const brilhaA = textoCampo(a, "onde_brilha");
+  const brilhaB = textoCampo(b, "onde_brilha");
+  if (brilhaA) quandoEscolherA.push(brilhaA);
+  if (brilhaB) quandoEscolherB.push(brilhaB);
+  const custoA = textoCampo(a, "faixa_custo");
+  const custoB = textoCampo(b, "faixa_custo");
+  if (custoA) quandoEscolherA.push(`Faixa de custo: ${custoA}`);
+  if (custoB) quandoEscolherB.push(`Faixa de custo: ${custoB}`);
+
+  // ── 5. Checklist Prático de Execução em Obra ──
+  const checklistObra: string[] = [];
+  if (categoria === "Paredes") {
+    checklistObra.push(
+      "Use cores claras na face externa (absortância α ≤ 0,5) em fachadas ensolaradas para reduzir em até 10 °C a temperatura superficial da parede.",
+    );
+    checklistObra.push(
+      "Em paredes de drywall ou leves, garanta banda acústica perimetral, vedação de tomadas opostas e preenchimento contínuo da lã mineral sem frestas.",
+    );
+    checklistObra.push(
+      "Em regiões frias/úmidas (Zonas 1 e 2), trate pontes térmicas em pilares e vigas de concreto aparente para evitar condensação localizada (mofo).",
+    );
+  } else if (categoria === "Coberturas") {
+    checklistObra.push(
+      "Combine a cobertura escolhida com ventilação permanente no ático (entrada no beiral + exaustão na cumeeira) para dissipar o bolsão de ar quente.",
+    );
+    checklistObra.push(
+      "Prefira acabamento superior claro ou de alta refletância solar — reduz drasticamente a carga térmica antes mesmo de atingir o isolante.",
+    );
+    checklistObra.push(
+      "Verifique fixação, vedação contra chuva dirigida e compatibilidade acústica para chuva forte em telhas metálicas/sanduíche.",
+    );
+  } else if (categoria === "Vidros") {
+    checklistObra.push(
+      "O vidro sozinho não faz milagre: especifique esquadria com boa vedação (borrachas EPDM / classe acústica compatível) para não perder dB pelas frestas.",
+    );
+    checklistObra.push(
+      "Para vidros duplos/insulados, confirme previamente com o serralheiro a espessura total do canal do perfil (ex.: 26 mm para 6+16+4).",
+    );
+    checklistObra.push(
+      "Em fachadas Oeste ou Noroeste, combine o vidro seletivo com sombreamento externo (brise ou persiana) — bloqueia o calor antes de tocar o vidro.",
+    );
+  }
+  if (orientacao === "Oeste") {
+    checklistObra.push(
+      "Atenção especial à Fachada Oeste: priorize sombreamento vertical/móvel para barrar o sol baixo das 15h às 18h.",
+    );
+  } else if (orientacao === "Sul" && zonaNum <= 2) {
+    checklistObra.push(
+      "Fachada Sul em zona fria: evite encostar armários fechados diretamente na parede externa sem ventilação traseira para prevenir mofo.",
+    );
+  }
+  for (const g of diretrizes.slice(0, 2)) {
+    const txt = textoCampo(g as Material, "diretriz", "nome");
+    if (txt) checklistObra.push(`Diretriz oficial NBR 15220: ${txt}`);
+  }
+
+  return {
+    categoria,
+    scoreA,
+    scoreB,
+    vencedorGeral,
+    tituloVeredito,
+    resumoExecutivo,
+    placar,
+    impactosFisicos,
+    conformidade,
+    quandoEscolherA,
+    quandoEscolherB,
+    checklistObra,
+    climaInmet: clima
+      ? {
+          estacaoNome: `${clima.estacao.nome} (${clima.estacao.uf})`,
+          distanciaKm: Math.round(clima.municipioClima.distanciaEstacaoKm),
+          tempMaxVerao: clima.tempMaxVerao,
+          tempMinInverno: clima.tempMinInverno,
+          umidadeMediaPct: clima.municipioClima.umidadeMediaAnual,
+          chuvaAnualMm: Math.round(clima.estacao.chuvaAnualMm),
+          riscoMofoNivel: clima.riscoMofoNivel,
+        }
+      : null,
+  };
+}
+
+function escreverParagrafo(
+  pdf: jsPDF,
+  text: string,
+  x: number,
+  y: number,
+  width: number,
+  fontSize = 8.5,
+): number {
+  pdf.setFontSize(fontSize);
+  const lines = pdf.splitTextToSize(text || "N/D na fonte", width) as string[];
+  pdf.text(lines, x, y);
+  return y + lines.length * (fontSize * 0.43) + 2;
+}
+
+export function exportarDossiePdfAvancado(
+  a: Material,
+  b: Material,
+  dossie: DossieComparativoCompleto,
+  cidade: MunicipioSelecionado | null,
+  orientacao: string,
+) {
+  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  const pageW = 210;
+  const margin = 14;
+  const contentW = pageW - margin * 2;
+
+  const green: [number, number, number] = [27, 67, 50];
+  const sage: [number, number, number] = [116, 156, 130];
+  const terracotta: [number, number, number] = [200, 109, 81];
+  const ink: [number, number, number] = [24, 34, 31];
+  const muted: [number, number, number] = [88, 104, 96];
+
+  let y = 0;
+  let paginaAtual = 1;
+
+  const desenharRodape = () => {
+    pdf.setDrawColor(220, 229, 221);
+    pdf.line(margin, 285, pageW - margin, 285);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(7);
+    pdf.setTextColor(...muted);
+    pdf.text("Vector-X by EcomindsX · Dossiê Técnico Comparativo (ABNT NBR 15220-3:2024)", margin, 290);
+    pdf.text(`Página ${paginaAtual}`, pageW - margin - 14, 290);
+  };
+
+  const novaPagina = () => {
+    desenharRodape();
+    pdf.addPage();
+    paginaAtual += 1;
+    pdf.setFillColor(...green);
+    pdf.rect(0, 0, pageW, 12, "F");
+    pdf.setTextColor(216, 230, 220);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(7.5);
+    pdf.text(`VECTOR-X · ${nomeMaterial(a)} vs ${nomeMaterial(b)}`.slice(0, 95), margin, 7.8);
+    y = 20;
+  };
+
+  const garantirEspaco = (altura: number) => {
+    if (y + altura > 278) novaPagina();
+  };
+
+  // ── PÁGINA 1: CAPA EXECUTIVA + VEREDITO + SIMULAÇÃO FÍSICA ──
+  pdf.setFillColor(...green);
+  pdf.rect(0, 0, pageW, 44, "F");
+  pdf.setTextColor(186, 218, 198);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(8);
+  pdf.text("ECOMINDSX  |  VECTOR-X  ·  DOSSIÊ TÉCNICO COMPARATIVO DE MATERIAIS", margin, 11);
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFontSize(15.5);
+  pdf.text(`${nomeMaterial(a)}  vs  ${nomeMaterial(b)}`.slice(0, 76), margin, 22);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(8.2);
+  const subHeader = [
+    cidade ? `${cidade.nome}/${cidade.uf} · Zona ${cidade.zona}${cidade.subzona} (NBR 15220-3:2024)` : "Análise comparativa normativa",
+    orientacao ? `Fachada ${orientacao}` : null,
+    `Emitido em ${new Date().toLocaleDateString("pt-BR")}`,
+  ]
+    .filter(Boolean)
+    .join("   |   ");
+  pdf.text(subHeader, margin, 32);
+  if (dossie.climaInmet) {
+    pdf.setTextColor(216, 230, 220);
+    pdf.setFontSize(7.5);
+    pdf.text(
+      `Estação INMET: ${dossie.climaInmet.estacaoNome} (${dossie.climaInmet.distanciaKm} km) · T_máx ${formatarNumeroBr(dossie.climaInmet.tempMaxVerao, 1)} °C · T_mín ${formatarNumeroBr(dossie.climaInmet.tempMinInverno, 1)} °C · Chuva ${dossie.climaInmet.chuvaAnualMm} mm/ano`,
+      margin,
+      39,
+    );
+  }
+  y = 52;
+
+  // Cartão de Veredito + Notas 0-10
+  pdf.setFillColor(237, 244, 238);
+  pdf.roundedRect(margin, y, contentW, 38, 3, 3, "F");
+  pdf.setTextColor(...green);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(7.8);
+  pdf.text("VEREDITO EXECUTIVO & NOTA DE ADEQUAÇÃO AO CENÁRIO", margin + 5, y + 6.5);
+
+  pdf.setTextColor(...ink);
+  pdf.setFontSize(10.5);
+  escreverParagrafo(pdf, dossie.tituloVeredito, margin + 5, y + 12.5, contentW - 60, 10.5);
+  pdf.setFont("helvetica", "normal");
+  pdf.setTextColor(...muted);
+  escreverParagrafo(pdf, dossie.resumoExecutivo, margin + 5, y + 22, contentW - 60, 8);
+
+  // Caixas de Nota A e Nota B à direita
+  const boxX = pageW - margin - 52;
+  pdf.setFillColor(255, 255, 255);
+  pdf.roundedRect(boxX, y + 5, 23, 28, 2.5, 2.5, "F");
+  pdf.roundedRect(boxX + 26, y + 5, 23, 28, 2.5, 2.5, "F");
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(7);
+  pdf.setTextColor(...muted);
+  pdf.text("MAT. A", boxX + 5.5, y + 11);
+  pdf.text("MAT. B", boxX + 31.5, y + 11);
+  pdf.setFontSize(15);
+  pdf.setTextColor(...(dossie.vencedorGeral === "A" ? green : ink));
+  pdf.text(formatarNumeroBr(dossie.scoreA, 1), boxX + 5, y + 22);
+  pdf.setTextColor(...(dossie.vencedorGeral === "B" ? green : ink));
+  pdf.text(formatarNumeroBr(dossie.scoreB, 1), boxX + 31, y + 22);
+  pdf.setFontSize(6.5);
+  pdf.setTextColor(...muted);
+  pdf.text("/ 10", boxX + 8.5, y + 28);
+  pdf.text("/ 10", boxX + 34.5, y + 28);
+
+  y += 45;
+
+  // Seção 1: Simulação Física Real (Impacto no Dia a Dia)
+  if (dossie.impactosFisicos.length > 0) {
+    pdf.setTextColor(...green);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(11);
+    pdf.text("1. Simulação Física no Dia a Dia (Impacto Estimado)", margin, y);
+    y += 6;
+
+    for (const card of dossie.impactosFisicos) {
+      garantirEspaco(28);
+      pdf.setFillColor(250, 251, 249);
+      pdf.setDrawColor(220, 229, 221);
+      pdf.roundedRect(margin, y, contentW, 25, 2.5, 2.5, "FD");
+      pdf.setTextColor(...green);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8.8);
+      pdf.text(card.titulo, margin + 4, y + 5.5);
+      pdf.setTextColor(...muted);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(7);
+      pdf.text(card.subtitulo, margin + 4, y + 9.8);
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(...ink);
+      pdf.text(`A: ${card.valorA}`, margin + 4, y + 15.2);
+      pdf.text(`B: ${card.valorB}`, margin + 42, y + 15.2);
+      pdf.setTextColor(...(card.vencedor === "empate" ? muted : green));
+      pdf.text(card.destaque.slice(0, 62), margin + 80, y + 15.2);
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(7.2);
+      pdf.setTextColor(...muted);
+      escreverParagrafo(pdf, card.explicacao, margin + 4, y + 20, contentW - 8, 7.2);
+      y += 28;
+    }
+    y += 2;
+  }
+
+  // Seção 2: Placar Técnico com Barras Visuais
+  if (dossie.placar.length > 0) {
+    garantirEspaco(28);
+    pdf.setTextColor(...green);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(11);
+    pdf.text("2. Placar Técnico Lado a Lado", margin, y);
+    y += 6;
+
+    for (const item of dossie.placar) {
+      garantirEspaco(20);
+      pdf.setTextColor(...ink);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8.5);
+      pdf.text(`${item.labelCurto} — ${item.label}`, margin, y);
+      pdf.setTextColor(...green);
+      pdf.setFontSize(7.8);
+      const badge = item.vencedor === "empate" ? "Empate" : `Vence ${item.vencedor}: ${item.vantagemTexto}`;
+      pdf.text(badge, pageW - margin - pdf.getTextWidth(badge), y);
+      y += 3.5;
+
+      // Barra A
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(...green);
+      pdf.text("A", margin, y + 3);
+      pdf.setFillColor(232, 238, 233);
+      pdf.roundedRect(margin + 6, y, 128, 3.5, 1.5, 1.5, "F");
+      pdf.setFillColor(...(item.vencedor === "A" ? green : sage));
+      pdf.roundedRect(margin + 6, y, Math.max(8, (128 * item.pctA) / 100), 3.5, 1.5, 1.5, "F");
+      pdf.setTextColor(...ink);
+      pdf.text(formatarMetrica(item.valA, item.unit), margin + 138, y + 3);
+      y += 5.2;
+
+      // Barra B
+      pdf.setTextColor(...sage);
+      pdf.text("B", margin, y + 3);
+      pdf.setFillColor(232, 238, 233);
+      pdf.roundedRect(margin + 6, y, 128, 3.5, 1.5, 1.5, "F");
+      pdf.setFillColor(...(item.vencedor === "B" ? green : sage));
+      pdf.roundedRect(margin + 6, y, Math.max(8, (128 * item.pctB) / 100), 3.5, 1.5, 1.5, "F");
+      pdf.setTextColor(...ink);
+      pdf.text(formatarMetrica(item.valB, item.unit), margin + 138, y + 3);
+      y += 7;
+    }
+    y += 2;
+  }
+
+  // Seção 3: Conformidade Normativa (NBR 15220 / NBR 15575)
+  if (dossie.conformidade.length > 0) {
+    garantirEspaco(28);
+    pdf.setTextColor(...green);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(11);
+    pdf.text("3. Quadro de Conformidade Normativa (NBR 15220 / NBR 15575)", margin, y);
+    y += 6;
+
+    pdf.setFillColor(245, 246, 242);
+    pdf.rect(margin, y, contentW, 7.5, "F");
+    pdf.setTextColor(...green);
+    pdf.setFontSize(7.5);
+    pdf.text("CRITÉRIO & REFERÊNCIA", margin + 3, y + 5);
+    pdf.text("MAT. A", margin + 126, y + 5);
+    pdf.text("MAT. B", margin + 154, y + 5);
+    y += 10;
+
+    for (const row of dossie.conformidade) {
+      garantirEspaco(14);
+      pdf.setTextColor(...ink);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8);
+      pdf.text(row.criterio, margin + 3, y);
+      pdf.setFont("helvetica", "bold");
+      pdf.setTextColor(...(row.statusA === "Atende" ? green : terracotta));
+      pdf.text(row.statusA, margin + 126, y);
+      pdf.setTextColor(...(row.statusB === "Atende" ? green : terracotta));
+      pdf.text(row.statusB, margin + 154, y);
+      y += 3.8;
+      pdf.setTextColor(...muted);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(7);
+      y = escreverParagrafo(pdf, `${row.referencia} · ${row.nota}`, margin + 3, y, contentW - 6, 7);
+      pdf.setDrawColor(230, 236, 231);
+      pdf.line(margin, y, pageW - margin, y);
+      y += 4;
+    }
+    y += 2;
+  }
+
+  // Seção 4: Quando escolher A vs B + Checklist de Obra
+  garantirEspaco(34);
+  pdf.setTextColor(...green);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(11);
+  pdf.text("4. Guia de Decisão & Recomendações de Obra", margin, y);
+  y += 6;
+
+  pdf.setFontSize(8.5);
+  pdf.setTextColor(...green);
+  pdf.text(`Quando faz mais sentido escolher A (${nomeMaterial(a)}):`, margin, y);
+  y += 4.5;
+  pdf.setFont("helvetica", "normal");
+  pdf.setTextColor(...ink);
+  for (const p of dossie.quandoEscolherA.slice(0, 4)) {
+    garantirEspaco(9);
+    y = escreverParagrafo(pdf, `• ${p}`, margin + 2, y, contentW - 4, 8);
+  }
+  y += 2;
+
+  garantirEspaco(14);
+  pdf.setFont("helvetica", "bold");
+  pdf.setTextColor(...green);
+  pdf.text(`Quando faz mais sentido escolher B (${nomeMaterial(b)}):`, margin, y);
+  y += 4.5;
+  pdf.setFont("helvetica", "normal");
+  pdf.setTextColor(...ink);
+  for (const p of dossie.quandoEscolherB.slice(0, 4)) {
+    garantirEspaco(9);
+    y = escreverParagrafo(pdf, `• ${p}`, margin + 2, y, contentW - 4, 8);
+  }
+  y += 3;
+
+  garantirEspaco(16);
+  pdf.setFont("helvetica", "bold");
+  pdf.setTextColor(...green);
+  pdf.text("Checklist prático de especificação e execução em obra:", margin, y);
+  y += 4.5;
+  pdf.setFont("helvetica", "normal");
+  pdf.setTextColor(...ink);
+  for (const item of dossie.checklistObra) {
+    garantirEspaco(9);
+    y = escreverParagrafo(pdf, `✓ ${item}`, margin + 2, y, contentW - 4, 8);
+  }
+  y += 4;
+
+  // Seção 5: Fichas Técnicas Completas
+  garantirEspaco(26);
+  pdf.setTextColor(...green);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(11);
+  pdf.text("5. Fichas Técnicas, Fontes e Rastreabilidade", margin, y);
+  y += 7;
+
+  [a, b].forEach((material, index) => {
+    garantirEspaco(34);
+    pdf.setFillColor(248, 246, 241);
+    pdf.roundedRect(margin, y - 4, contentW, 9.5, 2, 2, "F");
+    pdf.setTextColor(...green);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(9.5);
+    pdf.text(`Material ${index === 0 ? "A" : "B"} · ${nomeMaterial(material)}`, margin + 3, y + 2.2);
+    y += 9;
+
+    const sections: Array<[string, string]> = [
+      ["Composição exata", textoCampo(material, "composicao_exata") || "N/D na fonte"],
+      ["Onde brilha", textoCampo(material, "onde_brilha") || "N/D na fonte"],
+      ["Onde pega / pontos de atenção", textoCampo(material, "onde_pega") || "N/D na fonte"],
+      ["Faixa de custo", textoCampo(material, "faixa_custo") || "N/D na fonte"],
+      ["Normas / Referência", textoCampo(material, "norma_referencia") || "N/D na fonte"],
+      [
+        "Fonte documental",
+        [textoCampo(material, "fonte_documento"), textoCampo(material, "pagina_ou_tabela")]
+          .filter(Boolean)
+          .join(" · ") || "N/D na fonte",
+      ],
+    ];
+
+    for (const [label, value] of sections) {
+      garantirEspaco(12);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(...green);
+      pdf.text(label, margin + 2, y);
+      y += 3.5;
+      pdf.setFont("helvetica", "normal");
+      pdf.setTextColor(...ink);
+      y = escreverParagrafo(pdf, value, margin + 2, y, contentW - 4, 7.8);
+    }
+    y += 3;
+  });
+
+  garantirEspaco(14);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(7);
+  pdf.setTextColor(...muted);
+  escreverParagrafo(
+    pdf,
+    "Nota técnica: estudo orientativo gerado com base na ABNT NBR 15220-3:2024, ISO 13788, séries climatológicas oficiais do INMET e fichas técnicas auditadas. Recomenda-se compatibilização pelo responsável técnico em projeto executivo.",
+    margin,
+    y,
+    contentW,
+    7,
+  );
+  desenharRodape();
+
+  pdf.save("dossie-tecnico-comparativo-vectorx.pdf");
+}

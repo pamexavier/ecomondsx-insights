@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { jsPDF } from "jspdf";
 import {
   ArrowDown,
   ArrowRight,
@@ -8,9 +7,11 @@ import {
   Check,
   ChevronDown,
   CircleAlert,
+  ClipboardCheck,
   Compass,
   FileDown,
   FileText,
+  Flame,
   KeyRound,
   Leaf,
   LoaderCircle,
@@ -26,70 +27,22 @@ import {
 import { supabase } from "@/lib/supabase";
 import { SeletorMateriais, type Material } from "@/components/SeletorMateriais";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
+import {
+  exportarDossiePdfAvancado,
+  formatarMetrica,
+  formatarNumeroBr,
+  gerarDossieComparativo,
+  METRICAS_COMPARADOR,
+  naoSeAplica,
+  nomeMaterial,
+  textoCampo,
+  type MunicipioSelecionado,
+} from "@/utils/analiseComparativaMateriais";
 
-type Municipio = { id: string | number; nome: string; uf: string; zona: number; subzona: string };
 type Zona = Record<string, unknown>;
 type Diretriz = Record<string, unknown>;
 
-type MetricaConfig = {
-  key: string;
-  label: string;
-  labelCurto: string;
-  unit: string;
-  melhor: "menor" | "maior";
-  dicaHumana: string;
-  seloVencedor: string;
-};
-
 const STORAGE_KEY_ACESSO = "vectorx_codigo_acesso_v1";
-
-const METRICAS: readonly MetricaConfig[] = [
-  {
-    key: "u_w_m2k",
-    label: "Transmitância térmica (U)",
-    labelCurto: "Isolamento térmico",
-    unit: "W/m²K",
-    melhor: "menor",
-    dicaHumana: "Menor valor = barra mais calor no verão e frio no inverno",
-    seloVencedor: "Mais isolamento térmico",
-  },
-  {
-    key: "fs_fator_solar",
-    label: "Fator solar (FS)",
-    labelCurto: "Proteção solar no vidro",
-    unit: "",
-    melhor: "menor",
-    dicaHumana: "Menor valor = deixa menos calor do sol entrar",
-    seloVencedor: "Bloqueia mais calor",
-  },
-  {
-    key: "ct_kj_m2k",
-    label: "Capacidade térmica (CT)",
-    labelCurto: "Inércia térmica",
-    unit: "kJ/m²K",
-    melhor: "maior",
-    dicaHumana: "Maior valor = estabiliza melhor a temperatura ao longo do dia",
-    seloVencedor: "Maior inércia térmica",
-  },
-  {
-    key: "tl_luz_visivel_pct",
-    label: "Luz visível (TL)",
-    labelCurto: "Entrada de luz natural",
-    unit: "%",
-    melhor: "maior",
-    dicaHumana: "Maior valor = ambiente mais iluminado naturalmente",
-    seloVencedor: "Mais luz natural",
-  },
-  {
-    key: "rw_acustico_db",
-    label: "Desempenho acústico (Rw)",
-    labelCurto: "Isolamento acústico",
-    unit: "dB",
-    melhor: "maior",
-    dicaHumana: "Maior valor = mais silêncio interno contra ruídos externos",
-    seloVencedor: "Mais silêncio",
-  },
-] as const;
 
 type DueloPreset = {
   id: string;
@@ -139,388 +92,6 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
 const CAMPOS_CATALOGO_PUBLICO =
   "id, categoria, nome_simples, nome_material, fabricante, linha_modelo, status_revisao";
 
-function texto(material: Material, ...keys: string[]): string {
-  for (const key of keys) {
-    const value = material[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-    if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  }
-  return "";
-}
-
-function numeroMetrica(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim() !== "") {
-    const parsed = Number(value.replace(",", "."));
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return null;
-}
-
-function nomeMaterial(material: Material): string {
-  return texto(material, "nome_simples", "nome_material") || "Material sem nome";
-}
-
-function naoSeAplica(material: Material, key: string): boolean {
-  const categoria = texto(material, "categoria", "grupo").toLowerCase();
-  const envoltoriaOpaca = /parede|cobertura|telhado/.test(categoria);
-  const vidro = /vidro|esquadria/.test(categoria);
-  return (
-    (envoltoriaOpaca && (key === "fs_fator_solar" || key === "tl_luz_visivel_pct")) ||
-    (vidro && key === "ct_kj_m2k")
-  );
-}
-
-function formatarMetrica(value: unknown, unit: string): string {
-  const num = numeroMetrica(value);
-  if (num === null) return "N/D na fonte";
-  return `${num.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}${unit ? ` ${unit}` : ""}`;
-}
-
-type ItemPlacar = MetricaConfig & {
-  valA: number;
-  valB: number;
-  pctA: number;
-  pctB: number;
-  vencedor: "A" | "B" | "empate";
-  vantagemTexto: string;
-};
-
-function calcularPlacar(a: Material, b: Material): ItemPlacar[] {
-  return METRICAS.filter((m) => !naoSeAplica(a, m.key) && !naoSeAplica(b, m.key))
-    .map((m) => {
-      const valA = numeroMetrica(a[m.key]);
-      const valB = numeroMetrica(b[m.key]);
-      if (valA === null || valB === null) return null;
-
-      let vencedor: "A" | "B" | "empate" = "empate";
-      if (Math.abs(valA - valB) > 0.001) {
-        vencedor = m.melhor === "menor" ? (valA < valB ? "A" : "B") : valA > valB ? "A" : "B";
-      }
-
-      const maxVal = Math.max(valA, valB, 0.0001);
-      const pctA = Math.max(10, Math.round((valA / maxVal) * 100));
-      const pctB = Math.max(10, Math.round((valB / maxVal) * 100));
-
-      let vantagemTexto = "Empate técnico";
-      if (vencedor !== "empate") {
-        const menor = Math.min(valA, valB);
-        const maior = Math.max(valA, valB);
-        if (m.key === "rw_acustico_db") {
-          const diff = Math.round((maior - menor) * 10) / 10;
-          vantagemTexto = `+${diff.toLocaleString("pt-BR")} dB de silêncio`;
-        } else if (m.key === "tl_luz_visivel_pct") {
-          const diff = Math.round(maior - menor);
-          vantagemTexto = `+${diff} p.p. de luz natural`;
-        } else if (menor > 0 && maior / menor >= 1.25) {
-          const ratio = (maior / menor).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-          vantagemTexto =
-            m.melhor === "menor"
-              ? `${ratio}× melhor bloqueio térmico`
-              : `${ratio}× maior capacidade térmica`;
-        } else {
-          vantagemTexto = m.seloVencedor;
-        }
-      }
-
-      return { ...m, valA, valB, pctA, pctB, vencedor, vantagemTexto };
-    })
-    .filter((item): item is ItemPlacar => item !== null);
-}
-
-function gerarParecerClimatico(
-  a: Material,
-  b: Material,
-  placar: ItemPlacar[],
-  cidade: Municipio | null,
-  orientacao: string,
-  diretrizes: Diretriz[],
-) {
-  const nomeA = nomeMaterial(a);
-  const nomeB = nomeMaterial(b);
-  const itemU = placar.find((p) => p.key === "u_w_m2k");
-  const itemCT = placar.find((p) => p.key === "ct_kj_m2k");
-  const itemFS = placar.find((p) => p.key === "fs_fator_solar");
-  const itemRw = placar.find((p) => p.key === "rw_acustico_db");
-
-  const vencedorU = itemU && itemU.vencedor !== "empate" ? (itemU.vencedor === "A" ? nomeA : nomeB) : null;
-  const vencedorFS = itemFS && itemFS.vencedor !== "empate" ? (itemFS.vencedor === "A" ? nomeA : nomeB) : null;
-  const vencedorCT = itemCT && itemCT.vencedor !== "empate" ? (itemCT.vencedor === "A" ? nomeA : nomeB) : null;
-  const vencedorRw = itemRw && itemRw.vencedor !== "empate" ? (itemRw.vencedor === "A" ? nomeA : nomeB) : null;
-
-  const pontos: string[] = [];
-  let recomendacaoPrincipal = vencedorU
-    ? `${vencedorU} entrega o maior isolamento térmico (${itemU?.vantagemTexto}).`
-    : "Os dois materiais têm desempenho térmico próximo — a escolha depende do clima, fachada e acústica.";
-
-  if (cidade) {
-    if (cidade.zona <= 2) {
-      pontos.push(
-        `Em ${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona} — clima frio no inverno), manter a superfície interna aquecida reduz perda de calor e risco de condensação/mofo.`,
-      );
-      if (vencedorU) {
-        recomendacaoPrincipal = `Para ${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}), ${vencedorU} leva vantagem no isolamento térmico contra o frio e parede fria (${itemU?.vantagemTexto}).`;
-      }
-      if (vencedorCT && vencedorCT !== vencedorU) {
-        pontos.push(
-          `Por outro lado, ${vencedorCT} oferece maior inércia térmica — interessante se o ambiente receber sol direto de inverno para armazenar calor.`,
-        );
-      }
-    } else if (cidade.zona >= 5) {
-      pontos.push(
-        `Em ${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona} — calor predominante), a prioridade absoluta é barrar o ganho de calor solar e evitar superaquecimento.`,
-      );
-      if (vencedorFS) {
-        recomendacaoPrincipal = `Para ${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}), ${vencedorFS} reduz melhor a entrada de calor solar direto (${itemFS?.vantagemTexto}).`;
-      } else if (vencedorU) {
-        recomendacaoPrincipal = `Para ${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}), ${vencedorU} barra mais calor entrando pela envoltória (${itemU?.vantagemTexto}).`;
-      }
-    } else {
-      pontos.push(
-        `Em ${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona} — clima intermediário com verões quentes e noites amenas), o equilíbrio entre barrar calor de pico e manter conforto noturno é decisivo.`,
-      );
-    }
-  } else {
-    pontos.push(
-      "Selecione a cidade da obra abaixo para cruzar automaticamente este duelo com a Zona Bioclimática (NBR 15220-3:2024).",
-    );
-  }
-
-  if (orientacao === "Oeste") {
-    pontos.push(
-      "Fachada Oeste recebe sol baixo e intenso à tarde: priorize o menor U / menor Fator Solar e combine com sombreamento externo (brise ou veneziana).",
-    );
-  } else if (orientacao === "Norte") {
-    pontos.push(
-      "Fachada Norte recebe sol mais alto no verão e benéfico no inverno: fácil de sombrear com beiral ou brise horizontal.",
-    );
-  } else if (orientacao === "Leste") {
-    pontos.push(
-      "Fachada Leste recebe sol ameno da manhã: o ganho térmico é menor que na Oeste, permitindo priorizar luz natural e ventilação.",
-    );
-  } else if (orientacao === "Sul") {
-    pontos.push(
-      "Fachada Sul recebe pouca insolação direta: em regiões frias/úmidas exige atenção redobrada ao isolamento térmico (menor U) para evitar mofo.",
-    );
-  }
-
-  if (vencedorRw) {
-    pontos.push(`Em conforto acústico, ${vencedorRw} leva vantagem (${itemRw?.vantagemTexto}).`);
-  }
-
-  for (const g of diretrizes.slice(0, 2)) {
-    const txt = texto(g as Material, "diretriz", "nome");
-    if (txt) pontos.push(`Diretriz NBR 15220: ${txt}`);
-  }
-
-  return { recomendacaoPrincipal, pontos };
-}
-
-function adicionarTextoPdf(
-  pdf: jsPDF,
-  value: string,
-  x: number,
-  y: number,
-  width: number,
-  fontSize = 8.5,
-) {
-  pdf.setFontSize(fontSize);
-  const lines = pdf.splitTextToSize(value || "N/D na fonte", width) as string[];
-  pdf.text(lines, x, y);
-  return y + lines.length * (fontSize * 0.43) + 2;
-}
-
-function exportarDossiePdfCompleto(
-  a: Material,
-  b: Material,
-  placar: ItemPlacar[],
-  cidade: Municipio | null,
-  orientacao: string,
-  parecer: { recomendacaoPrincipal: string; pontos: string[] },
-) {
-  const pdf = new jsPDF({ unit: "mm", format: "a4" });
-  const pageW = 210;
-  const margin = 14;
-  const contentW = pageW - margin * 2;
-  const green: [number, number, number] = [27, 67, 50];
-  const sage: [number, number, number] = [116, 156, 130];
-  const ink: [number, number, number] = [30, 42, 36];
-  const muted: [number, number, number] = [92, 108, 98];
-
-  let y = 0;
-  const novaPagina = () => {
-    pdf.addPage();
-    y = 18;
-  };
-  const garantirEspaco = (altura: number) => {
-    if (y + altura > 276) novaPagina();
-  };
-
-  // Cabeçalho Editorial
-  pdf.setFillColor(...green);
-  pdf.rect(0, 0, pageW, 42, "F");
-  pdf.setTextColor(216, 230, 220);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(8.5);
-  pdf.text("ECOMINDSX  |  VECTOR-X  ·  DOSSIÊ COMPARATIVO DE MATERIAIS", margin, 12);
-  pdf.setTextColor(255, 255, 255);
-  pdf.setFontSize(16);
-  pdf.text(`${nomeMaterial(a)}  vs  ${nomeMaterial(b)}`.slice(0, 74), margin, 23);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8.5);
-  const subtitulo = [
-    cidade ? `${cidade.nome}/${cidade.uf} · Zona ${cidade.zona}${cidade.subzona} (NBR 15220-3:2024)` : "Comparativo técnico normativo",
-    orientacao ? `Fachada ${orientacao}` : null,
-    `Emitido em ${new Date().toLocaleDateString("pt-BR")}`,
-  ]
-    .filter(Boolean)
-    .join("   |   ");
-  pdf.text(subtitulo, margin, 33);
-  y = 50;
-
-  // Bloco 1: Parecer Climático & Recomendação
-  pdf.setFillColor(237, 244, 238);
-  pdf.roundedRect(margin, y, contentW, 24, 3, 3, "F");
-  pdf.setTextColor(...green);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(8);
-  pdf.text("PARECER TÉCNICO ORIENTATIVO", margin + 4, y + 6);
-  pdf.setTextColor(...ink);
-  pdf.setFont("helvetica", "bold");
-  adicionarTextoPdf(pdf, parecer.recomendacaoPrincipal, margin + 4, y + 11.5, contentW - 8, 9);
-  y += 29;
-
-  for (const ponto of parecer.pontos) {
-    garantirEspaco(10);
-    pdf.setTextColor(...ink);
-    pdf.setFont("helvetica", "normal");
-    y = adicionarTextoPdf(pdf, `• ${ponto}`, margin + 2, y, contentW - 4, 8.2);
-  }
-  y += 4;
-
-  // Bloco 2: Placar Técnico Lado a Lado
-  if (placar.length > 0) {
-    garantirEspaco(24);
-    pdf.setTextColor(...green);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(11);
-    pdf.text("1. Placar Técnico Comparativo", margin, y);
-    y += 6;
-
-    // Cabeçalho da tabela
-    pdf.setFillColor(245, 246, 242);
-    pdf.rect(margin, y, contentW, 8, "F");
-    pdf.setTextColor(...green);
-    pdf.setFontSize(7.5);
-    pdf.text("INDICADOR", margin + 3, y + 5.2);
-    pdf.text("MATERIAL A", margin + 68, y + 5.2);
-    pdf.text("MATERIAL B", margin + 102, y + 5.2);
-    pdf.text("DESTAQUE", margin + 136, y + 5.2);
-    y += 10;
-
-    for (const item of placar) {
-      garantirEspaco(12);
-      pdf.setTextColor(...ink);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(8);
-      pdf.text(item.labelCurto, margin + 3, y);
-      pdf.setFont("helvetica", "normal");
-      pdf.text(formatarMetrica(item.valA, item.unit), margin + 68, y);
-      pdf.text(formatarMetrica(item.valB, item.unit), margin + 102, y);
-      pdf.setTextColor(...green);
-      pdf.setFont("helvetica", "bold");
-      const resumoVenc =
-        item.vencedor === "empate" ? "Empate" : `${item.vencedor}: ${item.vantagemTexto}`;
-      pdf.text(resumoVenc.slice(0, 32), margin + 136, y);
-      y += 4;
-      pdf.setTextColor(...muted);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(6.8);
-      pdf.text(item.dicaHumana, margin + 3, y);
-      y += 3;
-      pdf.setDrawColor(224, 232, 226);
-      pdf.line(margin, y, pageW - margin, y);
-      y += 5;
-    }
-    y += 3;
-  }
-
-  // Bloco 3: Fichas Técnicas Detalhadas
-  garantirEspaco(22);
-  pdf.setTextColor(...green);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(11);
-  pdf.text("2. Fichas Técnicas, Pontos de Atenção e Fontes", margin, y);
-  y += 7;
-
-  [a, b].forEach((material, index) => {
-    garantirEspaco(32);
-    pdf.setFillColor(248, 246, 241);
-    pdf.roundedRect(margin, y - 4, contentW, 10, 2, 2, "F");
-    pdf.setTextColor(...green);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(10);
-    pdf.text(`Material ${index === 0 ? "A" : "B"} · ${nomeMaterial(material)}`, margin + 3, y + 2.5);
-    y += 10;
-
-    const fabricante = [texto(material, "fabricante"), texto(material, "linha_modelo")]
-      .filter(Boolean)
-      .join(" · ");
-    if (fabricante) {
-      pdf.setTextColor(...muted);
-      pdf.setFont("helvetica", "normal");
-      y = adicionarTextoPdf(pdf, fabricante, margin + 2, y, contentW - 4, 8);
-    }
-
-    const sections: Array<[string, string]> = [
-      ["Composição exata", texto(material, "composicao_exata") || "N/D na fonte"],
-      ["Onde brilha", texto(material, "onde_brilha") || "N/D na fonte"],
-      ["Onde pega / pontos de atenção", texto(material, "onde_pega") || "N/D na fonte"],
-      ["Faixa de custo", texto(material, "faixa_custo") || "N/D na fonte"],
-      ["Normas / Referência", texto(material, "norma_referencia") || "N/D na fonte"],
-      [
-        "Fonte documental",
-        [texto(material, "fonte_documento"), texto(material, "pagina_ou_tabela")]
-          .filter(Boolean)
-          .join(" · ") || "N/D na fonte",
-      ],
-    ];
-
-    for (const [label, value] of sections) {
-      garantirEspaco(14);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(7.5);
-      pdf.setTextColor(...green);
-      pdf.text(label, margin + 2, y);
-      y += 3.8;
-      pdf.setFont("helvetica", "normal");
-      pdf.setTextColor(...ink);
-      y = adicionarTextoPdf(pdf, value, margin + 2, y, contentW - 4, 8);
-    }
-    pdf.setDrawColor(...sage);
-    pdf.line(margin, y, pageW - margin, y);
-    y += 7;
-  });
-
-  garantirEspaco(14);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(7.2);
-  pdf.setTextColor(...muted);
-  y = adicionarTextoPdf(
-    pdf,
-    "Nota técnica: estudo orientativo baseado na ABNT NBR 15220-3:2024 e nas fichas técnicas cadastradas. Recomenda-se compatibilização em projeto executivo.",
-    margin,
-    y,
-    contentW,
-    7.2,
-  );
-  pdf.setTextColor(...green);
-  pdf.setFont("helvetica", "bold");
-  pdf.text("Vector-X by EcomindsX · vector.ecomindsx.com.br", margin, y + 2);
-
-  pdf.save("dossie-comparativo-materiais-vectorx.pdf");
-}
-
 function ComparadorMateriaisPage() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
@@ -529,7 +100,7 @@ function ComparadorMateriaisPage() {
   const [selectedB, setSelectedB] = useState("");
   const [linkCopiado, setLinkCopiado] = useState(false);
 
-  // Estado de desbloqueio por Código de Acesso (mesmo código do Vector-X / Master)
+  // Estado de desbloqueio por Código de Acesso
   const [mostrarInputCodigo, setMostrarInputCodigo] = useState(false);
   const [codigoInput, setCodigoInput] = useState("");
   const [codigoAtivo, setCodigoAtivo] = useState("");
@@ -542,8 +113,8 @@ function ComparadorMateriaisPage() {
   } | null>(null);
 
   const [cityQuery, setCityQuery] = useState("");
-  const [cities, setCities] = useState<Municipio[]>([]);
-  const [selectedCity, setSelectedCity] = useState<Municipio | null>(null);
+  const [cities, setCities] = useState<MunicipioSelecionado[]>([]);
+  const [selectedCity, setSelectedCity] = useState<MunicipioSelecionado | null>(null);
   const [cityLoading, setCityLoading] = useState(false);
   const [zone, setZone] = useState<Zona | null>(null);
   const [guidelines, setGuidelines] = useState<Diretriz[]>([]);
@@ -562,7 +133,6 @@ function ComparadorMateriaisPage() {
   const [submitted, setSubmitted] = useState(false);
   const cityRequestRef = useRef(0);
 
-  // Carrega catálogo público e detecta ?acesso= ou código já salvo no navegador
   useEffect(() => {
     let active = true;
 
@@ -571,7 +141,11 @@ function ComparadorMateriaisPage() {
     if (codigoUrl) {
       params.delete("acesso");
       const q = params.toString();
-      window.history.replaceState({}, "", `${window.location.pathname}${q ? `?${q}` : ""}${window.location.hash}`);
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${q ? `?${q}` : ""}${window.location.hash}`,
+      );
     }
     let codigoSalvo = "";
     try {
@@ -620,8 +194,8 @@ function ComparadorMateriaisPage() {
               }
             }
             if (!aplicouPreset && lista.length >= 2) {
-              const primeiraCat = texto(lista[0], "categoria");
-              const mesmaCat = lista.filter((m) => texto(m, "categoria") === primeiraCat);
+              const primeiraCat = textoCampo(lista[0], "categoria");
+              const mesmaCat = lista.filter((m) => textoCampo(m, "categoria") === primeiraCat);
               if (mesmaCat.length >= 2) {
                 setSelectedA(String(mesmaCat[0].id));
                 setSelectedB(String(mesmaCat[1].id));
@@ -636,7 +210,6 @@ function ComparadorMateriaisPage() {
     };
   }, []);
 
-  // Quando há um código ativo + 2 materiais selecionados, busca os dados completos no endpoint seguro
   const buscarDetalhesComCodigo = async (
     codigo: string,
     idA: string,
@@ -679,7 +252,6 @@ function ComparadorMateriaisPage() {
       if (!silencioso) {
         setErroCodigo(data.erro || "Código não reconhecido. Confira e tente novamente.");
       } else {
-        // Se código salvo expirou/inválido, limpa silenciosamente
         setCodigoAtivo("");
         setClienteAutorizado("");
       }
@@ -728,7 +300,7 @@ function ComparadorMateriaisPage() {
         termo: query,
       });
       if (requestId === cityRequestRef.current) {
-        setCities(error ? [] : ((data ?? []) as Municipio[]));
+        setCities(error ? [] : ((data ?? []) as MunicipioSelecionado[]));
         setCityLoading(false);
         if (error) setSubmitError("Não foi possível buscar a cidade. Use o CEP ou tente novamente.");
       }
@@ -762,7 +334,7 @@ function ComparadorMateriaisPage() {
         const { data } = await supabase.schema("normas").rpc("buscar_municipios", {
           termo: endereco.localidade,
         });
-        const municipio = ((data ?? []) as Municipio[]).find(
+        const municipio = ((data ?? []) as MunicipioSelecionado[]).find(
           (item) => item.uf?.toUpperCase() === String(endereco.uf).toUpperCase(),
         );
         if (municipio) {
@@ -851,22 +423,16 @@ function ComparadorMateriaisPage() {
     }).filter((item): item is DueloPreset & { idA: string; idB: string } => item !== null);
   }, [materials]);
 
-  const placarDesbloqueado = useMemo(() => {
-    if (!detalhesDesbloqueados) return [];
-    return calcularPlacar(detalhesDesbloqueados.a, detalhesDesbloqueados.b);
-  }, [detalhesDesbloqueados]);
-
-  const parecerClimatico = useMemo(() => {
+  const dossieCompleto = useMemo(() => {
     if (!detalhesDesbloqueados) return null;
-    return gerarParecerClimatico(
+    return gerarDossieComparativo(
       detalhesDesbloqueados.a,
       detalhesDesbloqueados.b,
-      placarDesbloqueado,
       selectedCity,
       form.orientacao,
       guidelines,
     );
-  }, [detalhesDesbloqueados, placarDesbloqueado, selectedCity, form.orientacao, guidelines]);
+  }, [detalhesDesbloqueados, selectedCity, form.orientacao, guidelines]);
 
   const mensagemWhatsApp = useMemo(() => {
     if (!materialA || !materialB) {
@@ -953,7 +519,7 @@ function ComparadorMateriaisPage() {
     }
   };
 
-  const categoriaAtual = materialA ? texto(materialA, "categoria").toLowerCase() : "";
+  const categoriaAtual = materialA ? textoCampo(materialA, "categoria").toLowerCase() : "";
   const ehVidro = /vidro|esquadria/.test(categoriaAtual);
 
   const criteriosPreview = ehVidro
@@ -970,6 +536,12 @@ function ComparadorMateriaisPage() {
         { label: "Aderência à Zona Bioclimática", dica: "Cruzamento NBR 15220-3:2024", wA: "58%", wB: "90%" },
       ];
 
+  const badgeStatusNorma = (status: "Atende" | "Atenção" | "Crítico" | "N/A") => {
+    if (status === "Atende") return "bg-[#edf4ee] text-[#1b4332]";
+    if (status === "Crítico") return "bg-red-100 text-red-900";
+    return "bg-amber-100 text-amber-900";
+  };
+
   return (
     <main className="material-page min-h-screen px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
       <style>{`.material-page,.material-page *{box-sizing:border-box}.material-page{--mp-green:#1b4332;--mp-green-2:#256a4a;--mp-sage:#749c82;--mp-pale:#d8e6dc;--mp-cream:#f8f6f1;--mp-ink:#26342c;--mp-muted:#68756d;--mp-line:#dce5dd;color:var(--mp-ink);background:var(--mp-cream);width:100%;max-width:100%;overflow-x:clip}.material-page *{min-width:0}.material-page p,.material-page span,.material-page h1,.material-page h2,.material-page h3,.material-page li,.material-page label,.material-page button{overflow-wrap:anywhere;word-break:break-word;white-space:normal}.material-page button:focus-visible,.material-page input:focus-visible,.material-page select:focus-visible{outline:3px solid #749c82;outline-offset:2px}@media(max-width:380px){.material-page{padding-left:12px;padding-right:12px}.material-page .material-page-panel{padding:16px}}`}</style>
@@ -980,7 +552,7 @@ function ComparadorMateriaisPage() {
             <div className="flex items-center gap-2">
               <span className="inline-block size-2 rounded-full bg-[#4ADE80]" />
               <span className="font-semibold">{clienteAutorizado}</span>
-              <span className="text-emerald-200">· Dossiê completo desbloqueado</span>
+              <span className="text-emerald-200">· Dossiê técnico completo desbloqueado</span>
             </div>
             <button
               type="button"
@@ -1004,9 +576,9 @@ function ComparadorMateriaisPage() {
               <span className="italic text-[#749c82]">Decida com critério.</span>
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-[#526157]">
-              Escolha dois materiais abaixo e solicite o dossiê comparativo completo em PDF — com
-              placar térmico e acústico, parecer para a sua cidade e fachada, faixa de custo, pontos
-              de atenção e normas/ISOs.
+              Escolha dois materiais abaixo e solicite o dossiê comparativo completo em PDF A4 — com
+              nota de adequação 0–10, simulação física em Watts/BTU, risco de mofo (ISO 13788),
+              conformidade NBR, checklist de obra e cruzamento com a estação INMET da sua cidade.
             </p>
           </div>
           <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6 shadow-2xs">
@@ -1085,14 +657,14 @@ function ComparadorMateriaisPage() {
           </section>
         )}
 
-        {/* Área do Duelo: Desbloqueada (com código) OU Teaser + Paywall R$ 9,90 (público) */}
+        {/* Área do Duelo: Dossiê Avançado (com código) OU Teaser + Paywall R$ 9,90 (público) */}
         {materialA && materialB && (
           <section className="py-9" aria-label="Comparativo de materiais">
             <div className="mb-5 flex min-w-0 flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-end">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#749c82]">
                   {detalhesDesbloqueados
-                    ? "Dossiê técnico liberado"
+                    ? "Dossiê técnico completo · Modo consultivo"
                     : "Duelo selecionado · Dossiê exclusivo"}
                 </p>
                 <h2 className="mt-1 font-display text-3xl text-[#1b4332]">
@@ -1118,17 +690,16 @@ function ComparadorMateriaisPage() {
                     </>
                   )}
                 </button>
-                {detalhesDesbloqueados && parecerClimatico && (
+                {detalhesDesbloqueados && dossieCompleto && (
                   <button
                     type="button"
                     onClick={() =>
-                      exportarDossiePdfCompleto(
+                      exportarDossiePdfAvancado(
                         detalhesDesbloqueados.a,
                         detalhesDesbloqueados.b,
-                        placarDesbloqueado,
+                        dossieCompleto,
                         selectedCity,
                         form.orientacao,
-                        parecerClimatico,
                       )
                     }
                     className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1b4332] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#256a4a] cursor-pointer sm:text-sm"
@@ -1140,36 +711,221 @@ function ComparadorMateriaisPage() {
               </div>
             </div>
 
-            {detalhesDesbloqueados && parecerClimatico ? (
+            {detalhesDesbloqueados && dossieCompleto ? (
               <div className="space-y-6">
-                {/* 1. Parecer Climático & Recomendação */}
-                <div className="rounded-2xl border border-[#1b4332]/20 bg-[#edf4ee] p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#1b4332]">
-                      <Compass size={15} />
-                      Parecer Técnico &amp; Cruzamento Climático
-                    </span>
-                    <span className="text-xs font-medium text-[#526157]">
-                      {selectedCity
-                        ? `${selectedCity.nome}/${selectedCity.uf} · Zona ${selectedCity.zona}${selectedCity.subzona}${form.orientacao ? ` · Fachada ${form.orientacao}` : ""}`
-                        : "Selecione a cidade abaixo para personalizar o parecer"}
-                    </span>
+                {/* Seletor rápido de Cidade + Fachada no topo do dossiê desbloqueado */}
+                <div className="rounded-2xl border border-[#dce5dd] bg-white p-4 sm:p-5">
+                  <div className="grid gap-3 md:grid-cols-[1.3fr_.7fr]">
+                    <div className="relative">
+                      <label className="block text-xs font-semibold text-[#1b4332]">
+                        Cidade/UF da obra (cruza com INMET + NBR 15220-3:2024 em tempo real)
+                        <div className="relative mt-1.5">
+                          <Search
+                            size={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#68756d]"
+                          />
+                          <input
+                            value={selectedCity ? `${selectedCity.nome}/${selectedCity.uf}` : cityQuery}
+                            onChange={(e) => {
+                              setSelectedCity(null);
+                              setCityQuery(e.target.value);
+                            }}
+                            placeholder="Digite uma cidade (ex.: Porto Alegre, São Paulo, Recife...)"
+                            className="w-full rounded-xl border border-[#dce5dd] bg-[#fafbf9] py-2.5 pl-9 pr-3 text-sm"
+                            autoComplete="off"
+                          />
+                        </div>
+                      </label>
+                      {cities.length > 0 && (
+                        <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-48 overflow-auto rounded-xl border border-[#dce5dd] bg-white shadow-lg">
+                          {cities.map((city) => (
+                            <button
+                              type="button"
+                              key={String(city.id)}
+                              onClick={() => {
+                                setSelectedCity(city);
+                                setCityQuery("");
+                                setCities([]);
+                              }}
+                              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-[#edf4ee] cursor-pointer"
+                            >
+                              <span>
+                                {city.nome}/{city.uf}
+                              </span>
+                              <span className="shrink-0 rounded-full bg-[#edf4ee] px-2 py-0.5 text-xs font-semibold text-[#1b4332]">
+                                Zona {city.zona}
+                                {city.subzona}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <label className="block text-xs font-semibold text-[#1b4332]">
+                      Orientação da fachada
+                      <select
+                        value={form.orientacao}
+                        onChange={(e) => setForm({ ...form, orientacao: e.target.value })}
+                        className="mt-1.5 w-full rounded-xl border border-[#dce5dd] bg-[#fafbf9] px-3 py-2.5 text-sm"
+                      >
+                        <option value="">Geral (todas as fachadas)</option>
+                        {["Norte", "Sul", "Leste", "Oeste"].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
-                  <p className="mt-2.5 text-base font-bold leading-snug text-[#1b4332]">
-                    {parecerClimatico.recomendacaoPrincipal}
-                  </p>
-                  <ul className="mt-3 space-y-1.5 text-sm text-[#35473F]">
-                    {parecerClimatico.pontos.map((p) => (
-                      <li key={p} className="flex items-start gap-2">
-                        <Check size={15} className="mt-1 shrink-0 text-[#256a4a]" />
-                        <span>{p}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {dossieCompleto.climaInmet && (
+                    <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#e8eee8] pt-3 text-xs text-[#526157]">
+                      <span className="font-semibold text-[#1b4332]">
+                        Estação INMET: {dossieCompleto.climaInmet.estacaoNome} (
+                        {dossieCompleto.climaInmet.distanciaKm} km)
+                      </span>
+                      <span>
+                        Verão: <strong>{formatarNumeroBr(dossieCompleto.climaInmet.tempMaxVerao, 1)} °C</strong>
+                      </span>
+                      <span>
+                        Inverno: <strong>{formatarNumeroBr(dossieCompleto.climaInmet.tempMinInverno, 1)} °C</strong>
+                      </span>
+                      <span>
+                        Chuva: <strong>{dossieCompleto.climaInmet.chuvaAnualMm} mm/ano</strong>
+                      </span>
+                      <span>
+                        Risco de mofo: <strong className="uppercase">{dossieCompleto.climaInmet.riscoMofoNivel}</strong>
+                      </span>
+                    </div>
+                  )}
                 </div>
 
-                {/* 2. Placar Técnico Visual */}
-                {placarDesbloqueado.length > 0 && (
+                {/* 1. Veredito Executivo + Notas 0 a 10 */}
+                <div className="rounded-3xl border border-[#1b4332]/20 bg-[#edf4ee] p-6 sm:p-7">
+                  <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#1b4332]">
+                        <Compass size={15} />
+                        Veredito Executivo &amp; Adequação ao Cenário
+                      </span>
+                      <h3 className="mt-2 font-display text-2xl font-medium text-[#1b4332] sm:text-3xl">
+                        {dossieCompleto.tituloVeredito}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[#35473F]">
+                        {dossieCompleto.resumoExecutivo}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 sm:min-w-[260px]">
+                      {[
+                        {
+                          sigla: "Material A",
+                          nome: nomeMaterial(detalhesDesbloqueados.a),
+                          score: dossieCompleto.scoreA,
+                          vence: dossieCompleto.vencedorGeral === "A",
+                        },
+                        {
+                          sigla: "Material B",
+                          nome: nomeMaterial(detalhesDesbloqueados.b),
+                          score: dossieCompleto.scoreB,
+                          vence: dossieCompleto.vencedorGeral === "B",
+                        },
+                      ].map((box) => (
+                        <div
+                          key={box.sigla}
+                          className={`rounded-2xl border p-4 text-center ${
+                            box.vence
+                              ? "border-[#1b4332] bg-[#1b4332] text-white shadow-sm"
+                              : "border-[#dce5dd] bg-white text-[#1b4332]"
+                          }`}
+                        >
+                          <p
+                            className={`text-[10px] font-bold uppercase tracking-wider ${
+                              box.vence ? "text-emerald-200" : "text-[#749c82]"
+                            }`}
+                          >
+                            {box.sigla}
+                          </p>
+                          <p className="mt-1 font-display text-4xl font-bold leading-none">
+                            {formatarNumeroBr(box.score, 1)}
+                          </p>
+                          <p
+                            className={`mt-1 text-[11px] ${
+                              box.vence ? "text-emerald-100" : "text-[#68756d]"
+                            }`}
+                          >
+                            de 10 pts
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Simulação Física Real no Dia a Dia */}
+                {dossieCompleto.impactosFisicos.length > 0 && (
+                  <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6">
+                    <div className="flex items-center gap-2 border-b border-[#e8eee8] pb-3.5">
+                      <span className="inline-flex size-7 items-center justify-center rounded-lg bg-[#FBF2EF] text-[#C86D51]">
+                        <Flame size={15} />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-[#1b4332]">
+                          Simulação Física no Dia a Dia (Impacto Real Estimado)
+                        </h3>
+                        <p className="text-xs text-[#68756d]">
+                          Tradução dos índices normativos em calor (Watts / BTU/h), parede fria (ISO
+                          13788) e percepção acústica
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid gap-4 md:grid-cols-2">
+                      {dossieCompleto.impactosFisicos.map((card) => (
+                        <div
+                          key={card.id}
+                          className="rounded-2xl border border-[#e8eee8] bg-[#fafbf9] p-4 flex flex-col justify-between gap-3"
+                        >
+                          <div>
+                            <p className="text-sm font-bold text-[#1b4332]">{card.titulo}</p>
+                            <p className="mt-0.5 text-xs text-[#68756d]">{card.subtitulo}</p>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div
+                              className={`rounded-xl border px-3 py-2.5 ${
+                                card.vencedor === "A"
+                                  ? "border-[#1b4332] bg-[#edf4ee]"
+                                  : "border-[#e8eee8] bg-white"
+                              }`}
+                            >
+                              <p className="text-[11px] font-semibold text-[#749c82]">Material A</p>
+                              <p className="mt-0.5 font-mono text-lg font-bold text-[#1b4332]">
+                                {card.valorA}
+                              </p>
+                            </div>
+                            <div
+                              className={`rounded-xl border px-3 py-2.5 ${
+                                card.vencedor === "B"
+                                  ? "border-[#1b4332] bg-[#edf4ee]"
+                                  : "border-[#e8eee8] bg-white"
+                              }`}
+                            >
+                              <p className="text-[11px] font-semibold text-[#749c82]">Material B</p>
+                              <p className="mt-0.5 font-mono text-lg font-bold text-[#1b4332]">
+                                {card.valorB}
+                              </p>
+                            </div>
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-[#256a4a]">{card.destaque}</p>
+                            <p className="mt-1 text-xs leading-relaxed text-[#526157]">
+                              {card.explicacao}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Placar Técnico Visual */}
+                {dossieCompleto.placar.length > 0 && (
                   <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e8eee8] pb-3.5">
                       <div className="flex items-center gap-2">
@@ -1193,7 +949,7 @@ function ComparadorMateriaisPage() {
                     </div>
 
                     <div className="mt-4 grid gap-4 md:grid-cols-2">
-                      {placarDesbloqueado.map((item) => (
+                      {dossieCompleto.placar.map((item) => (
                         <div
                           key={item.key}
                           className="rounded-xl border border-[#e8eee8] bg-[#fafbf9] p-3.5"
@@ -1252,7 +1008,100 @@ function ComparadorMateriaisPage() {
                   </div>
                 )}
 
-                {/* 3. Fichas Técnicas Completas */}
+                {/* 4. Quadro de Conformidade Normativa (ABNT NBR 15220 / NBR 15575) */}
+                {dossieCompleto.conformidade.length > 0 && (
+                  <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6">
+                    <h3 className="text-sm font-bold text-[#1b4332]">
+                      Quadro de Conformidade Normativa (ABNT NBR 15220-3 / NBR 15575)
+                    </h3>
+                    <div className="mt-4 divide-y divide-[#e8eee8]">
+                      {dossieCompleto.conformidade.map((row) => (
+                        <div
+                          key={row.criterio}
+                          className="grid gap-3 py-3.5 sm:grid-cols-[1fr_auto_auto] sm:items-center"
+                        >
+                          <div>
+                            <p className="text-sm font-semibold text-[#1b4332]">{row.criterio}</p>
+                            <p className="text-xs text-[#68756d]">
+                              Referência: {row.referencia} · {row.nota}
+                            </p>
+                          </div>
+                          <span
+                            className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-semibold ${badgeStatusNorma(row.statusA)}`}
+                          >
+                            A: {row.statusA}
+                          </span>
+                          <span
+                            className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-semibold ${badgeStatusNorma(row.statusB)}`}
+                          >
+                            B: {row.statusB}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. Quando escolher A vs B + Checklist de Execução em Obra */}
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6">
+                    <h3 className="text-sm font-bold text-[#1b4332]">
+                      Quando faz mais sentido escolher A vs B
+                    </h3>
+                    <div className="mt-4 space-y-4">
+                      <div className="rounded-xl bg-[#edf4ee] p-4">
+                        <p className="text-xs font-bold uppercase tracking-wide text-[#1b4332]">
+                          Escolha A · {nomeMaterial(detalhesDesbloqueados.a)}
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#35473F]">
+                          {dossieCompleto.quandoEscolherA.slice(0, 4).map((txt) => (
+                            <li key={txt} className="flex items-start gap-2">
+                              <Check size={14} className="mt-0.5 shrink-0 text-[#256a4a]" />
+                              <span>{txt}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="rounded-xl bg-[#f8f6f1] p-4">
+                        <p className="text-xs font-bold uppercase tracking-wide text-[#1b4332]">
+                          Escolha B · {nomeMaterial(detalhesDesbloqueados.b)}
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#35473F]">
+                          {dossieCompleto.quandoEscolherB.slice(0, 4).map((txt) => (
+                            <li key={txt} className="flex items-start gap-2">
+                              <Check size={14} className="mt-0.5 shrink-0 text-[#256a4a]" />
+                              <span>{txt}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex size-7 items-center justify-center rounded-lg bg-[#edf4ee] text-[#1b4332]">
+                        <ClipboardCheck size={15} />
+                      </span>
+                      <h3 className="text-sm font-bold text-[#1b4332]">
+                        Checklist prático de especificação e obra
+                      </h3>
+                    </div>
+                    <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#35473F]">
+                      {dossieCompleto.checklistObra.map((item) => (
+                        <li
+                          key={item}
+                          className="flex items-start gap-2.5 rounded-xl bg-[#fafbf9] p-3 border border-[#e8eee8]"
+                        >
+                          <Check size={15} className="mt-1 shrink-0 text-[#256a4a]" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                {/* 6. Fichas Técnicas Completas */}
                 <div className="grid gap-4 lg:grid-cols-2">
                   {[detalhesDesbloqueados.a, detalhesDesbloqueados.b].map((material, index) => (
                     <article
@@ -1262,13 +1111,13 @@ function ComparadorMateriaisPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-xs font-semibold text-[#749c82]">
-                            Material {index === 0 ? "A" : "B"} · {texto(material, "categoria")}
+                            Material {index === 0 ? "A" : "B"} · {textoCampo(material, "categoria")}
                           </p>
                           <h3 className="mt-1 text-xl font-bold text-[#1b4332]">
                             {nomeMaterial(material)}
                           </h3>
                           <p className="mt-1 text-sm text-[#68756d]">
-                            {[texto(material, "fabricante"), texto(material, "linha_modelo")]
+                            {[textoCampo(material, "fabricante"), textoCampo(material, "linha_modelo")]
                               .filter(Boolean)
                               .join(" · ") || "Referência normativa auditada"}
                           </p>
@@ -1280,11 +1129,11 @@ function ComparadorMateriaisPage() {
                       <div className="mt-5 rounded-xl bg-[#f8f6f1] p-4">
                         <p className="text-xs font-bold text-[#1b4332]">Composição exata</p>
                         <p className="mt-2 text-sm leading-6">
-                          {texto(material, "composicao_exata") || "N/D na fonte"}
+                          {textoCampo(material, "composicao_exata") || "N/D na fonte"}
                         </p>
                       </div>
                       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                        {METRICAS.filter((m) => !naoSeAplica(material, m.key)).map((m) => (
+                        {METRICAS_COMPARADOR.filter((m) => !naoSeAplica(material, m.key)).map((m) => (
                           <div key={m.key} className="rounded-xl border border-[#e8eee8] px-3 py-3">
                             <p className="text-xs text-[#68756d]">{m.label}</p>
                             <p className="mt-1 text-sm font-semibold">
@@ -1297,18 +1146,19 @@ function ComparadorMateriaisPage() {
                         <div className="rounded-xl bg-[#edf4ee] p-4">
                           <p className="text-xs font-bold text-[#1b4332]">Onde brilha</p>
                           <p className="mt-2 text-sm leading-6">
-                            {texto(material, "onde_brilha") || "N/D na fonte"}
+                            {textoCampo(material, "onde_brilha") || "N/D na fonte"}
                           </p>
                         </div>
                         <div className="rounded-xl bg-[#f8f6f1] p-4">
                           <p className="text-xs font-bold text-[#526157]">Onde pega / atenção</p>
                           <p className="mt-2 text-sm leading-6">
-                            {texto(material, "onde_pega") || "N/D na fonte"}
+                            {textoCampo(material, "onde_pega") || "N/D na fonte"}
                           </p>
                         </div>
                       </div>
                       <p className="mt-3 rounded-xl border border-[#e8eee8] px-4 py-3 text-sm">
-                        <strong>Faixa de custo:</strong> {texto(material, "faixa_custo") || "N/D na fonte"}
+                        <strong>Faixa de custo:</strong>{" "}
+                        {textoCampo(material, "faixa_custo") || "N/D na fonte"}
                       </p>
                       <details className="mt-4 rounded-xl border border-[#dce5dd] p-4">
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-[#1b4332]">
@@ -1317,18 +1167,18 @@ function ComparadorMateriaisPage() {
                         <div className="mt-4 grid gap-3 text-sm text-[#526157]">
                           <p>
                             <strong>Fonte:</strong>{" "}
-                            {texto(material, "fonte_documento") || "N/D na fonte"}
-                            {texto(material, "pagina_ou_tabela")
-                              ? ` · ${texto(material, "pagina_ou_tabela")}`
+                            {textoCampo(material, "fonte_documento") || "N/D na fonte"}
+                            {textoCampo(material, "pagina_ou_tabela")
+                              ? ` · ${textoCampo(material, "pagina_ou_tabela")}`
                               : ""}
                           </p>
                           <p>
                             <strong>Normas:</strong>{" "}
-                            {texto(material, "norma_referencia") || "N/D na fonte"}
+                            {textoCampo(material, "norma_referencia") || "N/D na fonte"}
                           </p>
                           <p>
                             <strong>Código:</strong>{" "}
-                            {texto(material, "codigo_material") || String(material.id)}
+                            {textoCampo(material, "codigo_material") || String(material.id)}
                           </p>
                         </div>
                       </details>
@@ -1347,13 +1197,13 @@ function ComparadorMateriaisPage() {
                     >
                       <div>
                         <p className="text-xs font-semibold text-[#749c82]">
-                          Material {index === 0 ? "A" : "B"} · {texto(material, "categoria")}
+                          Material {index === 0 ? "A" : "B"} · {textoCampo(material, "categoria")}
                         </p>
                         <h3 className="mt-1 text-lg font-bold text-[#1b4332]">
                           {nomeMaterial(material)}
                         </h3>
                         <p className="mt-1 text-xs text-[#68756d]">
-                          {[texto(material, "fabricante"), texto(material, "linha_modelo")]
+                          {[textoCampo(material, "fabricante"), textoCampo(material, "linha_modelo")]
                             .filter(Boolean)
                             .join(" · ") || "Referência normativa auditada"}
                         </p>
@@ -1374,7 +1224,7 @@ function ComparadorMateriaisPage() {
                     <div className="flex items-center gap-2 border-b border-[#e8eee8] pb-3">
                       <Trophy size={16} className="text-[#1b4332]" />
                       <p className="text-sm font-bold text-[#1b4332]">
-                        Placar técnico completo: Material A vs Material B
+                        Dossiê Completo: Notas 0–10, Simulação Física (Watts/BTU) &amp; Placar Técnico
                       </p>
                     </div>
 
@@ -1405,9 +1255,9 @@ function ComparadorMateriaisPage() {
 
                     <div className="mt-5 grid gap-4 md:grid-cols-3">
                       {[
-                        "Parecer climático + Fachada",
-                        "Onde cada material brilha",
-                        "Onde pega + Faixa de custo & Normas",
+                        "Simulação em Watts/BTU & Mofo ISO 13788",
+                        "Conformidade NBR 15220 & NBR 15575",
+                        "Checklist de Obra + Fichas Técnicas",
                       ].map((titulo) => (
                         <div key={titulo} className="rounded-xl bg-[#f8f6f1] p-4">
                           <p className="text-xs font-bold text-[#1b4332]">{titulo}</p>
@@ -1426,15 +1276,15 @@ function ComparadorMateriaisPage() {
                         <LockKeyhole size={20} />
                       </span>
                       <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#C86D51]">
-                        Preço de Lançamento · Dossiê PDF A4
+                        Preço de Lançamento · Dossiê PDF A4 Multipágina
                       </p>
                       <h3 className="mt-1.5 font-display text-2xl font-medium text-[#1b4332] sm:text-3xl">
                         De <span className="line-through opacity-55">R$ 19,90</span> por{" "}
                         <span className="font-bold text-[#256a4a]">R$ 9,90</span>
                       </h3>
                       <p className="mt-2 text-sm leading-relaxed text-[#526157]">
-                        Receba o placar térmico e acústico, parecer para a sua cidade e fachada,
-                        composição exata, faixa de custo, pontos de atenção e normas/ISOs em PDF A4.
+                        Veredito com notas 0–10, simulação real em Watts/BTU, risco de mofo (ISO
+                        13788), conforto acústico, quadro NBR 15220/15575 e checklist de obra em PDF.
                       </p>
 
                       <div className="mt-5 flex flex-col justify-center gap-2.5 sm:flex-row">
@@ -1457,7 +1307,7 @@ function ComparadorMateriaisPage() {
                         </a>
                       </div>
 
-                      {/* Desbloqueio discreto por Código de Acesso (para clientes com código ou teste interno) */}
+                      {/* Desbloqueio discreto por Código de Acesso */}
                       <div className="mt-4 border-t border-[#e8eee8] pt-3.5">
                         {!mostrarInputCodigo ? (
                           <button
@@ -1515,15 +1365,15 @@ function ComparadorMateriaisPage() {
               <div>
                 <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#d8e6dc] bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#256a4a]">
                   <Sparkles size={14} className="shrink-0" />
-                  Dossiê Comparativo + Cruzamento Climático
+                  Dossiê Comparativo + Cruzamento INMET &amp; NBR 15220
                 </span>
                 <h2 className="mt-5 max-w-xl font-display text-3xl leading-tight text-[#1b4332] sm:text-4xl">
                   Qual desses dois funciona melhor no clima da sua obra?
                 </h2>
                 <p className="mt-4 max-w-2xl text-sm leading-6 text-[#526157]">
                   Informe a cidade (ou CEP) e a orientação da fachada para receber o dossiê completo
-                  em PDF — com parecer climático para a sua região e pronto para decisão ou
-                  apresentação ao cliente.
+                  em PDF A4 — com simulação física em Watts/BTU, risco de mofo no inverno, quadro
+                  normativo e checklist de obra.
                 </p>
                 <p className="mt-3 rounded-xl bg-white/85 px-4 py-2.5 text-sm font-bold text-[#1b4332]">
                   Preço de lançamento:{" "}
@@ -1533,10 +1383,10 @@ function ComparadorMateriaisPage() {
                 </p>
                 <div className="mt-6 grid gap-2 sm:grid-cols-2">
                   {[
-                    "Placar térmico, solar e acústico (U, CT, FS, TL, Rw)",
-                    "Parecer orientativo para a cidade e fachada escolhidas",
-                    "Onde cada solução brilha, onde pega e faixa de custo",
-                    "Dossiê PDF A4 com normas/ISOs e diretrizes NBR 15220",
+                    "Veredito executivo com notas 0–10 para sua cidade",
+                    "Simulação física: calor (Watts/BTU), mofo e acústica",
+                    "Quadro de conformidade ABNT NBR 15220 e NBR 15575",
+                    "Checklist de execução em obra + fichas técnicas em PDF",
                   ].map((x) => (
                     <p key={x} className="flex items-start gap-2 text-sm text-[#405047]">
                       <Check size={15} className="mt-1 shrink-0 text-[#4e8060]" />
@@ -1546,7 +1396,6 @@ function ComparadorMateriaisPage() {
                 </div>
               </div>
 
-              {/* Ponte imediata para o produto principal (Diagnóstico Solar 3D) */}
               <div className="flex flex-col gap-3 rounded-2xl border border-[#1b4332]/15 bg-white/90 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-bold text-[#1b4332]">
@@ -1594,9 +1443,7 @@ function ComparadorMateriaisPage() {
               ) : (
                 <form onSubmit={enviarSolicitacao} className="grid gap-3">
                   <h3 className="text-lg font-bold text-[#1b4332]">
-                    {detalhesDesbloqueados
-                      ? "Personalize a cidade e fachada do Dossiê"
-                      : "Solicite seu comparativo (R$ 9,90)"}
+                    Solicite seu comparativo (R$ 9,90)
                   </h3>
                   <p className="text-sm text-[#68756d]">
                     {materialA && materialB
@@ -1701,13 +1548,15 @@ function ComparadorMateriaisPage() {
                       </p>
                       {zone && (
                         <p className="mt-1 text-xs text-[#526157]">
-                          {texto(zone as Material, "nome", "descricao", "resumo_climatico")}
+                          {textoCampo(zone as Material, "nome", "descricao", "resumo_climatico")}
                         </p>
                       )}
                       {guidelines.length > 0 && (
                         <ul className="mt-2 list-disc pl-5 text-xs text-[#526157]">
                           {guidelines.slice(0, 2).map((g, i) => (
-                            <li key={String(g.id ?? i)}>{texto(g as Material, "diretriz", "nome")}</li>
+                            <li key={String(g.id ?? i)}>
+                              {textoCampo(g as Material, "diretriz", "nome")}
+                            </li>
                           ))}
                         </ul>
                       )}
@@ -1804,7 +1653,7 @@ export const Route = createFileRoute("/comparador-materiais")({
       {
         name: "description",
         content:
-          "Solicite o dossiê comparativo técnico de paredes, vidros e coberturas com placar térmico, acústico e cruzamento climático NBR 15220 em PDF.",
+          "Solicite o dossiê comparativo técnico de paredes, vidros e coberturas com notas 0–10, simulação física em Watts/BTU, risco de mofo ISO 13788 e PDF A4.",
       },
     ],
   }),
