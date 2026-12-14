@@ -75,7 +75,15 @@ export const Route = createFileRoute("/api/capturar-lead")({
           SUPABASE_URL_FALLBACK;
 
         if (!env.SUPABASE_SERVICE_ROLE_KEY) {
-          return jsonResponse({ ok: true, salvo: false });
+          console.error("[api/capturar-lead] SUPABASE_SERVICE_ROLE_KEY ausente no ambiente.");
+          return jsonResponse(
+            {
+              ok: false,
+              salvo: false,
+              erro: "Serviço de registro temporariamente indisponível. Fale conosco pelo WhatsApp.",
+            },
+            503,
+          );
         }
 
         try {
@@ -96,13 +104,27 @@ export const Route = createFileRoute("/api/capturar-lead")({
 
           if (error) {
             console.error("[api/capturar-lead] Erro Supabase:", error.message);
-            return jsonResponse({ ok: true, salvo: false });
+            return jsonResponse(
+              {
+                ok: false,
+                salvo: false,
+                erro: "Não foi possível registrar seu contato agora. Tente novamente em instantes.",
+              },
+              502,
+            );
           }
 
           return jsonResponse({ ok: true, salvo: true });
         } catch (err) {
           console.error("[api/capturar-lead] Falha inesperada:", err);
-          return jsonResponse({ ok: true, salvo: false });
+          return jsonResponse(
+            {
+              ok: false,
+              salvo: false,
+              erro: "Erro inesperado ao registrar seu contato. Tente novamente em instantes.",
+            },
+            502,
+          );
         }
       },
     },

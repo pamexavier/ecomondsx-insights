@@ -323,12 +323,18 @@ export default function Home() {
                 </p>
               </div>
 
-              <div className="mt-6">
+              <div className="mt-6 flex flex-wrap items-center gap-3">
                 <Link
                   to="/educativo"
                   className="inline-flex items-center justify-center rounded-xl border border-[#234B3A]/30 bg-white px-5 py-3 text-sm font-semibold text-[#18221F] transition-colors hover:border-[#234B3A] hover:text-[#234B3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A]"
                 >
                   Abrir laboratório educativo
+                </Link>
+                <Link
+                  to="/comparador-materiais"
+                  className="text-sm font-semibold text-[#234B3A] underline decoration-[#234B3A]/35 underline-offset-4 transition-colors hover:decoration-[#234B3A]"
+                >
+                  Comparador de materiais
                 </Link>
               </div>
             </div>
@@ -363,7 +369,13 @@ export default function Home() {
                 </Link>
               )}
 
-              <div className="flex items-center gap-5 text-sm font-medium text-[#55635D]">
+              <div className="flex flex-wrap items-center gap-5 text-sm font-medium text-[#55635D]">
+                <Link
+                  to="/comparador-materiais"
+                  className="underline decoration-[#C6D3C9] underline-offset-4 transition-colors hover:text-[#18221F] hover:decoration-[#18221F]"
+                >
+                  Comparar Materiais
+                </Link>
                 <Link
                   to="/noticias"
                   className="underline decoration-[#C6D3C9] underline-offset-4 transition-colors hover:text-[#18221F] hover:decoration-[#18221F]"

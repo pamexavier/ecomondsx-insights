@@ -2,8 +2,15 @@ import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { Trend } from "@/lib/mock-trends";
 
+type TrendCardItem = Omit<Trend, "relevance"> & {
+  relevance?: number;
+  publishedAt?: string;
+  pubDate?: string;
+  criado_em?: string;
+};
+
 interface TrendCardProps {
-  trend: Trend;
+  trend: TrendCardItem;
   index: number;
 }
 
@@ -54,7 +61,6 @@ export function TrendCard({ trend, index }: TrendCardProps) {
   }
 
   // Datas possíveis vindas do backend
-  // @ts-ignore
   const publishedAt =
     trend.publishedAt || trend.pubDate || trend.pub_date || trend.criado_em;
 

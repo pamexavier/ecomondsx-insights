@@ -3845,7 +3845,7 @@ export default function VectorZoneamento() {
                 });
                 router.navigate({
                   to: "/wellness-analise-solar",
-                  search: { obraId: undefined },
+                  search: { obraId: undefined, acesso: undefined },
                 });
               }}
               className="w-full mt-4 rounded-full border-line bg-surface text-brand-strong hover:bg-brand-soft"

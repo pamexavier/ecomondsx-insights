@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export type Material = Record<string, unknown> & {
   id: string | number;
@@ -41,11 +41,28 @@ export function SeletorMateriais({
   const categorias = [
     ...new Set(materials.map((material) => texto(material, "categoria")).filter(Boolean)),
   ].sort();
+
+  // Sincroniza a aba de categoria quando um duelo popular ou link ?a=&b= seleciona materiais externamente
+  useEffect(() => {
+    const refId = selectedA || selectedB;
+    if (!refId) return;
+    const encontrado = materials.find((m) => String(m.id) === refId);
+    const cat = encontrado ? texto(encontrado, "categoria") : "";
+    if (cat && cat !== categoria) {
+      setCategoria(cat);
+    }
+  }, [selectedA, selectedB, materials, categoria]);
+
   const daCategoria = materials.filter((material) => texto(material, "categoria") === categoria);
 
   const escolherCategoria = (nova: string) => {
     setCategoria(nova);
-    onChange("", "");
+    const itens = materials.filter((m) => texto(m, "categoria") === nova);
+    if (itens.length >= 2) {
+      onChange(String(itens[0].id), String(itens[1].id));
+    } else {
+      onChange("", "");
+    }
   };
 
   if (categorias.length === 0) {
@@ -74,21 +91,31 @@ export function SeletorMateriais({
   return (
     <div className="mt-4 grid gap-3">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Categoria">
-        {categorias.map((item) => (
-          <button
-            type="button"
-            key={item}
-            onClick={() => escolherCategoria(item)}
-            aria-pressed={categoria === item}
-            className={`rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#749c82] ${
-              categoria === item
-                ? "border-[#1b4332] bg-[#1b4332] text-white"
-                : "border-[#dce5dd] bg-white text-[#1b4332]"
-            }`}
-          >
-            {item}
-          </button>
-        ))}
+        {categorias.map((item) => {
+          const qtd = materials.filter((m) => texto(m, "categoria") === item).length;
+          return (
+            <button
+              type="button"
+              key={item}
+              onClick={() => escolherCategoria(item)}
+              aria-pressed={categoria === item}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#749c82] ${
+                categoria === item
+                  ? "border-[#1b4332] bg-[#1b4332] text-white"
+                  : "border-[#dce5dd] bg-white text-[#1b4332] hover:border-[#749c82]"
+              }`}
+            >
+              <span>{item}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium ${
+                  categoria === item ? "bg-white/20 text-white" : "bg-[#edf4ee] text-[#256a4a]"
+                }`}
+              >
+                {qtd}
+              </span>
+            </button>
+          );
+        })}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {seletores.map((seletor) => (

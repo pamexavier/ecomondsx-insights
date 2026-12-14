@@ -45,8 +45,22 @@ const RuntimeConfigContext = createContext<SimulacaoRuntimeConfig>(
   DEFAULT_RUNTIME_CONFIG,
 );
 
+export interface SessaoAcessoContextValue {
+  sessao: SessaoAcesso | null;
+  atualizarUsosRealizados: (usos: number) => void;
+}
+
+const SessaoAcessoContext = createContext<SessaoAcessoContextValue>({
+  sessao: null,
+  atualizarUsosRealizados: () => {},
+});
+
 export function useSimulacaoRuntimeConfig(): SimulacaoRuntimeConfig {
   return useContext(RuntimeConfigContext);
+}
+
+export function useSessaoAcesso(): SessaoAcessoContextValue {
+  return useContext(SessaoAcessoContext);
 }
 
 function mesclarRuntimeConfig(
@@ -187,18 +201,25 @@ export function GateAcessoLaudo({
           window.history.replaceState({}, "", novaUrl);
         }
 
-        // 2. Verifica se o controle por código está ativo no ambiente
+        // 2. Verifica se o controle por código está ativo no ambiente (fail-closed)
         const statusResp = await fetch("/api/validar-acesso");
-        const statusData = statusResp.ok
-          ? ((await statusResp.json()) as {
-              gateAtivo?: boolean;
-              config?: Partial<SimulacaoRuntimeConfig>;
-            })
-          : { gateAtivo: false };
+        if (!statusResp.ok) {
+          if (!cancelado) {
+            setGateAtivo(true);
+            setErro(
+              "Não foi possível verificar o status do acesso agora. Informe seu código ou tente novamente em instantes.",
+            );
+          }
+          return;
+        }
+        const statusData = (await statusResp.json()) as {
+          gateAtivo?: boolean;
+          config?: Partial<SimulacaoRuntimeConfig>;
+        };
 
         if (cancelado) return;
 
-        if (!statusData.gateAtivo) {
+        if (statusData.gateAtivo === false) {
           if (statusData.config) {
             setRuntimeConfig(mesclarRuntimeConfig(statusData.config));
           }
@@ -225,8 +246,13 @@ export function GateAcessoLaudo({
           }
         }
       } catch {
-        // Se a API não responder, não bloqueia indevidamente
-        if (!cancelado) setGateAtivo(false);
+        // Fail-closed: se a API não responder, mantém o gate ativo para proteger o diagnóstico pago
+        if (!cancelado) {
+          setGateAtivo(true);
+          setErro(
+            "Falha de conexão ao verificar acesso. Recarregue a página ou informe seu código.",
+          );
+        }
       } finally {
         if (!cancelado) setVerificando(false);
       }
@@ -268,9 +294,19 @@ export function GateAcessoLaudo({
   }
 
   // Se o gate não estiver ativo ainda (nenhum código cadastrado) ou se o usuário já estiver autorizado
+  const atualizarUsosRealizados = (usos: number) => {
+    setSessao((atual) => {
+      if (!atual) return atual;
+      const proxima = { ...atual, usosRealizados: usos };
+      onSessaoChange?.(proxima);
+      return proxima;
+    });
+  };
+
   if (!gateAtivo || sessao) {
     return (
       <RuntimeConfigContext.Provider value={runtimeConfig}>
+        <SessaoAcessoContext.Provider value={{ sessao, atualizarUsosRealizados }}>
         {gateAtivo && sessao && (
           <div className="bg-[#14261E] text-white border-b border-white/10 print:hidden">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -295,6 +331,7 @@ export function GateAcessoLaudo({
           </div>
         )}
         {children}
+        </SessaoAcessoContext.Provider>
       </RuntimeConfigContext.Provider>
     );
   }

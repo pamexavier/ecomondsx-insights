@@ -1,5 +1,6 @@
 require("dotenv").config();
 
+const crypto = require("crypto");
 const express = require("express");
 const GeoTIFF = require("geotiff");
 const proj4 = require("proj4");
@@ -10,12 +11,54 @@ const app = express();
 app.use(express.json());
 
 const API_KEY = process.env.GOOGLE_SOLAR_API_KEY;
+const HORIZONTE_API_KEY = String(process.env.HORIZONTE_API_KEY || "").trim();
 const PORTA = process.env.PORT || 3000;
 
 if (!API_KEY) {
   console.error("ERRO: variável GOOGLE_SOLAR_API_KEY não encontrada.");
   process.exit(1);
 }
+
+if (!HORIZONTE_API_KEY) {
+  console.warn(
+    "AVISO: variável HORIZONTE_API_KEY não configurada — endpoints /horizonte, /paredes e /debug-mapa ficarão sem autenticação por chave.",
+  );
+}
+
+function chaveConfere(recebida, esperada) {
+  if (!recebida || !esperada) return false;
+  const a = Buffer.from(String(recebida));
+  const b = Buffer.from(String(esperada));
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+// Autenticação obrigatória para todos os endpoints exceto /health e preflight OPTIONS
+app.use((req, res, next) => {
+  if (req.method === "OPTIONS" || req.path === "/health") return next();
+  if (!HORIZONTE_API_KEY) return next();
+
+  const headerKey = String(req.headers["x-api-key"] || "").trim();
+  const authHeader = String(req.headers.authorization || "").trim();
+  const bearerKey = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+  const queryKey =
+    req.path === "/debug-mapa" ? String(req.query.key || "").trim() : "";
+
+  if (
+    chaveConfere(headerKey, HORIZONTE_API_KEY) ||
+    chaveConfere(bearerKey, HORIZONTE_API_KEY) ||
+    chaveConfere(queryKey, HORIZONTE_API_KEY)
+  ) {
+    return next();
+  }
+
+  return res.status(401).json({
+    disponivel: false,
+    erro: "Não autorizado. Envie o header x-api-key válido.",
+  });
+});
 
 // ===========================================================================
 // NÚCLEO DO CÁLCULO DE HORIZONTE (lógica pura, sem dependências)

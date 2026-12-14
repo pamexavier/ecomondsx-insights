@@ -1,25 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import {
+  limparEnv,
+  registrarConsumoCodigo,
+  runtimeEnv,
+  validarCodigoAcesso,
+  verificarGateAtivo,
+} from "@/lib/acesso-servidor";
 
 const N8N_FALLBACK_URL = "https://n8n.ecomindsx.com.br/webhook/analise-solar";
-
-interface RuntimeEnv {
-  VITE_N8N_WEBHOOK_URL?: string;
-  N8N_WEBHOOK_URL?: string;
-}
-
-function runtimeEnv(): RuntimeEnv {
-  return (
-    globalThis as typeof globalThis & {
-      process?: { env?: RuntimeEnv };
-    }
-  ).process?.env ?? {};
-}
-
-function limparEnv(valor?: string): string {
-  return String(valor ?? "")
-    .trim()
-    .replace(/^["']|["']$/g, "");
-}
 
 function jsonResponse(body: object, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -36,6 +24,33 @@ export const Route = createFileRoute("/api/analise-solar")({
     handlers: {
       POST: async ({ request }) => {
         const env = runtimeEnv();
+        const gateAtivo = await verificarGateAtivo(env);
+
+        let registroIdParaConsumo: string | null = null;
+        let usosAtuaisParaConsumo = 0;
+
+        if (gateAtivo) {
+          const codigoHeader = request.headers.get("x-vectorx-codigo") ?? "";
+          if (!codigoHeader.trim()) {
+            return jsonResponse(
+              {
+                erro: "Acesso não autorizado. Informe um código de acesso válido para gerar o diagnóstico.",
+              },
+              401,
+            );
+          }
+
+          const validacao = await validarCodigoAcesso(env, codigoHeader);
+          if (!validacao.autorizado) {
+            return jsonResponse({ erro: validacao.erro }, validacao.status);
+          }
+
+          if (validacao.origem === "supabase" && validacao.registroId) {
+            registroIdParaConsumo = validacao.registroId;
+            usosAtuaisParaConsumo = validacao.usosRealizados;
+          }
+        }
+
         const webhookUrl =
           limparEnv(
             env.N8N_WEBHOOK_URL ||
@@ -50,7 +65,10 @@ export const Route = createFileRoute("/api/analise-solar")({
             return jsonResponse({ erro: "Corpo da requisição vazio." }, 400);
           }
         } catch {
-          return jsonResponse({ erro: "Não foi possível ler os dados enviados." }, 400);
+          return jsonResponse(
+            { erro: "Não foi possível ler os dados enviados." },
+            400,
+          );
         }
 
         try {
@@ -76,14 +94,47 @@ export const Route = createFileRoute("/api/analise-solar")({
             );
           }
 
+          // Só contabiliza o uso quando a análise foi concluída com sucesso (evita cobrar erro de localização/fachada)
+          let fachadaNaoLocalizada = false;
+          try {
+            const parsed = JSON.parse(text) as Record<string, unknown>;
+            const inner = (
+              Array.isArray(parsed)
+                ? parsed[0]
+                : parsed?.data || parsed?.body || parsed
+            ) as Record<string, unknown> | undefined;
+            if (
+              inner?.disponivel === false &&
+              inner?.status === "fachada_nao_localizada"
+            ) {
+              fachadaNaoLocalizada = true;
+            }
+          } catch {
+            // resposta não-JSON ou parcial; segue normalmente
+          }
+
+          let usosAtualizados: number | null = null;
+          if (registroIdParaConsumo && !fachadaNaoLocalizada) {
+            usosAtualizados = await registrarConsumoCodigo(
+              env,
+              registroIdParaConsumo,
+              usosAtuaisParaConsumo,
+            );
+          }
+
+          const headers: Record<string, string> = {
+            "Content-Type":
+              upstream.headers.get("Content-Type") ||
+              "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+          };
+          if (usosAtualizados !== null) {
+            headers["X-VectorX-Usos-Realizados"] = String(usosAtualizados);
+          }
+
           return new Response(text, {
             status: 200,
-            headers: {
-              "Content-Type":
-                upstream.headers.get("Content-Type") ||
-                "application/json; charset=utf-8",
-              "Cache-Control": "no-store",
-            },
+            headers,
           });
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);

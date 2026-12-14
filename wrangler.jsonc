@@ -25,6 +25,7 @@
     }
   },
   "no_bundle": true,
+  "keep_vars": true,
   "triggers": {
     "crons": ["* * * * *"]
   },

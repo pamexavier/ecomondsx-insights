@@ -78,6 +78,7 @@ import PaginaWellnessInterno, {
 import { SimuladorPredioNovo } from "@/components/SimuladorPredioNovo";
 import {
   GateAcessoLaudo,
+  useSessaoAcesso,
   useSimulacaoRuntimeConfig,
 } from "@/components/GateAcessoLaudo";
 import {
@@ -2390,6 +2391,7 @@ function PaginaCartaSolar({
 export default function VectorZoneamento() {
   const { obraId } = Route.useSearch();
   const runtimeConfig = useSimulacaoRuntimeConfig();
+  const { sessao, atualizarUsosRealizados } = useSessaoAcesso();
   const n8nWebhookUrl = runtimeConfig.n8nWebhookUrl || N8N_WEBHOOK_URL;
   const googleMapsApiKey = runtimeConfig.googleMapsApiKey || GOOGLE_MAPS_API_KEY;
   const google3DTilesKey =
@@ -2761,9 +2763,21 @@ export default function VectorZoneamento() {
     };
     try {
       // Usa o proxy same-origin /api/analise-solar (Cloudflare -> n8n), eliminando falhas de CORS/QUIC em 4G/5G no celular
+      let codigoAcesso = sessao?.codigo || "";
+      if (!codigoAcesso) {
+        try {
+          codigoAcesso =
+            window.localStorage.getItem("vectorx_codigo_acesso_v1") || "";
+        } catch {
+          // ignore
+        }
+      }
       const res = await fetch("/api/analise-solar", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(codigoAcesso ? { "x-vectorx-codigo": codigoAcesso } : {}),
+        },
         body: JSON.stringify(payload),
       });
 
@@ -2781,6 +2795,14 @@ export default function VectorZoneamento() {
           if (txt) detalheErro = `HTTP ${res.status}: ${txt.slice(0, 120)}`;
         }
         throw new Error(detalheErro);
+      }
+
+      const usosHeader = res.headers.get("X-VectorX-Usos-Realizados");
+      if (usosHeader !== null) {
+        const usosNum = Number(usosHeader);
+        if (Number.isFinite(usosNum)) {
+          atualizarUsosRealizados(usosNum);
+        }
       }
 
       const data = await res.json();

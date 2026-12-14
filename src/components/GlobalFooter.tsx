@@ -60,6 +60,9 @@ export function GlobalFooter() {
             <Link to="/educativo" className="hover:text-[#255841] transition-colors">
               Educativo
             </Link>
+            <Link to="/comparador-materiais" className="hover:text-[#255841] transition-colors">
+              Comparador de Materiais
+            </Link>
             <Link to="/referencias" className="hover:text-[#255841] transition-colors">
               Certificações
             </Link>
