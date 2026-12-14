@@ -71,7 +71,7 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
 
 // Somente metadados públicos do catálogo (nunca trafega os dados técnicos pagos no navegador)
 const CAMPOS_CATALOGO_PUBLICO =
-  "id, categoria, nome_simples, nome_material, nome_amigavel, nome, fabricante, linha_modelo, linha, status_revisao";
+  "id, categoria, nome_simples, nome_material, fabricante, linha_modelo, status_revisao";
 
 function texto(material: Material, ...keys: string[]): string {
   for (const key of keys) {
