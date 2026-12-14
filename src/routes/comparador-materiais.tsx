@@ -490,32 +490,40 @@ function ComparadorMateriaisPage() {
       .map((parte) => parte.trim())
       .filter(Boolean)
       .join(", ");
-    const { error } = await supabase
-      .schema("normas")
-      .from("solicitacoes_cruzamento_climatico")
-      .insert({
-        nome: form.nome.trim(),
-        contato: form.contato.trim(),
-        municipio_id: selectedCity.id,
-        cidade_nome: selectedCity.nome,
-        uf: selectedCity.uf,
-        zona: selectedCity.zona,
-        subzona: selectedCity.subzona,
-        material_a_id: String(materialA.id),
-        material_a_nome: nomeMaterial(materialA),
-        material_b_id: String(materialB.id),
-        material_b_nome: nomeMaterial(materialB),
-        orientacao_fachada: form.orientacao || null,
-        cep: form.cep.replace(/\D/g, "") || null,
-        endereco: endereco || null,
-        consentimento_em: new Date().toISOString(),
-        valor: 9.9,
+    try {
+      const resp = await fetch("/api/solicitar-comparativo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nome: form.nome.trim(),
+          contato: form.contato.trim(),
+          municipio_id: selectedCity.id,
+          cidade_nome: selectedCity.nome,
+          uf: selectedCity.uf,
+          zona: selectedCity.zona,
+          subzona: selectedCity.subzona,
+          material_a_id: String(materialA.id),
+          material_a_nome: nomeMaterial(materialA),
+          material_b_id: String(materialB.id),
+          material_b_nome: nomeMaterial(materialB),
+          orientacao_fachada: form.orientacao || null,
+          cep: form.cep.replace(/\D/g, "") || null,
+          endereco: endereco || null,
+        }),
       });
-    setSubmitting(false);
-    if (error) {
-      setSubmitError("Não foi possível registrar a solicitação. Confira a conexão e tente novamente.");
-    } else {
-      setSubmitted(true);
+      const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; erro?: string };
+      if (!resp.ok || !data.ok) {
+        setSubmitError(
+          data.erro ||
+            "Não foi possível registrar a solicitação. Confira a conexão e tente novamente.",
+        );
+      } else {
+        setSubmitted(true);
+      }
+    } catch {
+      setSubmitError("Falha de conexão ao registrar o pedido. Tente novamente ou fale pelo WhatsApp.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
