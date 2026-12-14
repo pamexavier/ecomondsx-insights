@@ -27,6 +27,7 @@ import { Route as WellnessAnaliseSolarRouteImport } from './routes/wellness-anal
 import { Route as ApiAlertasRsRouteImport } from './routes/api.alertas-rs'
 import { Route as ApiAnaliseSolarRouteImport } from './routes/api.analise-solar'
 import { Route as ApiCapturarLeadRouteImport } from './routes/api.capturar-lead'
+import { Route as ApiComparativoMateriaisRouteImport } from './routes/api.comparativo-materiais'
 import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
 import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
 import { Route as ApiValidarAcessoRouteImport } from './routes/api.validar-acesso'
@@ -127,6 +128,11 @@ const ApiCapturarLeadRoute = ApiCapturarLeadRouteImport.update({
   path: '/api/capturar-lead',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiComparativoMateriaisRoute = ApiComparativoMateriaisRouteImport.update({
+  id: '/api/comparativo-materiais',
+  path: '/api/comparativo-materiais',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSyncAlertasRoute = ApiSyncAlertasRouteImport.update({
   id: '/api/sync-alertas',
   path: '/api/sync-alertas',
@@ -192,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
+  '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
@@ -221,6 +228,7 @@ export interface FileRoutesByTo {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
+  '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
@@ -251,6 +259,7 @@ export interface FileRoutesById {
   '/api/alertas-rs': typeof ApiAlertasRsRoute
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
+  '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
@@ -282,6 +291,7 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/analise-solar'
     | '/api/capturar-lead'
+    | '/api/comparativo-materiais'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
@@ -311,6 +321,7 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/analise-solar'
     | '/api/capturar-lead'
+    | '/api/comparativo-materiais'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
@@ -340,6 +351,7 @@ export interface FileRouteTypes {
     | '/api/alertas-rs'
     | '/api/analise-solar'
     | '/api/capturar-lead'
+    | '/api/comparativo-materiais'
     | '/api/sync-alertas'
     | '/api/tendencias'
     | '/api/validar-acesso'
@@ -370,6 +382,7 @@ export interface RootRouteChildren {
   ApiAlertasRsRoute: typeof ApiAlertasRsRoute
   ApiAnaliseSolarRoute: typeof ApiAnaliseSolarRoute
   ApiCapturarLeadRoute: typeof ApiCapturarLeadRoute
+  ApiComparativoMateriaisRoute: typeof ApiComparativoMateriaisRoute
   ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
   ApiTendenciasRoute: typeof ApiTendenciasRoute
   ApiValidarAcessoRoute: typeof ApiValidarAcessoRoute
@@ -509,6 +522,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCapturarLeadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/comparativo-materiais': {
+      id: '/api/comparativo-materiais'
+      path: '/api/comparativo-materiais'
+      fullPath: '/api/comparativo-materiais'
+      preLoaderRoute: typeof ApiComparativoMateriaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/sync-alertas': {
       id: '/api/sync-alertas'
       path: '/api/sync-alertas'
@@ -594,6 +614,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAlertasRsRoute: ApiAlertasRsRoute,
   ApiAnaliseSolarRoute: ApiAnaliseSolarRoute,
   ApiCapturarLeadRoute: ApiCapturarLeadRoute,
+  ApiComparativoMateriaisRoute: ApiComparativoMateriaisRoute,
   ApiSyncAlertasRoute: ApiSyncAlertasRoute,
   ApiTendenciasRoute: ApiTendenciasRoute,
   ApiValidarAcessoRoute: ApiValidarAcessoRoute,
