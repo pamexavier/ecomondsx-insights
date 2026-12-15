@@ -21,7 +21,14 @@ export type ParamsMaquete = {
   azimuteFachada?: number;
   entorno: EntornoMaquete;
   /** Imagem de mapa limpo colocada no chão (opcional). */
-  base?: { url: string; meioAlcanceM: number } | null;
+  base?: {
+    url: string;
+    meioAlcanceM?: number;
+    west?: number;
+    south?: number;
+    east?: number;
+    north?: number;
+  } | null;
   sombras: boolean;
   modoArvores: ModoArvores;
   estacao: string;
@@ -39,6 +46,75 @@ export type ControleMaquete = {
     imovelComContorno: boolean;
   };
 };
+
+/**
+ * Monta um mapa de ruas monocromático minimalista (CartoDB Positron sem rótulos)
+ * com CORS liberado para WebGL, garantindo ruas e quadras reais em 100% do Brasil.
+ */
+export async function carregarBaseRuasCarto(
+  lat: number,
+  lng: number,
+  zoom = 17,
+): Promise<{ url: string; west: number; south: number; east: number; north: number } | null> {
+  if (typeof window === "undefined" || typeof document === "undefined") return null;
+  const n = 2 ** zoom;
+  const latRad = (lat * Math.PI) / 180;
+  const cx = Math.floor(((lng + 180) / 360) * n);
+  const cy = Math.floor(
+    ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n,
+  );
+
+  const tileToLon = (x: number) => (x / n) * 360 - 180;
+  const tileToLat = (y: number) =>
+    (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
+
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size * 3;
+  canvas.height = size * 3;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.fillStyle = "#E7EBE4";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const carregarTile = (dx: number, dy: number) =>
+    new Promise<boolean>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      const sub = ["a", "b", "c"][Math.abs(cx + dx + cy + dy) % 3];
+      img.onload = () => {
+        try {
+          ctx.drawImage(img, (dx + 1) * size, (dy + 1) * size, size, size);
+          resolve(true);
+        } catch {
+          resolve(false);
+        }
+      };
+      img.onerror = () => resolve(false);
+      img.src = `https://${sub}.basemaps.cartocdn.com/light_nolabels/${zoom}/${cx + dx}/${cy + dy}@2x.png`;
+    });
+
+  const tarefas: Array<Promise<boolean>> = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      tarefas.push(carregarTile(dx, dy));
+    }
+  }
+  const resultados = await Promise.all(tarefas);
+  if (!resultados.some(Boolean)) return null;
+
+  try {
+    return {
+      url: canvas.toDataURL("image/png"),
+      west: tileToLon(cx - 1),
+      east: tileToLon(cx + 2),
+      north: tileToLat(cy - 1),
+      south: tileToLat(cy + 2),
+    };
+  } catch {
+    return null;
+  }
+}
 
 /** Mapa de ruas monocromático minimalista (estilo maquete de arquitetura), alinhado ao ponto. */
 export function montarBaseMaquete(lat: number, lng: number, apiKey: string) {
@@ -207,15 +283,26 @@ export function criarMaquete(Cesium: any, viewer: any, p: ParamsMaquete): Contro
     }
 
     if (p.base) {
-      const mLatDeg = p.base.meioAlcanceM / M_LAT;
-      const mLonDeg = p.base.meioAlcanceM / mLon;
+      const rect =
+        typeof p.base.west === "number" &&
+        typeof p.base.south === "number" &&
+        typeof p.base.east === "number" &&
+        typeof p.base.north === "number"
+          ? Cesium.Rectangle.fromDegrees(p.base.west, p.base.south, p.base.east, p.base.north)
+          : Cesium.Rectangle.fromDegrees(
+              p.longitude - (p.base.meioAlcanceM ?? 200) / mLon,
+              p.latitude - (p.base.meioAlcanceM ?? 200) / M_LAT,
+              p.longitude + (p.base.meioAlcanceM ?? 200) / mLon,
+              p.latitude + (p.base.meioAlcanceM ?? 200) / M_LAT,
+            );
       const mapa = ds.entities.add({
         rectangle: {
-          coordinates: Cesium.Rectangle.fromDegrees(
-            p.longitude - mLonDeg, p.latitude - mLatDeg, p.longitude + mLonDeg, p.latitude + mLatDeg,
-          ),
-          height: h0,
-          material: new Cesium.ImageMaterialProperty({ image: p.base.url, color: Cesium.Color.WHITE }),
+          coordinates: rect,
+          height: h0 - 0.08,
+          material: new Cesium.ImageMaterialProperty({
+            image: p.base.url,
+            color: Cesium.Color.WHITE.withAlpha(0.92),
+          }),
         },
       });
       registrar(mapa.rectangle, "RECEIVE_ONLY");

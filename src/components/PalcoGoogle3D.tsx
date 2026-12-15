@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from "react";
 import { Loader2, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
-import { criarMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
+import { carregarBaseRuasCarto, criarMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
 import type { EntornoMaquete, LonLat } from "@/utils/entornoMaquete";
 
 const CESIUM_VERSION = "1.124";
@@ -221,6 +221,13 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     const arcosRef = useRef<any[]>([]);
     const maqueteRef = useRef<ControleMaquete | null>(null);
     const [imovelComContorno, setImovelComContorno] = useState(false);
+    const [baseRuasCarto, setBaseRuasCarto] = useState<{
+      url: string;
+      west: number;
+      south: number;
+      east: number;
+      north: number;
+    } | null>(null);
     const mostrarSombrasRef = useRef<boolean>(mostrarSombras);
     mostrarSombrasRef.current = mostrarSombras;
 
@@ -718,6 +725,17 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     }, [estacao, horaSlider, longitude, uf, mostrarSombras]);
 
     useEffect(() => {
+      if (!modoMaquete || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+      let ativo = true;
+      carregarBaseRuasCarto(latitude, longitude, 17).then((res) => {
+        if (ativo) setBaseRuasCarto(res);
+      });
+      return () => {
+        ativo = false;
+      };
+    }, [modoMaquete, latitude, longitude]);
+
+    useEffect(() => {
       const viewer = viewerRef.current;
       const Cesium = cesiumRef.current;
       if (!viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
@@ -737,7 +755,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           alturaJanelaM: alturaJanelaMetros,
           azimuteFachada,
           entorno: entornoMaquete,
-          base: null,
+          base: baseRuasCarto,
           sombras: mostrarSombras,
           modoArvores: "perene",
           estacao,
@@ -778,6 +796,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       mostrarSombras,
       estacao,
       modoMaquete,
+      baseRuasCarto,
     ]);
 
     useEffect(() => {

@@ -603,3 +603,224 @@ export function criarEntornoMaqueteDoPerfil(
   };
   return acrescentarVegetacaoDSM(base, perfil, lat, lng);
 }
+
+/* ───────────── Extração completa da quadra direto da matriz DSM ───────────── */
+
+export type Modelo3DDsm = {
+  largura?: number;
+  altura?: number;
+  raioMetros?: number;
+  passoMetros?: number;
+  elevacoesB64?: string;
+  elevacoesDecimetros?: number[];
+  mascaraEdificios?: number[];
+  origem?: { x?: number; y?: number };
+};
+
+function decodificarElevacoesDsm(modelo: Modelo3DDsm): Float32Array | null {
+  if (Array.isArray(modelo.elevacoesDecimetros) && modelo.elevacoesDecimetros.length > 0) {
+    const out = new Float32Array(modelo.elevacoesDecimetros.length);
+    for (let i = 0; i < modelo.elevacoesDecimetros.length; i++) {
+      const v = modelo.elevacoesDecimetros[i];
+      out[i] = v <= -30000 ? NaN : v / 10;
+    }
+    return out;
+  }
+  if (typeof modelo.elevacoesB64 === "string" && modelo.elevacoesB64.length > 0) {
+    try {
+      const bin = atob(modelo.elevacoesB64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+      const out = new Float32Array(i16.length);
+      for (let i = 0; i < i16.length; i++) {
+        out[i] = i16[i] <= -30000 ? NaN : i16[i] / 10;
+      }
+      return out;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function fechoConvexo(pts: Local[]): Local[] {
+  if (pts.length <= 3) return pts;
+  const ord = [...pts].sort((a, b) => (a.x === b.x ? a.n - b.n : a.x - b.x));
+  const cross = (o: Local, a: Local, b: Local) =>
+    (a.x - o.x) * (b.n - o.n) - (a.n - o.n) * (b.x - o.x);
+  const lower: Local[] = [];
+  for (const p of ord) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  const upper: Local[] = [];
+  for (let i = ord.length - 1; i >= 0; i--) {
+    const p = ord[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  upper.pop();
+  lower.pop();
+  return lower.concat(upper);
+}
+
+/**
+ * Segmenta TODAS as edificações e árvores reais da quadra diretamente da grade DSM
+ * (Google Solar 0,75 m), resolvendo bairros onde o OpenStreetMap não tem prédios mapeados.
+ */
+export function extrairEntornoDoModelo3D(
+  modelo: Modelo3DDsm | null | undefined,
+  lat: number,
+  lng: number,
+): EntornoMaquete | null {
+  if (!modelo) return null;
+  const W = Number(modelo.largura);
+  const H = Number(modelo.altura);
+  const R = Number(modelo.raioMetros) || 60;
+  const passo = Number(modelo.passoMetros) || (W > 1 ? (2 * R) / (W - 1) : 0.75);
+  if (!Number.isFinite(W) || !Number.isFinite(H) || W < 16 || H < 16) return null;
+
+  const elev = decodificarElevacoesDsm(modelo);
+  if (!elev || elev.length < W * H) return null;
+
+  const temMascara =
+    Array.isArray(modelo.mascaraEdificios) && modelo.mascaraEdificios.length >= W * H;
+  const mascara = temMascara ? modelo.mascaraEdificios! : null;
+
+  // Estima o nível de solo local (percentil 18 das células válidas) para lidar com leve declive
+  const validas: number[] = [];
+  for (let i = 0; i < W * H; i += 3) {
+    const v = elev[i];
+    if (Number.isFinite(v) && v > -15 && v < 150) validas.push(v);
+  }
+  validas.sort((a, b) => a - b);
+  const soloRef = validas.length ? validas[Math.floor(validas.length * 0.18)] : 0;
+  const limiarAltura = soloRef + 2.4;
+
+  const ox = Number(modelo.origem?.x) || 0;
+  const oy = Number(modelo.origem?.y) || 0;
+  const mLon = metrosPorGrauLon(lat);
+  const paraLonLat = (x: number, n: number): LonLat => [lng + (x - ox) / mLon, lat + (n - oy) / M_LAT];
+
+  const visitado = new Uint8Array(W * H);
+  const fila = new Int32Array(W * H);
+  const predios: PredioMaquete[] = [];
+  const arvores: ArvoreMaquete[] = [];
+  const areaCelula = passo * passo;
+
+  for (let r0 = 1; r0 < H - 1; r0++) {
+    for (let c0 = 1; c0 < W - 1; c0++) {
+      const idx0 = r0 * W + c0;
+      if (visitado[idx0]) continue;
+      const h0 = elev[idx0];
+      if (!Number.isFinite(h0) || h0 < limiarAltura) continue;
+
+      let head = 0;
+      let tail = 0;
+      fila[tail++] = idx0;
+      visitado[idx0] = 1;
+
+      const alturasComp: number[] = [];
+      const borda: Local[] = [];
+      let sumX = 0;
+      let sumY = 0;
+      let count = 0;
+      let countMascara = 0;
+
+      while (head < tail) {
+        const idx = fila[head++];
+        const r = Math.floor(idx / W);
+        const c = idx - r * W;
+        const x = -R + c * passo;
+        const y = R - r * passo;
+        const hRel = elev[idx] - soloRef;
+
+        alturasComp.push(hRel);
+        sumX += x;
+        sumY += y;
+        count++;
+        if (mascara && mascara[idx] === 1) countMascara++;
+
+        let ehBorda = false;
+        const viz = [
+          r > 0 ? idx - W : -1,
+          r < H - 1 ? idx + W : -1,
+          c > 0 ? idx - 1 : -1,
+          c < W - 1 ? idx + 1 : -1,
+        ];
+        for (const vIdx of viz) {
+          if (vIdx < 0) {
+            ehBorda = true;
+            continue;
+          }
+          const hv = elev[vIdx];
+          if (!Number.isFinite(hv) || hv < limiarAltura) {
+            ehBorda = true;
+          } else if (!visitado[vIdx]) {
+            visitado[vIdx] = 1;
+            fila[tail++] = vIdx;
+          }
+        }
+        if (ehBorda) borda.push({ x, n: y });
+      }
+
+      const areaM2 = count * areaCelula;
+      if (areaM2 < 10) continue;
+
+      alturasComp.sort((a, b) => a - b);
+      const alturaP80 = alturasComp[Math.floor(alturasComp.length * 0.8)] ?? 4;
+      const alturaFinal = Math.max(2.6, Math.min(60, Math.round(alturaP80 * 10) / 10));
+
+      const ehPredio = mascara ? countMascara / count >= 0.35 : areaM2 >= 22;
+
+      if (ehPredio && borda.length >= 3) {
+        const hull = fechoConvexo(borda);
+        if (hull.length >= 3 && areaLocal(hull) >= 14) {
+          predios.push({
+            id: 900000 + predios.length + 1,
+            anel: hull.map((p) => paraLonLat(p.x, p.n)),
+            furos: [],
+            alturaM: alturaFinal,
+            estimada: false,
+            geometriaAproximada: true,
+            fonteAltura: "dsm",
+            tipo: "DSM",
+          });
+        }
+      } else if (areaM2 >= 10 && areaM2 <= 180) {
+        const cx = sumX / count;
+        const cy = sumY / count;
+        const [lonA, latA] = paraLonLat(cx, cy);
+        const copaM = Math.max(3, Math.min(16, 2 * Math.sqrt(areaM2 / Math.PI)));
+        arvores.push({
+          lon: lonA,
+          lat: latA,
+          alturaM: Math.min(28, alturaFinal),
+          copaM,
+          ciclo: null,
+          leve: false,
+        });
+      }
+    }
+  }
+
+  if (predios.length === 0 && arvores.length === 0) return null;
+
+  return {
+    versao: 1,
+    fonte: "DSM",
+    lat,
+    lng,
+    raioM: R,
+    geradoEm: Date.now(),
+    predios,
+    arvores,
+    areasVerdes: [],
+    vias: [],
+  };
+}

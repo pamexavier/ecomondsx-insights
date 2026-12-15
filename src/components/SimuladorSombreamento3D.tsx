@@ -37,6 +37,7 @@ import {
   calibrarAlturasComDSM,
   acrescentarVegetacaoDSM,
   criarEntornoMaqueteDoPerfil,
+  extrairEntornoDoModelo3D,
   xyLocalParaLonLat,
   type EntornoMaquete,
 } from "@/utils/entornoMaquete";
@@ -766,16 +767,16 @@ export default function SimuladorSombreamento3D({
           latNum,
           lngNum,
         );
-        // Se o OpenStreetMap tiver poucos ou nenhum prédio mapeado na quadra, mescla com os volumes reais do DSM
+        // Se o OpenStreetMap tiver poucos ou nenhum prédio mapeado na quadra, extrai TODA a quadra direto da matriz DSM (modelo3D)
         let visual = osmComDSM;
-        if (osmComDSM.predios.length < 3 && perfilDSM.length > 0) {
-          const dsmEntorno = criarEntornoMaqueteDoPerfil(
-            perfilDSM,
-            latNum,
-            lngNum,
-            entorno.raioM,
-          );
-          if (dsmEntorno.predios.length > 0 || dsmEntorno.arvores.length > 0) {
+        if (osmComDSM.predios.length < 5) {
+          const dsmGrid = extrairEntornoDoModelo3D(modelo3D, latNum, lngNum);
+          const dsmEntorno =
+            dsmGrid ??
+            (perfilDSM.length > 0
+              ? criarEntornoMaqueteDoPerfil(perfilDSM, latNum, lngNum, entorno.raioM)
+              : null);
+          if (dsmEntorno && (dsmEntorno.predios.length > 0 || dsmEntorno.arvores.length > 0)) {
             visual = {
               ...osmComDSM,
               fonte: osmComDSM.predios.length === 0 ? "DSM" : osmComDSM.fonte,
@@ -799,12 +800,15 @@ export default function SimuladorSombreamento3D({
       .catch(() => {
         if (cancelado) return;
         const perfilDSM = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
-        const fallback = criarEntornoMaqueteDoPerfil(
-          perfilDSM,
-          latNum,
-          lngNum,
-          Math.max(80, Math.min(180, raioMapa * 2)),
-        );
+        const dsmGrid = extrairEntornoDoModelo3D(modelo3D, latNum, lngNum);
+        const fallback =
+          dsmGrid ??
+          criarEntornoMaqueteDoPerfil(
+            perfilDSM,
+            latNum,
+            lngNum,
+            Math.max(80, Math.min(180, raioMapa * 2)),
+          );
         if (!fallback.predios.length && !fallback.arvores.length) {
           setEstadoEntornoMaquete("erro");
           return;
@@ -815,7 +819,7 @@ export default function SimuladorSombreamento3D({
     return () => {
       cancelado = true;
     };
-  }, [modoMaquete, latNum, lngNum, raioMapa, perfilHorizonte]);
+  }, [modoMaquete, latNum, lngNum, raioMapa, perfilHorizonte, modelo3D]);
 
   // Foto de satélite atual (Google Static Maps) alinhada metricamente ao ponto (lat, lng),
   // evitando divergência quando a ortofoto do DSM é antiga (ex: 2012), com fallback automático.
