@@ -431,36 +431,9 @@ export async function carregarEntornoMaquete(
     if (j?.versao !== 1 || !Array.isArray(j.predios)) throw new Error("resposta inválida");
     entorno = j;
   } else {
-    // 1. Tenta primeiro o proxy/cache próprio (/api/entorno-osm no Cloudflare Worker)
-    let viaProxy: EntornoMaquete | null = null;
-    try {
-      const qs = new URLSearchParams({
-        lat: String(lat),
-        lng: String(lng),
-        raioM: String(Math.round(raioM)),
-      });
-      const r = await comTimeout(
-        fetch(`/api/entorno-osm?${qs.toString()}`),
-        16000,
-        "tempo esgotado no proxy OSM",
-      );
-      if (r.ok) {
-        const j = (await r.json()) as EntornoMaquete;
-        if (j?.versao === 1 && Array.isArray(j.predios)) {
-          viaProxy = j;
-        }
-      }
-    } catch {
-      viaProxy = null;
-    }
-
-    if (viaProxy) {
-      entorno = viaProxy;
-    } else {
-      // 2. Fallback direto no Overpass se o proxy falhar
-      const data = await consultarOverpass(montarConsultaOverpass(lat, lng, raioM));
-      entorno = parseOverpass(data, lat, lng, raioM);
-    }
+    // Consulta Overpass direto pelo navegador (IPs de datacenter Cloudflare sofrem 429/403 nos mirrors públicos)
+    const data = await consultarOverpass(montarConsultaOverpass(lat, lng, raioM));
+    entorno = parseOverpass(data, lat, lng, raioM);
   }
   gravarCache(chave, entorno);
   return entorno;
