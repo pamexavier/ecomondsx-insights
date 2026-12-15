@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from "react";
 import { Loader2, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
-import { criarMaquete, montarBaseMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
+import { criarMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
 import type { EntornoMaquete, LonLat } from "@/utils/entornoMaquete";
 
 const CESIUM_VERSION = "1.124";
@@ -737,13 +737,21 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           alturaJanelaM: alturaJanelaMetros,
           azimuteFachada,
           entorno: entornoMaquete,
-          base: apiKey ? montarBaseMaquete(latitude, longitude, apiKey) : null,
+          base: null,
           sombras: mostrarSombras,
           modoArvores: "perene",
           estacao,
         });
         setImovelComContorno(maqueteRef.current.resumo.imovelComContorno);
         maqueteRef.current.mostrar(modoMaquete);
+        if (viewer.scene) {
+          viewer.scene.backgroundColor = Cesium.Color.fromCssColorString(
+            modoMaquete ? "#E4EAE5" : "#DCEAF5",
+          );
+          if (viewer.scene.skyAtmosphere) {
+            viewer.scene.skyAtmosphere.show = !modoMaquete;
+          }
+        }
         solicitarRender(viewer);
       } catch (err) {
         console.warn("[PalcoGoogle3D] Erro ao renderizar maquete:", err);

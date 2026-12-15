@@ -124,8 +124,8 @@ export function criarMaquete(Cesium: any, viewer: any, p: ParamsMaquete): Contro
 
   ds.entities.suspendEvents();
   try {
-    /* Chão: placa cinza ligeiramente abaixo + mapa de ruas por cima, ambos recebem sombra */
-    const R = p.raioM + 120;
+    /* Chão amplo (evita bordas vazias no horizonte) + grade arquitetônica sutil + ruas em largura real */
+    const R = Math.max(p.raioM + 380, 650);
     const dLat = R / M_LAT;
     const dLon = R / mLon;
     const placa = ds.entities.add({
@@ -134,24 +134,58 @@ export function criarMaquete(Cesium: any, viewer: any, p: ParamsMaquete): Contro
           p.longitude - dLon, p.latitude - dLat, p.longitude + dLon, p.latitude + dLat,
         ),
         height: h0 - 0.3,
-        material: COR("#E9ECE6"),
+        material: COR("#E7EBE4"),
       },
     });
     registrar(placa.rectangle, "RECEIVE_ONLY");
 
+    // Malha arquitetônica discreta no piso para dar sensação de escala mesmo com poucos prédios
+    const RGrid = Math.max(p.raioM + 80, 220);
+    const dLatG = RGrid / M_LAT;
+    const dLonG = RGrid / mLon;
+    const grade = ds.entities.add({
+      rectangle: {
+        coordinates: Cesium.Rectangle.fromDegrees(
+          p.longitude - dLonG, p.latitude - dLatG, p.longitude + dLonG, p.latitude + dLatG,
+        ),
+        height: h0 - 0.15,
+        material: new Cesium.GridMaterialProperty({
+          color: COR("#B9C4BA").withAlpha(0.32),
+          cellAlpha: 0.0,
+          lineCount: new Cesium.Cartesian2(18, 18),
+          lineThickness: new Cesium.Cartesian2(1.0, 1.0),
+        }),
+      },
+    });
+    registrar(grade.rectangle, "RECEIVE_ONLY");
+
     for (const via of p.entorno.vias ?? []) {
       if (via.anel.length < 2) continue;
-      const rua = ds.entities.add({
-        polyline: {
-          positions: via.anel.map(([lon, lat]) =>
-            Cesium.Cartesian3.fromDegrees(lon, lat, h0 + 0.05),
-          ),
-          width: via.tipo === "motorway" || via.tipo === "trunk" ? 8 : 5,
-          material: COR("#D2D6D0"),
-          clampToGround: false,
-        },
-      });
-      registrar(rua.polyline, "RECEIVE_ONLY");
+      const larguraVia =
+        via.tipo === "motorway" || via.tipo === "trunk"
+          ? 12
+          : via.tipo === "primary" || via.tipo === "secondary"
+            ? 9.5
+            : via.tipo === "footway" || via.tipo === "path" || via.tipo === "cycleway"
+              ? 2.5
+              : 7;
+      try {
+        const rua = ds.entities.add({
+          corridor: {
+            positions: via.anel.map(([lon, lat]) =>
+              Cesium.Cartesian3.fromDegrees(lon, lat, h0 + 0.04),
+            ),
+            height: h0 + 0.04,
+            width: larguraVia,
+            material: COR("#D3D8D1"),
+            outline: true,
+            outlineColor: COR("#BCC3BA").withAlpha(0.75),
+          },
+        });
+        registrar(rua.corridor, "RECEIVE_ONLY");
+      } catch {
+        // fallback simples caso alguma via tenha geometria degenerada
+      }
     }
 
     for (const area of p.entorno.areasVerdes ?? []) {
