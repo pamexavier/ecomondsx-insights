@@ -1025,7 +1025,19 @@ const CORES_ESTACAO: Record<string, string> = {
   Primavera: "#10B981",
 };
 
-const ESTACOES_RELATORIO = ["Verao", "Outono", "Inverno", "Primavera"];
+const ESTACOES_RELATORIO = ["Verao", "Outono", "Inverno", "Primavera"] as const;
+type EstacaoMapaEntorno = "Todas" | (typeof ESTACOES_RELATORIO)[number];
+
+const COR_ESTACAO_MAPA: Record<
+  EstacaoMapaEntorno,
+  { cor: string; badgeBg: string; rotulo: string }
+> = {
+  Todas: { cor: "#06B6D4", badgeBg: "#255841", rotulo: "Todas" },
+  Verao: { cor: "#F59E0B", badgeBg: "#D97706", rotulo: "Verão" },
+  Outono: { cor: "#FB923C", badgeBg: "#EA580C", rotulo: "Outono" },
+  Inverno: { cor: "#38BDF8", badgeBg: "#0284C7", rotulo: "Inverno" },
+  Primavera: { cor: "#34D399", badgeBg: "#059669", rotulo: "Primavera" },
+};
 const DIRECOES_ENTORNO = [
   "Norte", "Nordeste", "Leste", "Sudeste",
   "Sul", "Sudoeste", "Oeste", "Noroeste",
@@ -1051,12 +1063,16 @@ function obstaculoGeraSombraReal(
   calculoSolar: any,
   margemAzimute = 15,
   toleranciaElevacao = 3,
+  estacaoFiltro: EstacaoMapaEntorno = "Todas",
 ): boolean {
   const anguloObs = Number(ponto?.anguloObstrucaoGraus);
   if (!Number.isFinite(anguloObs) || anguloObs < 3) return false;
   if (!calculoSolar) return true;
 
-  for (const estacao of ESTACOES_RELATORIO) {
+  const estacoes =
+    estacaoFiltro === "Todas" ? ESTACOES_RELATORIO : [estacaoFiltro];
+
+  for (const estacao of estacoes) {
     const horarios = calculoSolar[estacao];
     if (!horarios) continue;
     for (const d of Object.values(horarios) as any[]) {
@@ -1109,6 +1125,7 @@ function escolherObstaculoPrincipal(
   perfil: HorizontePonto[] | null | undefined,
   azimuteFachada: number | null,
   calculoSolar: any,
+  estacaoFiltro: EstacaoMapaEntorno = "Todas",
 ): HorizontePonto | null {
   const brutos = (perfil || []).filter(
     (p) =>
@@ -1124,7 +1141,7 @@ function escolherObstaculoPrincipal(
       (p) =>
         (azimuteFachada === null ||
           diffAngular(p.azimute, azimuteFachada) <= 90) &&
-        obstaculoGeraSombraReal(p, calculoSolar),
+        obstaculoGeraSombraReal(p, calculoSolar, 15, 3, estacaoFiltro),
     )
     .reduce<HorizontePonto | null>(
       (m, p) =>
@@ -1313,6 +1330,8 @@ function MapaEntorno({
   calculoSolar,
   modoMapa = "rgb",
   prediosSimulados = [],
+  estacaoSelecionada = "Todas",
+  onSelectEstacao,
 }: {
   mapa: any;
   perfil: any[];
@@ -1320,6 +1339,8 @@ function MapaEntorno({
   calculoSolar?: any;
   modoMapa?: "rgb" | "fluxo";
   prediosSimulados?: PredioSimulado[];
+  estacaoSelecionada?: EstacaoMapaEntorno;
+  onSelectEstacao?: (estacao: EstacaoMapaEntorno) => void;
 }) {
   if (!mapa?.imagem || !mapa?.observador) return null;
   const R: number = mapa.raioMetros ?? 60;
@@ -1332,6 +1353,61 @@ function MapaEntorno({
   const ehRgb = !mostrarFluxo && (mapa.tipo === "rgb" || !mapa.tipo);
   const ehHillshade = !mostrarFluxo && mapa.tipo === "hillshade";
   const ehLegadoDsm = false;
+  const infoEstacao = COR_ESTACAO_MAPA[estacaoSelecionada];
+
+  const resumoEstacoes = ESTACOES_RELATORIO.map((est) => {
+    const horarios = calculoSolar?.[est];
+    let horasSol = 0;
+    let horasBloq = 0;
+    const pontosSol: {
+      horaNum: number;
+      horaLabel: string;
+      azimute: number;
+      elevacao: number;
+      bloqueado: boolean;
+    }[] = [];
+
+    if (horarios && typeof horarios === "object") {
+      for (const [horaStr, d] of Object.entries(horarios) as [string, any][]) {
+        const az = Number(d?.azimute);
+        const el = Number(d?.elevacao);
+        if (!Number.isFinite(az) || !Number.isFinite(el) || el <= 0) continue;
+        const naFrente =
+          azimuteFachada === null || diffAngular(az, azimuteFachada) <= 90;
+        const bloqueado =
+          d?.obstruidoReal === true || d?.status === "Sombra (obstruída)";
+        const solDireto = d?.status === "Sol direto";
+        if (bloqueado) horasBloq += 1;
+        else if (solDireto) horasSol += 1;
+        if (naFrente && (solDireto || bloqueado)) {
+          const horaNum = parseInt(String(horaStr).replace(/\D/g, ""), 10);
+          pontosSol.push({
+            horaNum: Number.isFinite(horaNum) ? horaNum : 0,
+            horaLabel: Number.isFinite(horaNum)
+              ? `${String(horaNum).padStart(2, "0")}h`
+              : String(horaStr),
+            azimute: az,
+            elevacao: el,
+            bloqueado,
+          });
+        }
+      }
+    }
+    pontosSol.sort((a, b) => a.horaNum - b.horaNum);
+    return {
+      estacao: est,
+      rotulo: ROTULO_ESTACAO[est] || est,
+      cor: COR_ESTACAO_MAPA[est].cor,
+      horasSol,
+      horasBloq,
+      pontosSol,
+    };
+  });
+
+  const dadosEstacaoAtiva =
+    estacaoSelecionada === "Todas"
+      ? null
+      : resumoEstacoes.find((r) => r.estacao === estacaoSelecionada) || null;
 
   const pontosBrutos = (perfil || []).filter(
     (p) => p?.ponto && typeof p.anguloObstrucaoGraus === "number",
@@ -1340,6 +1416,7 @@ function MapaEntorno({
     perfil,
     azimuteFachada,
     calculoSolar,
+    estacaoSelecionada,
   );
   const poli: number[][] = mapa.poligonoXY || [];
 
@@ -1349,7 +1426,7 @@ function MapaEntorno({
     return (
       p === principal ||
       (naFrente &&
-        obstaculoGeraSombraReal(p, calculoSolar) &&
+        obstaculoGeraSombraReal(p, calculoSolar, 15, 3, estacaoSelecionada) &&
         (p.distanciaObstaculoMetros ?? 999) <= 52)
     );
   });
@@ -1651,7 +1728,13 @@ function MapaEntorno({
                 azimuteFachada === null ||
                 diffAngular(p.azimute, azimuteFachada) <= 90;
               if (!naFrente) return null;
-              const geraSombra = obstaculoGeraSombraReal(p, calculoSolar);
+              const geraSombra = obstaculoGeraSombraReal(
+                p,
+                calculoSolar,
+                15,
+                3,
+                estacaoSelecionada,
+              );
               const ehPrincipal = p === principal;
               if (!geraSombra && !ehPrincipal) return null;
 
@@ -1687,6 +1770,87 @@ function MapaEntorno({
                 </g>
               );
             })}
+
+            {/* Arco de direção solar da estação selecionada */}
+            {dadosEstacaoAtiva && dadosEstacaoAtiva.pontosSol.length > 0 && (() => {
+              const rSol = Math.min(raioCone * 0.88, Math.min(w, h) * 0.42);
+              const pts = dadosEstacaoAtiva.pontosSol.map((pt) => {
+                const rad = (pt.azimute * Math.PI) / 180;
+                return {
+                  ...pt,
+                  x: obs.x + Math.sin(rad) * rSol,
+                  y: -obs.y - Math.cos(rad) * rSol,
+                };
+              });
+              const indicesLabel = new Set<number>([
+                0,
+                Math.floor(pts.length / 2),
+                pts.length - 1,
+              ]);
+              return (
+                <g>
+                  {pts.length > 1 && (
+                    <polyline
+                      points={pts.map((pt) => `${pt.x},${pt.y}`).join(" ")}
+                      fill="none"
+                      stroke={dadosEstacaoAtiva.cor}
+                      strokeOpacity="0.92"
+                      strokeWidth={u * 0.42}
+                      strokeDasharray={`${u * 1.1} ${u * 0.65}`}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {pts.map((pt, idx) => (
+                    <g key={pt.horaLabel}>
+                      <line
+                        x1={obs.x}
+                        y1={-obs.y}
+                        x2={pt.x}
+                        y2={pt.y}
+                        stroke={pt.bloqueado ? "#FB7185" : dadosEstacaoAtiva.cor}
+                        strokeOpacity={pt.bloqueado ? 0.35 : 0.25}
+                        strokeWidth={u * 0.16}
+                        strokeDasharray={`${u * 0.6} ${u * 0.6}`}
+                      />
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={u * (indicesLabel.has(idx) ? 0.95 : 0.62)}
+                        fill={pt.bloqueado ? "#E11D48" : dadosEstacaoAtiva.cor}
+                        stroke="#FFFFFF"
+                        strokeWidth={u * 0.24}
+                      />
+                      {indicesLabel.has(idx) && (
+                        <g transform={`translate(${pt.x}, ${pt.y - u * 1.8})`}>
+                          <rect
+                            x={-u * 2.4}
+                            y={-u * 1.15}
+                            width={u * 4.8}
+                            height={u * 2.1}
+                            rx={u * 0.85}
+                            fill="#0F172A"
+                            fillOpacity="0.86"
+                            stroke={pt.bloqueado ? "#FB7185" : dadosEstacaoAtiva.cor}
+                            strokeWidth={u * 0.14}
+                          />
+                          <text
+                            x={0}
+                            y={u * 0.35}
+                            textAnchor="middle"
+                            fontSize={u * 1.35}
+                            fontWeight="800"
+                            fill="#FFFFFF"
+                          >
+                            {pt.horaLabel}
+                          </text>
+                        </g>
+                      )}
+                    </g>
+                  ))}
+                </g>
+              );
+            })()}
 
             <g
               transform={`translate(${obs.x}, ${-obs.y}) rotate(${
@@ -1746,7 +1910,9 @@ function MapaEntorno({
                   fill="#FDA4AF"
                   letterSpacing={u * 0.12}
                 >
-                  BLOQUEIO SOLAR
+                  {estacaoSelecionada === "Todas"
+                    ? "BLOQUEIO SOLAR"
+                    : `BLOQUEIO · ${infoEstacao.rotulo.toUpperCase()}`}
                 </text>
                 <text
                   x={callout.bx + u * 1.4}
@@ -1795,35 +1961,75 @@ function MapaEntorno({
               </text>
             </g>
 
+            {!callout && estacaoSelecionada !== "Todas" && (
+              <g
+                transform={`translate(${svgX + w - u * 27.5}, ${
+                  svgY + h - u * 5.2
+                })`}
+              >
+                <rect
+                  x={0}
+                  y={0}
+                  width={u * 25.5}
+                  height={u * 3.6}
+                  rx={u * 1.8}
+                  fill="#064E3B"
+                  fillOpacity="0.9"
+                  stroke="#34D399"
+                  strokeWidth={u * 0.18}
+                />
+                <text
+                  x={u * 12.75}
+                  y={u * 2.3}
+                  textAnchor="middle"
+                  fontSize={u * 1.45}
+                  fontWeight="800"
+                  fill="#ECFDF5"
+                >
+                  {`SEM OBSTRUÇÃO NO ${infoEstacao.rotulo.toUpperCase()}`}
+                </text>
+              </g>
+            )}
+
             <g
-              transform={`translate(${svgX + w - u * 19.5}, ${
+              transform={`translate(${svgX + w - u * (estacaoSelecionada === "Todas" ? 19.5 : 26.5)}, ${
                 svgY + u * 2.1
               })`}
             >
               <rect
                 x={0}
                 y={0}
-                width={u * 17.6}
+                width={u * (estacaoSelecionada === "Todas" ? 17.6 : 24.6)}
                 height={u * 3.4}
                 rx={u * 1.7}
                 fill="#0F172A"
-                fillOpacity="0.74"
+                fillOpacity="0.8"
+                stroke={estacaoSelecionada === "Todas" ? "none" : infoEstacao.cor}
+                strokeWidth={u * 0.18}
               />
               <text
-                x={u * 8.8}
+                x={u * (estacaoSelecionada === "Todas" ? 8.8 : 12.3)}
                 y={u * 2.25}
                 textAnchor="middle"
-                fontSize={u * 1.5}
+                fontSize={u * 1.45}
                 fontWeight="700"
-                fill={mostrarFluxo ? "#FDE68A" : "#E2E8F0"}
+                fill={
+                  estacaoSelecionada !== "Todas"
+                    ? infoEstacao.cor
+                    : mostrarFluxo
+                      ? "#FDE68A"
+                      : "#E2E8F0"
+                }
               >
-                {mostrarFluxo
-                  ? "FLUXO SOLAR ANUAL"
-                  : ehRgb
-                    ? `ORTOFOTO ${mapa.imagemAno || "DSM"}`
-                    : ehHillshade
-                      ? `RELEVO DSM ${mapa.imagemAno || ""}`
-                      : `DSM ${mapa.imagemAno || "SATÉLITE"}`}
+                {`${estacaoSelecionada !== "Todas" ? `${infoEstacao.rotulo.toUpperCase()} · ` : ""}${
+                  mostrarFluxo
+                    ? "FLUXO SOLAR"
+                    : ehRgb
+                      ? `ORTOFOTO ${mapa.imagemAno || "DSM"}`
+                      : ehHillshade
+                        ? `RELEVO DSM ${mapa.imagemAno || ""}`
+                        : `DSM ${mapa.imagemAno || "SATÉLITE"}`
+                }`}
               </text>
             </g>
 
@@ -1907,6 +2113,15 @@ function MapaEntorno({
             Prédio simulado
           </li>
         )}
+        {estacaoSelecionada !== "Todas" && (
+          <li className="flex items-center gap-1.5">
+            <i
+              className="inline-block h-0.5 w-4 rounded-full"
+              style={{ backgroundColor: infoEstacao.cor }}
+            />
+            Direção do sol ({infoEstacao.rotulo})
+          </li>
+        )}
         {mostrarFluxo && (
           <li className="flex items-center gap-1.5 ml-auto font-mono text-[8px] text-[#18221F]">
             <span>{formatarNumero(escalaFluxo?.minKwhKw ?? 450, 0)}</span>
@@ -1921,6 +2136,58 @@ function MapaEntorno({
           </li>
         )}
       </ul>
+
+      {calculoSolar && (
+        <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+          {resumoEstacoes.map((item) => {
+            const ativo = estacaoSelecionada === item.estacao;
+            const clicavel = Boolean(onSelectEstacao);
+            return (
+              <button
+                key={item.estacao}
+                type="button"
+                disabled={!clicavel}
+                onClick={() =>
+                  onSelectEstacao?.(ativo ? "Todas" : item.estacao)
+                }
+                className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-left transition-colors ${
+                  ativo
+                    ? "border-[#18221F] bg-[#18221F] text-white"
+                    : "border-[#DCE4DF] bg-white text-[#18221F]"
+                } ${clicavel ? "cursor-pointer hover:border-[#255841]" : "cursor-default"}`}
+                title={
+                  clicavel
+                    ? `Ver obstáculos e direção do sol no ${item.rotulo} (clique novamente para voltar a Todas)`
+                    : undefined
+                }
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="size-2 rounded-full shrink-0"
+                    style={{ backgroundColor: item.cor }}
+                  />
+                  <span className="text-[8.5px] font-bold truncate">
+                    {item.rotulo}
+                  </span>
+                </span>
+                <span
+                  className={`text-[8px] font-mono font-semibold shrink-0 ${
+                    ativo
+                      ? "text-white/90"
+                      : item.horasBloq > 0
+                        ? "text-rose-700"
+                        : "text-emerald-700"
+                  }`}
+                >
+                  {item.horasBloq > 0
+                    ? `${item.horasBloq}h bloq.`
+                    : `${item.horasSol}h livre`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -2490,6 +2757,8 @@ export default function VectorZoneamento() {
   const [modoMapaEntorno, setModoMapaEntorno] = useState<"rgb" | "fluxo">(
     "rgb",
   );
+  const [estacaoMapaEntorno, setEstacaoMapaEntorno] =
+    useState<EstacaoMapaEntorno>("Todas");
 
   useEffect(() => {
     if (form.lat === null || form.lng === null) {
@@ -4350,6 +4619,46 @@ export default function VectorZoneamento() {
                       {p.label}
                     </button>
                   ))}
+                  {temPaginaEntorno && (
+                    <div
+                      className="inline-flex items-center rounded-md border border-[#DCE4DF] bg-[#F7FAF8] p-0.5 shrink-0"
+                      title="Filtrar obstáculos e direção solar do mapa DSM por estação (também sai no PDF)"
+                    >
+                      {(
+                        [
+                          "Todas",
+                          "Verao",
+                          "Outono",
+                          "Inverno",
+                          "Primavera",
+                        ] as EstacaoMapaEntorno[]
+                      ).map((est) => {
+                        const ativo = estacaoMapaEntorno === est;
+                        return (
+                          <button
+                            key={est}
+                            type="button"
+                            onClick={() => setEstacaoMapaEntorno(est)}
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
+                              ativo
+                                ? "text-white"
+                                : "text-[#52605B] hover:text-[#18221F]"
+                            }`}
+                            style={
+                              ativo
+                                ? {
+                                    backgroundColor:
+                                      COR_ESTACAO_MAPA[est].badgeBg,
+                                  }
+                                : undefined
+                            }
+                          >
+                            {COR_ESTACAO_MAPA[est].rotulo}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                   {temPaginaEntorno && temMapaFluxoSolar && (
                     <div className="inline-flex items-center rounded-md border border-[#DCE4DF] bg-[#F7FAF8] p-0.5 shrink-0">
                       <button
@@ -5628,32 +5937,72 @@ export default function VectorZoneamento() {
                                   solar sobre a fachada.
                                 </p>
                               </div>
-                              {temMapaFluxoSolar && (
-                                <div className="inline-flex items-center rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => setModoMapaEntorno("rgb")}
-                                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                      modoMapaEntorno === "rgb"
-                                        ? "bg-[#255841] text-white"
-                                        : "text-[#52605B] hover:text-[#18221F]"
-                                    }`}
-                                  >
-                                    Satélite RGB
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setModoMapaEntorno("fluxo")}
-                                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                      modoMapaEntorno === "fluxo"
-                                        ? "bg-orange-600 text-white"
-                                        : "text-[#52605B] hover:text-[#18221F]"
-                                    }`}
-                                  >
-                                    Fluxo Solar Anual
-                                  </button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div
+                                  className="inline-flex items-center rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-1"
+                                  title="Filtrar mapa de entorno e direção solar por estação"
+                                >
+                                  {(
+                                    [
+                                      "Todas",
+                                      "Verao",
+                                      "Outono",
+                                      "Inverno",
+                                      "Primavera",
+                                    ] as EstacaoMapaEntorno[]
+                                  ).map((est) => {
+                                    const ativo = estacaoMapaEntorno === est;
+                                    return (
+                                      <button
+                                        key={est}
+                                        type="button"
+                                        onClick={() => setEstacaoMapaEntorno(est)}
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                          ativo
+                                            ? "text-white"
+                                            : "text-[#52605B] hover:text-[#18221F]"
+                                        }`}
+                                        style={
+                                          ativo
+                                            ? {
+                                                backgroundColor:
+                                                  COR_ESTACAO_MAPA[est].badgeBg,
+                                              }
+                                            : undefined
+                                        }
+                                      >
+                                        {COR_ESTACAO_MAPA[est].rotulo}
+                                      </button>
+                                    );
+                                  })}
                                 </div>
-                              )}
+                                {temMapaFluxoSolar && (
+                                  <div className="inline-flex items-center rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => setModoMapaEntorno("rgb")}
+                                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                        modoMapaEntorno === "rgb"
+                                          ? "bg-[#255841] text-white"
+                                          : "text-[#52605B] hover:text-[#18221F]"
+                                      }`}
+                                    >
+                                      Satélite RGB
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setModoMapaEntorno("fluxo")}
+                                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                        modoMapaEntorno === "fluxo"
+                                          ? "bg-orange-600 text-white"
+                                          : "text-[#52605B] hover:text-[#18221F]"
+                                      }`}
+                                    >
+                                      Fluxo Solar Anual
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
 
                             <div className="space-y-6">
@@ -5665,6 +6014,8 @@ export default function VectorZoneamento() {
                                   calculoSolar={calculoSolarAtual}
                                   modoMapa={modoMapaEntorno}
                                   prediosSimulados={prediosSimulados}
+                                  estacaoSelecionada={estacaoMapaEntorno}
+                                  onSelectEstacao={setEstacaoMapaEntorno}
                                 />
                               </div>
                               <ResumoEntorno
@@ -6529,6 +6880,8 @@ export default function VectorZoneamento() {
                           calculoSolar={calculoSolarAtual}
                           modoMapa={modoMapaEntorno}
                           prediosSimulados={prediosSimulados}
+                          estacaoSelecionada={estacaoMapaEntorno}
+                          onSelectEstacao={setEstacaoMapaEntorno}
                         />
                       </div>
                     </div>
