@@ -1,3 +1,5 @@
+import ecomindsxLogo from "@/assets/ecomindsx-logo.png";
+
 export interface MarcaLaudoConfig {
   nomeEscritorio?: string;
   registroProfissional?: string;
@@ -34,10 +36,10 @@ export function gerarCodigoLaudo(
 export function LaudoTopBar() {
   return (
     <div
-      className="absolute inset-x-0 top-0 h-1.5"
+      className="absolute inset-x-0 top-0 h-2"
       style={{
         background:
-          "linear-gradient(90deg, #14261E 0%, #255841 58%, #B89352 100%)",
+          "linear-gradient(90deg, #102019 0%, #1F4936 52%, #B89352 88%, #D9BC82 100%)",
       }}
     />
   );
@@ -70,27 +72,33 @@ export function LaudoPageHeader({
 
   return (
     <header
-      className={`flex items-center justify-between border-b border-[#DCE4DF] shrink-0 ${
-        compacto ? "pb-2 pt-0.5" : "pb-2.5 pt-0.5"
+      className={`flex items-center justify-between gap-3 border-b border-[#D6E1DA] shrink-0 ${
+        compacto ? "pb-2 pt-1" : "pb-2.5 pt-1"
       }`}
     >
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-3 min-w-0">
         {logoMarca ? (
           <img
             src={logoMarca}
             alt={nomeMarca || "Logo do escritório"}
-            className="h-7 max-w-[96px] object-contain rounded-sm shrink-0"
+            className="h-10 max-w-[148px] object-contain rounded-md shrink-0"
           />
         ) : (
-          <div className="size-6 rounded-md bg-[#14261E] border border-[#B89352]/45 flex items-center justify-center text-[#F3E7CE] font-bold text-[9.5px] tracking-tight shrink-0">
-            {nomeMarca ? nomeMarca.slice(0, 2).toUpperCase() : "VX"}
+          <div className="size-9 rounded-lg bg-[#F4F8F5] border border-[#D4E0D8] p-1 flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(18,35,27,0.06)]">
+            <img
+              src={ecomindsxLogo}
+              alt="Vector-X by EcomindsX"
+              className="w-full h-full object-contain"
+            />
           </div>
         )}
         <div className="min-w-0">
-          <p className="text-[7.8px] font-mono font-semibold uppercase tracking-[0.15em] text-[#255841] leading-none truncate">
-            {rotuloMarca} · {secao}
+          <p className="text-[7.8px] font-mono font-bold uppercase tracking-[0.16em] text-[#255841] leading-none truncate flex items-center gap-1.5">
+            <span>{rotuloMarca}</span>
+            <span className="inline-block size-1 rounded-full bg-[#B89352] shrink-0" />
+            <span className="text-[#687570]">{secao}</span>
           </p>
-          <p className="text-display text-[12px] font-medium text-[#14261E] mt-0.5 leading-tight truncate">
+          <p className="text-display text-[13px] font-semibold tracking-tight text-[#12231B] mt-0.5 leading-tight truncate">
             {titulo}
           </p>
         </div>
@@ -98,11 +106,11 @@ export function LaudoPageHeader({
 
       <div className="flex items-center gap-2 shrink-0">
         {codigoLaudo && (
-          <span className="text-[7.8px] font-mono text-[#687570] inline">
+          <span className="text-[7.8px] font-mono font-medium text-[#687570] inline">
             {codigoLaudo}
           </span>
         )}
-        <span className="rounded-md bg-[#F3F7F4] border border-[#CFDCD4] px-2.5 py-0.5 text-[8.5px] font-mono font-semibold text-[#14261E]">
+        <span className="rounded-full bg-[#14261E] border border-[#B89352]/40 px-2.5 py-0.5 text-[8px] font-mono font-bold text-[#F6E8C8]">
           {formatarPagina(paginaAtual, totalPaginas)}
         </span>
       </div>
@@ -127,9 +135,12 @@ export function LaudoPageFooter({
   const dataEmissao = new Date().toLocaleDateString("pt-BR");
 
   return (
-    <footer className="pt-2 border-t border-[#DCE4DF] flex items-center justify-between gap-2 text-[8px] text-[#687570] shrink-0">
-      <span className="truncate">{notaEsquerda}</span>
-      <span className="font-mono font-semibold text-[#4A5853] shrink-0">
+    <footer className="pt-2 border-t border-[#D6E1DA] flex items-center justify-between gap-2 text-[8px] text-[#687570] shrink-0">
+      <span className="truncate flex items-center gap-1.5">
+        <span className="inline-block size-1.5 rounded-full bg-[#B89352]/80 shrink-0" />
+        <span className="truncate">{notaEsquerda}</span>
+      </span>
+      <span className="font-mono font-semibold text-[#3C4D46] shrink-0">
         {assinatura}
         {codigoLaudo ? ` · ${codigoLaudo}` : ""} · {dataEmissao}
       </span>

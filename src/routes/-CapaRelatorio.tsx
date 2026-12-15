@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   FileText,
 } from "lucide-react";
+import ecomindsxLogo from "@/assets/ecomindsx-logo.png";
 import { formatarNumero, formatarMoeda } from "@/utils/calculosBioclimaticos";
 import {
   formatarPagina,
@@ -213,78 +214,104 @@ export default function CapaRelatorio({
 
       {/* ── BLOCO HERO EDITORIAL (VERDE-FLORESTA PROFUNDO + DOURADO SUTIL) ── */}
       <div
-        className={`px-7 text-white shrink-0 ${temDoisAlertas ? "pt-5 pb-4" : "pt-6 pb-5"}`}
+        className={`relative overflow-hidden px-7 text-white shrink-0 ${temDoisAlertas ? "pt-5 pb-4" : "pt-6 pb-5"}`}
         style={{
           background:
-            "linear-gradient(135deg, #12231B 0%, #1B3529 58%, #254B39 100%)",
+            "linear-gradient(135deg, #0E1D16 0%, #173025 54%, #234937 100%)",
         }}
       >
+        {/* Grafismo arquitetônico sutil no fundo da capa */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 600 280"
+          className="pointer-events-none absolute -right-10 -top-6 w-[380px] h-[240px] opacity-25"
+        >
+          <circle cx="420" cy="140" r="190" fill="none" stroke="#D9BC82" strokeWidth="0.9" strokeDasharray="4 6" />
+          <circle cx="420" cy="140" r="135" fill="none" stroke="#8AD0AE" strokeWidth="0.7" />
+          <circle cx="420" cy="140" r="80" fill="none" stroke="#D9BC82" strokeWidth="0.6" />
+          <line x1="210" y1="140" x2="600" y2="140" stroke="#D9BC82" strokeWidth="0.5" strokeOpacity="0.55" />
+          <line x1="420" y1="0" x2="420" y2="280" stroke="#D9BC82" strokeWidth="0.5" strokeOpacity="0.55" />
+        </svg>
+
         {/* Linha institucional da capa */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="relative flex items-center justify-between gap-3 border-b border-white/15 pb-3.5">
+          <div className="flex items-center gap-3.5 min-w-0">
             {logoMarca ? (
               <img
                 src={logoMarca}
                 alt={nomeMarca || "Logo do escritório"}
-                className="h-8 max-w-[110px] object-contain rounded bg-white/95 p-1 shrink-0"
+                className="h-12 max-w-[172px] object-contain rounded-xl bg-white px-2.5 py-1.5 shadow-sm ring-1 ring-[#C9A96E]/45 shrink-0"
               />
             ) : (
-              <div className="size-7 rounded-md bg-white/12 border border-[#C9A96E]/55 flex items-center justify-center text-[#F3E7CE] font-bold text-[10.5px] shrink-0">
-                {nomeMarca ? nomeMarca.slice(0, 2).toUpperCase() : "VX"}
+              <div className="size-12 rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-[#C9A96E]/55 flex items-center justify-center shrink-0">
+                <img
+                  src={ecomindsxLogo}
+                  alt="Vector-X by EcomindsX"
+                  className="w-full h-full object-contain"
+                />
               </div>
             )}
             <div className="min-w-0">
-              <p className="text-[7.8px] font-mono font-bold uppercase tracking-[0.2em] text-[#E4CFA3] leading-none truncate">
-                {temWhiteLabel
-                  ? `${(nomeMarca || "ESTUDO BIOCLIMÁTICO").toUpperCase()}${registroMarca ? ` · ${registroMarca}` : ""}`
-                  : "VECTOR-X BY ECOMINDSX · DOSSIÊ EXECUTIVO"}
-              </p>
-              <p className="text-[9.5px] text-emerald-100/80 mt-0.5 truncate">
-                Relatório Técnico de Viabilidade Bioclimática, Insolação &amp; Recursos
+              {temWhiteLabel ? (
+                <p className="text-[9px] font-mono font-bold uppercase tracking-[0.18em] text-[#EAD6AC] leading-tight truncate">
+                  {`${(nomeMarca || "ESTUDO BIOCLIMÁTICO").toUpperCase()}${registroMarca ? ` · ${registroMarca}` : ""}`}
+                </p>
+              ) : (
+                <div className="flex items-baseline gap-2 min-w-0">
+                  <span className="text-[15.5px] font-bold tracking-tight text-white leading-none">
+                    Vector-X
+                  </span>
+                  <span className="text-[8.2px] font-mono font-bold uppercase tracking-[0.2em] text-[#EAD6AC] leading-none truncate">
+                    BY ECOMINDSX
+                  </span>
+                </div>
+              )}
+              <p className="text-[9.5px] text-emerald-100/85 mt-1 truncate">
+                Dossiê Técnico de Viabilidade Bioclimática, Insolação &amp; Recursos
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             {codigoLaudo && (
-              <span className="rounded border border-white/20 bg-white/8 px-2 py-0.5 font-mono text-[8px] font-semibold text-emerald-100">
+              <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[8px] font-semibold text-emerald-50">
                 {codigoLaudo}
               </span>
             )}
-            <span className="font-mono text-[8px] text-emerald-100/75">
+            <span className="font-mono text-[8px] text-emerald-100/80">
               {dataEmissao}
             </span>
-            <span className="rounded bg-[#C9A96E]/20 border border-[#C9A96E]/50 px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#F6E8C8]">
+            <span className="rounded-full bg-[#C9A96E]/25 border border-[#C9A96E]/60 px-2.5 py-0.5 font-mono text-[8.2px] font-bold text-[#F9EED4]">
               {formatarPagina(1, totalPaginas)}
             </span>
           </div>
         </div>
 
         {/* Título do Imóvel + Score / Ortofoto */}
-        <div className="mt-4 flex items-stretch justify-between gap-4">
+        <div className="relative mt-4 flex items-stretch justify-between gap-4">
           <div className="min-w-0 flex-1 flex flex-col justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full bg-[#C9A96E]/20 border border-[#C9A96E]/45 px-2.5 py-0.5 font-mono text-[7.5px] font-bold uppercase tracking-[0.14em] text-[#F6E8C8]">
+                <span className="rounded-full bg-[#C9A96E]/22 border border-[#C9A96E]/50 px-2.5 py-0.5 font-mono text-[7.5px] font-bold uppercase tracking-[0.14em] text-[#F9EED4]">
                   Zona Bioclimática {zona}
                   {subzona} · NBR 15220-3:2024
                 </span>
-                <span className="rounded-full bg-white/10 border border-white/15 px-2 py-0.5 font-mono text-[7.5px] font-semibold text-emerald-100">
+                <span className="rounded-full bg-white/10 border border-white/20 px-2 py-0.5 font-mono text-[7.5px] font-semibold text-emerald-50">
                   Fachada {fachada}
                 </span>
                 {andarLabel && (
-                  <span className="rounded-full bg-white/10 border border-white/15 px-2 py-0.5 font-mono text-[7.5px] font-semibold text-emerald-100">
+                  <span className="rounded-full bg-white/10 border border-white/20 px-2 py-0.5 font-mono text-[7.5px] font-semibold text-emerald-50">
                     {andarLabel}
                   </span>
                 )}
               </div>
 
-              <h1 className="text-display text-[24px] font-medium tracking-tight text-white mt-2 leading-[1.12]">
+              <h1 className="text-display text-[25px] font-semibold tracking-tight text-white mt-2.5 leading-[1.1]">
                 {nomeProjeto || "Imóvel Analisado"}
               </h1>
 
-              <p className="text-[10.5px] text-emerald-100/85 mt-1.5 flex items-start gap-1.5 leading-snug">
-                <MapPin className="size-3.5 text-[#E4CFA3] shrink-0 mt-0.5" />
+              <p className="text-[10.5px] text-emerald-100/90 mt-1.5 flex items-start gap-1.5 leading-snug">
+                <MapPin className="size-3.5 text-[#EAD6AC] shrink-0 mt-0.5" />
                 <span className="line-clamp-2">{endereco}</span>
               </p>
             </div>
@@ -295,7 +322,7 @@ export default function CapaRelatorio({
                   `Imóvel enquadrado na Zona Bioclimática ${zona}${subzona} (ABNT NBR 15220-3:2024), com análise solar direcionada à fachada ${fachada}.`}
               </p>
               {temNota && (
-                <p className="text-[7.8px] text-emerald-100/70 mt-1 leading-snug">
+                <p className="text-[7.8px] text-emerald-100/75 mt-1 leading-snug">
                   Score sintético (0–{escala10 ? "10" : "100"}) ponderando insolação direta anual,
                   obstrução solar do entorno ({fonteSolar || "DSM"}) e adequação à subzona {zona}
                   {subzona}.
@@ -305,7 +332,7 @@ export default function CapaRelatorio({
           </div>
 
           {/* Cartão lateral direito: Foto aérea do lote (quando disponível) + Score radial */}
-          <div className="w-[184px] shrink-0 rounded-2xl border border-white/15 bg-black/22 p-3 flex flex-col items-center justify-between gap-2">
+          <div className="w-[186px] shrink-0 rounded-2xl border border-white/20 bg-black/28 p-3 flex flex-col items-center justify-between gap-2 shadow-sm">
             {temImagemAerea && (
               <div className="relative w-full h-[72px] rounded-xl overflow-hidden border border-white/20 bg-[#0D1914]">
                 <img
@@ -434,7 +461,7 @@ export default function CapaRelatorio({
             ].map((kpi) => (
               <div
                 key={kpi.label}
-                className="rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] px-3 py-2"
+                className="rounded-xl border border-[#D8E3DC] border-t-2 border-t-[#255841]/75 bg-[#FBFDFB] px-3 py-2"
               >
                 <p className="text-[7.5px] font-mono font-semibold uppercase tracking-wider text-[#687570]">
                   {kpi.label}
@@ -463,10 +490,13 @@ export default function CapaRelatorio({
               return (
                 <div
                   key={bloco.titulo}
-                  className="rounded-xl border border-[#DCE4DF] border-l-2 border-l-[#255841] bg-white px-3 py-2"
+                  className="rounded-xl border border-[#D8E3DC] border-l-[3px] border-l-[#255841] bg-white px-3 py-2 shadow-[0_1px_2px_rgba(18,35,27,0.03)]"
                 >
                   <p className="text-[7.8px] font-mono font-bold uppercase tracking-wider text-[#255841] flex items-center gap-1.5">
-                    <Icon className="size-3 shrink-0" /> {bloco.titulo}
+                    <span className="inline-flex items-center justify-center rounded bg-[#EBF3EE] p-0.5">
+                      <Icon className="size-2.5 shrink-0" />
+                    </span>
+                    {bloco.titulo}
                   </p>
                   <p className="text-[9.5px] font-medium text-[#18221F] mt-1 leading-snug">
                     {bloco.texto}
@@ -492,7 +522,7 @@ export default function CapaRelatorio({
 
           <div className="grid grid-cols-2 gap-2.5">
             {/* Solar */}
-            <div className="rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] p-3 flex flex-col justify-between">
+            <div className="rounded-xl border border-[#D8E3DC] border-t-2 border-t-[#B89352] bg-[#FBFDFB] p-3 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[8.2px] font-mono font-bold uppercase tracking-wider text-[#14261E] flex items-center gap-1.5">
@@ -577,7 +607,7 @@ export default function CapaRelatorio({
             </div>
 
             {/* Água */}
-            <div className="rounded-xl border border-[#DCE4DF] bg-[#FAFBF9] p-3 flex flex-col justify-between">
+            <div className="rounded-xl border border-[#D8E3DC] border-t-2 border-t-[#255841] bg-[#FBFDFB] p-3 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[8.2px] font-mono font-bold uppercase tracking-wider text-[#14261E] flex items-center gap-1.5">
@@ -631,7 +661,13 @@ export default function CapaRelatorio({
 
           {/* Faixa Consolidada de Economia Anual & 10 Anos (somente quando há valor real calculado) */}
           {temEconomiaCombinada && economia10AnosLinear != null && (
-            <div className="rounded-xl border border-[#255841]/25 bg-[#F2F7F4] px-3.5 py-2 flex items-center justify-between gap-3">
+            <div
+              className="rounded-xl border border-[#C6D8CE] px-3.5 py-2 flex items-center justify-between gap-3"
+              style={{
+                background:
+                  "linear-gradient(90deg, #EEF6F1 0%, #F7FAF8 60%, #FBF7EC 100%)",
+              }}
+            >
               <div className="min-w-0">
                 <p className="text-[7.5px] font-mono font-bold uppercase tracking-[0.15em] text-[#255841]">
                   Potencial Econômico Combinado (Energia AC + Água Não Potável)

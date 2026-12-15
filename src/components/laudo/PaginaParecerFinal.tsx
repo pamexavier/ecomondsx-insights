@@ -6,6 +6,7 @@ import {
   Mail,
   ShieldCheck,
 } from "lucide-react";
+import ecomindsxLogo from "@/assets/ecomindsx-logo.png";
 import { formatarMoeda, formatarNumero } from "@/utils/calculosBioclimaticos";
 import {
   LaudoPageFooter,
@@ -379,20 +380,29 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
               </div>
             </div>
 
-            <div className="w-[165px] shrink-0 border-l border-white/15 pl-3.5 text-right flex flex-col items-end justify-between">
+            <div className="w-[172px] shrink-0 border-l border-white/15 pl-3.5 text-right flex flex-col items-end justify-between gap-1.5">
               {logoMarca ? (
                 <img
                   src={logoMarca}
                   alt={nomeMarca || "Logo"}
-                  className="h-8 max-w-[110px] object-contain rounded bg-white/95 p-1 mb-2"
+                  className="h-11 max-w-[152px] object-contain rounded-xl bg-white px-2 py-1 shadow-sm ring-1 ring-[#C9A96E]/45"
                 />
               ) : (
-                <span className="rounded border border-[#C9A96E]/50 bg-[#C9A96E]/15 px-2 py-0.5 font-mono text-[7.5px] font-bold text-[#F6E8C8] mb-2">
-                  {codigoLaudo}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-md border border-[#C9A96E]/55 bg-[#C9A96E]/15 px-2 py-0.5 font-mono text-[7.5px] font-bold text-[#F9EED4]">
+                    {codigoLaudo}
+                  </span>
+                  <div className="size-10 rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-[#C9A96E]/55 flex items-center justify-center shrink-0">
+                    <img
+                      src={ecomindsxLogo}
+                      alt="Vector-X by EcomindsX"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                </div>
               )}
-              <div className="w-full border-t border-white/30 pt-1">
-                <p className="text-[7.5px] font-mono text-emerald-100/80">
+              <div className="w-full border-t border-white/25 pt-1">
+                <p className="text-[7.5px] font-mono text-emerald-100/85">
                   {cidade && uf ? `${cidade}/${uf}` : "Brasil"} · {dataEmissao}
                 </p>
               </div>
