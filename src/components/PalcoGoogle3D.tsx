@@ -209,9 +209,9 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       Number.isFinite(Number(cotaBaseMetros)) ? Number(cotaBaseMetros) + 8 : 35,
     );
     const cameraStateRef = useRef({
-      headingDeg: norm360(azimuteFachada + 180),
-      pitchDeg: -28,
-      range: 54,
+      headingDeg: norm360(azimuteFachada + 180 + 18),
+      pitchDeg: -33,
+      range: 112,
     });
     const vistaAtualRef = useRef<VistaGoogle3D>("fachada");
     const staticEntitiesRef = useRef<any[]>([]);
@@ -273,21 +273,22 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       const ehMobile = (containerRef.current?.clientWidth ?? 800) < 520;
 
       let headingDeg = norm360(azimuteFachada + 180 + 32);
-      let pitchDeg = -34;
-      let range = ehMobile ? 74 : 84;
+      let pitchDeg = -36;
+      let range = ehMobile ? 128 : 148;
 
       if (vista === "fachada") {
-        headingDeg = norm360(azimuteFachada + 180);
-        pitchDeg = -28;
-        range = ehMobile ? 46 : 54;
+        // Distância confortável para evitar o efeito "derretido" da fotogrametria e já enquadrar o arco solar
+        headingDeg = norm360(azimuteFachada + 180 + 18);
+        pitchDeg = -33;
+        range = ehMobile ? 96 : 112;
       } else if (vista === "topo") {
         headingDeg = 0;
         pitchDeg = -85;
-        range = ehMobile ? 96 : 108;
+        range = ehMobile ? 125 : 145;
       } else if (vista === "vizinhanca") {
         headingDeg = norm360(azimuteFachada + 180 - 38);
-        pitchDeg = -35;
-        range = ehMobile ? 140 : 155;
+        pitchDeg = -36;
+        range = ehMobile ? 175 : 200;
       }
 
       cameraStateRef.current = { headingDeg, pitchDeg, range };
