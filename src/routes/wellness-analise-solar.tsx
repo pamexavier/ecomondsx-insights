@@ -1067,10 +1067,26 @@ function obstaculoGeraSombraReal(
 ): boolean {
   const anguloObs = Number(ponto?.anguloObstrucaoGraus);
   if (!Number.isFinite(anguloObs) || anguloObs < 3) return false;
-  if (!calculoSolar) return true;
+  if (!calculoSolar) return false;
 
   const estacoes =
     estacaoFiltro === "Todas" ? ESTACOES_RELATORIO : [estacaoFiltro];
+
+  // Quando calculoSolar já traz status / obstruidoReal calculados pelo motor solar,
+  // usamos essa avaliação como fonte única de verdade — evita falsos positivos
+  // quando o sol está atrás da fachada (Sombra própria) ou acima do obstáculo no andar escolhido.
+  let temAvaliacaoDsmNoCalculo = false;
+  for (const estacao of ESTACOES_RELATORIO) {
+    const horarios = calculoSolar[estacao];
+    if (!horarios) continue;
+    for (const d of Object.values(horarios) as any[]) {
+      if (typeof d?.obstruidoReal === "boolean" || typeof d?.status === "string") {
+        temAvaliacaoDsmNoCalculo = true;
+        break;
+      }
+    }
+    if (temAvaliacaoDsmNoCalculo) break;
+  }
 
   for (const estacao of estacoes) {
     const horarios = calculoSolar[estacao];
@@ -1087,7 +1103,10 @@ function obstaculoGeraSombraReal(
         ) {
           return true;
         }
-        if (anguloObs + toleranciaElevacao >= elevSol) {
+        if (
+          !temAvaliacaoDsmNoCalculo &&
+          anguloObs + toleranciaElevacao >= elevSol
+        ) {
           return true;
         }
       }
@@ -1961,16 +1980,16 @@ function MapaEntorno({
               </text>
             </g>
 
-            {!callout && estacaoSelecionada !== "Todas" && (
+            {!callout && (
               <g
-                transform={`translate(${svgX + w - u * 27.5}, ${
+                transform={`translate(${svgX + w - u * 29.5}, ${
                   svgY + h - u * 5.2
                 })`}
               >
                 <rect
                   x={0}
                   y={0}
-                  width={u * 25.5}
+                  width={u * 27.5}
                   height={u * 3.6}
                   rx={u * 1.8}
                   fill="#064E3B"
@@ -1979,14 +1998,16 @@ function MapaEntorno({
                   strokeWidth={u * 0.18}
                 />
                 <text
-                  x={u * 12.75}
+                  x={u * 13.75}
                   y={u * 2.3}
                   textAnchor="middle"
-                  fontSize={u * 1.45}
+                  fontSize={u * 1.4}
                   fontWeight="800"
                   fill="#ECFDF5"
                 >
-                  {`SEM OBSTRUÇÃO NO ${infoEstacao.rotulo.toUpperCase()}`}
+                  {estacaoSelecionada === "Todas"
+                    ? "SEM BLOQUEIO SOLAR NA FACHADA"
+                    : `SEM OBSTRUÇÃO NO ${infoEstacao.rotulo.toUpperCase()}`}
                 </text>
               </g>
             )}
