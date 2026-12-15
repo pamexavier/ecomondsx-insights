@@ -1,4 +1,4 @@
-import { CheckCircle2, Eye, Moon, SlidersHorizontal, Sun, Thermometer, Wind } from "lucide-react";
+import { CheckCircle2, Cloud, Eye, Moon, SlidersHorizontal, Sun, Thermometer, Wind } from "lucide-react";
 import {
   CONSTANTES_AR,
   CONSTANTES_LUZ,
@@ -119,8 +119,11 @@ export function calcularDiagnosticoWellnessInterno(params: {
   zonaCodigo?: string;
   anguloObstrucaoDsmGraus?: number | null;
   pontoOrvalhoC?: number;
+  chuvaAnualMm?: number | null;
+  estacaoInmetNome?: string | null;
 }) {
-  const { config, fachada, zonaCodigo, anguloObstrucaoDsmGraus } = params;
+  const { config, fachada, zonaCodigo, anguloObstrucaoDsmGraus, chuvaAnualMm, estacaoInmetNome } =
+    params;
   const pontoOrvalhoC = params.pontoOrvalhoC ?? 14.8;
   const zonaInfo = zonaCodigo ? ZONAS_BIOCLIMATICAS[zonaCodigo.toUpperCase()] : null;
   const tempProjInvernoC = zonaInfo?.temp_projeto_inverno_c ?? 12.0;
@@ -226,6 +229,53 @@ export function calcularDiagnosticoWellnessInterno(params: {
     tvVidro: vidroAtual.tv,
   });
 
+  // 3b. 3 Cenários de Luz Natural para Projeto Luminotécnico (NBR 15215 · NBR 8995-1 · INI-C)
+  const metaLuxNbr8995 =
+    config.tipoComodo === "escritorio" ? 500 : config.tipoComodo === "sala" ? 200 : 150;
+  const luxNublado = iluminanciaNaturalLux; // CIE Overcast Sky (10.000 lux × FLD)
+  const complementoArtificialLux = Math.max(0, metaLuxNbr8995 - luxNublado);
+
+  // Dia ensolarado (CIE Clear Sky): difusa ~15.000 lux × FLD + pico de sol direto perto da janela (110 lm/W)
+  const luxCeuClaroDifuso = Math.round(fldPct * 150);
+  const temSolDiretoFachada = orientChave !== "S";
+  const fatorPenetracaoJanela = 0.22; // estimativa conservadora a ~1,5 m da abertura
+  const luxSolDiretoPico = temSolDiretoFachada
+    ? Math.max(
+        luxCeuClaroDifuso,
+        Math.round((radiacaoPicoWm2 * 110 * vidroAtual.tv * fatorPenetracaoJanela) / 100) * 100,
+      )
+    : null;
+  const alertaOfuscamentoDireto = Boolean(luxSolDiretoPico && luxSolDiretoPico >= 1000);
+
+  // Média real da cidade: Autonomia de Luz Natural estimada (ALNE 300 lux · % das horas úteis diurnas)
+  const zonaLetra = (zonaCodigo || "").toUpperCase().slice(-1);
+  const fracCeuClaro =
+    typeof chuvaAnualMm === "number" && Number.isFinite(chuvaAnualMm) && chuvaAnualMm > 0
+      ? Math.max(0.42, Math.min(0.82, 0.82 - (chuvaAnualMm - 600) / 4200))
+      : zonaLetra === "B"
+        ? 0.74
+        : 0.56;
+  const autonomiaNublado = Math.min(1, luxNublado / 300);
+  const autonomiaClaro = Math.min(1, (luxCeuClaroDifuso * 1.15) / 300);
+  const autonomiaAlne300Pct = Math.round(
+    Math.max(
+      8,
+      Math.min(95, (autonomiaNublado * (1 - fracCeuClaro) + autonomiaClaro * fracCeuClaro) * 100),
+    ),
+  );
+
+  const cenariosLuzNatural = {
+    metaLuxNbr8995,
+    luxNublado,
+    complementoArtificialLux,
+    luxCeuClaroDifuso,
+    luxSolDiretoPico,
+    alertaOfuscamentoDireto,
+    autonomiaAlne300Pct,
+    fracCeuClaroPct: Math.round(fracCeuClaro * 100),
+    estacaoInmetNome: estacaoInmetNome || null,
+  };
+
   const ambienteNome =
     config.tipoComodo === "quarto"
       ? "Suíte / Dormitório"
@@ -311,6 +361,7 @@ export function calcularDiagnosticoWellnessInterno(params: {
     iluminanciaNaturalLux,
     nivelNbr15575,
     ofuscamento,
+    cenariosLuzNatural,
     prescricaoCircadiana,
     resumoParecer,
   };
@@ -330,6 +381,8 @@ export function PainelConfigWellnessInterno({
   zonaCodigo,
   anguloObstrucaoDsmGraus,
   pontoOrvalhoC,
+  chuvaAnualMm,
+  estacaoInmetNome,
   onAbrirLaudo,
 }: {
   ambientes: AmbienteWellnessConfigurado[];
@@ -345,6 +398,8 @@ export function PainelConfigWellnessInterno({
   zonaCodigo?: string;
   anguloObstrucaoDsmGraus?: number | null;
   pontoOrvalhoC?: number;
+  chuvaAnualMm?: number | null;
+  estacaoInmetNome?: string | null;
   onAbrirLaudo?: () => void;
 }) {
   const diagnostico = calcularDiagnosticoWellnessInterno({
@@ -353,6 +408,8 @@ export function PainelConfigWellnessInterno({
     zonaCodigo,
     anguloObstrucaoDsmGraus,
     pontoOrvalhoC,
+    chuvaAnualMm,
+    estacaoInmetNome,
   });
   const selecionarAmbiente = (tipo: AmbienteWellnessKey) => {
     const preset = TIPOS_COMODO[tipo];
@@ -761,6 +818,72 @@ export function PainelConfigWellnessInterno({
             </p>
           </div>
         </div>
+        {/* Cenários de Luz Natural para Projeto Luminotécnico (NBR 15215 / INI-C) */}
+        <div className="rounded-2xl border border-[#DCE4DF] bg-[#FAFBF9] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
+                Cenários de Luz Natural · Base para Projeto Luminotécnico
+              </p>
+              <p className="text-xs text-[#52605B]">
+                Quanto entra de luz natural em dia nublado, em dia ensolarado e na média real da cidade (NBR 15215 · INI-C).
+              </p>
+            </div>
+            <span className="rounded-full bg-white border border-[#DCE4DF] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#255841]">
+              Meta NBR 8995-1: {diagnostico.cenariosLuzNatural.metaLuxNbr8995} lux
+            </span>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-xl border border-[#DCE4DF] bg-white p-3.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#18221F]">
+                <Cloud className="size-3.5 text-[#52605B]" />
+                Dia Nublado (Céu Encoberto)
+              </p>
+              <strong className="mt-1.5 block font-mono text-xl font-black text-[#14261E]">
+                {diagnostico.cenariosLuzNatural.luxNublado.toLocaleString("pt-BR")} lux
+              </strong>
+              <p className="mt-1 text-[11px] leading-snug text-[#52605B]">
+                {diagnostico.cenariosLuzNatural.complementoArtificialLux > 0
+                  ? `Pior cenário: a luz artificial precisa entregar os ${diagnostico.cenariosLuzNatural.metaLuxNbr8995} lux completos (faltam ~${diagnostico.cenariosLuzNatural.complementoArtificialLux} lux).`
+                  : `Mesmo em dias nublados, a luz natural já atinge a meta do ambiente (${diagnostico.cenariosLuzNatural.metaLuxNbr8995} lux).`}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E8DCC2] bg-[#FCF9F2] p-3.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#7A5416]">
+                <Sun className="size-3.5 text-[#C58B2B]" />
+                Dia Ensolarado (Céu Claro)
+              </p>
+              <strong className="mt-1.5 block font-mono text-xl font-black text-[#14261E]">
+                {diagnostico.cenariosLuzNatural.luxCeuClaroDifuso.toLocaleString("pt-BR")} lux
+                <span className="ml-1 text-[11px] font-normal text-[#52605B]">difuso</span>
+              </strong>
+              <p className="mt-1 text-[11px] leading-snug text-[#52605B]">
+                {diagnostico.cenariosLuzNatural.luxSolDiretoPico
+                  ? `Com sol direto na fachada: pico ~${diagnostico.cenariosLuzNatural.luxSolDiretoPico.toLocaleString("pt-BR")} lux perto da janela (${diagnostico.cenariosLuzNatural.alertaOfuscamentoDireto ? "risco de ofuscamento > 1.000 lux — prever persiana/brise" : "confortável"}).`
+                  : "Fachada sem sol direto prolongado: luz difusa suave e sem ofuscamento em telas."}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#C8D9E2] bg-[#F2F7FA] p-3.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E4458]">
+                <Eye className="size-3.5 text-[#2E5A72]" />
+                Autonomia Real (ALNE 300 lux)
+              </p>
+              <strong className="mt-1.5 block font-mono text-xl font-black text-[#1E4458]">
+                ~{diagnostico.cenariosLuzNatural.autonomiaAlne300Pct}% do dia
+              </strong>
+              <p className="mt-1 text-[11px] leading-snug text-[#2A495A]">
+                Horas úteis estimadas com ≥ 300 lux naturais sem acender lâmpadas
+                {diagnostico.cenariosLuzNatural.estacaoInmetNome
+                  ? ` (clima ${diagnostico.cenariosLuzNatural.estacaoInmetNome}).`
+                  : "."}
+              </p>
+            </div>
+          </div>
+        </div>
+
         <p className="text-[11px] leading-relaxed text-[#52605B]">
           Estimativas calculadas a partir das dimensões, percentual de vidro, tipo de vidro,
           ventilação e paleta configurados acima. Ao incluir no relatório, estas medições e
@@ -779,6 +902,8 @@ interface PaginaWellnessInternoProps {
   zonaCodigo?: string;
   anguloObstrucaoDsmGraus?: number | null;
   pontoOrvalhoC?: number;
+  chuvaAnualMm?: number | null;
+  estacaoInmetNome?: string | null;
   paginaAtual: number;
   totalPaginas: number;
   marcaLaudo?: MarcaLaudoConfig;
@@ -792,6 +917,8 @@ export default function PaginaWellnessInterno(props: PaginaWellnessInternoProps)
     zonaCodigo: props.zonaCodigo,
     anguloObstrucaoDsmGraus: props.anguloObstrucaoDsmGraus,
     pontoOrvalhoC: props.pontoOrvalhoC,
+    chuvaAnualMm: props.chuvaAnualMm,
+    estacaoInmetNome: props.estacaoInmetNome,
   });
 
   const barraCo2Pct = Math.min(100, Math.round((d.co2FinalPpm / 2200) * 100));
@@ -1006,59 +1133,87 @@ export default function PaginaWellnessInterno(props: PaginaWellnessInternoProps)
           <div className="flex items-center justify-between gap-2">
             <p className="text-[8.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#255841] flex items-center gap-1.5">
               <Eye className="size-3" />
-              3. Iluminação Natural (NBR 15575-1) &amp; Ritmo Circadiano (WELL v2 L03)
+              3. Iluminação Natural (NBR 15215 / 15575) &amp; Ritmo Circadiano (WELL v2 L03)
             </p>
             <span className="font-mono text-[7.5px] font-semibold text-[#255841]">
-              Ofuscamento: {d.ofuscamento.nivel}
+              FLD {d.fldPct.toFixed(2).replace(".", ",")}% · NBR 15575: {d.nivelNbr15575} · Ofuscamento: {d.ofuscamento.nivel}
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-[8.2px]">
-            <div className="rounded-lg border border-[#DCE4DF] bg-white p-2.5">
-              <span className="block text-[7.3px] text-[#52605B]">
-                Iluminância natural média (10 klux)
+          {/* 3 Cenários de Luz Natural: Nublado · Ensolarado · Autonomia Real */}
+          <div className="grid grid-cols-3 gap-2 text-[8px]">
+            <div className="rounded-lg border border-[#DCE4DF] bg-white p-2">
+              <span className="block text-[7.1px] font-semibold text-[#52605B]">
+                Dia Nublado (10 klux · CIE Overcast)
               </span>
-              <strong className="font-mono text-sm font-bold text-[#14261E]">
-                {d.iluminanciaNaturalLux} lux
+              <strong className="font-mono text-[13px] font-bold text-[#14261E]">
+                {d.cenariosLuzNatural.luxNublado.toLocaleString("pt-BR")} lux
               </strong>
-              <span className="mt-0.5 block font-mono text-[7.2px] text-[#255841]">
-                FLD {d.fldPct.toFixed(2).replace(".", ",")}% · NBR 15575: {d.nivelNbr15575}
-              </span>
-              <span className="mt-1 block text-[7.3px] text-[#52605B] leading-snug">
-                {d.usouObstrucaoDsm
-                  ? `Céu visível calibrado pelo DSM local (θ = ${Math.round(d.anguloCeuUsado)}°).`
-                  : "Estimativa sem obstrução imediata (θ = 90°)."}
+              <span className="mt-0.5 block text-[7.1px] leading-snug text-[#52605B]">
+                {d.cenariosLuzNatural.complementoArtificialLux > 0
+                  ? `Meta ${d.cenariosLuzNatural.metaLuxNbr8995} lux: prever luz artificial completa.`
+                  : `Atende a meta (${d.cenariosLuzNatural.metaLuxNbr8995} lux) mesmo nublado.`}
               </span>
             </div>
 
-            <div className="rounded-lg border border-[#C8D9E2] bg-[#F2F7FA] p-2.5">
-              <p className="font-semibold text-[#1E4458] flex items-center gap-1 text-[8px]">
+            <div className="rounded-lg border border-[#E8DCC2] bg-[#FCF9F2] p-2">
+              <span className="block text-[7.1px] font-semibold text-[#7A5416]">
+                Dia Ensolarado (Céu Claro + Sol Direto)
+              </span>
+              <strong className="font-mono text-[13px] font-bold text-[#14261E]">
+                {d.cenariosLuzNatural.luxCeuClaroDifuso.toLocaleString("pt-BR")} lux
+                <span className="ml-1 font-sans text-[7px] font-normal text-[#52605B]">difuso</span>
+              </strong>
+              <span className="mt-0.5 block text-[7.1px] leading-snug text-[#5E4822]">
+                {d.cenariosLuzNatural.luxSolDiretoPico
+                  ? `Sol direto: ~${d.cenariosLuzNatural.luxSolDiretoPico.toLocaleString("pt-BR")} lux na janela (${d.cenariosLuzNatural.alertaOfuscamentoDireto ? "> 1.000 lx · usar brise/persiana" : "sem ofuscamento"}).`
+                  : "Sem sol direto prolongado · luz difusa confortável."}
+              </span>
+            </div>
+
+            <div className="rounded-lg border border-[#C8D9E2] bg-[#F2F7FA] p-2">
+              <span className="block text-[7.1px] font-semibold text-[#1E4458]">
+                Autonomia Natural (ALNE 300 lux)
+              </span>
+              <strong className="font-mono text-[13px] font-bold text-[#1E4458]">
+                ~{d.cenariosLuzNatural.autonomiaAlne300Pct}% do dia
+              </strong>
+              <span className="mt-0.5 block text-[7.1px] leading-snug text-[#2A495A]">
+                {d.usouObstrucaoDsm
+                  ? `Horas úteis ≥ 300 lx · céu DSM θ = ${Math.round(d.anguloCeuUsado)}°.`
+                  : "Horas úteis estimadas ≥ 300 lx sem lâmpadas."}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-[8.2px]">
+            <div className="rounded-lg border border-[#C8D9E2] bg-[#F2F7FA] p-2">
+              <p className="font-semibold text-[#1E4458] flex items-center gap-1 text-[7.8px]">
                 <Sun className="size-3 text-[#2E5A72]" />
                 Cena Diurna (WELL v2 L03)
               </p>
-              <p className="mt-1 text-[7.8px] leading-snug text-[#2A495A]">
+              <p className="mt-0.5 text-[7.5px] leading-snug text-[#2A495A]">
                 {d.prescricaoCircadiana.diurna}
               </p>
             </div>
 
-            <div className="rounded-lg border border-[#E3D2AE] bg-[#FBF7EE] p-2.5">
-              <p className="font-semibold text-[#5C4114] flex items-center gap-1 text-[8px]">
+            <div className="rounded-lg border border-[#E3D2AE] bg-[#FBF7EE] p-2">
+              <p className="font-semibold text-[#5C4114] flex items-center gap-1 text-[7.8px]">
                 <Moon className="size-3 text-[#8A6728]" />
                 Cena Noturna (Melatonina)
               </p>
-              <p className="mt-1 text-[7.8px] leading-snug text-[#5E4822]">
+              <p className="mt-0.5 text-[7.5px] leading-snug text-[#5E4822]">
                 {d.prescricaoCircadiana.noturna}
               </p>
             </div>
           </div>
 
-          <p className="text-[7.7px] leading-snug text-[#52605B] flex items-start gap-1.5">
+          <p className="text-[7.4px] leading-snug text-[#52605B] flex items-start gap-1.5">
             <CheckCircle2 className="size-3 shrink-0 mt-0.5 text-[#255841]" />
             <span>
               <strong>Nota metodológica:</strong> cálculos baseados em EN 410/673, balanço de massa
-              CO₂ (Persily &amp; de Jonge, 2017; ABNT NBR 17037:2023; Allen et al., 2016) e BRE /
-              Lynes (1979) sob céu encoberto. Confirmar com medições de campo (termografia,
-              datalogger QAI e espectrômetro) no comissionamento.
+              CO₂ (ABNT NBR 17037:2023), BRE/Lynes (1979) para céu encoberto (CIE Overcast · NBR
+              15215), estimativa solar direta (INI-C / IES LM-83) e série INMET local.
             </span>
           </p>
         </section>

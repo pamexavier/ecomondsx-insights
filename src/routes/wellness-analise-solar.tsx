@@ -5602,6 +5602,8 @@ export default function VectorZoneamento() {
                               obstrucaoPrincipal?.anguloObstrucaoGraus ?? null
                             }
                             pontoOrvalhoC={riscoCondensacaoLaudo?.pontoOrvalhoC}
+                            chuvaAnualMm={climaInmetLaudo?.estacao?.chuvaAnualMm ?? null}
+                            estacaoInmetNome={climaInmetLaudo?.estacao?.nome ?? null}
                             onAbrirLaudo={() => setAbaAtiva("laudo")}
                           />
                         )}
@@ -7260,6 +7262,8 @@ export default function VectorZoneamento() {
                     zonaCodigo={zonaCodigoWellness}
                     anguloObstrucaoDsmGraus={obstrucaoPrincipal?.anguloObstrucaoGraus ?? null}
                     pontoOrvalhoC={riscoCondensacaoLaudo?.pontoOrvalhoC}
+                    chuvaAnualMm={climaInmetLaudo?.estacao?.chuvaAnualMm ?? null}
+                    estacaoInmetNome={climaInmetLaudo?.estacao?.nome ?? null}
                     paginaAtual={numPaginaWellness + index}
                     totalPaginas={totalPaginas}
                     marcaLaudo={marcaLaudo}
