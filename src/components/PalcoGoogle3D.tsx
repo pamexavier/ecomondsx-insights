@@ -237,6 +237,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     const [tentativa, setTentativa] = useState(0);
     const [alturaVersion, setAlturaVersion] = useState(0);
     const [etapaLoad3d, setEtapaLoad3d] = useState(0);
+    const [carregandoTileset3D, setCarregandoTileset3D] = useState(false);
 
     useEffect(() => {
       if (status !== "carregando") return;
@@ -520,16 +521,121 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           );
           viewer.clock.shouldAnimate = false;
 
-          // Carrega o Google Photorealistic 3D Tileset com carregamento foveado + progressivo:
-          // prioriza o centro da tela (o imóvel) e economiza GPU/cota de tiles nas bordas.
+          // Redimensiona automaticamente ao alternar abas, tela cheia ou Lado a Lado
+          if (typeof ResizeObserver !== "undefined") {
+            resizeObserver = new ResizeObserver(() => {
+              const v = viewerRef.current;
+              if (!v || v.isDestroyed()) return;
+              if (el.clientWidth > 0 && el.clientHeight > 0) {
+                v.resize();
+                solicitarRender(v);
+              }
+            });
+            resizeObserver.observe(el);
+          }
+
+          // Abre diretamente enquadrado na fachada selecionada do imóvel
+          posicionarCamera("fachada", false);
+
+          // Libera a cena imediatamente (Maquete abre sem esperar Google 3D Tiles!)
+          solicitarRender(viewer);
+          setStatus("pronto");
+        } catch (err: any) {
+          if (cancelado) return;
+          const msg = String(err?.message || err || "");
+          setStatus("erro");
+          setErroInfo({
+            titulo: "Motor 3D indisponível neste navegador",
+            detalhe:
+              "Não foi possível inicializar o motor 3D CesiumJS agora. Você pode usar a aba Satélite + Sombras ou Fluxo Solar normalmente.",
+            erroTecnico: msg || undefined,
+          });
+        }
+      })();
+
+      return () => {
+        cancelado = true;
+        if (t1 !== undefined) window.clearTimeout(t1);
+        if (t2 !== undefined) window.clearTimeout(t2);
+        if (tileRenderTimer !== undefined) window.clearTimeout(tileRenderTimer);
+        try {
+          removerAllLoaded?.();
+          removerTileLoad?.();
+          removerLoadProgress?.();
+          removerRenderError?.();
+        } catch {
+          // ignore
+        }
+        try {
+          resizeObserver?.disconnect();
+        } catch {
+          // ignore
+        }
+        staticEntitiesRef.current = [];
+        simEntitiesRef.current = [];
+        sunEntitiesRef.current = [];
+        pinoEntityRef.current = null;
+        tilesetRef.current = null;
+        if (viewerRef.current) {
+          try {
+            viewerRef.current.destroy();
+          } catch {
+            // ignore
+          }
+          viewerRef.current = null;
+        }
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [latitude, longitude, tentativa]);
+
+    // 1b. Carrega Google Photorealistic 3D Tiles SOB DEMANDA (apenas quando sai da Maquete para 3D Real / Lado a Lado)
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (
+        status !== "pronto" ||
+        modoMaquete ||
+        !viewer ||
+        viewer.isDestroyed() ||
+        !Cesium ||
+        tilesetRef.current
+      ) {
+        return;
+      }
+
+      if (!apiKey) {
+        setStatus("erro");
+        setErroInfo({
+          titulo: "Chave Google 3D Tiles ausente",
+          detalhe:
+            "Para visualizar o modo 3D Real fotorealístico, configure a chave da Map Tiles API. O modo Maquete continua disponível normalmente.",
+          ehPermissao: true,
+          origemAtual:
+            typeof window !== "undefined" ? window.location.origin : "",
+        });
+        return;
+      }
+
+      let cancelado = false;
+      let t1: number | undefined;
+      let t2: number | undefined;
+      let tileRenderTimer: number | undefined;
+      let removerTileLoad: (() => void) | undefined;
+      let removerLoadProgress: (() => void) | undefined;
+      let removerAllLoaded: (() => void) | undefined;
+
+      setCarregandoTileset3D(true);
+
+      (async () => {
+        try {
           const tileset = await Cesium.createGooglePhotorealistic3DTileset(
             { key: apiKey },
             {
               showCreditsOnScreen: true,
-              maximumScreenSpaceError: modoMaquete ? 24 : 12,
+              maximumScreenSpaceError: 12,
               skipLevelOfDetail: true,
               baseScreenSpaceError: 1024,
-              skipScreenSpaceErrorFactor: modoMaquete ? 16 : 8,
+              skipScreenSpaceErrorFactor: 8,
               skipLevels: 1,
               immediatelyLoadDesiredScreenSpaceError: false,
               progressiveResolutionHeightFraction: 0.5,
@@ -549,35 +655,23 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             },
           );
 
-          if (cancelado) {
-            viewer.destroy();
+          if (cancelado || !viewerRef.current || viewerRef.current.isDestroyed()) {
+            try {
+              tileset?.destroy?.();
+            } catch {
+              // ignore
+            }
             return;
           }
 
-          tileset.shadows = mostrarSombras
+          tileset.shadows = mostrarSombrasRef.current
             ? Cesium.ShadowMode.ENABLED
             : Cesium.ShadowMode.DISABLED;
+          tileset.show = true;
 
-          viewer.scene.primitives.add(tileset);
+          viewerRef.current.scene.primitives.add(tileset);
           tilesetRef.current = tileset;
 
-          // Redimensiona automaticamente ao alternar abas, tela cheia ou Lado a Lado
-          if (typeof ResizeObserver !== "undefined") {
-            resizeObserver = new ResizeObserver(() => {
-              const v = viewerRef.current;
-              if (!v || v.isDestroyed()) return;
-              if (el.clientWidth > 0 && el.clientHeight > 0) {
-                v.resize();
-                solicitarRender(v);
-              }
-            });
-            resizeObserver.observe(el);
-          }
-
-          // Abre diretamente enquadrado na fachada selecionada do imóvel
-          posicionarCamera("fachada", false);
-
-          // Ajusta a altitude real do telhado assim que os tiles 3D carregarem
           let ajustado = false;
           const tentarAmostrarAltura = () => {
             const v = viewerRef.current;
@@ -621,10 +715,11 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           t1 = window.setTimeout(tentarAmostrarAltura, 1800);
           t2 = window.setTimeout(tentarAmostrarAltura, 3600);
 
-          solicitarRender(viewer);
-          setStatus("pronto");
+          solicitarRender(viewerRef.current);
+          setCarregandoTileset3D(false);
         } catch (err: any) {
           if (cancelado) return;
+          setCarregandoTileset3D(false);
           const statusCode = Number(err?.statusCode);
           const msg = String(err?.message || err || "");
           const eh403 =
@@ -647,7 +742,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
               : "3D fotorealístico indisponível neste ponto",
             detalhe: eh403
               ? "A Google recusou o carregamento de Photorealistic 3D Tiles. Verifique se a 'Map Tiles API' está ativa na chave e se o domínio atual está liberado nas restrições de site (HTTP Referrer)."
-              : "Não foi possível carregar a malha 3D fotorealística do Google para este endereço agora. Você pode usar a aba Satélite + Sombras ou Fluxo Solar normalmente.",
+              : "Não foi possível carregar a malha 3D fotorealística do Google para este endereço agora. Você pode usar a aba Maquete, Satélite + Sombras ou Fluxo Solar normalmente.",
             ehPermissao: eh403,
             origemAtual,
             erroTecnico,
@@ -657,6 +752,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
       return () => {
         cancelado = true;
+        setCarregandoTileset3D(false);
         if (t1 !== undefined) window.clearTimeout(t1);
         if (t2 !== undefined) window.clearTimeout(t2);
         if (tileRenderTimer !== undefined) window.clearTimeout(tileRenderTimer);
@@ -664,31 +760,12 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           removerAllLoaded?.();
           removerTileLoad?.();
           removerLoadProgress?.();
-          removerRenderError?.();
         } catch {
           // ignore
-        }
-        try {
-          resizeObserver?.disconnect();
-        } catch {
-          // ignore
-        }
-        staticEntitiesRef.current = [];
-        simEntitiesRef.current = [];
-        sunEntitiesRef.current = [];
-        pinoEntityRef.current = null;
-        tilesetRef.current = null;
-        if (viewerRef.current) {
-          try {
-            viewerRef.current.destroy();
-          } catch {
-            // ignore
-          }
-          viewerRef.current = null;
         }
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [apiKey, latitude, longitude, tentativa]);
+    }, [status, modoMaquete, apiKey, latitude, longitude]);
 
     // 2. Atualiza relógio solar (estação + hora) e modo de sombras em tempo real
     useEffect(() => {
@@ -1245,6 +1322,13 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
                 {DICAS_3D[etapaLoad3d]}
               </div>
             </div>
+          </div>
+        )}
+
+        {status === "pronto" && carregandoTileset3D && !modoMaquete && (
+          <div className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-2 rounded-full border border-[#DCE4DF] bg-white/92 backdrop-blur-sm px-3 py-1.5 text-[11px] font-bold text-[#18221F] shadow-sm">
+            <Loader2 className="size-3.5 animate-spin text-[#255841]" />
+            Carregando malha 3D Real...
           </div>
         )}
 

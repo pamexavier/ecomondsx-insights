@@ -6417,10 +6417,14 @@ export default function VectorZoneamento() {
                 })()}
 
                 {/* 3. SIMULADOR 3D INTERATIVO EXPANDIDO (APARECE APENAS NO CARD DE INCIDÊNCIA SOLAR) */}
-                {moduloPainel === "horarios" && calculoSolarAtual?.Verao && (
+                {calculoSolarAtual?.Verao && (
                   <section
                     ref={simuladorSectionRef}
-                    className="rounded-3xl border border-[#DCE4DF] bg-surface p-4 md:p-5 shadow-sm scroll-mt-6"
+                    className={
+                      moduloPainel === "horarios"
+                        ? "rounded-3xl border border-[#DCE4DF] bg-surface p-4 md:p-5 shadow-sm scroll-mt-6"
+                        : "hidden"
+                    }
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
                       <div>
