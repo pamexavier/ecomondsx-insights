@@ -742,15 +742,22 @@ export default function SimuladorSombreamento3D({
   };
   const raioMapa = Number(mapaHorizonte?.raioMetros ?? modelo3D?.raioMetros) || 60;
 
+  const perfilHorizonteRef = useRef(perfilHorizonte);
+  perfilHorizonteRef.current = perfilHorizonte;
+  const modelo3DRef = useRef(modelo3D);
+  modelo3DRef.current = modelo3D;
+
   useEffect(() => {
     if (!modoMaquete || !Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
     let cancelado = false;
-    setEntornoMaquete(null);
     setEstadoEntornoMaquete("carregando");
     carregarEntornoMaquete(latNum, lngNum, Math.max(80, Math.min(180, raioMapa * 2)))
       .then((entorno) => {
         if (cancelado) return;
-        const perfilDSM = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
+        const perfilDSM = Array.isArray(perfilHorizonteRef.current)
+          ? perfilHorizonteRef.current
+          : [];
+        const modeloAtual = modelo3DRef.current;
         const calibrado = {
           ...entorno,
           predios: calibrarAlturasComDSM(
@@ -771,7 +778,7 @@ export default function SimuladorSombreamento3D({
         // extrai toda a vizinhança real direto da matriz 3D do satélite DSM (e fallback do perfil)
         let visual = osmComDSM;
         if (osmComDSM.predios.length < 3) {
-          const dsmMatriz = extrairEntornoDoModelo3D(modelo3D, latNum, lngNum);
+          const dsmMatriz = extrairEntornoDoModelo3D(modeloAtual, latNum, lngNum);
           const dsmEntorno =
             dsmMatriz && dsmMatriz.predios.length > 0
               ? dsmMatriz
@@ -806,8 +813,10 @@ export default function SimuladorSombreamento3D({
       })
       .catch(() => {
         if (cancelado) return;
-        const perfilDSM = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
-        const dsmMatriz = extrairEntornoDoModelo3D(modelo3D, latNum, lngNum);
+        const perfilDSM = Array.isArray(perfilHorizonteRef.current)
+          ? perfilHorizonteRef.current
+          : [];
+        const dsmMatriz = extrairEntornoDoModelo3D(modelo3DRef.current, latNum, lngNum);
         const fallback =
           dsmMatriz && (dsmMatriz.predios.length > 0 || dsmMatriz.arvores.length > 0)
             ? dsmMatriz
@@ -827,7 +836,7 @@ export default function SimuladorSombreamento3D({
     return () => {
       cancelado = true;
     };
-  }, [modoMaquete, latNum, lngNum, raioMapa, perfilHorizonte, modelo3D]);
+  }, [modoMaquete, latNum, lngNum, raioMapa]);
 
   // Foto de satélite atual (Google Static Maps) alinhada metricamente ao ponto (lat, lng),
   // evitando divergência quando a ortofoto do DSM é antiga (ex: 2012), com fallback automático.

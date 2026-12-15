@@ -363,17 +363,6 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       const el = containerRef.current;
       if (!el) return;
 
-      if (!apiKey) {
-        setStatus("erro");
-        setErroInfo({
-          titulo: "Chave do Google 3D Tiles não configurada",
-          detalhe:
-            "Configure VITE_GOOGLE_3D_TILES_KEY (ou VITE_GOOGLE_MAPS_API_KEY) para ativar o 3D fotorealístico do Google.",
-          ehPermissao: false,
-        });
-        return;
-      }
-
       setStatus("carregando");
       setErroInfo(null);
 
@@ -391,7 +380,9 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           const Cesium = await carregarCesium();
           if (cancelado) return;
           cesiumRef.current = Cesium;
-          Cesium.GoogleMaps.defaultApiKey = apiKey;
+          if (apiKey) {
+            Cesium.GoogleMaps.defaultApiKey = apiKey;
+          }
 
           const viewer = new Cesium.Viewer(el, {
             globe: false,
@@ -629,6 +620,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
       (async () => {
         try {
+          Cesium.GoogleMaps.defaultApiKey = apiKey;
           const tileset = await Cesium.createGooglePhotorealistic3DTileset(
             { key: apiKey },
             {
