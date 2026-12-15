@@ -5988,8 +5988,8 @@ export default function VectorZoneamento() {
                   );
                 })()}
 
-                {/* 3. SIMULADOR 3D INTERATIVO EXPANDIDO (CARREGA EM SEGUNDO PLANO ENQUANTO O USUÁRIO EXPLORA OS DADOS ACIMA) */}
-                {calculoSolarAtual?.Verao && (
+                {/* 3. SIMULADOR 3D INTERATIVO EXPANDIDO (APARECE APENAS NO CARD DE INCIDÊNCIA SOLAR) */}
+                {moduloPainel === "horarios" && calculoSolarAtual?.Verao && (
                   <section
                     ref={simuladorSectionRef}
                     className="rounded-3xl border border-[#DCE4DF] bg-surface p-4 md:p-5 shadow-sm scroll-mt-6"

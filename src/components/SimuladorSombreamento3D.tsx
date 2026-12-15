@@ -766,18 +766,31 @@ export default function SimuladorSombreamento3D({
           latNum,
           lngNum,
         );
-        const visual =
-          osmComDSM.predios.length ||
-          osmComDSM.arvores.length ||
-          osmComDSM.areasVerdes?.length
-            ? osmComDSM
-            : criarEntornoMaqueteDoPerfil(
-                perfilDSM,
-                latNum,
-                lngNum,
-                entorno.raioM,
-              );
-        if (!visual.predios.length && !visual.arvores.length && !visual.areasVerdes?.length) {
+        // Se o OpenStreetMap tiver poucos ou nenhum prédio mapeado na quadra, mescla com os volumes reais do DSM
+        let visual = osmComDSM;
+        if (osmComDSM.predios.length < 3 && perfilDSM.length > 0) {
+          const dsmEntorno = criarEntornoMaqueteDoPerfil(
+            perfilDSM,
+            latNum,
+            lngNum,
+            entorno.raioM,
+          );
+          if (dsmEntorno.predios.length > 0 || dsmEntorno.arvores.length > 0) {
+            visual = {
+              ...osmComDSM,
+              fonte: osmComDSM.predios.length === 0 ? "DSM" : osmComDSM.fonte,
+              predios:
+                osmComDSM.predios.length === 0
+                  ? dsmEntorno.predios
+                  : [...osmComDSM.predios, ...dsmEntorno.predios],
+              arvores:
+                osmComDSM.arvores.length === 0
+                  ? dsmEntorno.arvores
+                  : osmComDSM.arvores,
+            };
+          }
+        }
+        if (!visual.predios.length && !visual.arvores.length && !visual.areasVerdes?.length && !visual.vias?.length) {
           throw new Error("Sem geometria disponível para a maquete.");
         }
         setEntornoMaquete(visual);

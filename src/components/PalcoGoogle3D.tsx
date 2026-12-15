@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from "react";
 import { Loader2, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
-import { criarMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
+import { criarMaquete, montarBaseMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
 import type { EntornoMaquete, LonLat } from "@/utils/entornoMaquete";
 
 const CESIUM_VERSION = "1.124";
@@ -429,6 +429,24 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           // 1.0 entrega nitidez limpa e economiza ~56% de pixels vs 1.25 sem quebrar o drag da câmera
           viewer.resolutionScale = 1.0;
 
+          // Suavização de bordas (FXAA) e oclusão ambiental (SSAO) para profundidade real de maquete
+          try {
+            if (viewer.scene?.postProcessStages?.fxaa) {
+              viewer.scene.postProcessStages.fxaa.enabled = true;
+            }
+            const ao = viewer.scene?.postProcessStages?.ambientOcclusion;
+            if (ao && Cesium.PostProcessStageLibrary?.isAmbientOcclusionSupported?.(viewer.scene)) {
+              ao.enabled = true;
+              ao.uniforms.intensity = 1.8;
+              ao.uniforms.bias = 0.08;
+              ao.uniforms.lengthCap = 0.25;
+              ao.uniforms.stepSize = 1.2;
+              ao.uniforms.frustumLength = 350.0;
+            }
+          } catch {
+            // fallback silencioso em GPUs sem suporte a pós-processamento
+          }
+
           // Garante controles de órbita/rotação/zoom sempre livres (botão direito + Ctrl+arraste giram 360°)
           const ctrl = viewer.scene.screenSpaceCameraController;
           if (ctrl) {
@@ -719,6 +737,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           alturaJanelaM: alturaJanelaMetros,
           azimuteFachada,
           entorno: entornoMaquete,
+          base: apiKey ? montarBaseMaquete(latitude, longitude, apiKey) : null,
           sombras: mostrarSombras,
           modoArvores: "perene",
           estacao,
