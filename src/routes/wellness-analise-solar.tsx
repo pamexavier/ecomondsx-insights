@@ -280,6 +280,14 @@ function estadoDoPonto(status?: string): EstadoPonto {
   return "sem";
 }
 
+function horarioBloqueadoNaFachada(d: any): boolean {
+  if (!d || typeof d !== "object") return false;
+  const est = estadoDoPonto(d?.status);
+  if (est === "bloqueado") return true;
+  if (est === "sol") return false;
+  return d?.obstruidoReal === true && d?.incidenciaFachada !== false;
+}
+
 function horasComSol(horarios: any): number[] {
   return Object.entries(horarios || {})
     .filter(([, d]: [string, any]) => estadoDoPonto(d?.status) === "sol")
@@ -1097,10 +1105,7 @@ function obstaculoGeraSombraReal(
       if (!Number.isFinite(azSol) || elevSol <= 0) continue;
 
       if (diffAngular(ponto.azimute, azSol) <= margemAzimute) {
-        if (
-          d?.obstruidoReal === true ||
-          d?.status === "Sombra (obstruída)"
-        ) {
+        if (horarioBloqueadoNaFachada(d)) {
           return true;
         }
         if (
@@ -1180,7 +1185,7 @@ function calcularBloqueios(calculoSolar: any, _perfilHorizonte: HorizontePonto[]
     const horarios = calculoSolar[estacao];
     if (!horarios) continue;
     for (const [hora, d] of Object.entries(horarios) as [string, any][]) {
-      if (d?.status === "Sombra (obstruída)" || d?.obstruidoReal === true) {
+      if (horarioBloqueadoNaFachada(d)) {
         const az = Math.round(Number(d.azimute));
         if (Number.isFinite(az)) {
           const item = mapa.get(az) || { azimute: az, horas: [] };
@@ -1292,10 +1297,8 @@ function resumirExposicaoSolar(calculoSolar: any, perfilHorizonte: any[]) {
     const solDireto = amostrasDiurnas.filter(
       (dado) => dado.status === "Pleno Sol" || dado.status === "Meia Sombra",
     );
-    const obstruidos = amostrasDiurnas.filter(
-      (dado) =>
-        dado.iluminado === true &&
-        (dado.obstruidoReal === true || dado.status === "Sombra (obstruída)"),
+    const obstruidos = amostrasDiurnas.filter((dado) =>
+      horarioBloqueadoNaFachada(dado),
     );
 
     return {
@@ -1396,10 +1399,11 @@ function MapaEntorno({
         const el = Number(d?.elevacao);
         if (!Number.isFinite(az) || !Number.isFinite(el) || el <= 0) continue;
         const naFrente =
-          azimuteFachada === null || diffAngular(az, azimuteFachada) <= 90;
-        const bloqueado =
-          d?.obstruidoReal === true || d?.status === "Sombra (obstruída)";
-        const solDireto = d?.status === "Sol direto";
+          typeof d?.incidenciaFachada === "boolean"
+            ? d.incidenciaFachada
+            : azimuteFachada === null || diffAngular(az, azimuteFachada) <= 90;
+        const bloqueado = horarioBloqueadoNaFachada(d);
+        const solDireto = estadoDoPonto(d?.status) === "sol";
         if (bloqueado) horasBloq += 1;
         else if (solDireto) horasSol += 1;
         const horaNum = parseInt(String(horaStr).replace(/\D/g, ""), 10);
