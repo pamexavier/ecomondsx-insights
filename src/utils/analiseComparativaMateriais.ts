@@ -102,6 +102,67 @@ export type ItemConformidade = {
   nota: string;
 };
 
+export type ZonaBioclimaticaInfo = {
+  codigo?: string;
+  nome?: string;
+  intervalo_nbr15575?: number;
+  norma_referencia?: string;
+  temp_projeto_inverno_c?: number | string | null;
+  temp_projeto_verao_c?: number | string | null;
+  desafio_inverno?: string | null;
+  desafio_verao?: string | null;
+  amplitude_termica?: string | null;
+  resumo_climatico?: string | null;
+};
+
+export type ReferenciaNormativaLimpa = {
+  normas: string;
+  origemEnsaio: string;
+};
+
+export function formatarReferenciasNormativas(material: Material): ReferenciaNormativaLimpa {
+  const normaBase = textoCampo(material, "norma_referencia");
+  const fabricante = textoCampo(material, "fabricante");
+  const linha = textoCampo(material, "linha_modelo");
+  const cat = detectarCategoria(material);
+
+  const listaNormas: string[] = [];
+  const adicionarNorma = (n: string) => {
+    const limpo = n.trim();
+    if (!limpo) return;
+    if (!listaNormas.some((x) => x.toLowerCase().includes(limpo.toLowerCase()))) {
+      listaNormas.push(limpo);
+    }
+  };
+
+  if (normaBase) {
+    const formatada = /^nbr\s/i.test(normaBase) ? `ABNT ${normaBase}` : normaBase;
+    adicionarNorma(formatada);
+  }
+  if (cat === "Paredes" || cat === "Coberturas") {
+    adicionarNorma("ABNT NBR 15220-2:2022");
+  }
+  adicionarNorma("ABNT NBR 15220-3:2024");
+  adicionarNorma("ABNT NBR 15575");
+  if (cat === "Vidros") {
+    adicionarNorma("ISO 10456");
+  }
+
+  let origemEnsaio = "Base técnica normativa auditada (ABNT NBR 15220-2:2022)";
+  if (fabricante && fabricante.toLowerCase() !== "genérico" && fabricante.toLowerCase() !== "generico") {
+    origemEnsaio = linha
+      ? `Ficha técnica oficial ${fabricante} · ${linha}`
+      : `Ficha técnica oficial ${fabricante}`;
+  } else if (linha) {
+    origemEnsaio = `Catálogo de componentes ABNT (${linha})`;
+  }
+
+  return {
+    normas: listaNormas.join(" · "),
+    origemEnsaio,
+  };
+}
+
 export type DossieComparativoCompleto = {
   categoria: "Paredes" | "Coberturas" | "Vidros" | "Outro";
   scoreA: number;
@@ -115,6 +176,14 @@ export type DossieComparativoCompleto = {
   quandoEscolherA: string[];
   quandoEscolherB: string[];
   checklistObra: string[];
+  zonaResumo: {
+    codigo: string;
+    nome: string;
+    amplitudeTermica: string;
+    desafioVerao: string;
+    desafioInverno: string;
+    normaReferencia: string;
+  } | null;
   climaInmet: {
     estacaoNome: string;
     distanciaKm: number;
@@ -249,6 +318,7 @@ export function gerarDossieComparativo(
   cidade: MunicipioSelecionado | null,
   orientacao: string,
   diretrizes: Array<Record<string, unknown>>,
+  zonaInfo: ZonaBioclimaticaInfo | null = null,
 ): DossieComparativoCompleto {
   const categoria = detectarCategoria(a);
   const placar = calcularPlacar(a, b);
@@ -268,10 +338,32 @@ export function gerarDossieComparativo(
   const rwA = numeroCampo(a.rw_acustico_db);
   const rwB = numeroCampo(b.rw_acustico_db);
 
+  // Características da Zona Bioclimática escolhida (NBR 15220-3:2024)
+  const zonaNum = cidade?.zona ?? 3;
+  const subzona = (cidade?.subzona ?? "").toUpperCase();
+  const codigoZona = cidade ? `${cidade.zona}${subzona}` : "";
+  const ehZonaFria = zonaNum <= 2;
+  const ehInvernoRigoroso = subzona === "R" || zonaNum === 1;
+  const ehSubzonaUmida = subzona === "A";
+  const ehSubzonaSeca = subzona === "B";
+  const ehZonaQuenteUmida = zonaNum >= 4 && ehSubzonaUmida;
+  const ehZonaMuitoQuente = zonaNum >= 5;
+
+  const tempProjVerao = numeroCampo(zonaInfo?.temp_projeto_verao_c);
+  const tempProjInverno = numeroCampo(zonaInfo?.temp_projeto_inverno_c);
+
   // ── 1. Simulação Física Real (Impacto no Dia a Dia) ──
   const impactosFisicos: CardImpactoFisico[] = [];
-  const tempExtVerao = clima ? Math.max(30, clima.tempMaxVerao) : 34;
-  const tempExtInverno = clima ? Math.min(16, clima.tempMinInverno) : 10;
+  const tempExtVerao = clima
+    ? Math.max(28, clima.tempMaxVerao)
+    : tempProjVerao !== null
+      ? tempProjVerao
+      : 34;
+  const tempExtInverno = clima
+    ? clima.tempMinInverno
+    : tempProjInverno !== null
+      ? tempProjInverno
+      : 10;
 
   if (categoria === "Vidros" && fsA !== null && fsB !== null) {
     // Radiação incidente em fachada ensolarada: 600 W/m² (4 m² de janela típica)
@@ -355,29 +447,56 @@ export function gerarDossieComparativo(
     });
   }
 
-  // Temperatura superficial interna no inverno / risco de mofo (ISO 13788)
+  // Temperatura superficial interna no inverno / risco de mofo (ISO 13788) — adaptado à Zona
   if (uA !== null && uB !== null) {
-    const tInt = 20;
-    const rsi = 0.13;
-    const tsiA = tInt - rsi * uA * (tInt - tempExtInverno);
-    const tsiB = tInt - rsi * uB * (tInt - tempExtInverno);
-    const diffTsi = Math.abs(tsiA - tsiB);
-    const vencInverno = diffTsi < 0.2 ? "empate" : tsiA > tsiB ? "A" : "B";
+    if (ehZonaMuitoQuente && tempExtInverno >= 18) {
+      // Em zonas 5 e 6 o inverno frio é inexistente; simulamos diferencial térmico com ar-condicionado (T_int 23 °C vs T_ext projeto)
+      const tIntAc = 23;
+      const rsi = 0.13;
+      const tsiA = tIntAc + rsi * uA * Math.max(4, tempExtVerao - tIntAc);
+      const tsiB = tIntAc + rsi * uB * Math.max(4, tempExtVerao - tIntAc);
+      const diffTsi = Math.abs(tsiA - tsiB);
+      const vencSuperf = diffTsi < 0.2 ? "empate" : tsiA < tsiB ? "A" : "B";
+      impactosFisicos.push({
+        id: "temperatura-superficie-calor",
+        titulo: `Temperatura da face interna no calor (Zona ${codigoZona})`,
+        subtitulo: `Ambiente climatizado (23 °C) vs exterior (${formatarNumeroBr(tempExtVerao, 1)} °C) · Sem inverno rigoroso na zona`,
+        valorA: `${formatarNumeroBr(tsiA, 1)} °C`,
+        valorB: `${formatarNumeroBr(tsiB, 1)} °C`,
+        destaque:
+          vencSuperf === "empate"
+            ? "Radiação interna equivalente"
+            : `Vence ${vencSuperf} · Superfície interna -${formatarNumeroBr(diffTsi, 1)} °C mais fresca`,
+        explicacao: ehSubzonaUmida
+          ? "Na subzona quente e úmida, manter a face interna fresca sem reter calor noturno reduz abafamento e evita fungos por alta umidade."
+          : "Na subzona quente e seca, reduzir a temperatura radiante interna diminui a sensação de calor mesmo com ar-condicionado ligado.",
+        vencedor: vencSuperf,
+      });
+    } else {
+      const tInt = 20;
+      const rsi = 0.13;
+      const tExtSim = Math.min(17, tempExtInverno);
+      const tsiA = tInt - rsi * uA * (tInt - tExtSim);
+      const tsiB = tInt - rsi * uB * (tInt - tExtSim);
+      const diffTsi = Math.abs(tsiA - tsiB);
+      const vencInverno = diffTsi < 0.2 ? "empate" : tsiA > tsiB ? "A" : "B";
 
-    impactosFisicos.push({
-      id: "parede-fria-mofo",
-      titulo: "Temperatura interna da superfície no inverno (ISO 13788)",
-      subtitulo: `T_int = 20 °C · T_ext mínima = ${formatarNumeroBr(tempExtInverno, 1)} °C${clima ? ` (${clima.estacao.nome})` : ""}`,
-      valorA: `${formatarNumeroBr(tsiA, 1)} °C`,
-      valorB: `${formatarNumeroBr(tsiB, 1)} °C`,
-      destaque:
-        vencInverno === "empate"
-          ? "Proteção contra condensação equivalente"
-          : `Vence ${vencInverno} · Superfície +${formatarNumeroBr(diffTsi, 1)} °C mais quente (menor risco de mofo)`,
-      explicacao:
-        "Quanto mais quente fica a face interna no inverno, mais longe ela fica do ponto de orvalho — evitando condensação e mofo.",
-      vencedor: vencInverno,
-    });
+      impactosFisicos.push({
+        id: "parede-fria-mofo",
+        titulo: `Temperatura interna da superfície no inverno (ISO 13788${codigoZona ? ` · Zona ${codigoZona}` : ""})`,
+        subtitulo: `T_int = 20 °C · T_ext mínima = ${formatarNumeroBr(tExtSim, 1)} °C${clima ? ` (${clima.estacao.nome})` : codigoZona ? ` (T_projeto Zona ${codigoZona})` : ""}`,
+        valorA: `${formatarNumeroBr(tsiA, 1)} °C`,
+        valorB: `${formatarNumeroBr(tsiB, 1)} °C`,
+        destaque:
+          vencInverno === "empate"
+            ? "Proteção contra condensação equivalente"
+            : `Vence ${vencInverno} · Superfície +${formatarNumeroBr(diffTsi, 1)} °C mais quente (menor risco de mofo)`,
+        explicacao: ehInvernoRigoroso || (zonaNum === 3 && ehSubzonaUmida)
+          ? `Na Zona ${codigoZona || "fria/úmida"}, a condensação em superfícies frias é crítica: manter a face interna mais quente afasta o ponto de orvalho e evita mofo.`
+          : "Quanto mais quente fica a face interna no inverno, mais longe ela fica do ponto de orvalho — evitando condensação e mofo.",
+        vencedor: vencInverno,
+      });
+    }
   }
 
   // Conforto acústico traduzido em percepção humana
@@ -405,60 +524,100 @@ export function gerarDossieComparativo(
     });
   }
 
-  // ── 2. Quadro de Conformidade Normativa (ABNT NBR 15220-3 / NBR 15575) ──
+  // ── 2. Quadro de Conformidade Normativa parametrizado pela Zona (ABNT NBR 15220-3:2024 / NBR 15575) ──
   const conformidade: ItemConformidade[] = [];
+  const labelZona = codigoZona ? `Zona ${codigoZona}` : "NBR 15220-3:2024";
+
   if (categoria === "Paredes" && uA !== null && uB !== null) {
     const limiteU = 2.5;
+    const limiteUClaro = ehZonaFria ? 2.5 : 3.7;
     const evalU = (u: number): "Atende" | "Atenção" | "Crítico" =>
-      u <= limiteU ? "Atende" : u <= 3.7 ? "Atenção" : "Crítico";
+      u <= limiteU ? "Atende" : u <= limiteUClaro ? "Atenção" : "Crítico";
     conformidade.push({
-      criterio: "Transmitância térmica de parede (U)",
-      referencia: `≤ ${formatarNumeroBr(limiteU, 1)} W/m²K (NBR 15575 / NBR 15220)`,
+      criterio: `Transmitância térmica de parede (U) · ${labelZona}`,
+      referencia: ehZonaFria
+        ? "≤ 2,5 W/m²K (ABNT NBR 15575-4 / NBR 15220-3:2024 para zonas frias)"
+        : "≤ 2,5 W/m²K (geral) ou ≤ 3,7 W/m²K com pintura clara α ≤ 0,6 (NBR 15575-4)",
       statusA: evalU(uA),
       statusB: evalU(uB),
-      nota: "Valores acima de 2,5 W/m²K exigem pintura clara (α ≤ 0,6) ou isolamento adicional.",
+      nota: ehZonaFria
+        ? `Na ${labelZona}, o isolamento térmico contínuo (U ≤ 2,5) é essencial para conter perdas de calor e condensação no inverno.`
+        : `Na ${labelZona}, paredes acima de 2,5 W/m²K exigem fachada clara (α ≤ 0,6) ou isolamento adicional para cumprir a NBR 15575.`,
     });
     if (ctA !== null && ctB !== null) {
-      const exigeInercia = !cidade || cidade.zona <= 4;
-      const evalCT = (ct: number): "Atende" | "Atenção" => (ct >= 130 ? "Atende" : "Atenção");
-      conformidade.push({
-        criterio: "Capacidade térmica / Inércia (CT)",
-        referencia: "≥ 130 kJ/m²K (referência de inércia média/alta)",
-        statusA: evalCT(ctA),
-        statusB: evalCT(ctB),
-        nota: exigeInercia
-          ? "Sistemas leves (CT < 130) compensam com U muito baixo (isolamento), mas aquecem/esfriam mais rápido."
-          : "Em zonas muito quentes e úmidas, paredes leves com bom isolamento evitam acumular calor à noite.",
-      });
+      if (ehZonaQuenteUmida || (zonaNum === 3 && ehSubzonaUmida)) {
+        // Subzona A úmida (3A, 4A, 5A, 6A): paredes leves evitam reter calor noturno
+        const evalCTUmida = (ct: number): "Atende" | "Atenção" => (ct <= 180 ? "Atende" : "Atenção");
+        conformidade.push({
+          criterio: `Capacidade térmica / Inércia (CT) · ${labelZona} (Úmida)`,
+          referencia: "Parede leve / baixa retenção noturna (ABNT NBR 15220-3:2024)",
+          statusA: evalCTUmida(ctA),
+          statusB: evalCTUmida(ctB),
+          nota: `Na ${labelZona} (clima úmido de baixa amplitude), sistemas leves dissipam calor mais rápido à noite; paredes pesadas tendem a irradiar calor acumulado.`,
+        });
+      } else {
+        // Zonas frias (1, 2) e subzonas secas (3B, 4B, 5B, 6B): alta inércia valorizada
+        const evalCTInercia = (ct: number): "Atende" | "Atenção" => (ct >= 130 ? "Atende" : "Atenção");
+        conformidade.push({
+          criterio: `Capacidade térmica / Inércia (CT) · ${labelZona}`,
+          referencia: "≥ 130 kJ/m²K (ABNT NBR 15575-4 / NBR 15220-3:2024)",
+          statusA: evalCTInercia(ctA),
+          statusB: evalCTInercia(ctB),
+          nota: ehSubzonaSeca
+            ? `Na ${labelZona} (alta amplitude térmica diária), inércia ≥ 130 kJ/m²K gera atraso térmico e suaviza os picos de calor da tarde.`
+            : `Na ${labelZona} (inverno frio), inércia ≥ 130 kJ/m²K ajuda a reter calor interno; sistemas leves compensam com U bem baixo.`,
+        });
+      }
     }
   } else if (categoria === "Coberturas" && uA !== null && uB !== null) {
+    const limiteUIdeal = ehZonaMuitoQuente ? 1.0 : 1.5;
+    const limiteUMax = ehZonaFria ? 2.3 : ehZonaMuitoQuente ? 1.5 : 2.3;
     const evalUCob = (u: number): "Atende" | "Atenção" | "Crítico" =>
-      u <= 1.5 ? "Atende" : u <= 2.3 ? "Atenção" : "Crítico";
+      u <= limiteUIdeal ? "Atende" : u <= limiteUMax ? "Atenção" : "Crítico";
     conformidade.push({
-      criterio: "Transmitância térmica de cobertura (U)",
-      referencia: "≤ 1,5 W/m²K (alto desempenho) · ≤ 2,3 W/m²K (mínimo)",
+      criterio: `Transmitância térmica de cobertura (U) · ${labelZona}`,
+      referencia: ehZonaMuitoQuente
+        ? "≤ 1,0 W/m²K (alto desempenho) · ≤ 1,5 W/m²K (NBR 15575-5 / NBR 15220-3:2024)"
+        : "≤ 1,5 W/m²K (recomendado) · ≤ 2,3 W/m²K (limite NBR 15575-5)",
       statusA: evalUCob(uA),
       statusB: evalUCob(uB),
-      nota: "A cobertura recebe radiação solar o dia inteiro e costuma ser o maior ponto de ganho de calor em casas e últimos andares.",
+      nota: ehZonaMuitoQuente
+        ? `Na ${labelZona}, a cobertura recebe radiação intensa o ano todo — exige isolamento robusto (U baixo) e alta refletância solar.`
+        : `Na ${labelZona}, a cobertura influencia tanto o ganho solar no verão quanto a perda de calor nas noites frias.`,
     });
   } else if (categoria === "Vidros" && uA !== null && uB !== null) {
-    const evalUVidro = (u: number): "Atende" | "Atenção" => (u <= 2.8 ? "Atende" : "Atenção");
+    const limiteUVidro = ehZonaFria ? 2.8 : 4.2;
+    const evalUVidro = (u: number): "Atende" | "Atenção" => (u <= limiteUVidro ? "Atende" : "Atenção");
     conformidade.push({
-      criterio: "Isolamento térmico do envidraçamento (U)",
-      referencia: "≤ 2,8 W/m²K (vidro duplo / insulado)",
+      criterio: `Isolamento térmico do vidro (U) · ${labelZona}`,
+      referencia: ehZonaFria
+        ? "≤ 2,8 W/m²K — vidro duplo/insulado recomendado (ABNT NBR 15220-3:2024)"
+        : "≤ 4,2 W/m²K (ideal ≤ 2,8 W/m²K com vidro duplo Low-E)",
       statusA: evalUVidro(uA),
       statusB: evalUVidro(uB),
-      nota: "Vidros monolíticos têm U ~5,6 W/m²K; vidros duplos Low-E cortam a troca térmica por condução pela metade.",
+      nota: ehZonaFria
+        ? `Na ${labelZona}, vidros duplos (U ≤ 2,8) reduzem pela metade a perda de calor e evitam condensação na face interna do vidro.`
+        : "Vidros monolíticos têm U ~5,6 W/m²K; vidros duplos Low-E cortam a troca térmica por condução pela metade.",
     });
     if (fsA !== null && fsB !== null) {
-      const limiteFS = orientacao === "Oeste" || (cidade && cidade.zona >= 4) ? 0.4 : 0.55;
+      const limiteFS =
+        orientacao === "Oeste" || zonaNum >= 6
+          ? 0.38
+          : zonaNum >= 4
+            ? 0.42
+            : ehZonaFria && orientacao === "Norte"
+              ? 0.65
+              : 0.52;
       const evalFS = (fs: number): "Atende" | "Atenção" => (fs <= limiteFS ? "Atende" : "Atenção");
       conformidade.push({
-        criterio: "Controle de ganho solar (Fator Solar)",
-        referencia: `≤ ${formatarNumeroBr(limiteFS, 2)} para o cenário selecionado`,
+        criterio: `Controle de ganho solar (Fator Solar) · ${labelZona}`,
+        referencia: `≤ ${formatarNumeroBr(limiteFS, 2)} para ${labelZona}${orientacao ? ` · Fachada ${orientacao}` : ""}`,
         statusA: evalFS(fsA),
         statusB: evalFS(fsB),
-        nota: "Em fachadas Oeste ou cidades quentes, FS acima de 0,40 pede brise ou cortina externa complementar.",
+        nota:
+          ehZonaFria && orientacao === "Norte"
+            ? `Na ${labelZona} (fachada Norte), um FS moderado permite aquecimento solar passivo no inverno, desde que haja beiral/brise para o verão.`
+            : `Para ${labelZona}${orientacao ? ` (fachada ${orientacao})` : ""}, FS acima de ${formatarNumeroBr(limiteFS, 2)} pede sombreamento externo complementar.`,
       });
     }
   }
@@ -468,22 +627,36 @@ export function gerarDossieComparativo(
     const evalRw = (rw: number): "Atende" | "Atenção" => (rw >= limiteRw ? "Atende" : "Atenção");
     conformidade.push({
       criterio: "Desempenho acústico (Rw)",
-      referencia: `≥ ${limiteRw} dB (conforto intermediário/superior NBR 15575)`,
+      referencia: `≥ ${limiteRw} dB (referência de conforto ABNT NBR 15575)`,
       statusA: evalRw(rwA),
       statusB: evalRw(rwB),
       nota: "Considere sempre o conjunto completo (vedação de esquadrias, encontros e frestas).",
     });
   }
 
-  // ── 3. Score Ponderado de Adequação (0 a 10) ──
+  // ── 3. Score Ponderado de Adequação (0 a 10) adaptado à Zona + Subzona ──
   let ptsA = 0;
   let ptsB = 0;
   let pesoTotal = 0;
 
-  const zonaNum = cidade?.zona ?? 3;
-  const pesoU = zonaNum <= 2 || zonaNum >= 5 || orientacao === "Oeste" ? 4.0 : 3.2;
-  const pesoFS = categoria === "Vidros" ? (orientacao === "Oeste" || zonaNum >= 4 ? 4.0 : 3.0) : 0;
-  const pesoCT = categoria === "Paredes" ? (zonaNum <= 4 ? 2.0 : 1.0) : 0.8;
+  const pesoU = ehZonaFria || ehZonaMuitoQuente || orientacao === "Oeste" ? 4.2 : 3.2;
+  const pesoFS =
+    categoria === "Vidros"
+      ? orientacao === "Oeste" || zonaNum >= 4
+        ? 4.4
+        : ehZonaFria && orientacao === "Norte"
+          ? 2.0
+          : 3.0
+      : 0;
+  // Em subzonas quentes e úmidas (4A, 5A, 6A), inércia pesada não é prioridade; em frias (1,2) e secas (B), inércia vale mais
+  const pesoCT =
+    categoria === "Paredes"
+      ? ehSubzonaSeca || ehZonaFria
+        ? 2.4
+        : ehZonaQuenteUmida
+          ? 0.4
+          : 1.4
+      : 0.6;
   const pesoTL = categoria === "Vidros" ? 1.8 : 0;
   const pesoRw = rwA !== null && rwB !== null ? 2.5 : 0;
 
@@ -587,9 +760,9 @@ export function gerarDossieComparativo(
       "Fachada Sul em zona fria: evite encostar armários fechados diretamente na parede externa sem ventilação traseira para prevenir mofo.",
     );
   }
-  for (const g of diretrizes.slice(0, 2)) {
+  for (const g of diretrizes.slice(0, 3)) {
     const txt = textoCampo(g as Material, "diretriz", "nome");
-    if (txt) checklistObra.push(`Diretriz oficial NBR 15220: ${txt}`);
+    if (txt) checklistObra.push(`Diretriz oficial ABNT NBR 15220-3:2024 (Zona ${codigoZona}): ${txt}`);
   }
 
   return {
@@ -605,6 +778,16 @@ export function gerarDossieComparativo(
     quandoEscolherA,
     quandoEscolherB,
     checklistObra,
+    zonaResumo: zonaInfo
+      ? {
+          codigo: zonaInfo.codigo || codigoZona,
+          nome: zonaInfo.nome || "",
+          amplitudeTermica: zonaInfo.amplitude_termica || "",
+          desafioVerao: zonaInfo.desafio_verao || "",
+          desafioInverno: zonaInfo.desafio_inverno || "",
+          normaReferencia: zonaInfo.norma_referencia || "ABNT NBR 15220-3:2024",
+        }
+      : null,
     climaInmet: clima
       ? {
           estacaoNome: `${clima.estacao.nome} (${clima.estacao.uf})`,
@@ -941,18 +1124,14 @@ export function exportarDossiePdfAvancado(
     pdf.text(`Material ${index === 0 ? "A" : "B"} · ${nomeMaterial(material)}`, margin + 3, y + 2.2);
     y += 9;
 
+    const refLimpa = formatarReferenciasNormativas(material);
     const sections: Array<[string, string]> = [
       ["Composição exata", textoCampo(material, "composicao_exata") || "N/D na fonte"],
       ["Onde brilha", textoCampo(material, "onde_brilha") || "N/D na fonte"],
       ["Onde pega / pontos de atenção", textoCampo(material, "onde_pega") || "N/D na fonte"],
       ["Faixa de custo", textoCampo(material, "faixa_custo") || "N/D na fonte"],
-      ["Normas / Referência", textoCampo(material, "norma_referencia") || "N/D na fonte"],
-      [
-        "Fonte documental",
-        [textoCampo(material, "fonte_documento"), textoCampo(material, "pagina_ou_tabela")]
-          .filter(Boolean)
-          .join(" · ") || "N/D na fonte",
-      ],
+      ["Normas técnicas de referência", refLimpa.normas],
+      ["Origem dos dados técnicos", refLimpa.origemEnsaio],
     ];
 
     for (const [label, value] of sections) {

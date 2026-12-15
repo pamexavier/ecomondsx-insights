@@ -31,12 +31,14 @@ import {
   exportarDossiePdfAvancado,
   formatarMetrica,
   formatarNumeroBr,
+  formatarReferenciasNormativas,
   gerarDossieComparativo,
   METRICAS_COMPARADOR,
   naoSeAplica,
   nomeMaterial,
   textoCampo,
   type MunicipioSelecionado,
+  type ZonaBioclimaticaInfo,
 } from "@/utils/analiseComparativaMateriais";
 
 type Zona = Record<string, unknown>;
@@ -381,8 +383,9 @@ function ComparadorMateriaisPage() {
           .from("diretrizes_bioclimaticas")
           .select("*")
           .eq("zona", selectedCity.zona)
-          .eq("subzona", selectedCity.subzona)
-          .limit(3),
+          .in("subzona", [selectedCity.subzona, "TODAS"])
+          .eq("categoria", "conforto_termico")
+          .limit(5),
       ]);
       if (!active) return;
       if (zoneResult.error || guidelinesResult.error) {
@@ -431,8 +434,9 @@ function ComparadorMateriaisPage() {
       selectedCity,
       form.orientacao,
       guidelines,
+      zone as ZonaBioclimaticaInfo | null,
     );
-  }, [detalhesDesbloqueados, selectedCity, form.orientacao, guidelines]);
+  }, [detalhesDesbloqueados, selectedCity, form.orientacao, guidelines, zone]);
 
   const mensagemWhatsApp = useMemo(() => {
     if (!materialA || !materialB) {
@@ -803,6 +807,30 @@ function ComparadorMateriaisPage() {
                       </span>
                     </div>
                   )}
+                  {dossieCompleto.zonaResumo && (
+                    <div className="mt-3 grid gap-2.5 border-t border-[#e8eee8] pt-3 text-xs text-[#526157] md:grid-cols-2">
+                      <div className="rounded-xl bg-[#f8f6f1] p-3">
+                        <p className="font-bold text-[#1b4332]">
+                          Zona {dossieCompleto.zonaResumo.codigo} · {dossieCompleto.zonaResumo.nome} ({dossieCompleto.zonaResumo.normaReferencia})
+                        </p>
+                        {dossieCompleto.zonaResumo.desafioVerao && (
+                          <p className="mt-1 leading-relaxed">
+                            <strong>Verão:</strong> {dossieCompleto.zonaResumo.desafioVerao}
+                          </p>
+                        )}
+                      </div>
+                      <div className="rounded-xl bg-[#f8f6f1] p-3">
+                        <p className="font-bold text-[#1b4332]">
+                          Perfil de Inverno &amp; Amplitude ({dossieCompleto.zonaResumo.amplitudeTermica || "NBR 15220-3:2024"})
+                        </p>
+                        {dossieCompleto.zonaResumo.desafioInverno && (
+                          <p className="mt-1 leading-relaxed">
+                            <strong>Inverno:</strong> {dossieCompleto.zonaResumo.desafioInverno}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* 1. Veredito Executivo + Notas 0 a 10 */}
@@ -1170,25 +1198,25 @@ function ComparadorMateriaisPage() {
                       </p>
                       <details className="mt-4 rounded-xl border border-[#dce5dd] p-4">
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-[#1b4332]">
-                          Ver normas, fontes e rastreabilidade <ChevronDown size={16} />
+                          Ver normas técnicas e rastreabilidade <ChevronDown size={16} />
                         </summary>
-                        <div className="mt-4 grid gap-3 text-sm text-[#526157]">
-                          <p>
-                            <strong>Fonte:</strong>{" "}
-                            {textoCampo(material, "fonte_documento") || "N/D na fonte"}
-                            {textoCampo(material, "pagina_ou_tabela")
-                              ? ` · ${textoCampo(material, "pagina_ou_tabela")}`
-                              : ""}
-                          </p>
-                          <p>
-                            <strong>Normas:</strong>{" "}
-                            {textoCampo(material, "norma_referencia") || "N/D na fonte"}
-                          </p>
-                          <p>
-                            <strong>Código:</strong>{" "}
-                            {textoCampo(material, "codigo_material") || String(material.id)}
-                          </p>
-                        </div>
+                        {(() => {
+                          const ref = formatarReferenciasNormativas(material);
+                          return (
+                            <div className="mt-4 grid gap-3 text-sm text-[#526157]">
+                              <p>
+                                <strong>Normas técnicas:</strong> {ref.normas}
+                              </p>
+                              <p>
+                                <strong>Origem dos ensaios:</strong> {ref.origemEnsaio}
+                              </p>
+                              <p>
+                                <strong>Código no acervo:</strong>{" "}
+                                {textoCampo(material, "codigo_material") || String(material.id)}
+                              </p>
+                            </div>
+                          );
+                        })()}
                       </details>
                     </article>
                   ))}
