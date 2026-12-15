@@ -584,9 +584,9 @@ function ComparadorMateriaisPage() {
               <span className="italic text-[#749c82]">Decida com critério.</span>
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-[#526157]">
-              Escolha dois materiais abaixo e solicite o dossiê comparativo completo em PDF A4 — com
-              nota de adequação 0–10, simulação física em Watts/BTU, risco de mofo (ISO 13788),
-              conformidade NBR, checklist de obra e cruzamento com a estação INMET da sua cidade.
+              {detalhesDesbloqueados
+                ? "Selecione dois materiais, informe a cidade e a fachada da obra para simular em tempo real (Watts/BTU, risco de mofo ISO 13788, conformidade NBR e checklist de obra) e exportar o dossiê em PDF A4."
+                : "Escolha dois materiais abaixo e solicite o dossiê comparativo completo em PDF A4 — com nota de adequação 0–10, simulação física em Watts/BTU, risco de mofo (ISO 13788), conformidade NBR, checklist de obra e cruzamento com a estação INMET da sua cidade."}
             </p>
           </div>
           <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6 shadow-2xs">
@@ -1364,6 +1364,50 @@ function ComparadorMateriaisPage() {
           </section>
         )}
 
+        {detalhesDesbloqueados && dossieCompleto ? (
+          <section className="rounded-[1.75rem] border border-[#dce5dd] bg-[#edf3ed] p-6 sm:p-8 text-[#26342c]">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-2xl">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#256a4a]">
+                  Próximo passo do projeto
+                </p>
+                <h2 className="mt-1 font-display text-2xl text-[#1b4332] sm:text-3xl">
+                  Quer cruzar esses materiais com a sombra real 3D do endereço?
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-[#526157]">
+                  O Diagnóstico Solar 3D analisa o terreno exato, a sombra dos prédios vizinhos, a
+                  estação INMET e a incidência hora a hora em cada fachada.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportarDossiePdfAvancado(
+                      detalhesDesbloqueados.a,
+                      detalhesDesbloqueados.b,
+                      dossieCompleto,
+                      selectedCity,
+                      form.orientacao,
+                    )
+                  }
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#1b4332]/25 bg-white px-5 py-3 text-xs font-semibold text-[#1b4332] transition hover:border-[#1b4332] cursor-pointer sm:text-sm"
+                >
+                  <FileDown size={16} />
+                  <span>Baixar Dossiê PDF A4</span>
+                </button>
+                <Link
+                  to="/wellness-analise-solar"
+                  search={{ obraId: undefined, acesso: undefined }}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#1b4332] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#256a4a] sm:text-sm"
+                >
+                  <Building2 size={15} />
+                  <span>Abrir Estudo Solar 3D</span>
+                </Link>
+              </div>
+            </div>
+          </section>
+        ) : (
         <section
           id="solicitar-comparativo"
           className="scroll-mt-20 overflow-hidden rounded-[1.75rem] border border-[#dce5dd] bg-[#edf3ed] text-[#26342c]"
@@ -1638,6 +1682,7 @@ function ComparadorMateriaisPage() {
             </div>
           </div>
         </section>
+        )}
         <a
           href="#topo"
           onClick={(e) => {
