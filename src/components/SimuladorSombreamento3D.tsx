@@ -27,6 +27,8 @@ import {
   Columns2,
   SlidersHorizontal,
   ChevronDown,
+  ArrowLeft,
+  X,
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
 import PalcoGoogle3D, {
@@ -1576,21 +1578,56 @@ export default function SimuladorSombreamento3D({
 
   const alternarTelaCheia = useCallback(async () => {
     const el = rootRef.current;
-    if (!el) return;
-    try {
-      if (!document.fullscreenElement) await el.requestFullscreen();
-      else await document.exitFullscreen();
-    } catch {
-      toast.error("Não foi possível alternar para tela cheia neste navegador.");
+    if (telaCheia) {
+      setTelaCheia(false);
+      if (typeof document !== "undefined" && document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // ignore
+        }
+      }
+      return;
     }
-  }, []);
+
+    setTelaCheia(true);
+    if (el && typeof el.requestFullscreen === "function") {
+      try {
+        await el.requestFullscreen();
+      } catch {
+        // Fallback em overlay fixed 100dvh já está ativo (ex.: Safari iOS)
+      }
+    }
+  }, [telaCheia]);
 
   useEffect(() => {
-    const onFsChange = () =>
-      setTelaCheia(document.fullscreenElement === rootRef.current);
+    const onFsChange = () => {
+      if (document.fullscreenElement === rootRef.current) {
+        setTelaCheia(true);
+      } else if (document.fullscreenElement === null) {
+        // Quando sai do fullscreen nativo (Esc ou botão Voltar do Android), fecha também o overlay
+        setTelaCheia(false);
+      }
+    };
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
+
+  useEffect(() => {
+    if (!telaCheia) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyEsc = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        setTelaCheia(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyEsc);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyEsc);
+    };
+  }, [telaCheia]);
 
   const onKeyDownSimulador = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -1660,19 +1697,47 @@ export default function SimuladorSombreamento3D({
       onKeyDown={onKeyDownSimulador}
       className={`bg-[#F7FAF8] overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#3A7D5E]/50 ${
         telaCheia
-          ? "fixed inset-0 z-50 flex flex-col"
+          ? "fixed inset-0 z-[9999] h-[100dvh] w-screen flex flex-col"
           : "rounded-2xl border border-[#DCE4DF] shadow-sm"
       }`}
     >
+      {/* Barra fixa de saída da Tela Cheia (sempre visível no celular e no desktop!) */}
+      {telaCheia && (
+        <div className="bg-[#18221F] text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 border-b border-white/10">
+          <button
+            type="button"
+            onClick={alternarTelaCheia}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:bg-white/30 px-3 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="size-3.5" />
+            Voltar
+          </button>
+          <span className="text-[11px] font-bold text-emerald-100 truncate">
+            {nomeOrient} ({Math.round(azReal)}°) · {ROTULO_ESTACAO[estacao]} {horaFormatada}h
+          </span>
+          <button
+            type="button"
+            onClick={alternarTelaCheia}
+            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+            aria-label="Fechar tela cheia"
+            title="Sair da tela cheia (Esc)"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+
       <div
-        className={`grid grid-cols-1 lg:grid-cols-12 ${
-          telaCheia ? "flex-1 min-h-0" : ""
-        }`}
+        className={
+          telaCheia
+            ? "flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12"
+            : "grid grid-cols-1 lg:grid-cols-12"
+        }
       >
         {/* ── COLUNA ESQUERDA (9 cols em XL): MAPA SOLAR SUNCALC / GOOGLE SOLAR + TIMELINE ── */}
         <div
           className={`lg:col-span-8 xl:col-span-9 bg-[#0F172A] flex flex-col overflow-hidden ${
-            telaCheia ? "h-full min-h-0" : ""
+            telaCheia ? "flex-1 min-h-0 h-full" : ""
           }`}
         >
           {/* Barra Limpa de Camadas e Filtros ACIMA do palco 3D (1 linha compacta no celular + menu recolhível) */}
@@ -1971,9 +2036,51 @@ export default function SimuladorSombreamento3D({
             </div>
           )}
 
+          {/* Faixa compacta das 4 Estações ACIMA do palco no Mobile/Tablet (troca a estação vendo a imagem mudar na hora, sem rolar!) */}
+          <div className="lg:hidden bg-[#F7FAF8] border-b border-[#DCE4DF] px-2 py-1 shrink-0">
+            <div className="grid grid-cols-4 gap-1">
+              {(["Verao", "Outono", "Inverno", "Primavera"] as const).map((est) => {
+                const ativo = estacao === est;
+                const res = resumoEstacoes[est];
+                return (
+                  <button
+                    key={est}
+                    type="button"
+                    onClick={() => setEstacao(est)}
+                    className={`px-1 py-1 rounded-lg text-center transition-all border cursor-pointer ${
+                      ativo
+                        ? "bg-[#255841] text-white border-[#255841] shadow-xs"
+                        : "bg-white text-[#18221F] border-[#DCE4DF]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-center gap-1">
+                      <span
+                        className="size-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: CORES_ESTACAO[est] }}
+                      />
+                      <span className="text-[10px] font-bold truncate">
+                        {ROTULO_ESTACAO[est]}
+                      </span>
+                      {res.bloqueado > 0 && (
+                        <span
+                          className={`text-[8.5px] font-mono font-black shrink-0 ${
+                            ativo ? "text-rose-200" : "text-rose-600"
+                          }`}
+                          title={`${res.bloqueado}h bloqueada(s) pelo entorno`}
+                        >
+                          ·{res.bloqueado}b
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div
             className={`relative w-full overflow-hidden select-none ${
-              telaCheia ? "flex-1 min-h-[300px]" : "h-[300px] sm:h-[490px] xl:h-[540px]"
+              telaCheia ? "flex-1 min-h-0" : "h-[250px] sm:h-[490px] xl:h-[540px]"
             }`}
           >
             {/* Palco Principal: Google 3D (persistente, 1 sessão) + Mapa Aéreo SunCalc (ou Lado a Lado) */}
@@ -2818,52 +2925,75 @@ export default function SimuladorSombreamento3D({
             </div>
           </div>
 
-          {/* Seletor de Estações COLADO logo abaixo do palco no Mobile/Tablet (vê o sol e sombras mudarem sem rolar!) */}
-          <div className="lg:hidden bg-[#F7FAF8] border-t border-[#DCE4DF] px-2.5 py-2 shrink-0">
-            <div className="grid grid-cols-4 gap-1">
-              {(["Verao", "Outono", "Inverno", "Primavera"] as const).map((est) => {
-                const ativo = estacao === est;
-                const res = resumoEstacoes[est];
-                return (
-                  <button
-                    key={est}
-                    type="button"
-                    onClick={() => setEstacao(est)}
-                    className={`px-1.5 py-1.5 rounded-lg text-center transition-all border cursor-pointer ${
-                      ativo
-                        ? "bg-[#255841] text-white border-[#255841] shadow-xs"
-                        : "bg-white text-[#18221F] border-[#DCE4DF]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-center gap-1">
-                      <span
-                        className="size-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: CORES_ESTACAO[est] }}
-                      />
-                      <span className="text-[10.5px] font-bold truncate">
-                        {ROTULO_ESTACAO[est]}
-                      </span>
-                    </div>
-                    <div
-                      className={`text-[9px] font-mono font-bold mt-0.5 ${
-                        ativo
-                          ? "text-emerald-200"
-                          : res.bloqueado > 0
-                            ? "text-rose-600"
-                            : "text-[#52605B]"
+          {/* ── CONSOLE INFERIOR DE LINHA DO TEMPO SOLAR ── */}
+          <div className="bg-white px-2.5 sm:px-4 py-1.5 sm:py-3 border-t border-[#DCE4DF] space-y-1.5 sm:space-y-2.5 shrink-0">
+            {/* Versão Mobile Ultracompacta (Play + Hora + Slider na mesma linha — cabe tudo sem rolar!) */}
+            <div className="flex sm:hidden items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setReproduzindo((r) => !r)}
+                className="size-8 rounded-lg bg-[#255841] active:bg-[#1D4633] text-white flex items-center justify-center shrink-0 shadow-2xs cursor-pointer"
+                aria-label={reproduzindo ? "Pausar animação solar" : "Animar trajetória solar"}
+              >
+                {reproduzindo ? (
+                  <Pause className="size-3.5" />
+                ) : (
+                  <Play className="size-3.5" />
+                )}
+              </button>
+              <span className="text-[11px] font-mono font-black text-[#18221F] tabular-nums shrink-0 w-10">
+                {horaFormatada}
+              </span>
+              <input
+                type="range"
+                min={horaMin}
+                max={horaMax}
+                step={0.25}
+                value={horaSlider}
+                onChange={(e) => {
+                  setReproduzindo(false);
+                  setHoraSlider(Number(e.target.value));
+                }}
+                aria-label="Horário da simulação solar"
+                className="flex-1 min-w-0 accent-[#255841] cursor-pointer h-2"
+              />
+            </div>
+
+            {timelineHoras.length > 0 && (
+              <div className="flex sm:hidden items-center gap-0.5">
+                {timelineHoras.map((item) => {
+                  const selecionado = Math.abs(horaSlider - item.hora) < 0.5;
+                  const corBarra =
+                    item.estado === "sol"
+                      ? "bg-amber-400"
+                      : item.estado === "bloqueado"
+                        ? "bg-rose-400"
+                        : "bg-slate-200";
+                  return (
+                    <button
+                      key={`mob-${item.hora}`}
+                      type="button"
+                      onClick={() => irParaHorario(item.hora)}
+                      className={`flex-1 flex flex-col items-center gap-0.5 py-0.5 rounded cursor-pointer ${
+                        selecionado ? "ring-1 ring-[#255841] bg-[#EBF3EE]/70" : ""
                       }`}
                     >
-                      {res.sol}h{res.bloqueado > 0 ? ` · ${res.bloqueado}b` : ""}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                      <span className={`w-full h-1.5 rounded-full ${corBarra}`} />
+                      <span
+                        className={`text-[7.5px] font-mono leading-none ${
+                          selecionado ? "font-black text-[#255841]" : "text-[#7A8883]"
+                        }`}
+                      >
+                        {item.hora % 3 === 0 || selecionado ? `${item.hora}h` : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-          {/* ── CONSOLE INFERIOR DE LINHA DO TEMPO SOLAR ── */}
-          <div className="bg-white px-2.5 sm:px-4 py-2 sm:py-3 border-t border-[#DCE4DF] space-y-2 sm:space-y-2.5 shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Versão Desktop Completa (intacta) */}
+            <div className="hidden sm:flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -2926,7 +3056,7 @@ export default function SimuladorSombreamento3D({
             </div>
 
             {timelineHoras.length > 0 && (
-              <div className="space-y-1">
+              <div className="hidden sm:block space-y-1">
                 <div className="flex items-center gap-1">
                   {timelineHoras.map((item) => {
                     const selecionado = Math.abs(horaSlider - item.hora) < 0.5;
@@ -3004,8 +3134,8 @@ export default function SimuladorSombreamento3D({
 
         {/* ── COLUNA DIREITA (3 cols em XL): CONTROLES E DIAGNÓSTICO EM TEMPO REAL ── */}
         <div
-          className={`lg:col-span-4 xl:col-span-3 border-t lg:border-t-0 lg:border-l border-[#DCE4DF] bg-[#F7FAF8] p-2.5 sm:p-4 flex flex-col gap-2.5 sm:gap-3 ${
-            telaCheia ? "overflow-y-auto" : ""
+          className={`lg:col-span-4 xl:col-span-3 border-t lg:border-t-0 lg:border-l border-[#DCE4DF] bg-[#F7FAF8] p-2.5 sm:p-4 flex-col gap-2.5 sm:gap-3 ${
+            telaCheia ? "hidden lg:flex overflow-y-auto" : "flex"
           }`}
         >
           {/* Toggle Recolhível para Mobile/Tablet (começa fechado para não poluir) */}

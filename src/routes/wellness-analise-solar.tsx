@@ -6003,7 +6003,7 @@ export default function VectorZoneamento() {
                           <div className="space-y-5">
                             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF2EF] pb-3">
                               <div>
-                                <h4 className="text-base font-black text-[#18221F]">
+                                <h4 className="text-sm sm:text-base font-black text-[#18221F]">
                                   Análise de Obstruções do Entorno (
                                   <abbr
                                     title="Modelo Digital de Superfície: mapa 3D por satélite com a altura real de edificações e árvores vizinhas."
@@ -6013,7 +6013,7 @@ export default function VectorZoneamento() {
                                   </abbr>{" "}
                                   · {rotuloRaioEntorno})
                                 </h4>
-                                <p className="text-xs text-[#52605B] mt-0.5">
+                                <p className="hidden sm:block text-xs text-[#52605B] mt-0.5">
                                   Setores vizinhos, distância e ângulo de bloqueio
                                   solar sobre a fachada.
                                 </p>
@@ -6426,25 +6426,26 @@ export default function VectorZoneamento() {
                     ref={simuladorSectionRef}
                     className={
                       moduloPainel === "horarios"
-                        ? "rounded-3xl border border-[#DCE4DF] bg-surface p-4 md:p-5 shadow-sm scroll-mt-6"
+                        ? "rounded-2xl sm:rounded-3xl border border-[#DCE4DF] bg-surface p-2 sm:p-4 md:p-5 shadow-sm scroll-mt-4"
                         : "hidden"
                     }
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
-                      <div>
-                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-strong">
+                    <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3.5 px-1 sm:px-0">
+                      <div className="min-w-0">
+                        <p className="hidden sm:block text-[10px] font-black uppercase tracking-[0.2em] text-brand-strong">
                           Estúdio Solar Interativo · Tela Expandida
                         </p>
-                        <h3 className="text-lg sm:text-xl font-black text-ink">
-                          Simulação 3D da fachada, sombras reais e comparação com satélite
+                        <h3 className="text-sm sm:text-xl font-black text-ink truncate sm:whitespace-normal">
+                          Simulação 3D solar
+                          <span className="hidden sm:inline"> da fachada, sombras reais e comparação com satélite</span>
                         </h3>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1.5 text-[11px] font-mono font-bold text-[#255841]">
-                          <Building2 className="size-3.5 text-brand shrink-0" />
-                          Fachada {fachadaAtual}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-lg sm:rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-mono font-bold text-[#255841]">
+                          <Building2 className="size-3 sm:size-3.5 text-brand shrink-0" />
+                          {fachadaAtual}
                           {Number.isFinite(andarAnalise) && andarAnalise > 0
-                            ? ` · ${andarAnalise}º andar`
+                            ? ` · ${andarAnalise}º`
                             : " · Térreo"}
                         </span>
                       </div>
