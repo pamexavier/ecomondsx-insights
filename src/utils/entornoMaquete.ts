@@ -409,8 +409,9 @@ export async function carregarEntornoMaquete(
   opcoes: { endpoint?: string; ignorarCache?: boolean } = {},
 ): Promise<EntornoMaquete> {
   const chave = chaveCache(lat, lng, raioM);
+  const chaveV1 = `vx-entorno-v1:${lat.toFixed(4)},${lng.toFixed(4)},${raioM}`;
   if (!opcoes.ignorarCache) {
-    const c = lerCache(chave);
+    const c = lerCache(chave) || lerCache(chaveV1);
     if (c) return c;
   }
 
@@ -430,8 +431,36 @@ export async function carregarEntornoMaquete(
     if (j?.versao !== 1 || !Array.isArray(j.predios)) throw new Error("resposta inválida");
     entorno = j;
   } else {
-    const data = await consultarOverpass(montarConsultaOverpass(lat, lng, raioM));
-    entorno = parseOverpass(data, lat, lng, raioM);
+    // 1. Tenta primeiro o proxy/cache próprio (/api/entorno-osm no Cloudflare Worker)
+    let viaProxy: EntornoMaquete | null = null;
+    try {
+      const qs = new URLSearchParams({
+        lat: String(lat),
+        lng: String(lng),
+        raioM: String(Math.round(raioM)),
+      });
+      const r = await comTimeout(
+        fetch(`/api/entorno-osm?${qs.toString()}`),
+        16000,
+        "tempo esgotado no proxy OSM",
+      );
+      if (r.ok) {
+        const j = (await r.json()) as EntornoMaquete;
+        if (j?.versao === 1 && Array.isArray(j.predios)) {
+          viaProxy = j;
+        }
+      }
+    } catch {
+      viaProxy = null;
+    }
+
+    if (viaProxy) {
+      entorno = viaProxy;
+    } else {
+      // 2. Fallback direto no Overpass se o proxy falhar
+      const data = await consultarOverpass(montarConsultaOverpass(lat, lng, raioM));
+      entorno = parseOverpass(data, lat, lng, raioM);
+    }
   }
   gravarCache(chave, entorno);
   return entorno;

@@ -827,7 +827,7 @@ export default function SimuladorSombreamento3D({
     return () => {
       cancelado = true;
     };
-  }, [modoMaquete, latNum, lngNum, raioMapa, perfilHorizonte]);
+  }, [modoMaquete, latNum, lngNum, raioMapa, perfilHorizonte, modelo3D]);
 
   // Foto de satélite atual (Google Static Maps) alinhada metricamente ao ponto (lat, lng),
   // evitando divergência quando a ortofoto do DSM é antiga (ex: 2012), com fallback automático.

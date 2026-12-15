@@ -28,6 +28,7 @@ import { Route as ApiAlertasRsRouteImport } from './routes/api.alertas-rs'
 import { Route as ApiAnaliseSolarRouteImport } from './routes/api.analise-solar'
 import { Route as ApiCapturarLeadRouteImport } from './routes/api.capturar-lead'
 import { Route as ApiComparativoMateriaisRouteImport } from './routes/api.comparativo-materiais'
+import { Route as ApiEntornoOsmRouteImport } from './routes/api.entorno-osm'
 import { Route as ApiSolicitarComparativoRouteImport } from './routes/api.solicitar-comparativo'
 import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
 import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
@@ -134,6 +135,11 @@ const ApiComparativoMateriaisRoute = ApiComparativoMateriaisRouteImport.update({
   path: '/api/comparativo-materiais',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEntornoOsmRoute = ApiEntornoOsmRouteImport.update({
+  id: '/api/entorno-osm',
+  path: '/api/entorno-osm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSolicitarComparativoRoute = ApiSolicitarComparativoRouteImport.update({
   id: '/api/solicitar-comparativo',
   path: '/api/solicitar-comparativo',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
+  '/api/entorno-osm': typeof ApiEntornoOsmRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
@@ -236,6 +243,7 @@ export interface FileRoutesByTo {
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
+  '/api/entorno-osm': typeof ApiEntornoOsmRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/api/analise-solar': typeof ApiAnaliseSolarRoute
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
+  '/api/entorno-osm': typeof ApiEntornoOsmRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/api/analise-solar'
     | '/api/capturar-lead'
     | '/api/comparativo-materiais'
+    | '/api/entorno-osm'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
     | '/api/tendencias'
@@ -332,6 +342,7 @@ export interface FileRouteTypes {
     | '/api/analise-solar'
     | '/api/capturar-lead'
     | '/api/comparativo-materiais'
+    | '/api/entorno-osm'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
     | '/api/tendencias'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/api/analise-solar'
     | '/api/capturar-lead'
     | '/api/comparativo-materiais'
+    | '/api/entorno-osm'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
     | '/api/tendencias'
@@ -395,6 +407,7 @@ export interface RootRouteChildren {
   ApiAnaliseSolarRoute: typeof ApiAnaliseSolarRoute
   ApiCapturarLeadRoute: typeof ApiCapturarLeadRoute
   ApiComparativoMateriaisRoute: typeof ApiComparativoMateriaisRoute
+  ApiEntornoOsmRoute: typeof ApiEntornoOsmRoute
   ApiSolicitarComparativoRoute: typeof ApiSolicitarComparativoRoute
   ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
   ApiTendenciasRoute: typeof ApiTendenciasRoute
@@ -542,6 +555,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiComparativoMateriaisRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/entorno-osm': {
+      id: '/api/entorno-osm'
+      path: '/api/entorno-osm'
+      fullPath: '/api/entorno-osm'
+      preLoaderRoute: typeof ApiEntornoOsmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/solicitar-comparativo': {
       id: '/api/solicitar-comparativo'
       path: '/api/solicitar-comparativo'
@@ -635,6 +655,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAnaliseSolarRoute: ApiAnaliseSolarRoute,
   ApiCapturarLeadRoute: ApiCapturarLeadRoute,
   ApiComparativoMateriaisRoute: ApiComparativoMateriaisRoute,
+  ApiEntornoOsmRoute: ApiEntornoOsmRoute,
   ApiSolicitarComparativoRoute: ApiSolicitarComparativoRoute,
   ApiSyncAlertasRoute: ApiSyncAlertasRoute,
   ApiTendenciasRoute: ApiTendenciasRoute,
