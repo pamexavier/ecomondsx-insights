@@ -1351,6 +1351,7 @@ function MapaEntorno({
   prediosSimulados = [],
   estacaoSelecionada = "Todas",
   onSelectEstacao,
+  compacto = false,
 }: {
   mapa: any;
   perfil: any[];
@@ -1360,6 +1361,7 @@ function MapaEntorno({
   prediosSimulados?: PredioSimulado[];
   estacaoSelecionada?: EstacaoMapaEntorno;
   onSelectEstacao?: (estacao: EstacaoMapaEntorno) => void;
+  compacto?: boolean;
 }) {
   if (!mapa?.imagem || !mapa?.observador) return null;
   const R: number = mapa.raioMetros ?? 60;
@@ -1568,7 +1570,7 @@ function MapaEntorno({
         <svg
           viewBox={`${svgX} ${svgY} ${w} ${h}`}
           preserveAspectRatio="xMidYMid slice"
-          className="block w-full aspect-[16/9]"
+          className={`block w-full ${compacto ? "aspect-[16/8.1]" : "aspect-[16/9]"}`}
           role="img"
           aria-label="Mapa aéreo do entorno com obstáculos solares"
         >
@@ -1980,37 +1982,46 @@ function MapaEntorno({
               </text>
             </g>
 
-            {!callout && (
-              <g
-                transform={`translate(${svgX + w - u * 29.5}, ${
-                  svgY + h - u * 5.2
-                })`}
-              >
-                <rect
-                  x={0}
-                  y={0}
-                  width={u * 27.5}
-                  height={u * 3.6}
-                  rx={u * 1.8}
-                  fill="#064E3B"
-                  fillOpacity="0.9"
-                  stroke="#34D399"
-                  strokeWidth={u * 0.18}
-                />
-                <text
-                  x={u * 13.75}
-                  y={u * 2.3}
-                  textAnchor="middle"
-                  fontSize={u * 1.4}
-                  fontWeight="800"
-                  fill="#ECFDF5"
+            {!callout && (() => {
+              const semSolNaEstacao =
+                Boolean(dadosEstacaoAtiva) &&
+                dadosEstacaoAtiva!.pontosSol.length === 0;
+              const textoSelo = semSolNaEstacao
+                ? `${infoEstacao.rotulo.toUpperCase()} · SEM SOL DIRETO NA FACHADA`
+                : estacaoSelecionada === "Todas"
+                  ? "SEM BLOQUEIO SOLAR NA FACHADA"
+                  : `SEM OBSTRUÇÃO NO ${infoEstacao.rotulo.toUpperCase()}`;
+              const larguraSelo = semSolNaEstacao ? u * 33.5 : u * 27.5;
+              return (
+                <g
+                  transform={`translate(${svgX + w - larguraSelo - u * 2}, ${
+                    svgY + h - u * 5.2
+                  })`}
                 >
-                  {estacaoSelecionada === "Todas"
-                    ? "SEM BLOQUEIO SOLAR NA FACHADA"
-                    : `SEM OBSTRUÇÃO NO ${infoEstacao.rotulo.toUpperCase()}`}
-                </text>
-              </g>
-            )}
+                  <rect
+                    x={0}
+                    y={0}
+                    width={larguraSelo}
+                    height={u * 3.6}
+                    rx={u * 1.8}
+                    fill={semSolNaEstacao ? "#1E293B" : "#064E3B"}
+                    fillOpacity="0.92"
+                    stroke={semSolNaEstacao ? infoEstacao.cor : "#34D399"}
+                    strokeWidth={u * 0.18}
+                  />
+                  <text
+                    x={larguraSelo / 2}
+                    y={u * 2.3}
+                    textAnchor="middle"
+                    fontSize={u * 1.35}
+                    fontWeight="800"
+                    fill="#F8FAFC"
+                  >
+                    {textoSelo}
+                  </text>
+                </g>
+              );
+            })()}
 
             <g
               transform={`translate(${svgX + w - u * (estacaoSelecionada === "Todas" ? 19.5 : 26.5)}, ${
@@ -6903,6 +6914,7 @@ export default function VectorZoneamento() {
                           prediosSimulados={prediosSimulados}
                           estacaoSelecionada={estacaoMapaEntorno}
                           onSelectEstacao={setEstacaoMapaEntorno}
+                          compacto
                         />
                       </div>
                     </div>

@@ -37,6 +37,7 @@ import {
   calibrarAlturasComDSM,
   acrescentarVegetacaoDSM,
   criarEntornoMaqueteDoPerfil,
+  extrairEntornoDoModelo3D,
   xyLocalParaLonLat,
   type EntornoMaquete,
 } from "@/utils/entornoMaquete";
@@ -766,16 +767,23 @@ export default function SimuladorSombreamento3D({
           latNum,
           lngNum,
         );
-        // Se o OpenStreetMap tiver poucos ou nenhum prédio mapeado na quadra, mescla com os volumes reais do DSM
+        // Se o OpenStreetMap tiver poucos ou nenhum prédio mapeado na quadra,
+        // extrai toda a vizinhança real direto da matriz 3D do satélite DSM (e fallback do perfil)
         let visual = osmComDSM;
-        if (osmComDSM.predios.length < 3 && perfilDSM.length > 0) {
-          const dsmEntorno = criarEntornoMaqueteDoPerfil(
-            perfilDSM,
-            latNum,
-            lngNum,
-            entorno.raioM,
-          );
-          if (dsmEntorno.predios.length > 0 || dsmEntorno.arvores.length > 0) {
+        if (osmComDSM.predios.length < 3) {
+          const dsmMatriz = extrairEntornoDoModelo3D(modelo3D, latNum, lngNum);
+          const dsmEntorno =
+            dsmMatriz && dsmMatriz.predios.length > 0
+              ? dsmMatriz
+              : perfilDSM.length > 0
+                ? criarEntornoMaqueteDoPerfil(
+                    perfilDSM,
+                    latNum,
+                    lngNum,
+                    entorno.raioM,
+                  )
+                : null;
+          if (dsmEntorno && (dsmEntorno.predios.length > 0 || dsmEntorno.arvores.length > 0)) {
             visual = {
               ...osmComDSM,
               fonte: osmComDSM.predios.length === 0 ? "DSM" : osmComDSM.fonte,
@@ -799,12 +807,16 @@ export default function SimuladorSombreamento3D({
       .catch(() => {
         if (cancelado) return;
         const perfilDSM = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
-        const fallback = criarEntornoMaqueteDoPerfil(
-          perfilDSM,
-          latNum,
-          lngNum,
-          Math.max(80, Math.min(180, raioMapa * 2)),
-        );
+        const dsmMatriz = extrairEntornoDoModelo3D(modelo3D, latNum, lngNum);
+        const fallback =
+          dsmMatriz && (dsmMatriz.predios.length > 0 || dsmMatriz.arvores.length > 0)
+            ? dsmMatriz
+            : criarEntornoMaqueteDoPerfil(
+                perfilDSM,
+                latNum,
+                lngNum,
+                Math.max(80, Math.min(180, raioMapa * 2)),
+              );
         if (!fallback.predios.length && !fallback.arvores.length) {
           setEstadoEntornoMaquete("erro");
           return;
