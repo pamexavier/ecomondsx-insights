@@ -1386,6 +1386,8 @@ function MapaEntorno({
       azimute: number;
       elevacao: number;
       bloqueado: boolean;
+      naFrente: boolean;
+      solDireto: boolean;
     }[] = [];
 
     if (horarios && typeof horarios === "object") {
@@ -1400,18 +1402,18 @@ function MapaEntorno({
         const solDireto = d?.status === "Sol direto";
         if (bloqueado) horasBloq += 1;
         else if (solDireto) horasSol += 1;
-        if (naFrente && (solDireto || bloqueado)) {
-          const horaNum = parseInt(String(horaStr).replace(/\D/g, ""), 10);
-          pontosSol.push({
-            horaNum: Number.isFinite(horaNum) ? horaNum : 0,
-            horaLabel: Number.isFinite(horaNum)
-              ? `${String(horaNum).padStart(2, "0")}h`
-              : String(horaStr),
-            azimute: az,
-            elevacao: el,
-            bloqueado,
-          });
-        }
+        const horaNum = parseInt(String(horaStr).replace(/\D/g, ""), 10);
+        pontosSol.push({
+          horaNum: Number.isFinite(horaNum) ? horaNum : 0,
+          horaLabel: Number.isFinite(horaNum)
+            ? `${String(horaNum).padStart(2, "0")}h`
+            : String(horaStr),
+          azimute: az,
+          elevacao: el,
+          bloqueado,
+          naFrente,
+          solDireto,
+        });
       }
     }
     pontosSol.sort((a, b) => a.horaNum - b.horaNum);
@@ -1792,17 +1794,21 @@ function MapaEntorno({
               );
             })}
 
-            {/* Arco de direção solar da estação selecionada */}
+            {/* Trajetória solar completa (nascer → meio-dia → pôr do sol) da estação selecionada */}
             {dadosEstacaoAtiva && dadosEstacaoAtiva.pontosSol.length > 0 && (() => {
-              const rSol = Math.min(raioCone * 0.88, Math.min(w, h) * 0.42);
+              const rMax = Math.min(raioCone * 0.92, Math.min(w, h) * 0.44);
               const pts = dadosEstacaoAtiva.pontosSol.map((pt) => {
-                const rad = (pt.azimute * Math.PI) / 180;
+                const azRad = (pt.azimute * Math.PI) / 180;
+                const elRad = (Math.max(0, Math.min(89, pt.elevacao)) * Math.PI) / 180;
+                // Projeção de planta: sol baixo fica na borda externa, sol alto (verão ao meio-dia) passa próximo ao telhado
+                const rProj = rMax * (0.22 + 0.78 * Math.cos(elRad));
                 return {
                   ...pt,
-                  x: obs.x + Math.sin(rad) * rSol,
-                  y: -obs.y - Math.cos(rad) * rSol,
+                  x: obs.x + Math.sin(azRad) * rProj,
+                  y: -obs.y - Math.cos(azRad) * rProj,
                 };
               });
+              const ptsNaFrente = pts.filter((p) => p.naFrente && (p.solDireto || p.bloqueado));
               const indicesLabel = new Set<number>([
                 0,
                 Math.floor(pts.length / 2),
@@ -1810,65 +1816,103 @@ function MapaEntorno({
               ]);
               return (
                 <g>
+                  {/* Arco completo da estação (tracejado suave no trecho atrás da fachada) */}
                   {pts.length > 1 && (
+                    <>
+                      <polyline
+                        points={pts.map((pt) => `${pt.x},${pt.y}`).join(" ")}
+                        fill="none"
+                        stroke="#0F172A"
+                        strokeOpacity="0.45"
+                        strokeWidth={u * 0.95}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <polyline
+                        points={pts.map((pt) => `${pt.x},${pt.y}`).join(" ")}
+                        fill="none"
+                        stroke={dadosEstacaoAtiva.cor}
+                        strokeOpacity="0.72"
+                        strokeWidth={u * 0.48}
+                        strokeDasharray={`${u * 1.1} ${u * 0.7}`}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </>
+                  )}
+                  {/* Destaque sólido no trecho em que o sol efetivamente incide na fachada */}
+                  {ptsNaFrente.length > 1 && (
                     <polyline
-                      points={pts.map((pt) => `${pt.x},${pt.y}`).join(" ")}
+                      points={ptsNaFrente.map((pt) => `${pt.x},${pt.y}`).join(" ")}
                       fill="none"
                       stroke={dadosEstacaoAtiva.cor}
-                      strokeOpacity="0.92"
-                      strokeWidth={u * 0.42}
-                      strokeDasharray={`${u * 1.1} ${u * 0.65}`}
+                      strokeOpacity="1"
+                      strokeWidth={u * 0.72}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
                   )}
-                  {pts.map((pt, idx) => (
-                    <g key={pt.horaLabel}>
-                      <line
-                        x1={obs.x}
-                        y1={-obs.y}
-                        x2={pt.x}
-                        y2={pt.y}
-                        stroke={pt.bloqueado ? "#FB7185" : dadosEstacaoAtiva.cor}
-                        strokeOpacity={pt.bloqueado ? 0.35 : 0.25}
-                        strokeWidth={u * 0.16}
-                        strokeDasharray={`${u * 0.6} ${u * 0.6}`}
-                      />
-                      <circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={u * (indicesLabel.has(idx) ? 0.95 : 0.62)}
-                        fill={pt.bloqueado ? "#E11D48" : dadosEstacaoAtiva.cor}
-                        stroke="#FFFFFF"
-                        strokeWidth={u * 0.24}
-                      />
-                      {indicesLabel.has(idx) && (
-                        <g transform={`translate(${pt.x}, ${pt.y - u * 1.8})`}>
-                          <rect
-                            x={-u * 2.4}
-                            y={-u * 1.15}
-                            width={u * 4.8}
-                            height={u * 2.1}
-                            rx={u * 0.85}
-                            fill="#0F172A"
-                            fillOpacity="0.86"
-                            stroke={pt.bloqueado ? "#FB7185" : dadosEstacaoAtiva.cor}
-                            strokeWidth={u * 0.14}
-                          />
-                          <text
-                            x={0}
-                            y={u * 0.35}
-                            textAnchor="middle"
-                            fontSize={u * 1.35}
-                            fontWeight="800"
-                            fill="#FFFFFF"
-                          >
-                            {pt.horaLabel}
-                          </text>
-                        </g>
-                      )}
-                    </g>
+                  {/* Raios sutis nos horários de incidência na fachada */}
+                  {ptsNaFrente.map((pt) => (
+                    <line
+                      key={`raio-${pt.horaLabel}`}
+                      x1={obs.x}
+                      y1={-obs.y}
+                      x2={pt.x}
+                      y2={pt.y}
+                      stroke={pt.bloqueado ? "#FB7185" : dadosEstacaoAtiva.cor}
+                      strokeOpacity={pt.bloqueado ? 0.45 : 0.32}
+                      strokeWidth={u * 0.2}
+                      strokeDasharray={`${u * 0.65} ${u * 0.65}`}
+                    />
                   ))}
+                  {/* Pontos horários ao longo do arco da estação */}
+                  {pts.map((pt, idx) => {
+                    const ativoFachada = pt.naFrente && (pt.solDireto || pt.bloqueado);
+                    return (
+                      <g key={pt.horaLabel}>
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={u * (indicesLabel.has(idx) ? 1.05 : ativoFachada ? 0.78 : 0.52)}
+                          fill={
+                            pt.bloqueado
+                              ? "#E11D48"
+                              : ativoFachada
+                                ? dadosEstacaoAtiva.cor
+                                : "#1E293B"
+                          }
+                          stroke={ativoFachada || pt.bloqueado ? "#FFFFFF" : dadosEstacaoAtiva.cor}
+                          strokeWidth={u * 0.26}
+                        />
+                        {indicesLabel.has(idx) && (
+                          <g transform={`translate(${pt.x}, ${pt.y - u * 1.9})`}>
+                            <rect
+                              x={-u * 2.5}
+                              y={-u * 1.15}
+                              width={u * 5.0}
+                              height={u * 2.15}
+                              rx={u * 0.9}
+                              fill="#0F172A"
+                              fillOpacity="0.9"
+                              stroke={pt.bloqueado ? "#FB7185" : dadosEstacaoAtiva.cor}
+                              strokeWidth={u * 0.16}
+                            />
+                            <text
+                              x={0}
+                              y={u * 0.35}
+                              textAnchor="middle"
+                              fontSize={u * 1.35}
+                              fontWeight="800"
+                              fill="#FFFFFF"
+                            >
+                              {pt.horaLabel}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
                 </g>
               );
             })()}
@@ -1985,7 +2029,8 @@ function MapaEntorno({
             {!callout && (() => {
               const semSolNaEstacao =
                 Boolean(dadosEstacaoAtiva) &&
-                dadosEstacaoAtiva!.pontosSol.length === 0;
+                dadosEstacaoAtiva!.horasSol === 0 &&
+                dadosEstacaoAtiva!.horasBloq === 0;
               const textoSelo = semSolNaEstacao
                 ? `${infoEstacao.rotulo.toUpperCase()} · SEM SOL DIRETO NA FACHADA`
                 : estacaoSelecionada === "Todas"
