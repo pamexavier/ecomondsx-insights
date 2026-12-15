@@ -665,18 +665,28 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           viewerRef.current.scene.primitives.add(tileset);
           tilesetRef.current = tileset;
 
-          let ajustado = false;
-          const tentarAmostrarAltura = () => {
+          let amostrasValidas = 0;
+          const tentarAmostrarAltura = (ehFinal = false) => {
             const v = viewerRef.current;
-            if (cancelado || ajustado || !v || v.isDestroyed()) return;
+            const ts = tilesetRef.current;
+            if (cancelado || !v || v.isDestroyed() || !ts || !ts.show) return;
             try {
               const carto = Cesium.Cartographic.fromDegrees(longitude, latitude);
-              const h = v.scene.sampleHeight(carto);
+              // Exclui pino, seta, arcos e prédios simulados para medir EXCLUSIVAMENTE a malha 3D do telhado!
+              const excluir = [
+                ...staticEntitiesRef.current,
+                ...sunEntitiesRef.current,
+                ...simEntitiesRef.current,
+              ];
+              const h = v.scene.sampleHeight(carto, excluir);
               if (typeof h === "number" && Number.isFinite(h) && h > -100 && h < 4500) {
-                ajustado = true;
-                alturaAlvoRef.current = h;
-                setAlturaVersion((n) => n + 1);
-                posicionarCamera(vistaAtualRef.current, true);
+                const diff = Math.abs(h - alturaAlvoRef.current);
+                if (amostrasValidas === 0 || diff > 0.8) {
+                  amostrasValidas += 1;
+                  alturaAlvoRef.current = h;
+                  setAlturaVersion((n) => n + 1);
+                  posicionarCamera(vistaAtualRef.current, amostrasValidas > 1 || ehFinal);
+                }
               }
             } catch {
               // aguarda próximo carregamento de tile
@@ -688,9 +698,12 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             tileRenderTimer = window.setTimeout(() => {
               tileRenderTimer = undefined;
               if (!cancelado && viewerRef.current && !viewerRef.current.isDestroyed()) {
+                if (amostrasValidas === 0) {
+                  tentarAmostrarAltura(false);
+                }
                 viewerRef.current.scene.requestRender();
               }
-            }, 120);
+            }, 180);
           };
 
           if (typeof tileset.tileLoad?.addEventListener === "function") {
@@ -701,12 +714,12 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           }
           if (typeof tileset.allTilesLoaded?.addEventListener === "function") {
             removerAllLoaded = tileset.allTilesLoaded.addEventListener(() => {
-              tentarAmostrarAltura();
+              tentarAmostrarAltura(true);
               solicitarRender(viewerRef.current);
             });
           }
-          t1 = window.setTimeout(tentarAmostrarAltura, 1800);
-          t2 = window.setTimeout(tentarAmostrarAltura, 3600);
+          t1 = window.setTimeout(() => tentarAmostrarAltura(false), 1200);
+          t2 = window.setTimeout(() => tentarAmostrarAltura(true), 3200);
 
           solicitarRender(viewerRef.current);
           setCarregandoTileset3D(false);
