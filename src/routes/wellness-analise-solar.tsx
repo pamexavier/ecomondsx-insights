@@ -6018,9 +6018,9 @@ export default function VectorZoneamento() {
                                   solar sobre a fachada.
                                 </p>
                               </div>
-                              <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
                                 <div
-                                  className="inline-flex items-center rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-1"
+                                  className="inline-flex items-center max-w-full overflow-x-auto custom-scrollbar-hide rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-0.5 sm:p-1"
                                   title="Filtrar mapa de entorno e direção solar por estação"
                                 >
                                   {(
@@ -6038,7 +6038,7 @@ export default function VectorZoneamento() {
                                         key={est}
                                         type="button"
                                         onClick={() => setEstacaoMapaEntorno(est)}
-                                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                        className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                                           ativo
                                             ? "text-white"
                                             : "text-[#52605B] hover:text-[#18221F]"
@@ -6058,11 +6058,11 @@ export default function VectorZoneamento() {
                                   })}
                                 </div>
                                 {temMapaFluxoSolar && (
-                                  <div className="inline-flex items-center rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-1">
+                                  <div className="inline-flex items-center rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-0.5 sm:p-1">
                                     <button
                                       type="button"
                                       onClick={() => setModoMapaEntorno("rgb")}
-                                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                      className={`px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                                         modoMapaEntorno === "rgb"
                                           ? "bg-[#255841] text-white"
                                           : "text-[#52605B] hover:text-[#18221F]"
@@ -6073,7 +6073,7 @@ export default function VectorZoneamento() {
                                     <button
                                       type="button"
                                       onClick={() => setModoMapaEntorno("fluxo")}
-                                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                      className={`px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                                         modoMapaEntorno === "fluxo"
                                           ? "bg-orange-600 text-white"
                                           : "text-[#52605B] hover:text-[#18221F]"

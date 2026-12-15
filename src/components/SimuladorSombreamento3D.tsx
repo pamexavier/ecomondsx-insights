@@ -25,6 +25,8 @@ import {
   SunDim,
   Globe,
   Columns2,
+  SlidersHorizontal,
+  ChevronDown,
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
 import PalcoGoogle3D, {
@@ -673,6 +675,8 @@ export default function SimuladorSombreamento3D({
   const [camada2D, setCamada2D] = useState<"satelite" | "fluxo" | "tecnico">(
     "satelite",
   );
+  const [menuOpcoesMobileAberto, setMenuOpcoesMobileAberto] = useState(false);
+  const [painelTecnicoMobileAberto, setPainelTecnicoMobileAberto] = useState(false);
   const [ladoALado, setLadoALado] = useState(false);
   const [google3DMontado, setGoogle3DMontado] = useState<boolean>(temGoogle3D);
   const [mostrarArcos, setMostrarArcos] = useState(true);
@@ -1671,9 +1675,9 @@ export default function SimuladorSombreamento3D({
             telaCheia ? "h-full min-h-0" : ""
           }`}
         >
-          {/* Barra Limpa de Camadas e Filtros ACIMA do palco 3D (libera 100% da visão do imóvel no celular!) */}
-          <div className="bg-white border-b border-[#DCE4DF] px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
-            <div className="inline-flex items-center max-w-full overflow-x-auto rounded-xl bg-[#F4F7F3] border border-[#DCE4DF] p-0.5">
+          {/* Barra Limpa de Camadas e Filtros ACIMA do palco 3D (1 linha compacta no celular + menu recolhível) */}
+          <div className="bg-white border-b border-[#DCE4DF] px-2 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 shrink-0">
+            <div className="inline-flex items-center min-w-0 flex-1 sm:flex-initial max-w-full overflow-x-auto custom-scrollbar-hide rounded-xl bg-[#F4F7F3] border border-[#DCE4DF] p-0.5">
               {temGoogle3D && (
                 <button
                   type="button"
@@ -1787,7 +1791,23 @@ export default function SimuladorSombreamento3D({
               </button>
             </div>
 
-            <div className="inline-flex items-center gap-0.5 rounded-xl bg-[#F4F7F3] border border-[#DCE4DF] p-0.5">
+            {/* Botão recolhível de opções no Mobile (libera o palco!) */}
+            <button
+              type="button"
+              onClick={() => setMenuOpcoesMobileAberto((v) => !v)}
+              className={`sm:hidden shrink-0 px-2.5 py-1.5 rounded-xl border text-[10.5px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                menuOpcoesMobileAberto
+                  ? "bg-[#255841] text-white border-[#255841]"
+                  : "bg-[#F4F7F3] text-[#18221F] border-[#DCE4DF]"
+              }`}
+              aria-expanded={menuOpcoesMobileAberto}
+              title="Mostrar ou recolher opções de visualização"
+            >
+              <SlidersHorizontal className="size-3" />
+              <span>Opções</span>
+            </button>
+
+            <div className="hidden sm:inline-flex items-center gap-0.5 rounded-xl bg-[#F4F7F3] border border-[#DCE4DF] p-0.5">
               <button
                 type="button"
                 onClick={() => setMostrarSombras((v) => !v)}
@@ -1832,9 +1852,128 @@ export default function SimuladorSombreamento3D({
             </div>
           </div>
 
+          {/* Gaveta recolhível de Opções no Mobile (Sombras/Arcos, Vistas e Captura/PDF) */}
+          {menuOpcoesMobileAberto && (
+            <div className="sm:hidden bg-[#F7FAF8] border-b border-[#DCE4DF] px-2.5 py-2 space-y-2 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMostrarSombras((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border flex items-center gap-1 cursor-pointer ${
+                      mostrarSombras
+                        ? "bg-[#18221F] text-white border-[#18221F]"
+                        : "bg-white text-[#52605B] border-[#DCE4DF]"
+                    }`}
+                  >
+                    <SunDim className="size-3" /> Sombras
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMostrarArcos((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border flex items-center gap-1 cursor-pointer ${
+                      mostrarArcos
+                        ? "bg-amber-600 text-white border-amber-600"
+                        : "bg-white text-[#52605B] border-[#DCE4DF]"
+                    }`}
+                  >
+                    <Orbit className="size-3" /> Arcos
+                  </button>
+                  {mostrarPainel2D && (
+                    <button
+                      type="button"
+                      onClick={() => setMostrarRaios((v) => !v)}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border flex items-center gap-1 cursor-pointer ${
+                        mostrarRaios
+                          ? "bg-rose-600 text-white border-rose-600"
+                          : "bg-white text-[#52605B] border-[#DCE4DF]"
+                      }`}
+                    >
+                      <Eye className="size-3" /> Raios
+                    </button>
+                  )}
+                </div>
+
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={capturarImagem}
+                    className="px-2 py-1 rounded-lg border border-[#DCE4DF] bg-white text-[#255841] text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Camera className="size-3" /> PNG
+                  </button>
+                  {typeof onEnviarParaLaudo === "function" && (
+                    <button
+                      type="button"
+                      onClick={enviarParaLaudo}
+                      className="px-2 py-1 rounded-lg bg-[#255841] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <FilePlus2 className="size-3" /> PDF
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {mostrarPainel3D && (
+                <div className="flex items-center gap-1 overflow-x-auto custom-scrollbar-hide">
+                  {(
+                    [
+                      ["fachada", "Fachada"],
+                      ["perspectiva", "3D Cidade"],
+                      ["topo", "Topo"],
+                      ["vizinhanca", "Vizinhança"],
+                    ] as Array<[VistaGoogle3D, string]>
+                  ).map(([idVista, rotulo]) => (
+                    <button
+                      key={idVista}
+                      type="button"
+                      onClick={() => {
+                        setVista3DAtiva(idVista);
+                        google3DRef.current?.irParaVista(idVista);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap border cursor-pointer ${
+                        vista3DAtiva === idVista
+                          ? "bg-[#255841] text-white border-[#255841]"
+                          : "bg-white text-[#18221F] border-[#DCE4DF]"
+                      }`}
+                    >
+                      {rotulo}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {mostrarPainel2D && !mostrarPainel3D && (
+                <div className="flex items-center gap-1 overflow-x-auto custom-scrollbar-hide">
+                  <button
+                    type="button"
+                    onClick={() => aplicarEnquadramento("imovel")}
+                    className={btnFoco(enquadramento === "imovel")}
+                  >
+                    Imóvel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => aplicarEnquadramento("quadra")}
+                    className={btnFoco(enquadramento === "quadra")}
+                  >
+                    Quadra
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => aplicarEnquadramento("entorno")}
+                    className={btnFoco(enquadramento === "entorno")}
+                  >
+                    Entorno {Math.round(raioMapa)}m
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div
             className={`relative w-full overflow-hidden select-none ${
-              telaCheia ? "flex-1 min-h-[380px]" : "h-[410px] sm:h-[490px] xl:h-[540px]"
+              telaCheia ? "flex-1 min-h-[300px]" : "h-[300px] sm:h-[490px] xl:h-[540px]"
             }`}
           >
             {/* Palco Principal: Google 3D (persistente, 1 sessão) + Mapa Aéreo SunCalc (ou Lado a Lado) */}
@@ -2448,8 +2587,40 @@ export default function SimuladorSombreamento3D({
               </div>
             </div>
 
-            {/* Barra Lateral Vertical Direita: Compacta no canto superior direito (não encosta no WhatsApp no celular!) */}
-            <div className="absolute right-2 sm:right-2.5 top-2.5 sm:top-1/2 sm:-translate-y-1/2 z-10 flex flex-col items-center gap-0.5 sm:gap-1 rounded-xl bg-white/92 backdrop-blur-md border border-[#DCE4DF] p-0.5 sm:p-1 shadow-md pointer-events-auto">
+            {/* Controles ultradiscretos no Mobile (apenas Centralizar + Tela Cheia — sem tampar o prédio!) */}
+            <div className="flex sm:hidden absolute right-2 top-2 z-10 items-center gap-1 rounded-xl bg-white/88 backdrop-blur-md border border-[#DCE4DF] p-0.5 shadow-sm pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  if (mostrarPainel3D) {
+                    setVista3DAtiva("fachada");
+                    google3DRef.current?.irParaVista("fachada");
+                  }
+                  if (mostrarPainel2D) {
+                    aplicarEnquadramento("quadra");
+                  }
+                }}
+                className="p-1.5 rounded-lg text-[#18221F] active:bg-[#F4F7F3] cursor-pointer"
+                title="Centralizar câmera na fachada"
+              >
+                <RotateCcw className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={alternarTelaCheia}
+                className="p-1.5 rounded-lg text-[#18221F] active:bg-[#F4F7F3] cursor-pointer"
+                title={telaCheia ? "Sair da tela cheia" : "Tela cheia"}
+              >
+                {telaCheia ? (
+                  <Minimize2 className="size-3.5" />
+                ) : (
+                  <Maximize2 className="size-3.5" />
+                )}
+              </button>
+            </div>
+
+            {/* Barra Lateral Vertical Direita (Desktop) */}
+            <div className="hidden sm:flex absolute right-2.5 top-1/2 -translate-y-1/2 z-10 flex-col items-center gap-1 rounded-xl bg-white/92 backdrop-blur-md border border-[#DCE4DF] p-1 shadow-md pointer-events-auto">
               <button
                 type="button"
                 onClick={() => {
@@ -2647,65 +2818,51 @@ export default function SimuladorSombreamento3D({
             </div>
           </div>
 
-          {/* Seletor de Vistas FORA do palco no Mobile (deixa o 3D 100% livre para ver o imóvel e o entorno!) */}
-          <div className="flex sm:hidden items-center justify-center gap-1 bg-[#F7FAF8] border-t border-[#DCE4DF] px-2.5 py-2 shrink-0 overflow-x-auto">
-            {mostrarPainel3D && (
-              <div className="inline-flex items-center gap-0.5 rounded-xl bg-white border border-[#DCE4DF] p-0.5 shadow-2xs">
-                {(
-                  [
-                    ["fachada", "Fachada"],
-                    ["perspectiva", "3D Cidade"],
-                    ["topo", "Topo"],
-                    ["vizinhanca", "Vizinhança"],
-                  ] as Array<[VistaGoogle3D, string]>
-                ).map(([idVista, rotulo]) => (
+          {/* Seletor de Estações COLADO logo abaixo do palco no Mobile/Tablet (vê o sol e sombras mudarem sem rolar!) */}
+          <div className="lg:hidden bg-[#F7FAF8] border-t border-[#DCE4DF] px-2.5 py-2 shrink-0">
+            <div className="grid grid-cols-4 gap-1">
+              {(["Verao", "Outono", "Inverno", "Primavera"] as const).map((est) => {
+                const ativo = estacao === est;
+                const res = resumoEstacoes[est];
+                return (
                   <button
-                    key={idVista}
+                    key={est}
                     type="button"
-                    onClick={() => {
-                      setVista3DAtiva(idVista);
-                      google3DRef.current?.irParaVista(idVista);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all cursor-pointer ${
-                      vista3DAtiva === idVista
-                        ? "bg-[#255841] text-white shadow-xs"
-                        : "text-[#18221F] hover:bg-[#F4F7F3]"
+                    onClick={() => setEstacao(est)}
+                    className={`px-1.5 py-1.5 rounded-lg text-center transition-all border cursor-pointer ${
+                      ativo
+                        ? "bg-[#255841] text-white border-[#255841] shadow-xs"
+                        : "bg-white text-[#18221F] border-[#DCE4DF]"
                     }`}
                   >
-                    {rotulo}
+                    <div className="flex items-center justify-center gap-1">
+                      <span
+                        className="size-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: CORES_ESTACAO[est] }}
+                      />
+                      <span className="text-[10.5px] font-bold truncate">
+                        {ROTULO_ESTACAO[est]}
+                      </span>
+                    </div>
+                    <div
+                      className={`text-[9px] font-mono font-bold mt-0.5 ${
+                        ativo
+                          ? "text-emerald-200"
+                          : res.bloqueado > 0
+                            ? "text-rose-600"
+                            : "text-[#52605B]"
+                      }`}
+                    >
+                      {res.sol}h{res.bloqueado > 0 ? ` · ${res.bloqueado}b` : ""}
+                    </div>
                   </button>
-                ))}
-              </div>
-            )}
-            {mostrarPainel2D && !mostrarPainel3D && (
-              <div className="inline-flex items-center gap-0.5 rounded-xl bg-white border border-[#DCE4DF] p-0.5 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => aplicarEnquadramento("imovel")}
-                  className={btnFoco(enquadramento === "imovel")}
-                >
-                  Imóvel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => aplicarEnquadramento("quadra")}
-                  className={btnFoco(enquadramento === "quadra")}
-                >
-                  Quadra
-                </button>
-                <button
-                  type="button"
-                  onClick={() => aplicarEnquadramento("entorno")}
-                  className={btnFoco(enquadramento === "entorno")}
-                >
-                  Entorno {Math.round(raioMapa)}m
-                </button>
-              </div>
-            )}
+                );
+              })}
+            </div>
           </div>
 
           {/* ── CONSOLE INFERIOR DE LINHA DO TEMPO SOLAR ── */}
-          <div className="bg-white px-4 py-3 border-t border-[#DCE4DF] space-y-2.5 shrink-0">
+          <div className="bg-white px-2.5 sm:px-4 py-2 sm:py-3 border-t border-[#DCE4DF] space-y-2 sm:space-y-2.5 shrink-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
@@ -2847,12 +3004,42 @@ export default function SimuladorSombreamento3D({
 
         {/* ── COLUNA DIREITA (3 cols em XL): CONTROLES E DIAGNÓSTICO EM TEMPO REAL ── */}
         <div
-          className={`lg:col-span-4 xl:col-span-3 border-t lg:border-t-0 lg:border-l border-[#DCE4DF] bg-[#F7FAF8] p-4 flex flex-col gap-3 ${
+          className={`lg:col-span-4 xl:col-span-3 border-t lg:border-t-0 lg:border-l border-[#DCE4DF] bg-[#F7FAF8] p-2.5 sm:p-4 flex flex-col gap-2.5 sm:gap-3 ${
             telaCheia ? "overflow-y-auto" : ""
           }`}
         >
-          {/* Seletor de Estação */}
-          <div className="rounded-xl border border-[#DCE4DF] bg-white p-3">
+          {/* Toggle Recolhível para Mobile/Tablet (começa fechado para não poluir) */}
+          <button
+            type="button"
+            onClick={() => setPainelTecnicoMobileAberto((v) => !v)}
+            className="lg:hidden w-full flex items-center justify-between gap-2 rounded-xl border border-[#DCE4DF] bg-white px-3 py-2 text-left cursor-pointer"
+            aria-expanded={painelTecnicoMobileAberto}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Building2 className="size-3.5 text-[#3A7D5E] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-[#18221F] truncate">
+                  Andar ({rotuloAndarAtual}) e diagnóstico técnico
+                </p>
+                <p className="text-[9.5px] text-[#52605B] truncate">
+                  {estadoHorario === "sol"
+                    ? "Sol direto na fachada"
+                    : estadoHorario === "bloqueado"
+                      ? "Bloqueado pelo entorno (DSM)"
+                      : "Sombra própria"}{" "}
+                  · {formatarNumero(alturaJanelaSim, 1)}m
+                </p>
+              </div>
+            </div>
+            <ChevronDown
+              className={`size-4 text-[#52605B] shrink-0 transition-transform ${
+                painelTecnicoMobileAberto ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {/* Seletor de Estação (Desktop — no mobile fica colado logo abaixo do palco) */}
+          <div className="hidden lg:block rounded-xl border border-[#DCE4DF] bg-white p-3">
             <div className="flex items-center justify-between mb-2">
               <p className="text-[9.5px] font-black uppercase tracking-wider text-[#52605B]">
                 Estação do Ano
@@ -2898,6 +3085,11 @@ export default function SimuladorSombreamento3D({
             </div>
           </div>
 
+          <div
+            className={`${
+              painelTecnicoMobileAberto ? "flex" : "hidden"
+            } lg:flex flex-col gap-3`}
+          >
           {/* Simulador de Altura da Janela / Pavimento */}
           <div className="rounded-xl border border-[#DCE4DF] bg-white p-3">
             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -3050,6 +3242,7 @@ export default function SimuladorSombreamento3D({
             tipoPrincipal={principalObs?.tipo ?? null}
             obstrucaoSolar={obstrucao}
           />
+          </div>
         </div>
       </div>
     </div>

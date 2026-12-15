@@ -914,20 +914,10 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       const pino = viewer.entities.add({
         position: origem,
         point: {
-          pixelSize: 12,
+          pixelSize: 11,
           color: Cesium.Color.fromCssColorString("#F59E0B"),
           outlineColor: Cesium.Color.WHITE,
-          outlineWidth: 3,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-        label: {
-          text: `IMÓVEL · ${Math.round(azimuteFachada)}°`,
-          font: "700 11px monospace",
-          fillColor: Cesium.Color.fromCssColorString("#18221F"),
-          showBackground: true,
-          backgroundColor: Cesium.Color.WHITE.withAlpha(0.92),
-          backgroundPadding: new Cesium.Cartesian2(8, 5),
-          pixelOffset: new Cesium.Cartesian2(0, -22),
+          outlineWidth: 2.5,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
       });
@@ -1212,7 +1202,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         )}
 
         {modoMaquete && status === "pronto" && estadoEntornoMaquete === "pronto" && entornoMaquete && (
-          <div className="pointer-events-auto absolute bottom-[58px] left-3 z-10 max-w-[min(92%,290px)]">
+          <div className="hidden sm:block pointer-events-auto absolute bottom-[58px] left-3 z-10 max-w-[min(92%,290px)]">
             <details className="group flex flex-col-reverse items-start">
               <summary className="flex max-w-full cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-full border border-white/80 bg-white/85 px-2.5 py-1 text-[10px] text-[#34423B] shadow-sm backdrop-blur-sm hover:bg-white [&::-webkit-details-marker]:hidden">
                 <span className="font-semibold text-[#18221F]">Maquete</span>

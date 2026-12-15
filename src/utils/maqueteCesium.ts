@@ -263,43 +263,15 @@ export function criarMaquete(Cesium: any, viewer: any, p: ParamsMaquete): Contro
           },
         });
       }
-
-      ds.entities.add({
-        position: Cesium.Cartesian3.fromDegrees(
-          centroImovel[0],
-          centroImovel[1],
-          h0 + p.imovel.alturaM + 4,
-        ),
-        label: {
-          text: "IMÓVEL ANALISADO",
-          font: "700 11px sans-serif",
-          fillColor: COR("#5B3213"),
-          showBackground: true,
-          backgroundColor: Cesium.Color.WHITE.withAlpha(0.94),
-          backgroundPadding: new Cesium.Cartesian2(8, 5),
-          pixelOffset: new Cesium.Cartesian2(0, -18),
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-      });
     } else {
       ds.entities.add({
         name: "Local do imóvel (sem contorno disponível)",
         position: Cesium.Cartesian3.fromDegrees(p.longitude, p.latitude, h0 + 1.5),
         point: {
-          pixelSize: 13,
+          pixelSize: 12,
           color: TERRACOTA,
           outlineColor: Cesium.Color.WHITE,
           outlineWidth: 3,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-        label: {
-          text: "IMÓVEL ANALISADO",
-          font: "700 11px sans-serif",
-          fillColor: COR("#5B3213"),
-          showBackground: true,
-          backgroundColor: Cesium.Color.WHITE.withAlpha(0.94),
-          backgroundPadding: new Cesium.Cartesian2(8, 5),
-          pixelOffset: new Cesium.Cartesian2(0, -20),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
       });
