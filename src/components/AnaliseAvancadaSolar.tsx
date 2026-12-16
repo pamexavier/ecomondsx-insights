@@ -104,7 +104,12 @@ function avaliarInsolacaoParaConfig(
         continue;
       }
 
-      if (diffAngular(am.azimute, azFachada) > 90) continue;
+      const dAz = diffAngular(am.azimute, azFachada);
+      if (dAz >= 90) continue;
+      const cosTheta = Math.cos(rad(am.elevacao)) * Math.cos(rad(dAz));
+      const theta3D =
+        (Math.acos(Math.max(-1, Math.min(1, cosTheta))) * 180) / Math.PI;
+      if (theta3D > 85) continue;
 
       let bloqueado = false;
       if (temDsmMedido) {

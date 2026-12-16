@@ -39,9 +39,11 @@ import { useSimulacaoRuntimeConfig } from "@/components/GateAcessoLaudo";
 import {
   carregarEntornoMaquete,
   calibrarAlturasComDSM,
+  calibrarAlturasComModelo3D,
   acrescentarVegetacaoDSM,
   criarEntornoMaqueteDoPerfil,
   extrairEntornoDoModelo3D,
+  mesclarEntornoOsmComDsm,
   xyLocalParaLonLat,
   type EntornoMaquete,
 } from "@/utils/entornoMaquete";
@@ -752,66 +754,100 @@ export default function SimuladorSombreamento3D({
   perfilHorizonteRef.current = perfilHorizonte;
   const modelo3DRef = useRef(modelo3D);
   modelo3DRef.current = modelo3D;
+  const poligonoXYBruto = useMemo(
+    () =>
+      Array.isArray(mapaHorizonte?.poligonoXY)
+        ? mapaHorizonte.poligonoXY.filter(
+            (p: number[]) =>
+              Number.isFinite(Number(p?.[0])) && Number.isFinite(Number(p?.[1])),
+          )
+        : [],
+    [mapaHorizonte?.poligonoXY],
+  );
+  const poligonoXYRef = useRef(poligonoXYBruto);
+  poligonoXYRef.current = poligonoXYBruto;
 
   useEffect(() => {
     if (!modoMaquete || !Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
     let cancelado = false;
-    setEstadoEntornoMaquete("carregando");
-    carregarEntornoMaquete(latNum, lngNum, Math.max(80, Math.min(180, raioMapa * 2)))
+
+    const perfilInicial = Array.isArray(perfilHorizonteRef.current)
+      ? perfilHorizonteRef.current
+      : [];
+    const dsmInicial = extrairEntornoDoModelo3D(
+      modelo3DRef.current,
+      latNum,
+      lngNum,
+      poligonoXYRef.current,
+    );
+
+    // Se já temos a matriz 3D do satélite em memória, libera a maquete instantaneamente
+    // sem travar esperando os servidores externos do Overpass (OSM entra logo em seguida enriquecendo vias e lotes)
+    if (dsmInicial && (dsmInicial.predios.length > 0 || dsmInicial.arvores.length > 0)) {
+      setEntornoMaquete(acrescentarVegetacaoDSM(dsmInicial, perfilInicial, latNum, lngNum));
+      setEstadoEntornoMaquete("pronto");
+    } else {
+      setEstadoEntornoMaquete("carregando");
+    }
+
+    const raioConsulta = Math.max(80, Math.min(180, raioMapa * 2));
+    carregarEntornoMaquete(latNum, lngNum, raioConsulta)
       .then((entorno) => {
         if (cancelado) return;
         const perfilDSM = Array.isArray(perfilHorizonteRef.current)
           ? perfilHorizonteRef.current
           : [];
         const modeloAtual = modelo3DRef.current;
-        const calibrado = {
-          ...entorno,
-          predios: calibrarAlturasComDSM(
-            entorno.predios,
-            perfilDSM,
-            null,
-            latNum,
-            lngNum,
-          ),
-        };
+        const polyAtual = poligonoXYRef.current;
+
+        const prediosComMatriz = calibrarAlturasComModelo3D(
+          entorno.predios,
+          modeloAtual,
+          latNum,
+          lngNum,
+        );
+        const prediosCalibrados = calibrarAlturasComDSM(
+          prediosComMatriz,
+          perfilDSM,
+          null,
+          latNum,
+          lngNum,
+        );
         const osmComDSM = acrescentarVegetacaoDSM(
-          calibrado,
+          { ...entorno, predios: prediosCalibrados },
           perfilDSM,
           latNum,
           lngNum,
         );
-        // Se o OpenStreetMap tiver poucos ou nenhum prédio mapeado na quadra,
-        // extrai toda a vizinhança real direto da matriz 3D do satélite DSM (e fallback do perfil)
-        let visual = osmComDSM;
-        if (osmComDSM.predios.length < 3) {
-          const dsmMatriz = extrairEntornoDoModelo3D(modeloAtual, latNum, lngNum);
-          const dsmEntorno =
-            dsmMatriz && dsmMatriz.predios.length > 0
-              ? dsmMatriz
-              : perfilDSM.length > 0
-                ? criarEntornoMaqueteDoPerfil(
-                    perfilDSM,
-                    latNum,
-                    lngNum,
-                    entorno.raioM,
-                  )
-                : null;
-          if (dsmEntorno && (dsmEntorno.predios.length > 0 || dsmEntorno.arvores.length > 0)) {
-            visual = {
-              ...osmComDSM,
-              fonte: osmComDSM.predios.length === 0 ? "DSM" : osmComDSM.fonte,
-              predios:
-                osmComDSM.predios.length === 0
-                  ? dsmEntorno.predios
-                  : [...osmComDSM.predios, ...dsmEntorno.predios],
-              arvores:
-                osmComDSM.arvores.length === 0
-                  ? dsmEntorno.arvores
-                  : osmComDSM.arvores,
-            };
-          }
-        }
-        if (!visual.predios.length && !visual.arvores.length && !visual.areasVerdes?.length && !visual.vias?.length) {
+
+        // Preenche todos os lotes não mapeados no OpenStreetMap com os volumes reais da matriz DSM
+        const dsmMatriz = extrairEntornoDoModelo3D(
+          modeloAtual,
+          latNum,
+          lngNum,
+          polyAtual,
+        );
+        const dsmComplementar =
+          dsmMatriz && (dsmMatriz.predios.length > 0 || dsmMatriz.arvores.length > 0)
+            ? dsmMatriz
+            : osmComDSM.predios.length < 3 && perfilDSM.length > 0
+              ? criarEntornoMaqueteDoPerfil(perfilDSM, latNum, lngNum, entorno.raioM)
+              : null;
+
+        const visual = mesclarEntornoOsmComDsm(
+          osmComDSM,
+          dsmComplementar,
+          latNum,
+          lngNum,
+          polyAtual,
+        );
+
+        if (
+          !visual.predios.length &&
+          !visual.arvores.length &&
+          !visual.areasVerdes?.length &&
+          !visual.vias?.length
+        ) {
           throw new Error("Sem geometria disponível para a maquete.");
         }
         setEntornoMaquete(visual);
@@ -822,16 +858,16 @@ export default function SimuladorSombreamento3D({
         const perfilDSM = Array.isArray(perfilHorizonteRef.current)
           ? perfilHorizonteRef.current
           : [];
-        const dsmMatriz = extrairEntornoDoModelo3D(modelo3DRef.current, latNum, lngNum);
+        const dsmMatriz = extrairEntornoDoModelo3D(
+          modelo3DRef.current,
+          latNum,
+          lngNum,
+          poligonoXYRef.current,
+        );
         const fallback =
           dsmMatriz && (dsmMatriz.predios.length > 0 || dsmMatriz.arvores.length > 0)
-            ? dsmMatriz
-            : criarEntornoMaqueteDoPerfil(
-                perfilDSM,
-                latNum,
-                lngNum,
-                Math.max(80, Math.min(180, raioMapa * 2)),
-              );
+            ? acrescentarVegetacaoDSM(dsmMatriz, perfilDSM, latNum, lngNum)
+            : criarEntornoMaqueteDoPerfil(perfilDSM, latNum, lngNum, raioConsulta);
         if (!fallback.predios.length && !fallback.arvores.length) {
           setEstadoEntornoMaquete("erro");
           return;
@@ -842,7 +878,7 @@ export default function SimuladorSombreamento3D({
     return () => {
       cancelado = true;
     };
-  }, [modoMaquete, latNum, lngNum, raioMapa]);
+  }, [modoMaquete, latNum, lngNum, raioMapa, Boolean(modelo3D), poligonoXYBruto.length]);
 
   // Foto de satélite atual (Google Static Maps) alinhada metricamente ao ponto (lat, lng),
   // evitando divergência quando a ortofoto do DSM é antiga (ex: 2012), com fallback automático.
@@ -1130,7 +1166,12 @@ export default function SimuladorSombreamento3D({
         return "sem";
       }
 
-      if (diffAngular(azSol, azReal) > 90) return "sem";
+      const dAz = diffAngular(azSol, azReal);
+      if (dAz >= 90) return "sem";
+      const cosTheta = Math.cos(rad(elSol)) * Math.cos(rad(dAz));
+      const theta3D =
+        (Math.acos(Math.max(-1, Math.min(1, cosTheta))) * 180) / Math.PI;
+      if (theta3D > 85) return "sem";
 
       const lista: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
         ? perfilHorizonte

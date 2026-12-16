@@ -687,14 +687,119 @@ function fechoConvexo(pts: Local[]): Local[] {
   return lower.concat(upper);
 }
 
+function distanciaPontoAoAnelLocal(x: number, n: number, pts: Local[]): number {
+  let menor = Infinity;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const ax = pts[j].x;
+    const ay = pts[j].n;
+    const bx = pts[i].x;
+    const by = pts[i].n;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (n - ay) * dy) / l2)) : 0;
+    menor = Math.min(menor, Math.hypot(x - (ax + t * dx), n - (ay + t * dy)));
+  }
+  return menor;
+}
+
+function centroideLocal(pts: Local[]): Local {
+  let sx = 0;
+  let sn = 0;
+  for (const p of pts) {
+    sx += p.x;
+    sn += p.n;
+  }
+  return pts.length ? { x: sx / pts.length, n: sn / pts.length } : { x: 0, n: 0 };
+}
+
+/**
+ * Calibra a altura dos prédios do OSM diretamente sobre a grade completa 3D do satélite (modelo3D),
+ * alcançando todos os imóveis da quadra (não apenas os 19 pontos atingidos pelos raios do perfil).
+ */
+export function calibrarAlturasComModelo3D(
+  predios: PredioMaquete[],
+  modelo: Modelo3DDsm | null | undefined,
+  lat: number,
+  lng: number,
+): PredioMaquete[] {
+  if (!modelo || !predios.length) return predios;
+  const W = Number(modelo.largura);
+  const H = Number(modelo.altura);
+  const R = Number(modelo.raioMetros) || 60;
+  const passo = Number(modelo.passoMetros) || (W > 1 ? (2 * R) / (W - 1) : 0.75);
+  if (!Number.isFinite(W) || !Number.isFinite(H) || W < 16 || H < 16) return predios;
+
+  const elev = decodificarElevacoesDsm(modelo);
+  if (!elev || elev.length < W * H) return predios;
+
+  const validas: number[] = [];
+  for (let i = 0; i < W * H; i += 3) {
+    const v = elev[i];
+    if (Number.isFinite(v) && v > -15 && v < 150) validas.push(v);
+  }
+  validas.sort((a, b) => a - b);
+  const soloRef = validas.length ? validas[Math.floor(validas.length * 0.18)] : 0;
+  const mLon = metrosPorGrauLon(lat);
+
+  return predios.map((b) => {
+    if (b.fonteAltura === "osm" || b.fonteAltura === "usuario") return b;
+    const anel: Local[] = b.anel.map(([lo, la]) => ({
+      x: (lo - lng) * mLon,
+      n: (la - lat) * M_LAT,
+    }));
+    if (anel.length < 3) return b;
+
+    let minX = Infinity, maxX = -Infinity, minN = Infinity, maxN = -Infinity;
+    for (const p of anel) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.n < minN) minN = p.n;
+      if (p.n > maxN) maxN = p.n;
+    }
+    if (maxX < -R || minX > R || maxN < -R || minN > R) return b;
+
+    const cMin = Math.max(0, Math.floor((minX + R) / passo));
+    const cMax = Math.min(W - 1, Math.ceil((maxX + R) / passo));
+    const rMin = Math.max(0, Math.floor((R - maxN) / passo));
+    const rMax = Math.min(H - 1, Math.ceil((R - minN) / passo));
+
+    const amostras: number[] = [];
+    for (let r = rMin; r <= rMax; r++) {
+      const y = R - r * passo;
+      for (let c = cMin; c <= cMax; c++) {
+        const x = -R + c * passo;
+        if (!pontoNoPoligono(x, y, anel)) continue;
+        const hRel = elev[r * W + c] - soloRef;
+        if (Number.isFinite(hRel) && hRel >= 2.2 && hRel < 150) {
+          amostras.push(hRel);
+        }
+      }
+    }
+    if (amostras.length < 3) return b;
+    amostras.sort((a, z) => a - z);
+    const hP80 = amostras[Math.floor(amostras.length * 0.8)];
+    if (!Number.isFinite(hP80) || hP80 < 2.4) return b;
+
+    return {
+      ...b,
+      alturaM: Math.min(60, Math.round(hP80 * 10) / 10),
+      estimada: false,
+      fonteAltura: "dsm",
+    };
+  });
+}
+
 /**
  * Segmenta edificações e árvores reais da quadra diretamente da grade DSM (0,75 m),
- * garantindo vizinhos 3D mesmo em bairros sem polígonos no OpenStreetMap.
+ * recortando previamente o polígono do imóvel analisado e subdividindo lotes geminados
+ * por máscara e salto de altura para nunca fundir a quadra inteira num único bloco.
  */
 export function extrairEntornoDoModelo3D(
   modelo: Modelo3DDsm | null | undefined,
   lat: number,
   lng: number,
+  poligonoImovelXY?: number[][] | null,
 ): EntornoMaquete | null {
   if (!modelo) return null;
   const W = Number(modelo.largura);
@@ -717,25 +822,51 @@ export function extrairEntornoDoModelo3D(
   }
   validas.sort((a, b) => a - b);
   const soloRef = validas.length ? validas[Math.floor(validas.length * 0.18)] : 0;
-  const limiarAltura = soloRef + 2.4;
+  const limiarPredio = soloRef + 2.4;
+  const limiarArvore = soloRef + 2.8;
 
-  const ox = Number(modelo.origem?.x) || 0;
-  const oy = Number(modelo.origem?.y) || 0;
+  // A grade de gerarModelo3DCompleto já é amostrada diretamente em torno do pino (lat, lng)
   const mLon = metrosPorGrauLon(lat);
-  const paraLonLat = (x: number, n: number): LonLat => [lng + (x - ox) / mLon, lat + (n - oy) / M_LAT];
+  const paraLonLat = (x: number, n: number): LonLat => [lng + x / mLon, lat + n / M_LAT];
+
+  const anelProprio: Local[] = Array.isArray(poligonoImovelXY)
+    ? poligonoImovelXY
+        .filter((p) => Number.isFinite(Number(p?.[0])) && Number.isFinite(Number(p?.[1])))
+        .map((p) => ({ x: Number(p[0]), n: Number(p[1]) }))
+    : [];
 
   const visitado = new Uint8Array(W * H);
+  if (anelProprio.length >= 3) {
+    for (let r = 0; r < H; r++) {
+      const y = R - r * passo;
+      for (let c = 0; c < W; c++) {
+        const x = -R + c * passo;
+        if (
+          pontoNoPoligono(x, y, anelProprio) ||
+          distanciaPontoAoAnelLocal(x, y, anelProprio) <= 1.2
+        ) {
+          visitado[r * W + c] = 1;
+        }
+      }
+    }
+  }
+
   const fila = new Int32Array(W * H);
   const predios: PredioMaquete[] = [];
   const arvores: ArvoreMaquete[] = [];
   const areaCelula = passo * passo;
+  const maxJanelaPredio = Math.max(10, Math.round(18 / passo));
+  const maxJanelaArvore = Math.max(6, Math.round(10 / passo));
+  const saltoParedeM = 2.2;
 
+  // Passada 1: Edificações vizinhas (respeitando máscara de telhado quando presente e degraus de altura)
   for (let r0 = 1; r0 < H - 1; r0++) {
     for (let c0 = 1; c0 < W - 1; c0++) {
       const idx0 = r0 * W + c0;
       if (visitado[idx0]) continue;
       const h0 = elev[idx0];
-      if (!Number.isFinite(h0) || h0 < limiarAltura) continue;
+      if (!Number.isFinite(h0) || h0 < limiarPredio) continue;
+      if (mascara && mascara[idx0] !== 1) continue;
 
       let head = 0;
       let tail = 0;
@@ -744,10 +875,7 @@ export function extrairEntornoDoModelo3D(
 
       const alturasComp: number[] = [];
       const borda: Local[] = [];
-      let sumX = 0;
-      let sumY = 0;
       let count = 0;
-      let countMascara = 0;
 
       while (head < tail) {
         const idx = fila[head++];
@@ -755,13 +883,10 @@ export function extrairEntornoDoModelo3D(
         const c = idx - r * W;
         const x = -R + c * passo;
         const y = R - r * passo;
-        const hRel = elev[idx] - soloRef;
+        const hAtual = elev[idx];
 
-        alturasComp.push(hRel);
-        sumX += x;
-        sumY += y;
+        alturasComp.push(hAtual - soloRef);
         count++;
-        if (mascara && mascara[idx] === 1) countMascara++;
 
         let ehBorda = false;
         const viz = [
@@ -775,8 +900,15 @@ export function extrairEntornoDoModelo3D(
             ehBorda = true;
             continue;
           }
+          const vr = Math.floor(vIdx / W);
+          const vc = vIdx - vr * W;
           const hv = elev[vIdx];
-          if (!Number.isFinite(hv) || hv < limiarAltura) {
+          const dentroJanela =
+            Math.abs(vr - r0) <= maxJanelaPredio && Math.abs(vc - c0) <= maxJanelaPredio;
+          const mesmaClasse = !mascara || mascara[vIdx] === 1;
+          const mesmoPatamar = Number.isFinite(hv) && Math.abs(hv - hAtual) <= saltoParedeM;
+
+          if (!Number.isFinite(hv) || hv < limiarPredio || !mesmaClasse || !mesmoPatamar || !dentroJanela) {
             ehBorda = true;
           } else if (!visitado[vIdx]) {
             visitado[vIdx] = 1;
@@ -787,37 +919,93 @@ export function extrairEntornoDoModelo3D(
       }
 
       const areaM2 = count * areaCelula;
-      if (areaM2 < 10) continue;
+      if (areaM2 < (mascara ? 12 : 22) || borda.length < 3) continue;
 
       alturasComp.sort((a, b) => a - b);
       const alturaP80 = alturasComp[Math.floor(alturasComp.length * 0.8)] ?? 4;
       const alturaFinal = Math.max(2.6, Math.min(60, Math.round(alturaP80 * 10) / 10));
 
-      const ehPredio = mascara ? countMascara / count >= 0.35 : areaM2 >= 22;
+      const hull = fechoConvexo(borda);
+      if (hull.length >= 3 && areaLocal(hull) >= 12) {
+        predios.push({
+          id: 900000 + predios.length + 1,
+          anel: hull.map((p) => paraLonLat(p.x, p.n)),
+          furos: [],
+          alturaM: alturaFinal,
+          estimada: false,
+          geometriaAproximada: true,
+          fonteAltura: "dsm",
+          tipo: "DSM",
+        });
+      }
+    }
+  }
 
-      if (ehPredio && borda.length >= 3) {
-        const hull = fechoConvexo(borda);
-        if (hull.length >= 3 && areaLocal(hull) >= 14) {
-          predios.push({
-            id: 900000 + predios.length + 1,
-            anel: hull.map((p) => paraLonLat(p.x, p.n)),
-            furos: [],
-            alturaM: alturaFinal,
-            estimada: false,
-            geometriaAproximada: true,
-            fonteAltura: "dsm",
-            tipo: "DSM",
-          });
+  // Passada 2: Copas de árvores e vegetação arbórea (máscara === 0 acima de 2,8 m)
+  if (mascara) {
+    for (let r0 = 1; r0 < H - 1; r0++) {
+      for (let c0 = 1; c0 < W - 1; c0++) {
+        const idx0 = r0 * W + c0;
+        if (visitado[idx0] || mascara[idx0] !== 0) continue;
+        const h0 = elev[idx0];
+        if (!Number.isFinite(h0) || h0 < limiarArvore) continue;
+
+        let head = 0;
+        let tail = 0;
+        fila[tail++] = idx0;
+        visitado[idx0] = 1;
+
+        const alturasComp: number[] = [];
+        let sumX = 0;
+        let sumY = 0;
+        let count = 0;
+
+        while (head < tail) {
+          const idx = fila[head++];
+          const r = Math.floor(idx / W);
+          const c = idx - r * W;
+          const x = -R + c * passo;
+          const y = R - r * passo;
+
+          alturasComp.push(elev[idx] - soloRef);
+          sumX += x;
+          sumY += y;
+          count++;
+
+          const viz = [
+            r > 0 ? idx - W : -1,
+            r < H - 1 ? idx + W : -1,
+            c > 0 ? idx - 1 : -1,
+            c < W - 1 ? idx + 1 : -1,
+          ];
+          for (const vIdx of viz) {
+            if (vIdx < 0 || visitado[vIdx]) continue;
+            const vr = Math.floor(vIdx / W);
+            const vc = vIdx - vr * W;
+            if (Math.abs(vr - r0) > maxJanelaArvore || Math.abs(vc - c0) > maxJanelaArvore) continue;
+            const hv = elev[vIdx];
+            if (mascara[vIdx] === 0 && Number.isFinite(hv) && hv >= limiarArvore) {
+              visitado[vIdx] = 1;
+              fila[tail++] = vIdx;
+            }
+          }
         }
-      } else if (areaM2 >= 10 && areaM2 <= 180) {
+
+        const areaM2 = count * areaCelula;
+        if (areaM2 < 8 || areaM2 > 220) continue;
+
+        alturasComp.sort((a, b) => a - b);
+        const alturaP80 = alturasComp[Math.floor(alturasComp.length * 0.8)] ?? 5;
+        const alturaFinal = Math.max(2.8, Math.min(28, Math.round(alturaP80 * 10) / 10));
         const cx = sumX / count;
         const cy = sumY / count;
         const [lonA, latA] = paraLonLat(cx, cy);
-        const copaM = Math.max(3, Math.min(16, 2 * Math.sqrt(areaM2 / Math.PI)));
+        const copaM = Math.max(3.2, Math.min(15, 2 * Math.sqrt(areaM2 / Math.PI)));
+
         arvores.push({
           lon: lonA,
           lat: latA,
-          alturaM: Math.min(28, alturaFinal),
+          alturaM: alturaFinal,
           copaM,
           ciclo: null,
           leve: false,
@@ -839,5 +1027,78 @@ export function extrairEntornoDoModelo3D(
     arvores,
     areasVerdes: [],
     vias: [],
+  };
+}
+
+/**
+ * Funde de forma complementar os contornos arquitetônicos do OpenStreetMap (com alturas calibradas
+ * pela grade 3D) e os volumes/árvores extraídos do DSM apenas nos lotes vazios onde o OSM não tem cobertura.
+ */
+export function mesclarEntornoOsmComDsm(
+  osm: EntornoMaquete,
+  dsm: EntornoMaquete | null | undefined,
+  lat: number,
+  lng: number,
+  poligonoImovelXY?: number[][] | null,
+): EntornoMaquete {
+  if (!dsm || (!dsm.predios.length && !dsm.arvores.length)) return osm;
+
+  const mLon = metrosPorGrauLon(lat);
+  const paraLocal = (anel: LonLat[]): Local[] =>
+    anel.map(([lo, la]) => ({ x: (lo - lng) * mLon, n: (la - lat) * M_LAT }));
+
+  const anelProprio: Local[] = Array.isArray(poligonoImovelXY)
+    ? poligonoImovelXY
+        .filter((p) => Number.isFinite(Number(p?.[0])) && Number.isFinite(Number(p?.[1])))
+        .map((p) => ({ x: Number(p[0]), n: Number(p[1]) }))
+    : [];
+
+  const osmLocais = osm.predios.map((b) => {
+    const anel = paraLocal(b.anel);
+    return { anel, centro: centroideLocal(anel) };
+  });
+
+  const prediosExtras: PredioMaquete[] = [];
+  for (const cand of dsm.predios) {
+    const anelCand = paraLocal(cand.anel);
+    if (anelCand.length < 3) continue;
+    const cCand = centroideLocal(anelCand);
+
+    if (anelProprio.length >= 3 && pontoNoPoligono(cCand.x, cCand.n, anelProprio)) {
+      continue;
+    }
+
+    // Verifica se o lote já está representado por algum polígono do OpenStreetMap
+    const cobertoPeloOsm = osmLocais.some(
+      (o) =>
+        pontoNoPoligono(cCand.x, cCand.n, o.anel) ||
+        pontoNoPoligono(o.centro.x, o.centro.n, anelCand) ||
+        anelCand.some((v) => pontoNoPoligono(v.x, v.n, o.anel)),
+    );
+    if (!cobertoPeloOsm) {
+      prediosExtras.push(cand);
+    }
+  }
+
+  const arvoresCombinadas = [...osm.arvores];
+  for (const arv of dsm.arvores) {
+    const ax = (arv.lon - lng) * mLon;
+    const an = (arv.lat - lat) * M_LAT;
+    if (anelProprio.length >= 3 && pontoNoPoligono(ax, an, anelProprio)) continue;
+    if (osmLocais.some((o) => pontoNoPoligono(ax, an, o.anel))) continue;
+    const jaExiste = arvoresCombinadas.some(
+      (e) => Math.hypot((e.lon - arv.lon) * mLon, (e.lat - arv.lat) * M_LAT) < 3.5,
+    );
+    if (!jaExiste) {
+      arvoresCombinadas.push(arv);
+    }
+  }
+
+  return {
+    ...osm,
+    fonte: osm.predios.length > 0 ? "OpenStreetMap" : "DSM",
+    raioM: Math.max(osm.raioM || 0, dsm.raioM || 0),
+    predios: [...osm.predios, ...prediosExtras],
+    arvores: arvoresCombinadas,
   };
 }

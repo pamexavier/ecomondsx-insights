@@ -223,6 +223,14 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     const [imovelComContorno, setImovelComContorno] = useState(false);
     const mostrarSombrasRef = useRef<boolean>(mostrarSombras);
     mostrarSombrasRef.current = mostrarSombras;
+    const modoMaqueteRef = useRef<boolean>(modoMaquete);
+    modoMaqueteRef.current = modoMaquete;
+    const estacaoRef = useRef<Props["estacao"]>(estacao);
+    estacaoRef.current = estacao;
+    const tilesetIniciadoRef = useRef<boolean>(false);
+    const tilesetCleanupRef = useRef<(() => void) | null>(null);
+    const agendarRefinoTilesetRef = useRef<(() => void) | null>(null);
+    const ultimoModoCameraRef = useRef<boolean | null>(null);
 
     const [status, setStatus] = useState<"carregando" | "pronto" | "erro">(
       "carregando",
@@ -422,15 +430,15 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           // 1.0 entrega nitidez limpa e economiza ~56% de pixels vs 1.25 sem quebrar o drag da câmera
           viewer.resolutionScale = 1.0;
 
-          // Suavização de bordas (FXAA) e oclusão ambiental (SSAO) para profundidade real de maquete
+          // Suavização de bordas (FXAA) sempre ativa; SSAO apenas na Maquete (no 3D Real fotogramétrico o SSAO escurece rugosidades e dá aspecto "derretido")
           try {
             if (viewer.scene?.postProcessStages?.fxaa) {
               viewer.scene.postProcessStages.fxaa.enabled = true;
             }
             const ao = viewer.scene?.postProcessStages?.ambientOcclusion;
             if (ao && Cesium.PostProcessStageLibrary?.isAmbientOcclusionSupported?.(viewer.scene)) {
-              ao.enabled = true;
-              ao.uniforms.intensity = 1.8;
+              ao.enabled = modoMaqueteRef.current;
+              ao.uniforms.intensity = 1.65;
               ao.uniforms.bias = 0.08;
               ao.uniforms.lengthCap = 0.25;
               ao.uniforms.stepSize = 1.2;
@@ -497,10 +505,11 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           viewer.scene.moon.show = false;
           viewer.scene.highDynamicRange = false;
 
+          const ehMobileInit = (el.clientWidth || 800) < 520;
           viewer.shadows = mostrarSombras;
           viewer.shadowMap.enabled = mostrarSombras;
-          viewer.shadowMap.softShadows = false;
-          viewer.shadowMap.size = 1024;
+          viewer.shadowMap.softShadows = !ehMobileInit;
+          viewer.shadowMap.size = ehMobileInit ? 1024 : 2048;
           viewer.shadowMap.darkness = 0.55;
           viewer.shadowMap.maximumDistance = 260;
 
@@ -563,6 +572,15 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         } catch {
           // ignore
         }
+        try {
+          tilesetCleanupRef.current?.();
+        } catch {
+          // ignore
+        }
+        tilesetCleanupRef.current = null;
+        agendarRefinoTilesetRef.current = null;
+        tilesetIniciadoRef.current = false;
+        ultimoModoCameraRef.current = null;
         staticEntitiesRef.current = [];
         simEntitiesRef.current = [];
         sunEntitiesRef.current = [];
@@ -580,7 +598,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [latitude, longitude, tentativa]);
 
-    // 1b. Carrega Google Photorealistic 3D Tiles SOB DEMANDA (apenas quando sai da Maquete para 3D Real / Lado a Lado)
+    // 1b. Carrega Google Photorealistic 3D Tiles SOB DEMANDA e mantém em memória ao alternar abas (Maquete / Satélite / 3D Real)
     useEffect(() => {
       const viewer = viewerRef.current;
       const Cesium = cesiumRef.current;
@@ -590,7 +608,8 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         !viewer ||
         viewer.isDestroyed() ||
         !Cesium ||
-        tilesetRef.current
+        tilesetRef.current ||
+        tilesetIniciadoRef.current
       ) {
         return;
       }
@@ -608,24 +627,48 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         return;
       }
 
-      let cancelado = false;
+      tilesetIniciadoRef.current = true;
+      let destruido = false;
       let t1: number | undefined;
       let t2: number | undefined;
       let tileRenderTimer: number | undefined;
+      let refinoFocalTimer: number | undefined;
       let removerTileLoad: (() => void) | undefined;
       let removerLoadProgress: (() => void) | undefined;
       let removerAllLoaded: (() => void) | undefined;
+      let removerMoveStart: (() => void) | undefined;
+      let removerMoveEnd: (() => void) | undefined;
+
+      tilesetCleanupRef.current = () => {
+        destruido = true;
+        agendarRefinoTilesetRef.current = null;
+        setCarregandoTileset3D(false);
+        if (t1 !== undefined) window.clearTimeout(t1);
+        if (t2 !== undefined) window.clearTimeout(t2);
+        if (tileRenderTimer !== undefined) window.clearTimeout(tileRenderTimer);
+        if (refinoFocalTimer !== undefined) window.clearTimeout(refinoFocalTimer);
+        try {
+          removerAllLoaded?.();
+          removerTileLoad?.();
+          removerLoadProgress?.();
+          removerMoveStart?.();
+          removerMoveEnd?.();
+        } catch {
+          // ignore
+        }
+      };
 
       setCarregandoTileset3D(true);
 
       (async () => {
         try {
           Cesium.GoogleMaps.defaultApiKey = apiKey;
+          // Estágio 1: abertura leve (SSE 14 + cone foveado central) para não atrasar o carregamento inicial
           const tileset = await Cesium.createGooglePhotorealistic3DTileset(
             { key: apiKey },
             {
               showCreditsOnScreen: true,
-              maximumScreenSpaceError: 12,
+              maximumScreenSpaceError: 14,
               skipLevelOfDetail: true,
               baseScreenSpaceError: 1024,
               skipScreenSpaceErrorFactor: 8,
@@ -634,21 +677,21 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
               progressiveResolutionHeightFraction: 0.5,
               loadSiblings: false,
               dynamicScreenSpaceError: true,
-              dynamicScreenSpaceErrorDensity: 0.00278,
-              dynamicScreenSpaceErrorFactor: 4.0,
+              dynamicScreenSpaceErrorDensity: 0.002,
+              dynamicScreenSpaceErrorFactor: 2.5,
               dynamicScreenSpaceErrorHeightFalloff: 0.25,
               foveatedScreenSpaceError: true,
-              foveatedConeSize: 0.25,
+              foveatedConeSize: 0.35,
               foveatedMinimumScreenSpaceErrorRelaxation: 0.0,
-              foveatedTimeDelay: 0.2,
+              foveatedTimeDelay: 0.15,
               cullRequestsWhileMoving: true,
               cullRequestsWhileMovingMultiplier: 60,
-              cacheBytes: 256 * 1024 * 1024,
-              maximumCacheOverflowBytes: 128 * 1024 * 1024,
+              cacheBytes: 384 * 1024 * 1024,
+              maximumCacheOverflowBytes: 192 * 1024 * 1024,
             },
           );
 
-          if (cancelado || !viewerRef.current || viewerRef.current.isDestroyed()) {
+          if (destruido || viewerRef.current !== viewer || viewer.isDestroyed()) {
             try {
               tileset?.destroy?.();
             } catch {
@@ -657,19 +700,20 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             return;
           }
 
+          const visivelAgora = !modoMaqueteRef.current;
           tileset.shadows = mostrarSombrasRef.current
             ? Cesium.ShadowMode.ENABLED
             : Cesium.ShadowMode.DISABLED;
-          tileset.show = true;
+          tileset.show = visivelAgora;
 
-          viewerRef.current.scene.primitives.add(tileset);
+          viewer.scene.primitives.add(tileset);
           tilesetRef.current = tileset;
 
           let amostrasValidas = 0;
           const tentarAmostrarAltura = (ehFinal = false) => {
             const v = viewerRef.current;
             const ts = tilesetRef.current;
-            if (cancelado || !v || v.isDestroyed() || !ts || !ts.show) return;
+            if (destruido || !v || v.isDestroyed() || !ts || !ts.show) return;
             try {
               const carto = Cesium.Cartographic.fromDegrees(longitude, latitude);
               // Exclui pino, seta, arcos e prédios simulados para medir EXCLUSIVAMENTE a malha 3D do telhado!
@@ -685,7 +729,9 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
                   amostrasValidas += 1;
                   alturaAlvoRef.current = h;
                   setAlturaVersion((n) => n + 1);
-                  posicionarCamera(vistaAtualRef.current, amostrasValidas > 1 || ehFinal);
+                  if (!modoMaqueteRef.current) {
+                    posicionarCamera(vistaAtualRef.current, amostrasValidas > 1 || ehFinal);
+                  }
                 }
               }
             } catch {
@@ -693,12 +739,49 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
             }
           };
 
+          // Estágio 2: quando a câmera estabiliza, refina apenas o cone central (prédio em foco) para SSE 6/8 (reduz efeito "derretido")
+          const agendarRefinoFocal = () => {
+            if (destruido) return;
+            if (refinoFocalTimer !== undefined) {
+              window.clearTimeout(refinoFocalTimer);
+            }
+            refinoFocalTimer = window.setTimeout(() => {
+              refinoFocalTimer = undefined;
+              const v = viewerRef.current;
+              const ts = tilesetRef.current;
+              if (destruido || !v || v.isDestroyed() || !ts || !ts.show || modoMaqueteRef.current) {
+                return;
+              }
+              const ehMobile = (containerRef.current?.clientWidth ?? 800) < 520;
+              const sseFoco = ehMobile ? 8 : 6;
+              if (ts.maximumScreenSpaceError !== sseFoco) {
+                ts.maximumScreenSpaceError = sseFoco;
+                solicitarRender(v);
+              }
+              if (amostrasValidas === 0) {
+                tentarAmostrarAltura(false);
+              }
+            }, 450);
+          };
+          agendarRefinoTilesetRef.current = agendarRefinoFocal;
+
+          const aoIniciarMovimentoCamera = () => {
+            if (refinoFocalTimer !== undefined) {
+              window.clearTimeout(refinoFocalTimer);
+              refinoFocalTimer = undefined;
+            }
+            const ts = tilesetRef.current;
+            if (ts && ts.show && !modoMaqueteRef.current && ts.maximumScreenSpaceError < 14) {
+              ts.maximumScreenSpaceError = 14;
+            }
+          };
+
           const agendarRenderTile = () => {
-            if (cancelado || tileRenderTimer !== undefined) return;
+            if (destruido || tileRenderTimer !== undefined) return;
             tileRenderTimer = window.setTimeout(() => {
               tileRenderTimer = undefined;
-              if (!cancelado && viewerRef.current && !viewerRef.current.isDestroyed()) {
-                if (amostrasValidas === 0) {
+              if (!destruido && viewerRef.current && !viewerRef.current.isDestroyed()) {
+                if (amostrasValidas === 0 && !modoMaqueteRef.current) {
                   tentarAmostrarAltura(false);
                 }
                 viewerRef.current.scene.requestRender();
@@ -714,18 +797,39 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           }
           if (typeof tileset.allTilesLoaded?.addEventListener === "function") {
             removerAllLoaded = tileset.allTilesLoaded.addEventListener(() => {
-              tentarAmostrarAltura(true);
+              if (!modoMaqueteRef.current) {
+                tentarAmostrarAltura(true);
+                agendarRefinoFocal();
+              }
               solicitarRender(viewerRef.current);
             });
           }
-          t1 = window.setTimeout(() => tentarAmostrarAltura(false), 1200);
-          t2 = window.setTimeout(() => tentarAmostrarAltura(true), 3200);
+          if (typeof viewer.camera?.moveStart?.addEventListener === "function") {
+            removerMoveStart = viewer.camera.moveStart.addEventListener(aoIniciarMovimentoCamera);
+          }
+          if (typeof viewer.camera?.moveEnd?.addEventListener === "function") {
+            removerMoveEnd = viewer.camera.moveEnd.addEventListener(agendarRefinoFocal);
+          }
 
-          solicitarRender(viewerRef.current);
+          if (visivelAgora) {
+            t1 = window.setTimeout(() => tentarAmostrarAltura(false), 1200);
+            t2 = window.setTimeout(() => {
+              tentarAmostrarAltura(true);
+              agendarRefinoFocal();
+            }, 2600);
+          }
+
+          solicitarRender(viewer);
           setCarregandoTileset3D(false);
         } catch (err: any) {
-          if (cancelado) return;
+          if (destruido) return;
+          tilesetIniciadoRef.current = false;
           setCarregandoTileset3D(false);
+          if (modoMaqueteRef.current) {
+            // Se o usuário já voltou para a Maquete, não bloqueia a tela da Maquete com erro do Google 3D
+            console.warn("[PalcoGoogle3D] Falha em segundo plano no 3D Tiles:", err);
+            return;
+          }
           const statusCode = Number(err?.statusCode);
           const msg = String(err?.message || err || "");
           const eh403 =
@@ -755,21 +859,6 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           });
         }
       })();
-
-      return () => {
-        cancelado = true;
-        setCarregandoTileset3D(false);
-        if (t1 !== undefined) window.clearTimeout(t1);
-        if (t2 !== undefined) window.clearTimeout(t2);
-        if (tileRenderTimer !== undefined) window.clearTimeout(tileRenderTimer);
-        try {
-          removerAllLoaded?.();
-          removerTileLoad?.();
-          removerLoadProgress?.();
-        } catch {
-          // ignore
-        }
-      };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status, modoMaquete, apiKey, latitude, longitude]);
 
@@ -800,6 +889,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       solicitarRender(viewer);
     }, [estacao, horaSlider, longitude, uf, mostrarSombras]);
 
+    // 2b. Constrói geometria da Maquete apenas quando os dados do imóvel/entorno mudam (não destrói ao alternar abas, estações ou sombras)
     useEffect(() => {
       const viewer = viewerRef.current;
       const Cesium = cesiumRef.current;
@@ -821,20 +911,12 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           azimuteFachada,
           entorno: entornoMaquete,
           base: null,
-          sombras: mostrarSombras,
+          sombras: mostrarSombrasRef.current,
           modoArvores: "perene",
-          estacao,
+          estacao: estacaoRef.current,
         });
         setImovelComContorno(maqueteRef.current.resumo.imovelComContorno);
-        maqueteRef.current.mostrar(modoMaquete);
-        if (viewer.scene) {
-          viewer.scene.backgroundColor = Cesium.Color.fromCssColorString(
-            modoMaquete ? "#E4EAE5" : "#DCEAF5",
-          );
-          if (viewer.scene.skyAtmosphere) {
-            viewer.scene.skyAtmosphere.show = !modoMaquete;
-          }
-        }
+        maqueteRef.current.mostrar(modoMaqueteRef.current);
         solicitarRender(viewer);
       } catch (err) {
         console.warn("[PalcoGoogle3D] Erro ao renderizar maquete:", err);
@@ -858,25 +940,65 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       alturaJanelaMetros,
       azimuteFachada,
       poligonoImovel,
-      mostrarSombras,
-      estacao,
-      modoMaquete,
     ]);
 
     useEffect(() => {
       const viewer = viewerRef.current;
+      if (!viewer || viewer.isDestroyed() || !maqueteRef.current) return;
+      maqueteRef.current.definirSombras(mostrarSombras);
+      solicitarRender(viewer);
+    }, [mostrarSombras]);
+
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      if (!viewer || viewer.isDestroyed() || !maqueteRef.current) return;
+      maqueteRef.current.definirArvores("perene", estacao);
+      solicitarRender(viewer);
+    }, [estacao]);
+
+    // 2c. Alternância instantânea entre Maquete e 3D Real mantendo ambos carregados na memória
+    useEffect(() => {
+      const viewer = viewerRef.current;
       const Cesium = cesiumRef.current;
       if (!viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
+
       const tileset = tilesetRef.current;
       if (tileset) {
+        // Apenas oculta/mostra (tileset.show = false zera draw calls preservando todos os tiles refinados no cache!)
         tileset.show = !modoMaquete;
-        tileset.maximumScreenSpaceError = modoMaquete ? 24 : 12;
-        tileset.skipScreenSpaceErrorFactor = modoMaquete ? 16 : 8;
+        if (!modoMaquete) {
+          agendarRefinoTilesetRef.current?.();
+        }
       }
       maqueteRef.current?.mostrar(modoMaquete);
-      for (const ent of staticEntitiesRef.current) ent.show = !modoMaquete;
+
+      if (viewer.scene) {
+        viewer.scene.backgroundColor = Cesium.Color.fromCssColorString(
+          modoMaquete ? "#E4EAE5" : "#DCEAF5",
+        );
+        if (viewer.scene.skyAtmosphere) {
+          viewer.scene.skyAtmosphere.show = !modoMaquete;
+        }
+        try {
+          const ao = viewer.scene.postProcessStages?.ambientOcclusion;
+          if (ao && Cesium.PostProcessStageLibrary?.isAmbientOcclusionSupported?.(viewer.scene)) {
+            ao.enabled = modoMaquete;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      for (const ent of staticEntitiesRef.current) {
+        ent.show = modoMaquete
+          ? arcosRef.current.includes(ent) && mostrarArcos
+          : true;
+      }
       for (const ent of sunEntitiesRef.current) ent.show = !modoMaquete;
-      if (modoMaquete && entornoMaquete) {
+
+      const mudouModo = ultimoModoCameraRef.current !== modoMaquete;
+      if (modoMaquete && entornoMaquete && mudouModo) {
+        ultimoModoCameraRef.current = modoMaquete;
         const alvo = Cesium.Cartesian3.fromDegrees(
           longitude,
           latitude,
@@ -893,11 +1015,13 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           ),
           duration: 0.75,
         });
-      } else if (!modoMaquete) {
+      } else if (!modoMaquete && mudouModo) {
+        ultimoModoCameraRef.current = modoMaquete;
         posicionarCamera("fachada", true);
       }
       solicitarRender(viewer);
-    }, [modoMaquete, entornoMaquete, status, alturaVersion, latitude, longitude, alturaPredioMetros, azimuteFachada]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [modoMaquete, Boolean(entornoMaquete), status, alturaVersion, latitude, longitude, alturaPredioMetros, azimuteFachada, mostrarArcos]);
 
     // 3a. Marcadores estáticos 3D (pino do imóvel, seta da fachada e arco solar da estação)
     useEffect(() => {

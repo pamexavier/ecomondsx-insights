@@ -14,7 +14,7 @@ const API_KEY = process.env.GOOGLE_SOLAR_API_KEY;
 const HORIZONTE_API_KEY = String(process.env.HORIZONTE_API_KEY || "").trim();
 const PORTA = process.env.PORT || 3000;
 
-if (!API_KEY) {
+if (!API_KEY && require.main === module) {
   console.error("ERRO: variável GOOGLE_SOLAR_API_KEY não encontrada.");
   process.exit(1);
 }
@@ -210,6 +210,141 @@ function estimarOrientacaoParedes(celulas, passo = PARAMS.PASSO_M) {
 }
 
 const difAngular = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+const deg = (r) => (r * 180) / Math.PI;
+const norm360 = (g) => ((g % 360) + 360) % 360;
+
+function areaAssinadaAnel(anel) {
+  let s = 0;
+  for (let i = 0; i < anel.length; i++) {
+    const [x1, y1] = anel[i];
+    const [x2, y2] = anel[(i + 1) % anel.length];
+    s += x1 * y2 - x2 * y1;
+  }
+  return s / 2;
+}
+
+// Extrai arestas reais do polígono do imóvel (ignorando chanfros muito curtos) com normal externa exata.
+function extrairArestasPoligono(anel, comprimentoMinM = 2.2) {
+  if (!Array.isArray(anel) || anel.length < 3) return [];
+  const ccw = areaAssinadaAnel(anel) > 0;
+  const arestas = [];
+  for (let i = 0; i < anel.length; i++) {
+    const a = anel[i];
+    const b = anel[(i + 1) % anel.length];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const comp = Math.hypot(dx, dy);
+    if (comp < comprimentoMinM) continue;
+    const nx = (ccw ? dy : -dy) / comp;
+    const ny = (ccw ? -dx : dx) / comp;
+    const azNormal = norm360(deg(Math.atan2(nx, ny)));
+    arestas.push({ indice: i, a, b, comp, nx, ny, azNormal });
+  }
+  return arestas;
+}
+
+// Agrupa arestas quase colineares/paralelas do polígono para listar as paredes reais em /paredes.
+function agruparParedesPoligono(anel, comprimentoMinM = 2.2) {
+  const arestas = extrairArestasPoligono(anel, comprimentoMinM);
+  if (!arestas.length) return [];
+  const grupos = [];
+  for (const ar of arestas) {
+    const existente = grupos.find((g) => difAngular(g.azSoma / g.peso, ar.azNormal) <= 8);
+    if (existente) {
+      // Média circular ponderada pelo comprimento
+      const ref = existente.azSoma / existente.peso;
+      let delta = ((ar.azNormal - ref + 540) % 360) - 180;
+      existente.azSoma += (ref + delta) * ar.comp;
+      existente.peso += ar.comp;
+      existente.comprimentoMetros += ar.comp;
+    } else {
+      grupos.push({
+        azSoma: ar.azNormal * ar.comp,
+        peso: ar.comp,
+        comprimentoMetros: ar.comp,
+      });
+    }
+  }
+  return grupos
+    .map((g) => ({
+      azimute: Math.round(norm360(g.azSoma / g.peso)) % 360,
+      comprimentoMetros: Math.round(g.comprimentoMetros * 10) / 10,
+    }))
+    .sort((a, b) => a.azimute - b.azimute);
+}
+
+// Escolhe a aresta real do polígono que melhor representa a fachada informada pelo usuário.
+function escolherArestaFachada(anel, azInformado, pinoXY = [0, 0]) {
+  const arestas = extrairArestasPoligono(anel, 2.2);
+  if (!arestas.length) return null;
+  const candidatas = arestas
+    .map((ar) => {
+      const dif = difAngular(ar.azNormal, azInformado);
+      const dx = ar.b[0] - ar.a[0];
+      const dy = ar.b[1] - ar.a[1];
+      const l2 = dx * dx + dy * dy;
+      const t =
+        l2 > 0
+          ? Math.max(0.2, Math.min(0.8, ((pinoXY[0] - ar.a[0]) * dx + (pinoXY[1] - ar.a[1]) * dy) / l2))
+          : 0.5;
+      const px = ar.a[0] + t * dx;
+      const py = ar.a[1] + t * dy;
+      const distPino = Math.hypot(pinoXY[0] - px, pinoXY[1] - py);
+      const pesoComp = Math.min(18, ar.comp) / 18;
+      const pesoAng = Math.cos(rad(Math.min(90, dif)));
+      const score = pesoAng * (0.65 + 0.35 * pesoComp) - distPino * 0.003;
+      return { ...ar, dif, pontoNaAresta: [px, py], distPino, score };
+    })
+    .filter((ar) => ar.dif <= 42);
+  if (!candidatas.length) return null;
+  candidatas.sort((x, y) => y.score - x.score);
+  return candidatas[0];
+}
+
+// Posiciona o observador caminhando da aresta real para fora ao longo da normal até sair do beiral (ehProprio).
+function posicionarObservadorNaAresta(amostrar, aresta, ehProprio) {
+  const [ax, ay] = aresta.pontoNaAresta;
+  const passo = PARAMS.PASSO_M;
+  let dSaida = 0;
+  let seguidosFora = 0;
+  let inicioFora = null;
+  for (let d = -1.0; d <= 6.0; d += passo) {
+    const x = ax + aresta.nx * d;
+    const y = ay + aresta.ny * d;
+    const p = amostrar(x, y);
+    const dentro = ehProprio
+      ? ehProprio.comBorda
+        ? p
+          ? ehProprio.comBorda(x, y, p.elev)
+          : ehProprio(x, y)
+        : ehProprio(x, y)
+      : false;
+    if (dentro) {
+      seguidosFora = 0;
+      inicioFora = null;
+      continue;
+    }
+    if (d >= 0) {
+      if (seguidosFora === 0) inicioFora = d;
+      seguidosFora++;
+      if (seguidosFora >= 2) {
+        dSaida = inicioFora;
+        break;
+      }
+    }
+  }
+  const pProx = amostrar(ax + aresta.nx * (dSaida + passo), ay + aresta.ny * (dSaida + passo));
+  const pBase = amostrar(ax, ay);
+  const coladoEmVizinhoAlto =
+    pProx && pBase && pProx.tel && pProx.elev - pBase.elev > PARAMS.SALTO_PAREDE_M;
+  const dObs = coladoEmVizinhoAlto ? Math.max(0, dSaida) : dSaida + passo;
+  return {
+    x: ax + aresta.nx * dObs,
+    y: ay + aresta.ny * dObs,
+    planoX: ax + aresta.nx * dSaida,
+    planoY: ay + aresta.ny * dSaida,
+  };
+}
 
 // Distância (m) do ponto ao pixel mais próximo do telhado próprio (diagnóstico)
 function distanciaAoProprio(ehProprio, x, y, raio = 3, passo = PARAMS.PASSO_M) {
@@ -255,20 +390,36 @@ function resumoEntorno(amostrar, ehProprio, x0, y0, raio = 20) {
 //    modoFachada: observador fixo (janela) -> distância = d desde o observador, olho fixo.
 //    modo centro: raio sai do pino; distância = d - dSaida, olho = solo local da saída + alturaJanela.
 function lancarRaio(amostrar, ox, oy, az, cfg) {
-  const { modoFachada, olhoFixo, obterOlho, ehProprio, alturaJanela = 0, distMax = PARAMS.DIST_MAX_M, passo = PARAMS.PASSO_M } = cfg;
+  const {
+    modoFachada,
+    olhoFixo,
+    obterOlho,
+    ehProprio,
+    planoFachada = null,
+    anelPoligono = null,
+    alturaJanela = 0,
+    distMax = PARAMS.DIST_MAX_M,
+    passo = PARAMS.PASSO_M,
+  } = cfg;
   const dx = Math.sin(rad(az)), dy = Math.cos(rad(az));
 
   const semDado = (aviso) => ({ azimute: az, anguloObstrucaoGraus: null, distanciaObstaculoMetros: null, alturaObstaculoMetros: null, alturaObstaculoAcimaDoSoloMetros: null, aviso });
 
   let saida;
-  if (modoFachada && ehProprio) {
+  if (modoFachada && planoFachada) {
+    const dotNormal = dx * planoFachada.nx + dy * planoFachada.ny;
+    if (dotNormal < -0.02) {
+      return semDado("direção aponta para dentro do prédio (atrás da fachada)");
+    }
+    saida = { dSaida: 0, dInicio: passo };
+  } else if (modoFachada && ehProprio) {
     // Raio que entra no próprio prédio: a janela não enxerga atrás da parede.
     let seguidos = 0;
     for (let d = passo; d <= 6; d += passo) {
       seguidos = ehProprio(ox + dx * d, oy + dy * d) ? seguidos + 1 : 0;
       if (seguidos >= 4) return semDado("direção aponta para dentro do prédio (atrás da fachada)");
     }
-    saida = { dSaida: 0, dInicio: 0 };
+    saida = { dSaida: 0, dInicio: passo };
   } else {
     saida = acharSaida(amostrar, ox, oy, az, distMax, passo, ehProprio);
     if (!saida) return semDado("raio não saiu do telhado");
@@ -279,10 +430,44 @@ function lancarRaio(amostrar, ox, oy, az, cfg) {
 
   let maiorAngulo = 0, distMaior = null, alturaMaior = null;
   let pontoMaior = null;
-  for (let d = saida.dInicio; d <= distMax; d += passo) {
-    const p = amostrar(ox + dx * d, oy + dy * d);
+  let autoSombraMaior = false;
+
+  for (let d = Math.max(passo, saida.dInicio); d <= distMax; d += passo) {
+    const x = ox + dx * d;
+    const y = oy + dy * d;
+    const p = amostrar(x, y);
     if (!p) continue;
-    if (ehProprio && (ehProprio.comBorda ? ehProprio.comBorda(ox + dx * d, oy + dy * d, p.elev) : ehProprio(ox + dx * d, oy + dy * d))) continue; // próprio prédio nunca é obstáculo
+
+    if (planoFachada) {
+      // Semi-espaço frontal: qualquer pixel (próprio, beiral ou vizinho alinhado na mesma calçada)
+      // que não avance > 0.85 m além do plano externo da fachada não bloqueia luz frontal.
+      const avancoFrontalM =
+        (x - planoFachada.x) * planoFachada.nx + (y - planoFachada.y) * planoFachada.ny;
+      if (avancoFrontalM <= 0.85) continue;
+
+      const ehDoProprio =
+        (anelPoligono && pontoNoAnel(anelPoligono, x, y)) ||
+        (ehProprio && (ehProprio.comBorda ? ehProprio.comBorda(x, y, p.elev) : ehProprio(x, y)));
+
+      // Alas próprias em "L" ou "U" que avançam > 1.8 m à frente da janela geram auto-sombreamento real
+      if (ehDoProprio && avancoFrontalM <= 1.8) continue;
+
+      const dif = p.elev - olho;
+      if (dif <= 0) continue;
+
+      const dist = Math.max(d, passo);
+      const ang = (Math.atan(dif / dist) * 180) / Math.PI;
+      if (ang > maiorAngulo) {
+        maiorAngulo = ang;
+        distMaior = Math.round(dist * 10) / 10;
+        alturaMaior = p.elev;
+        pontoMaior = { x, y, tel: p.tel };
+        autoSombraMaior = Boolean(ehDoProprio);
+      }
+      continue;
+    }
+
+    if (ehProprio && (ehProprio.comBorda ? ehProprio.comBorda(x, y, p.elev) : ehProprio(x, y))) continue; // próprio prédio nunca é obstáculo no modo sem polígono
 
     const dif = p.elev - olho;
     if (dif <= 0) continue;
@@ -293,7 +478,8 @@ function lancarRaio(amostrar, ox, oy, az, cfg) {
       maiorAngulo = ang;
       distMaior = Math.round(dist * 10) / 10;
       alturaMaior = p.elev;
-      pontoMaior = { x: ox + dx * d, y: oy + dy * d, tel: p.tel };
+      pontoMaior = { x, y, tel: p.tel };
+      autoSombraMaior = false;
     }
   }
 
@@ -307,6 +493,7 @@ function lancarRaio(amostrar, ox, oy, az, cfg) {
     alturaObstaculoMetros: alturaMaior !== null ? Math.round(alturaMaior * 10) / 10 : null, // cota absoluta (nível do mar)
     // altura do obstáculo acima do solo local: é ESSA que deve aparecer no card
     alturaObstaculoAcimaDoSoloMetros: alturaMaior !== null ? Math.round((alturaMaior - (olho - alturaJanela)) * 10) / 10 : null,
+    ...(autoSombraMaior ? { autoSombreamentoPredio: true } : {}),
     // Só com debug:true. x/y = metros a leste/norte do pino; mascara = 1 se o pixel é telhado;
     // distAoProprioM = distância até o telhado do próprio imóvel (perto de 0 => provável vazamento do próprio prédio).
     ...(cfg.debug && pontoMaior
@@ -560,32 +747,66 @@ function calcularHorizonte(amostrar, { alturaJanela = 1.5, azimuteFachada, azimu
   if (typeof azimuteFachada === "number") {
     ehProprio = ehProprioPoligono ?? mapearTelhadoProprio(amostrar, origem, undefined, undefined, limite);
 
-    // O azimute informado costuma ser aproximado ("Sul" = 180°). Ajusta para a normal de parede mais próxima.
+    const usaPoligonoReal = Boolean(poligono && metodoIdentificacao === "poligono");
+    let arestaFachada = usaPoligonoReal
+      ? escolherArestaFachada(poligono, azimuteFachada, [origem.x, origem.y])
+      : null;
+
+    // O azimute informado costuma ser aproximado ("Sul" = 180°). Ajusta para a aresta real do polígono (se houver) ou para o retângulo mínimo do telhado.
     if (snapFachada) {
-      const orient = estimarOrientacaoParedes(ehProprio.celulas);
-      if (orient) {
-        const base = orient.a;
-        const normais = [0, 1, 2, 3].map((k) => (base + 90 * k) % 360);
-        const melhor = normais.reduce((m, n) => (difAngular(n, azimuteFachada) < difAngular(m, azimuteFachada) ? n : m));
+      if (arestaFachada) {
+        const melhor = Math.round(arestaFachada.azNormal) % 360;
         const dif = difAngular(melhor, azimuteFachada);
-        if (dif > 40) {
-          avisos.push(`Orientação ambígua: o azimute informado (${azimuteFachada}°) fica quase na diagonal das paredes (${normais.join("°, ")}°); mantido como informado.`);
-        } else if (dif >= 1) {
+        if (dif >= 1) {
           azFachada = melhor;
-          avisos.push(`Fachada ajustada de ${azimuteFachada}° para ${melhor}° (orientação real da parede, pelo contorno do prédio).`);
+          avisos.push(`Fachada ajustada de ${azimuteFachada}° para ${melhor}° (orientação real da aresta do polígono, ${arestaFachada.comp.toFixed(1)} m).`);
+        }
+      } else {
+        const orient = estimarOrientacaoParedes(ehProprio.celulas);
+        if (orient) {
+          const base = orient.a;
+          const normais = [0, 1, 2, 3].map((k) => (base + 90 * k) % 360);
+          const melhor = normais.reduce((m, n) => (difAngular(n, azimuteFachada) < difAngular(m, azimuteFachada) ? n : m));
+          const dif = difAngular(melhor, azimuteFachada);
+          if (dif > 40) {
+            avisos.push(`Orientação ambígua: o azimute informado (${azimuteFachada}°) fica quase na diagonal das paredes (${normais.join("°, ")}°); mantido como informado.`);
+          } else if (dif >= 1) {
+            azFachada = melhor;
+            avisos.push(`Fachada ajustada de ${azimuteFachada}° para ${melhor}° (orientação real da parede, pelo contorno do prédio).`);
+          }
         }
       }
+    } else if (arestaFachada && difAngular(arestaFachada.azNormal, azimuteFachada) > 18) {
+      // Se o usuário pediu snapFachada=false num ângulo distante de qualquer aresta, usa posicionamento livre
+      arestaFachada = null;
     }
 
     lista = Array.from({ length: 19 }, (_, i) => (((azFachada - 90 + i * 10) % 360) + 360) % 360);
 
-    const s = acharSaida(amostrar, ox, oy, azFachada, undefined, undefined, ehProprio);
-    if (s) {
-      const dx = Math.sin(rad(azFachada)), dy = Math.cos(rad(azFachada));
-      // Saída por parede colada: o observador fica na última amostra ANTES da parede, não em cima do vizinho
-      const dObs = s.viaSalto ? Math.max(0, s.dSaida - PARAMS.PASSO_M) : s.dSaida + PARAMS.PASSO_M;
-      ox = ox + dx * dObs;
-      oy = oy + dy * dObs;
+    let planoFachada = null;
+    let posicionou = false;
+
+    if (arestaFachada) {
+      const pos = posicionarObservadorNaAresta(amostrar, arestaFachada, ehProprio);
+      ox = pos.x;
+      oy = pos.y;
+      const nx = snapFachada ? arestaFachada.nx : Math.sin(rad(azFachada));
+      const ny = snapFachada ? arestaFachada.ny : Math.cos(rad(azFachada));
+      planoFachada = { x: pos.planoX, y: pos.planoY, nx, ny };
+      posicionou = true;
+    } else {
+      const s = acharSaida(amostrar, ox, oy, azFachada, undefined, undefined, ehProprio);
+      if (s) {
+        const dx = Math.sin(rad(azFachada)), dy = Math.cos(rad(azFachada));
+        // Saída por parede colada: o observador fica na última amostra ANTES da parede, não em cima do vizinho
+        const dObs = s.viaSalto ? Math.max(0, s.dSaida - PARAMS.PASSO_M) : s.dSaida + PARAMS.PASSO_M;
+        ox = ox + dx * dObs;
+        oy = oy + dy * dObs;
+        posicionou = true;
+      }
+    }
+
+    if (posicionou) {
       let solo = estimarSolo(amostrar, ox, oy);
       let baseUsada = "solo_estimado";
       if (solo === null) {
@@ -595,7 +816,15 @@ function calcularHorizonte(amostrar, { alturaJanela = 1.5, azimuteFachada, azimu
       if (solo === null) {
         return { ok: false, codigo: "SOLO_NAO_ESTIMADO", erro: "Não foi possível estimar a cota do solo ao redor da fachada (sem pixels livres no mapa de elevação)." };
       }
-      cfg = { modoFachada: true, olhoFixo: solo + alturaJanela, alturaJanela, ehProprio, debug };
+      cfg = {
+        modoFachada: true,
+        olhoFixo: solo + alturaJanela,
+        alturaJanela,
+        ehProprio,
+        planoFachada,
+        anelPoligono: usaPoligonoReal ? poligono : null,
+        debug,
+      };
       meta = {
         modo: "fachada",
         azimuteFachadaInformado: azimuteFachada,
@@ -711,6 +940,24 @@ function resolverFrente(amostrar, body, predio) {
   }
   const d = delimitarPredio(amostrar, body, predio);
   if (d.erro) return d;
+  if (predio.poligono && predio.metodo === "poligono") {
+    const c = centroideCelulas(d.ehProprio.celulas);
+    const grupos = agruparParedesPoligono(predio.poligono, 2.2);
+    if (c && grupos.length >= 3) {
+      const dir = ((Math.atan2(acesso[0] - c[0], acesso[1] - c[1]) * 180) / Math.PI + 360) % 360;
+      const melhor = grupos.reduce((m, g) =>
+        difAngular(g.azimute, dir) < difAngular(m.azimute, dir) ? g : m,
+      );
+      const diferencaGraus = Math.round(difAngular(melhor.azimute, dir));
+      return {
+        azimute: melhor.azimute,
+        direcaoAoPontoDeAcesso: Math.round(dir),
+        diferencaGraus,
+        distanciaAoPontoDeAcessoM: Math.round(Math.hypot(acesso[0] - c[0], acesso[1] - c[1]) * 10) / 10,
+        ambigua: diferencaGraus > 35,
+      };
+    }
+  }
   const o = estimarOrientacaoParedes(d.ehProprio.celulas);
   if (!o) return { erro: { disponivel: false, codigoErro: "TELHADO_PEQUENO", erro: "Telhado pequeno demais para medir a orientação das paredes." } };
   const f = frenteDe(d.ehProprio.celulas, o.a, acesso);
@@ -730,7 +977,7 @@ function avisosGeraisDe({ pinoAproximado, imageryDate }) {
   return avisos;
 }
 
-// /paredes: as 4 paredes do prédio (azimute real da normal externa + comprimento) e qual delas é a frente
+// /paredes: as paredes reais do prédio (pelo polígono quando disponível, ou retângulo mínimo do telhado) e qual delas é a frente
 function montarParedes(dados, body = {}) {
   const { amostrar } = dados;
   const predio = resolverPredio(body);
@@ -739,10 +986,48 @@ function montarParedes(dados, body = {}) {
   if (d.erro) return d.erro;
   const avisos = [...avisosGeraisDe(dados), ...d.avisos];
 
+  const acesso = lerPonto(body.pontoAcesso ?? body.navigationPoints?.[0], body.lat, body.lng);
+
+  if (predio.poligono && predio.metodo === "poligono") {
+    const grupos = agruparParedesPoligono(predio.poligono, 2.2);
+    const c = centroideCelulas(d.ehProprio.celulas);
+    if (grupos.length >= 3) {
+      let frente = null;
+      if (acesso && c) {
+        const dir = ((Math.atan2(acesso[0] - c[0], acesso[1] - c[1]) * 180) / Math.PI + 360) % 360;
+        const melhor = grupos.reduce((m, g) =>
+          difAngular(g.azimute, dir) < difAngular(m.azimute, dir) ? g : m,
+        );
+        frente = {
+          azimute: melhor.azimute,
+          direcaoAoPontoDeAcesso: Math.round(dir),
+          diferencaGraus: Math.round(difAngular(melhor.azimute, dir)),
+          distanciaAoPontoDeAcessoM: Math.round(Math.hypot(acesso[0] - c[0], acesso[1] - c[1]) * 10) / 10,
+        };
+        if (frente.diferencaGraus > 35) {
+          avisos.push(`A direção da rua (${frente.direcaoAoPontoDeAcesso}°) fica quase na diagonal das paredes: a fachada da frente é ambígua (prédio de esquina?).`);
+        }
+      }
+      const paredes = grupos.map((g) => ({
+        azimute: g.azimute,
+        rotulo: rotuloDe(g.azimute),
+        comprimentoMetros: g.comprimentoMetros,
+        ...(frente ? { frente: g.azimute === frente.azimute } : {}),
+      }));
+      return {
+        disponivel: true,
+        imageryDate: dados.imageryDate,
+        identificacaoPredio: d.info,
+        ...(frente ? { fachadaFrente: frente } : {}),
+        paredes,
+        avisos,
+      };
+    }
+  }
+
   const o = estimarOrientacaoParedes(d.ehProprio.celulas);
   if (!o) return { disponivel: false, codigoErro: "TELHADO_PEQUENO", erro: "Telhado pequeno demais para medir a orientação das paredes." };
 
-  const acesso = lerPonto(body.pontoAcesso ?? body.navigationPoints?.[0], body.lat, body.lng);
   const frente = acesso ? frenteDe(d.ehProprio.celulas, o.a, acesso) : null;
   if (frente && frente.diferencaGraus > 35) avisos.push(`A direção da rua (${frente.direcaoAoPontoDeAcesso}°) fica quase na diagonal das paredes: a fachada da frente é ambígua (prédio de esquina?).`);
 
@@ -1617,4 +1902,21 @@ const dados = await obterDados(lat, lng, 100, pixel);
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
-app.listen(PORTA, () => console.log(`Serviço de horizonte Vector-X rodando na porta ${PORTA}`));
+if (require.main === module) {
+  app.listen(PORTA, () => console.log(`Serviço de horizonte Vector-X rodando na porta ${PORTA}`));
+} else {
+  module.exports = {
+    app,
+    PARAMS,
+    calcularHorizonte,
+    montarResposta,
+    montarParedes,
+    lancarRaio,
+    identificarPorPoligono,
+    normalizarPoligono,
+    extrairArestasPoligono,
+    agruparParedesPoligono,
+    escolherArestaFachada,
+    posicionarObservadorNaAresta,
+  };
+}
