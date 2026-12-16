@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
+import { obterEstadoBloqueioSolar } from "@/utils/estadoBloqueioSolar";
 import PalcoGoogle3D, {
   type PalcoGoogle3DHandle,
   type VistaGoogle3D,
@@ -122,6 +123,7 @@ type AmostraSolar = {
   azimute: number;
   elevacao: number;
   obstruidoReal?: boolean;
+  incidenciaFachada?: boolean;
   status?: string;
 };
 
@@ -1146,24 +1148,10 @@ export default function SimuladorSombreamento3D({
 
       // Na cota original analisada pelo backend, respeita exatamente o status calculado (evita divergência com a tabela)
       if (
-        amostraRef?.status &&
+        amostraRef &&
         Math.abs(alturaJanelaSim - alturaBaseInicial) < 0.25
       ) {
-        if (
-          amostraRef.status === "Pleno Sol" ||
-          amostraRef.status === "Meia Sombra"
-        ) {
-          return "sol";
-        }
-        const s = amostraRef.status.toLowerCase();
-        if (
-          amostraRef.obstruidoReal ||
-          s.includes("obstru") ||
-          s.includes("vegeta")
-        ) {
-          return "bloqueado";
-        }
-        return "sem";
+        return obterEstadoBloqueioSolar(amostraRef);
       }
 
       const dAz = diffAngular(azSol, azReal);

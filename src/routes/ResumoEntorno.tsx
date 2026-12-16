@@ -11,12 +11,13 @@ export function ResumoEntorno({
   modoPainel?: boolean;
 }) {
   const lista = setores || [];
-  const avaliados = lista.filter((s) => s.pico);
+  const avaliados = lista.filter((s) => s.pico || s.bloqueio?.horas?.length);
   const bloqueantes = avaliados.filter((s) => s.afetaFachada).length;
   const livres = avaliados.filter(
     (s) => !s.afetaFachada && !s.atrasDaFachada,
   ).length;
   const principal = lista.find((s) => direcaoPrincipal && s.direcao === direcaoPrincipal);
+  const bloqueioConfirmado = lista.find((s) => s.afetaFachada);
 
   return (
     <div className={modoPainel ? "space-y-4" : "space-y-2"}>
@@ -105,7 +106,9 @@ export function ResumoEntorno({
           >
             {principal?.pico
               ? `${principal.direcao} · ${formatarNumero(principal.pico.anguloObstrucaoGraus, 1)}°`
-              : "Sem bloqueio solar"}
+              : bloqueioConfirmado
+                ? `${bloqueioConfirmado.direcao} · bloqueio confirmado`
+                : "Sem bloqueio solar"}
           </p>
         </div>
       </div>

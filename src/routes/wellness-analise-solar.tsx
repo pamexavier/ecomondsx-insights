@@ -51,6 +51,7 @@ import {
   obterAreaTelhadoComOrigem,
 } from "@/utils/calculosBioclimaticos";
 import { gerarPDFPaginado } from "@/utils/geradorPDF";
+import { obterEstadoBloqueioSolar } from "@/utils/estadoBloqueioSolar";
 
 import SimuladorSombreamento3D, {
   type CapturaSimulador3D,
@@ -281,11 +282,7 @@ function estadoDoPonto(status?: string): EstadoPonto {
 }
 
 function horarioBloqueadoNaFachada(d: any): boolean {
-  if (!d || typeof d !== "object") return false;
-  const est = estadoDoPonto(d?.status);
-  if (est === "bloqueado") return true;
-  if (est === "sol") return false;
-  return d?.obstruidoReal === true && d?.incidenciaFachada !== false;
+  return obterEstadoBloqueioSolar(d) === "bloqueado";
 }
 
 function horasComSol(horarios: any): number[] {
@@ -1260,14 +1257,16 @@ function resumirEntornoPorSetor(
       diffAngular(pico.azimute, azimuteFachada) <= 90;
     const geraSombra =
       pico !== null && obstaculoGeraSombraReal(pico, calculoSolar);
-    const afetaFachada = naFrente && geraSombra;
-
-    const horas: string[] = [];
-    if (pico) {
-      for (const [az, b] of bloqueios.entries()) {
-        if (diffAngular(az, centro) <= 22.5) horas.push(...b.horas);
-      }
-    }
+    const bloqueiosDoSetor = [...bloqueios.entries()].filter(
+      ([az]) => diffAngular(az, centro) <= 22.5,
+    );
+    const horas = bloqueiosDoSetor.flatMap(([, bloqueio]) => bloqueio.horas);
+    const bloqueioNaFrente =
+      azimuteFachada !== null &&
+      bloqueiosDoSetor.some(
+        ([az]) => diffAngular(az, azimuteFachada) <= 90,
+      );
+    const afetaFachada = (naFrente && geraSombra) || bloqueioNaFrente;
     const bloqueio = horas.length > 0 ? { horas } : null;
 
     return {
