@@ -182,10 +182,10 @@ export default function AnaliseAvancadaSolar({
   const azRef = Number.isFinite(azimuteFachada) ? norm360(azimuteFachada) : 0;
   const alturaBase = Math.max(1.5, Number(alturaBaseJanela) || 1.5);
 
-  // 1. COMPARADOR POR ANDARES (avalia 1º ao 12º internamente para encontrar o EXATO 1º andar livre)
+  // 1. COMPARADOR POR ANDARES (0 = térreo; 1 = primeiro andar acima do térreo)
   const { comparativoAndares, andarLivre } = useMemo(() => {
     const todosAndares = Array.from({ length: 12 }, (_, idx) => {
-      const pav = idx + 1;
+      const pav = idx;
       const alturaM = Number((1.5 + idx * 3).toFixed(1));
       const res = avaliarInsolacaoParaConfig(
         calculoSolar,
@@ -198,7 +198,7 @@ export default function AnaliseAvancadaSolar({
       return {
         pav,
         id: `p${pav}`,
-        label: pav === 1 ? "Térreo / 1º pav." : `${pav}º pavimento`,
+        label: pav === 0 ? "Térreo" : `${pav}º andar`,
         alturaM,
         veraoSol: res.porEstacao.Verao.sol,
         invernoSol: res.porEstacao.Inverno.sol,
@@ -217,8 +217,8 @@ export default function AnaliseAvancadaSolar({
           )
         : null;
 
-    // Sempre inclui 1º, 2º, 3º, 4º, 6º e 10º + o andar exato que fica livre (se for 5º, 7º, 8º, etc.)
-    const pavsSelecionados = new Set<number>([1, 2, 3, 4, 6, 10]);
+    // Mantém as mesmas cotas de referência: térreo, 1º, 2º, 3º, 5º e 9º andar.
+    const pavsSelecionados = new Set<number>([0, 1, 2, 3, 5, 9]);
     if (primeiroLivre) pavsSelecionados.add(primeiroLivre.pav);
 
     const tabela = todosAndares.filter((a) => pavsSelecionados.has(a.pav));
