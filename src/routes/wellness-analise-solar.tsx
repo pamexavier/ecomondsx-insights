@@ -51,7 +51,10 @@ import {
   obterAreaTelhadoComOrigem,
 } from "@/utils/calculosBioclimaticos";
 import { gerarPDFPaginado } from "@/utils/geradorPDF";
-import { obterEstadoBloqueioSolar } from "@/utils/estadoBloqueioSolar";
+import {
+  obterEstadoBloqueioSolar,
+  obterEstadoBloqueioSolarNaAltura,
+} from "@/utils/estadoBloqueioSolar";
 
 import SimuladorSombreamento3D, {
   type CapturaSimulador3D,
@@ -2895,6 +2898,8 @@ export default function VectorZoneamento() {
   const [erroLocalizacao, setErroLocalizacao] = useState("");
   const [formAberto, setFormAberto] = useState(false);
   const [dadosBioclimaticos, setDadosBioclimaticos] = useState<any>(null);
+  const [alturaJanelaSimulada, setAlturaJanelaSimulada] =
+    useState<number | null>(null);
   const [abaAtiva, setAbaAtiva] = useState<"painel" | "laudo">("painel");
   const [moduloPainel, setModuloPainel] = useState<
     | "horarios"
@@ -3173,6 +3178,7 @@ export default function VectorZoneamento() {
       }
       const analiseNormalizada = normalizarAnalise(data);
 
+      setAlturaJanelaSimulada(null);
       setDadosBioclimaticos(analiseNormalizada);
       setErroAnalise(null);
       try {
@@ -3259,6 +3265,8 @@ export default function VectorZoneamento() {
     (Number.isFinite(andarAnalise) && andarAnalise > 0
       ? andarAnalise * 3 + 1.5
       : 1.5);
+  const alturaJanelaAtiva =
+    alturaJanelaSimulada ?? alturaJanelaAnalise;
 
   const perfilHorizonteBase =
     dadosBioclimaticos?.horizontePerfil ??
@@ -3348,11 +3356,6 @@ export default function VectorZoneamento() {
           .join("; ")
       : null;
 
-  const leituraSolar = useMemo(
-    () => resumirExposicaoSolar(calculoSolarAtual, perfilHorizonteReal),
-    [calculoSolarAtual, perfilHorizonteReal],
-  );
-
   const azimuteFachadaAtual = useMemo(() => {
     const real = Number(
       sombreamentoReal?.azimute_fachada_usado ??
@@ -3370,9 +3373,67 @@ export default function VectorZoneamento() {
     sombreamentoReal?.azimuteFachadaUsado,
   ]);
 
+  const calculoSolarNaAlturaAtiva = useMemo(() => {
+    if (
+      !calculoSolarAtual ||
+      Math.abs(alturaJanelaAtiva - alturaJanelaAnalise) < 0.25
+    ) {
+      return calculoSolarAtual;
+    }
+
+    const azimuteFachada =
+      azimuteFachadaAtual ?? azimuteNominal(fachadaAtual);
+    const resultado = { ...calculoSolarAtual };
+    for (const estacao of ESTACOES_RELATORIO) {
+      const horarios = calculoSolarAtual[estacao];
+      if (!horarios || typeof horarios !== "object") continue;
+      resultado[estacao] = Object.fromEntries(
+        Object.entries(horarios).map(([hora, amostra]: [string, any]) => {
+          const estado = obterEstadoBloqueioSolarNaAltura(amostra, {
+            azimuteFachada,
+            alturaJanela: alturaJanelaAtiva,
+            alturaBase: alturaJanelaAnalise,
+            perfilHorizonte: perfilHorizonteReal,
+          });
+          const status =
+            estado === "bloqueado"
+              ? "Obstruído pelo entorno"
+              : estado === "sol"
+                ? amostra?.status === "Meia Sombra"
+                  ? "Meia Sombra"
+                  : "Pleno Sol"
+                : "Sombra";
+
+          return [
+            hora,
+            {
+              ...amostra,
+              status,
+              obstruidoReal: estado === "bloqueado",
+              incidenciaFachada: estado !== "sem",
+            },
+          ];
+        }),
+      );
+    }
+    return resultado;
+  }, [
+    calculoSolarAtual,
+    alturaJanelaAtiva,
+    alturaJanelaAnalise,
+    perfilHorizonteReal,
+    azimuteFachadaAtual,
+    fachadaAtual,
+  ]);
+
+  const leituraSolar = useMemo(
+    () => resumirExposicaoSolar(calculoSolarNaAlturaAtiva, perfilHorizonteReal),
+    [calculoSolarNaAlturaAtiva, perfilHorizonteReal],
+  );
+
   const bloqueios = useMemo(
-    () => calcularBloqueios(calculoSolarAtual, perfilHorizonteReal),
-    [calculoSolarAtual, perfilHorizonteReal],
+    () => calcularBloqueios(calculoSolarNaAlturaAtiva, perfilHorizonteReal),
+    [calculoSolarNaAlturaAtiva, perfilHorizonteReal],
   );
 
   const azimutesBloqueantes = useMemo(() => [...bloqueios.keys()], [bloqueios]);
@@ -3382,10 +3443,10 @@ export default function VectorZoneamento() {
       resumirEntornoPorSetor(
         perfilHorizonteReal,
         azimuteFachadaAtual,
-        calculoSolarAtual,
+        calculoSolarNaAlturaAtiva,
         bloqueios,
       ),
-    [perfilHorizonteReal, azimuteFachadaAtual, calculoSolarAtual, bloqueios],
+    [perfilHorizonteReal, azimuteFachadaAtual, calculoSolarNaAlturaAtiva, bloqueios],
   );
 
   const pontoPrincipal = useMemo(
@@ -3393,9 +3454,9 @@ export default function VectorZoneamento() {
       escolherObstaculoPrincipal(
         perfilHorizonteReal,
         azimuteFachadaAtual,
-        calculoSolarAtual,
+        calculoSolarNaAlturaAtiva,
       ),
-    [perfilHorizonteReal, azimuteFachadaAtual, calculoSolarAtual],
+    [perfilHorizonteReal, azimuteFachadaAtual, calculoSolarNaAlturaAtiva],
   );
 
   const direcaoPrincipal = useMemo(() => {
@@ -4416,6 +4477,7 @@ export default function VectorZoneamento() {
             <Button
               variant="outline"
               onClick={() => {
+                setAlturaJanelaSimulada(null);
                 setDadosBioclimaticos(null);
                 setForm({
                   cep: "",
@@ -4989,7 +5051,7 @@ export default function VectorZoneamento() {
                   const chaveOrient = semAcento(orient.nome);
 
                   const resumoTurnosPainel = ESTACOES_RELATORIO.map((est) => {
-                    const horariosObj = calculoSolarAtual?.[est] || {};
+                    const horariosObj = calculoSolarNaAlturaAtiva?.[est] || {};
                     const entradas = Object.entries(horariosObj)
                       .map(([h, d]: [string, any]) => ({
                         hora: parseInt(h.replace("h", ""), 10),
@@ -5489,7 +5551,8 @@ export default function VectorZoneamento() {
                             );
                             let totalBloqueadosAno = 0;
                             for (const est of ESTACOES_RELATORIO) {
-                              const horariosObj = calculoSolarAtual?.[est] || {};
+                              const horariosObj =
+                                calculoSolarNaAlturaAtiva?.[est] || {};
                               for (let h = 6; h <= 18; h += 1) {
                                 const it =
                                   horariosObj[`${h}h`] ??
@@ -5514,8 +5577,9 @@ export default function VectorZoneamento() {
                                       Incidência Solar na Fachada {orient.nome} ({Math.round(azRef)}°)
                                     </h4>
                                     <p className="text-xs text-[#52605B] mt-0.5">
-                                      Janelas horárias de sol direto, luz difusa e bloqueios reais do
-                                      entorno ao longo das 4 estações.
+                                      Estados calculados para a janela a{" "}
+                                      {formatarNumero(alturaJanelaAtiva, 1)} m, com sol direto,
+                                      luz difusa e bloqueios do entorno nas 4 estações.
                                     </p>
                                   </div>
                                   <span className="rounded-lg bg-[#FAFBF9] border border-[#DCE4DF] px-3 py-1.5 text-[10.5px] font-mono font-semibold text-[#255841]">
@@ -5581,7 +5645,7 @@ export default function VectorZoneamento() {
                                         Matriz Solar Sazonal (06h–18h)
                                       </span>
                                       <p className="text-[11px] text-[#6B7570] mt-0.5">
-                                        Ângulo de elevação solar (°) exibido nas janelas de sol direto · passe o cursor para detalhes.
+                                        Altura da janela: {formatarNumero(alturaJanelaAtiva, 1)} m · estados recalculados com o perfil de obstrução do simulador.
                                       </p>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-3.5 text-[11px] font-medium text-[#52605B]">
@@ -5644,7 +5708,7 @@ export default function VectorZoneamento() {
 
                                         {ESTACOES_RELATORIO.map((est) => {
                                           const horariosObj =
-                                            calculoSolarAtual?.[est] || {};
+                                            calculoSolarNaAlturaAtiva?.[est] || {};
                                           return (
                                             <div key={est} className="contents">
                                               <span className="font-sans text-xs font-bold text-[#14261E] pr-2">
@@ -5837,7 +5901,7 @@ export default function VectorZoneamento() {
                               fachadaAtual={fachadaAtual}
                               sombreamentoReal={sombreamentoReal}
                               perfilHorizonte={perfilHorizonteReal}
-                              calculoSolarAtual={calculoSolarAtual}
+                              calculoSolarAtual={calculoSolarNaAlturaAtiva}
                               percentualReal={percentualReal}
                               fonteSombreamentoResumo={fonteSombreamentoResumo}
                               leituraSolar={leituraSolar}
@@ -6091,7 +6155,7 @@ export default function VectorZoneamento() {
                                   mapa={mapaEntornoAtual}
                                   perfil={perfilHorizonteReal}
                                   azimuteFachada={azimuteFachadaAtual}
-                                  calculoSolar={calculoSolarAtual}
+                                  calculoSolar={calculoSolarNaAlturaAtiva}
                                   modoMapa={modoMapaEntorno}
                                   prediosSimulados={prediosSimulados}
                                   estacaoSelecionada={estacaoMapaEntorno}
@@ -6459,6 +6523,8 @@ export default function VectorZoneamento() {
                       uf={dadosBioclimaticos.uf || form.uf}
                       telhado={sombreamentoReal?.segmento_usado}
                       alturaJanela={alturaJanelaAnalise}
+                      alturaJanelaSelecionada={alturaJanelaAtiva}
+                      onAlturaJanelaChange={setAlturaJanelaSimulada}
                       mostrarJanelasIlustrativas
                       perfilHorizonte={perfilHorizonteReal}
                       horizonte={{
@@ -6908,7 +6974,7 @@ export default function VectorZoneamento() {
                   fachadaAtual={fachadaAtual}
                   sombreamentoReal={sombreamentoReal}
                   perfilHorizonte={perfilHorizonteReal}
-                  calculoSolarAtual={calculoSolarAtual}
+                  calculoSolarAtual={calculoSolarNaAlturaAtiva}
                   percentualReal={percentualReal}
                   fonteSombreamentoResumo={fonteSombreamentoResumo}
                   leituraSolar={leituraSolar}
@@ -6962,7 +7028,7 @@ export default function VectorZoneamento() {
                           mapa={mapaEntornoAtual}
                           perfil={perfilHorizonteReal}
                           azimuteFachada={azimuteFachadaAtual}
-                          calculoSolar={calculoSolarAtual}
+                          calculoSolar={calculoSolarNaAlturaAtiva}
                           modoMapa={modoMapaEntorno}
                           prediosSimulados={prediosSimulados}
                           estacaoSelecionada={estacaoMapaEntorno}
@@ -7097,7 +7163,7 @@ export default function VectorZoneamento() {
                     const chaveOrient = semAcento(orient.nome);
 
                     const resumoTurnos = ESTACOES_RELATORIO.map((est) => {
-                      const horariosObj = calculoSolarAtual?.[est] || {};
+                      const horariosObj = calculoSolarNaAlturaAtiva?.[est] || {};
                       const entradas = Object.entries(horariosObj)
                         .map(([h, d]: [string, any]) => ({
                           hora: parseInt(h.replace("h", ""), 10),
@@ -7410,7 +7476,8 @@ export default function VectorZoneamento() {
                             >
                               <div className="flex items-center justify-between gap-2 mb-1">
                                 <span className="text-[7.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#255841]">
-                                  Mapa de Calor Solar (06h–18h)
+                                  Mapa de Calor Solar (06h–18h) · Janela{" "}
+                                  {formatarNumero(alturaJanelaAtiva, 1)} m
                                 </span>
                                 <div className="flex items-center gap-2.5 text-[7.2px] font-semibold text-[#52605B]">
                                   <span className="inline-flex items-center gap-1">
@@ -7477,7 +7544,8 @@ export default function VectorZoneamento() {
                                 </thead>
                                 <tbody>
                                   {ESTACOES_RELATORIO.map((est) => {
-                                    const horariosObj = calculoSolarAtual?.[est] || {};
+                                    const horariosObj =
+                                      calculoSolarNaAlturaAtiva?.[est] || {};
                                     return (
                                       <tr key={est}>
                                         <td className="font-sans text-[7.5px] font-bold text-[#18221F] pr-1">

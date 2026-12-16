@@ -31,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
-import { obterEstadoBloqueioSolar } from "@/utils/estadoBloqueioSolar";
+import { obterEstadoBloqueioSolarNaAltura } from "@/utils/estadoBloqueioSolar";
 import PalcoGoogle3D, {
   type PalcoGoogle3DHandle,
   type VistaGoogle3D,
@@ -646,6 +646,8 @@ export default function SimuladorSombreamento3D({
   perfilHorizonte,
   azimuteFachadaUsado,
   alturaJanela,
+  alturaJanelaSelecionada,
+  onAlturaJanelaChange,
   horizonte,
   prediosSimulados,
   onEnviarParaLaudo,
@@ -714,12 +716,8 @@ export default function SimuladorSombreamento3D({
     1.5,
     Number(alturaJanela ?? obstrucao?.alturaJanelaUsada) || 1.5,
   );
-  const [alturaJanelaSim, setAlturaJanelaSim] =
-    useState<number>(alturaBaseInicial);
-
-  useEffect(() => {
-    setAlturaJanelaSim(alturaBaseInicial);
-  }, [alturaBaseInicial]);
+  const alturaJanelaSim =
+    Number(alturaJanelaSelecionada) || alturaBaseInicial;
 
   const chaveFachada = String(fachadaAtual ?? "sul")
     .toLowerCase()
@@ -1144,53 +1142,17 @@ export default function SimuladorSombreamento3D({
   // Avaliação física do estado solar na janela
   const avaliarEstadoNoInstante = useCallback(
     (azSol: number, elSol: number, amostraRef?: AmostraSolar | null): EstadoPonto => {
-      if (elSol <= 0) return "sem";
-
-      // Na cota original analisada pelo backend, respeita exatamente o status calculado (evita divergência com a tabela)
-      if (
-        amostraRef &&
-        Math.abs(alturaJanelaSim - alturaBaseInicial) < 0.25
-      ) {
-        return obterEstadoBloqueioSolar(amostraRef);
-      }
-
-      const dAz = diffAngular(azSol, azReal);
-      if (dAz >= 90) return "sem";
-      const cosTheta = Math.cos(rad(elSol)) * Math.cos(rad(dAz));
-      const theta3D =
-        (Math.acos(Math.max(-1, Math.min(1, cosTheta))) * 180) / Math.PI;
-      if (theta3D > 85) return "sem";
-
-      const lista: PerfilHorizonteItem[] = Array.isArray(perfilHorizonte)
-        ? perfilHorizonte
-        : [];
-      let melhorP: PerfilHorizonteItem | null = null;
-      let melhorDiff = 8.5;
-      for (const p of lista) {
-        if (p?.referenciaNaoEncontrada || typeof p?.azimute !== "number") continue;
-        const d = diffAngular(p.azimute, azSol);
-        if (d < melhorDiff) {
-          melhorDiff = d;
-          melhorP = p;
-        }
-      }
-
-      if (melhorP) {
-        const dist = Number(melhorP.distanciaObstaculoMetros) || 0;
-        const altSolo = Number(melhorP.alturaObstaculoAcimaDoSoloMetros);
-        let angObs = Math.max(0, Number(melhorP.anguloObstrucaoGraus) || 0);
-        if (dist > 0 && Number.isFinite(altSolo)) {
-          const dif = altSolo - alturaJanelaSim;
-          angObs = dif > 0 ? (Math.atan(dif / dist) * 180) / Math.PI : 0;
-        } else if (dist > 0 && angObs > 0) {
-          const altEst = alturaBaseInicial + Math.tan(rad(angObs)) * dist;
-          const dif = altEst - alturaJanelaSim;
-          angObs = dif > 0 ? (Math.atan(dif / dist) * 180) / Math.PI : 0;
-        }
-        return elSol <= angObs ? "bloqueado" : "sol";
-      }
-
-      return "sol";
+      return obterEstadoBloqueioSolarNaAltura(
+        { ...amostraRef, azimute: azSol, elevacao: elSol },
+        {
+          azimuteFachada: azReal,
+          alturaJanela: alturaJanelaSim,
+          alturaBase: alturaBaseInicial,
+          perfilHorizonte: Array.isArray(perfilHorizonte)
+            ? perfilHorizonte
+            : [],
+        },
+      );
     },
     [azReal, perfilHorizonte, alturaJanelaSim, alturaBaseInicial],
   );
@@ -1700,8 +1662,13 @@ export default function SimuladorSombreamento3D({
   };
   const resumoAtualEstacao = resumoEstacoes[estacao];
   const horaFormatada = formatarHoraDecimal(horaSlider);
-  const andarAtual = Math.max(0, Math.round((alturaJanelaSim - 1.5) / 3));
-  const rotuloAndarAtual = andarAtual === 0 ? "Térreo" : `${andarAtual}º andar`;
+  const pavimentoRelativo = (alturaJanelaSim - 1.5) / 3;
+  const rotuloPavimento = (pavimento: number) =>
+    pavimento === 0 ? "Térreo" : `${pavimento}º andar`;
+  const rotuloAndarAtual =
+    Math.abs(pavimentoRelativo - Math.round(pavimentoRelativo)) < 0.05
+      ? rotuloPavimento(Math.round(pavimentoRelativo))
+      : "Altura intermediária";
   const corEstacaoAtiva = CORES_ESTACAO[estacao];
   const escalaMetros = viewW > 85 ? 20 : viewW > 45 ? 10 : 5;
   const ehMapaClaro = camadaSvgAtiva === "tecnico";
@@ -3264,7 +3231,9 @@ export default function SimuladorSombreamento3D({
               <button
                 type="button"
                 onClick={() =>
-                  setAlturaJanelaSim((h) => Math.max(1.5, Number((h - 1.5).toFixed(1))))
+                  onAlturaJanelaChange(
+                    Math.max(1.5, Number((alturaJanelaSim - 1.5).toFixed(1))),
+                  )
                 }
                 className="p-1.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] text-[#18221F] cursor-pointer"
                 title="Descer altura da janela"
@@ -3277,14 +3246,18 @@ export default function SimuladorSombreamento3D({
                 max={36}
                 step={0.5}
                 value={alturaJanelaSim}
-                onChange={(e) => setAlturaJanelaSim(Number(e.target.value))}
+                onChange={(e) =>
+                  onAlturaJanelaChange(Number(e.target.value))
+                }
                 aria-label="Altura da janela acima do solo em metros"
                 className="flex-1 accent-[#255841] cursor-pointer h-1.5"
               />
               <button
                 type="button"
                 onClick={() =>
-                  setAlturaJanelaSim((h) => Math.min(36, Number((h + 1.5).toFixed(1))))
+                  onAlturaJanelaChange(
+                    Math.min(36, Number((alturaJanelaSim + 1.5).toFixed(1))),
+                  )
                 }
                 className="p-1.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] text-[#18221F] cursor-pointer"
                 title="Subir altura da janela"
@@ -3299,7 +3272,7 @@ export default function SimuladorSombreamento3D({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setAlturaJanelaSim(alturaBaseInicial)}
+                  onClick={() => onAlturaJanelaChange(alturaBaseInicial)}
                   className="font-bold text-[#255841] hover:underline cursor-pointer"
                 >
                   Restaurar
