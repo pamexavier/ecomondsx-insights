@@ -9,6 +9,7 @@ Fontes:
       * diretrizes_bioclimaticas (56 diretrizes oficiais)
       * estacoes_meteorologicas (521 estações INMET nas 27 UFs)
       * clima_normais_mensais (6.252 médias mensais INMET 2021–2025)
+      * clima_vento_direcao_mensal (frequências mensais por setor do vento)
   - Cache oficial LabEEE/UFSC (.cache_inmet/labeee_base_web_app.json):
       * 5.570 municípios com Zona NBR 15220-3:2024, lat/lng/alt e indicadores anuais
 
@@ -43,6 +44,13 @@ from importar_municipios_nbr15220 import (
 
 SITE_ORIGIN = "https://vector.ecomindsx.com.br"
 OUT_DIR = ROOT_DIR / "src" / "data" / "clima"
+WIND_PERIOD_MONTHS = (
+    tuple(range(1, 13)),
+    (12, 1, 2),
+    (3, 4, 5),
+    (6, 7, 8),
+    (9, 10, 11),
+)
 
 
 def slugify(nome: str, uf: str) -> str:
@@ -87,6 +95,44 @@ def r1(v: Any) -> float | None:
         return round(float(v), 1)
     except (ValueError, TypeError):
         return None
+
+
+def summarize_wind_directions(
+    wind_by_station_month: dict[tuple[str, int], dict[str, Any]],
+    codigo_wmo: str,
+    months: tuple[int, ...],
+) -> list[int | float | None]:
+    sector_counts = [0] * 16
+    speed_total = 0.0
+    speed_count = 0
+
+    for month in months:
+        row = wind_by_station_month.get((codigo_wmo, month))
+        if row is None:
+            continue
+        counts = row["direcoes_contagem"]
+        row_count = sum(counts)
+        if row_count != int(row["n_direcoes"]):
+            raise ValueError(
+                f"Total de direções inconsistente para estação {codigo_wmo}, mês {month}."
+            )
+        for idx, count in enumerate(counts):
+            sector_counts[idx] += int(count)
+        if row.get("velocidade_media_ms") is not None:
+            speed_total += float(row["velocidade_media_ms"]) * row_count
+            speed_count += row_count
+
+    total = sum(sector_counts)
+    if total == 0:
+        return [None, None, None, 0]
+
+    dominant = sector_counts.index(max(sector_counts))
+    return [
+        dominant,
+        round(sector_counts[dominant] * 100 / total, 1),
+        round(speed_total / speed_count, 2) if speed_count else None,
+        total,
+    ]
 
 
 def main() -> int:
@@ -134,12 +180,25 @@ def main() -> int:
     normais_raw = fetch_all(
         base_url,
         key,
-        "clima_normais_mensais?select=estacao_nome,mes,temp_media_c,temp_max_media_c,temp_min_media_c,umidade_media_pct,precipitacao_media_mm,n_anos_considerados&order=estacao_nome,mes",
+        "clima_normais_mensais?select=estacao_nome,mes,temp_media_c,temp_max_media_c,temp_min_media_c,umidade_media_pct,precipitacao_media_mm,ponto_orvalho_media_c,ponto_orvalho_n_anos,n_anos_considerados&order=estacao_nome,mes",
+    )
+    vento_direcoes_raw = fetch_all(
+        base_url,
+        key,
+        "clima_vento_direcao_mensal?select=codigo_wmo,mes,direcoes_contagem,n_direcoes,velocidade_media_ms&order=codigo_wmo,mes",
     )
 
     normais_by_name: dict[str, dict[int, dict[str, Any]]] = defaultdict(dict)
     for n in normais_raw:
         normais_by_name[n["estacao_nome"]][int(n["mes"])] = n
+    vento_direcoes_by_station_month: dict[tuple[str, int], dict[str, Any]] = {}
+    for row in vento_direcoes_raw:
+        counts = row.get("direcoes_contagem")
+        if not isinstance(counts, list) or len(counts) != 16:
+            raise ValueError(
+                f"Contagem de setores inválida para estação {row['codigo_wmo']} no mês {row['mes']}."
+            )
+        vento_direcoes_by_station_month[(row["codigo_wmo"], int(row["mes"]))] = row
 
     estacoes_compact: list[dict[str, Any]] = []
     for e in estacoes_raw:
@@ -152,6 +211,7 @@ def main() -> int:
             row = m_map[m]
             ch = r1(row.get("precipitacao_media_mm")) or 0.0
             chuva_total += ch
+            vento_row = vento_direcoes_by_station_month.get((e["codigo_wmo"], m))
             meses_arr.append(
                 [
                     r1(row.get("temp_media_c")),
@@ -159,6 +219,8 @@ def main() -> int:
                     r1(row.get("temp_min_media_c")),
                     r1(row.get("umidade_media_pct")),
                     ch,
+                    r1(row.get("ponto_orvalho_media_c")),
+                    int(row["ponto_orvalho_n_anos"]) if row.get("ponto_orvalho_n_anos") is not None else None,
                 ]
             )
         estacoes_compact.append(
@@ -171,6 +233,10 @@ def main() -> int:
                 "al": r1(e.get("altitude")),
                 "ch": round(chuva_total),
                 "m": meses_arr,
+                "w": [
+                    summarize_wind_directions(vento_direcoes_by_station_month, e["codigo_wmo"], months)
+                    for months in WIND_PERIOD_MONTHS
+                ],
             }
         )
 

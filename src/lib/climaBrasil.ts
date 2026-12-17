@@ -37,6 +37,15 @@ export interface NormalMensal {
   tempMin: number;
   umidadePct: number;
   chuvaMm: number;
+  pontoOrvalhoMediaC: number | null;
+  pontoOrvalhoAnos: number | null;
+}
+
+export interface VentoDominanteResumo {
+  setor: number | null;
+  frequenciaPct: number | null;
+  velocidadeMediaMs: number | null;
+  observacoes: number;
 }
 
 export interface EstacaoInmetResumo {
@@ -47,6 +56,7 @@ export interface EstacaoInmetResumo {
   longitude: number;
   altitude: number | null;
   chuvaAnualMm: number;
+  ventosPorPeriodo: VentoDominanteResumo[];
   meses: NormalMensal[];
 }
 
@@ -137,7 +147,18 @@ type RawEstacao = {
   lo: number;
   al: number | null;
   ch: number;
-  m: Array<[number | null, number | null, number | null, number | null, number | null]>;
+  m: Array<
+    [
+      number | null,
+      number | null,
+      number | null,
+      number | null,
+      number | null,
+      number | null,
+      number | null,
+    ]
+  >;
+  w?: Array<[number | null, number | null, number | null, number]>;
 };
 
 type RawMunicipioTuple = [
@@ -183,27 +204,35 @@ export const CODIGOS_ZONA_ORDENADOS = [
   "6B",
 ] as const;
 
-export const ESTACOES_INMET: EstacaoInmetResumo[] = (estacoesNormaisRaw as unknown as RawEstacao[]).map(
-  (e) => ({
-    codigoWmo: e.c,
-    nome: e.n,
-    uf: e.u,
-    latitude: e.la,
-    longitude: e.lo,
-    altitude: e.al,
-    chuvaAnualMm: e.ch,
-    meses: e.m.map((m, idx) => ({
-      mes: idx + 1,
-      mesCurto: MESES_CURTOS[idx],
-      mesNome: MESES_NOMES[idx],
-      tempMedia: m[0] ?? 0,
-      tempMax: m[1] ?? 0,
-      tempMin: m[2] ?? 0,
-      umidadePct: m[3] ?? 0,
-      chuvaMm: m[4] ?? 0,
-    })),
-  }),
-);
+export const ESTACOES_INMET: EstacaoInmetResumo[] = (
+  estacoesNormaisRaw as unknown as RawEstacao[]
+).map((e) => ({
+  codigoWmo: e.c,
+  nome: e.n,
+  uf: e.u,
+  latitude: e.la,
+  longitude: e.lo,
+  altitude: e.al,
+  chuvaAnualMm: e.ch,
+  ventosPorPeriodo: (e.w ?? []).map(([setor, frequenciaPct, velocidadeMediaMs, observacoes]) => ({
+    setor,
+    frequenciaPct,
+    velocidadeMediaMs,
+    observacoes,
+  })),
+  meses: e.m.map((m, idx) => ({
+    mes: idx + 1,
+    mesCurto: MESES_CURTOS[idx],
+    mesNome: MESES_NOMES[idx],
+    tempMedia: m[0] ?? 0,
+    tempMax: m[1] ?? 0,
+    tempMin: m[2] ?? 0,
+    umidadePct: m[3] ?? 0,
+    chuvaMm: m[4] ?? 0,
+    pontoOrvalhoMediaC: m[5] ?? null,
+    pontoOrvalhoAnos: m[6] ?? null,
+  })),
+}));
 
 export const MUNICIPIOS_BRASIL: MunicipioClima[] = (
   municipiosBrasilRaw as unknown as RawMunicipioTuple[]

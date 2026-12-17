@@ -13,8 +13,10 @@ Para cada estação automática com boa cobertura de dados nos anos selecionados
       1) normas.estacoes_meteorologicas  (on_conflict: codigo_wmo)
       2) normas.clima_horario_agregado   (on_conflict: estacao_id,mes,hora)
       3) normas.clima_normais_mensais    (on_conflict: estacao_nome,mes)
+      4) normas.clima_vento_direcao_mensal (on_conflict: codigo_wmo,mes)
 
 Uso:
+  Aplicar antes: supabase/migrations/20261217070000_clima_vento_orvalho_inmet.sql
   python workers/importar_inmet_brasil.py --test-conn
   python workers/importar_inmet_brasil.py --anos 2021 2022 2023 2024 2025 --dry-run
   python workers/importar_inmet_brasil.py --anos 2021 2022 2023 2024 2025
@@ -56,6 +58,8 @@ MIN_MONTHS_COVERED = 12
 MIN_SLOTS_TEMP = 264  # mínimo de 264/288 pares (mes, hora) com temperatura
 MIN_SLOTS_RAD = 96    # mínimo de pares diurnos com radiação válida
 MIN_ANNUAL_RAIN_MM = 120.0  # abaixo disso indica pluviômetro travado/defeituoso
+WIND_DIRECTION_SECTORS = 16
+WIND_DIRECTION_MIN_SPEED_MS = 0.5
 
 
 def strip_accents(text: str) -> str:
@@ -180,6 +184,11 @@ def parse_float(val: str | None) -> float | None:
     return num
 
 
+def wind_direction_sector(direction_deg: float) -> int:
+    """Mapeia graus meteorológicos para um dos 16 setores, com norte centrado em 0°."""
+    return int(((direction_deg % 360.0) + 11.25) // 22.5) % WIND_DIRECTION_SECTORS
+
+
 def local_utc_offset(uf: str, lon: float) -> int:
     uf_u = (uf or "").strip().upper()
     if uf_u == "PE" and lon > -33.5:
@@ -255,8 +264,14 @@ class StationAccumulator:
     # (ano, mes) -> estatísticas mensais
     monthly_temp: dict[tuple[int, int], RunningAvg] = field(default_factory=lambda: defaultdict(RunningAvg))
     monthly_umid: dict[tuple[int, int], RunningAvg] = field(default_factory=lambda: defaultdict(RunningAvg))
+    monthly_dewpoint: dict[tuple[int, int], RunningAvg] = field(default_factory=lambda: defaultdict(RunningAvg))
     monthly_rain_sum: dict[tuple[int, int], float] = field(default_factory=lambda: defaultdict(float))
     monthly_rain_hours: dict[tuple[int, int], int] = field(default_factory=lambda: defaultdict(int))
+    monthly_wind_direction_counts: dict[int, list[int]] = field(
+        default_factory=lambda: defaultdict(lambda: [0] * WIND_DIRECTION_SECTORS)
+    )
+    monthly_wind_direction_speed_sum: dict[int, float] = field(default_factory=lambda: defaultdict(float))
+    monthly_wind_direction_speed_count: dict[int, int] = field(default_factory=lambda: defaultdict(int))
     # (ano, mes, dia) -> [min_temp, max_temp] para médias climatológicas de Tmin/Tmax diárias
     daily_minmax: dict[tuple[int, int, int], list[float]] = field(default_factory=dict)
 
@@ -318,6 +333,10 @@ def detect_columns(header: list[str]) -> dict[str, int]:
             cols["tmin"] = idx
         elif "UMIDADE RELATIVA DO AR, HORARIA" in k and "umid" not in cols:
             cols["umid"] = idx
+        elif "PONTO DE ORVALHO" in k and "orvalho" not in cols:
+            cols["orvalho"] = idx
+        elif "DIRECAO HORARIA" in k and "direcao_vento" not in cols:
+            cols["direcao_vento"] = idx
         elif "VELOCIDADE HORARIA" in k and "vento" not in cols:
             cols["vento"] = idx
     return cols
@@ -392,8 +411,10 @@ def process_csv_stream(raw_bytes: bytes, stations: dict[str, StationAccumulator]
     idx_tmax = cols.get("tmax")
     idx_tmin = cols.get("tmin")
     idx_umid = cols.get("umid")
+    idx_orvalho = cols.get("orvalho")
     idx_rad = cols.get("rad")
     idx_vento = cols.get("vento")
+    idx_direcao_vento = cols.get("direcao_vento")
     idx_precip = cols.get("precip")
     max_idx = max(c for c in cols.values())
 
@@ -416,6 +437,14 @@ def process_csv_stream(raw_bytes: bytes, stations: dict[str, StationAccumulator]
         if temp is not None and not (-15.0 <= temp <= 52.0):
             temp = None
 
+        orvalho = (
+            parse_float(row[idx_orvalho])
+            if idx_orvalho is not None and len(row) > idx_orvalho
+            else None
+        )
+        if orvalho is not None and not (-80.0 <= orvalho <= 60.0):
+            orvalho = None
+
         umid = parse_float(row[idx_umid]) if idx_umid is not None and len(row) > idx_umid else None
         if umid is not None and not (1.0 <= umid <= 100.0):
             umid = None
@@ -428,11 +457,26 @@ def process_csv_stream(raw_bytes: bytes, stations: dict[str, StationAccumulator]
         if vento is not None and not (0.0 <= vento <= 60.0):
             vento = None
 
+        direcao_vento = (
+            parse_float(row[idx_direcao_vento])
+            if idx_direcao_vento is not None and len(row) > idx_direcao_vento
+            else None
+        )
+        if direcao_vento is not None and not (0.0 <= direcao_vento <= 360.0):
+            direcao_vento = None
+
         precip = parse_float(row[idx_precip]) if idx_precip is not None and len(row) > idx_precip else None
         if precip is not None and not (0.0 <= precip <= 200.0):
             precip = None
 
-        if temp is None and umid is None and rad is None and vento is None and precip is None:
+        if (
+            temp is None
+            and orvalho is None
+            and umid is None
+            and rad is None
+            and vento is None
+            and precip is None
+        ):
             continue
 
         slot = st.hourly[(lm, lh)]
@@ -473,10 +517,19 @@ def process_csv_stream(raw_bytes: bytes, stations: dict[str, StationAccumulator]
         if umid is not None:
             slot.umid.add(umid)
             st.monthly_umid[(ly, lm)].add(umid)
+        if orvalho is not None:
+            st.monthly_dewpoint[(ly, lm)].add(orvalho)
         if rad is not None:
             slot.rad.add(rad)
         if vento is not None:
             slot.vento.add(vento)
+            if (
+                direcao_vento is not None
+                and vento > WIND_DIRECTION_MIN_SPEED_MS
+            ):
+                st.monthly_wind_direction_counts[lm][wind_direction_sector(direcao_vento)] += 1
+                st.monthly_wind_direction_speed_sum[lm] += vento
+                st.monthly_wind_direction_speed_count[lm] += 1
         if precip is not None:
             slot.precip.add(precip)
             st.monthly_rain_sum[(ly, lm)] += precip
@@ -531,6 +584,9 @@ def build_normais_mensais(st: StationAccumulator, estacao_nome: str) -> list[dic
         umid_means = [st.monthly_umid[(a, mes)].mean() for a in anos_validos]
         umid_means = [v for v in umid_means if v is not None]
 
+        dewpoint_means = [st.monthly_dewpoint[(a, mes)].mean() for a in anos_validos]
+        dewpoint_means = [v for v in dewpoint_means if v is not None]
+
         # Média das máximas e mínimas diárias no mês (padrão climatológico)
         daily_mins = [mm[0] for (a, m, _d), mm in st.daily_minmax.items() if m == mes and a in anos_validos]
         daily_maxs = [mm[1] for (a, m, _d), mm in st.daily_minmax.items() if m == mes and a in anos_validos]
@@ -560,6 +616,10 @@ def build_normais_mensais(st: StationAccumulator, estacao_nome: str) -> list[dic
                 "temp_max_media_c": round(sum(daily_maxs) / len(daily_maxs), 2) if daily_maxs else None,
                 "temp_min_media_c": round(sum(daily_mins) / len(daily_mins), 2) if daily_mins else None,
                 "umidade_media_pct": round(sum(umid_means) / len(umid_means), 2) if umid_means else None,
+                "ponto_orvalho_media_c": (
+                    round(sum(dewpoint_means) / len(dewpoint_means), 2) if dewpoint_means else None
+                ),
+                "ponto_orvalho_n_anos": len(dewpoint_means),
                 "precipitacao_media_mm": precip_media_mm,
                 "n_anos_considerados": len(anos_validos),
             }
@@ -670,7 +730,7 @@ def main() -> int:
     parser.add_argument(
         "--sem-normais",
         action="store_true",
-        help="Não atualiza normas.clima_normais_mensais (atualiza apenas estacoes + clima_horario_agregado)",
+        help="Não atualiza normas.clima_normais_mensais (atualiza estações, agregados horários e direção do vento)",
     )
     args = parser.parse_args()
 
@@ -827,7 +887,7 @@ def main() -> int:
             nome_final = nome_por_wmo[st.codigo_wmo]
             normais_rows.extend(build_normais_mensais(st, nome_final))
 
-        print(f"\n3/3 Gravando {len(normais_rows)} linhas em normas.clima_normais_mensais ...")
+        print(f"\n3/4 Gravando {len(normais_rows)} linhas em normas.clima_normais_mensais ...")
         upsert_batched(
             base_url,
             service_key,
@@ -838,6 +898,40 @@ def main() -> int:
             return_rows=False,
         )
         print("  OK! clima_normais_mensais atualizado.")
+
+    wind_rows: list[dict[str, Any]] = []
+    for st, _mm in valid_stations:
+        for mes in range(1, 13):
+            speed_count = st.monthly_wind_direction_speed_count.get(mes, 0)
+            wind_rows.append(
+                {
+                    "codigo_wmo": st.codigo_wmo,
+                    "mes": mes,
+                    "direcoes_contagem": st.monthly_wind_direction_counts.get(
+                        mes, [0] * WIND_DIRECTION_SECTORS
+                    ),
+                    "n_direcoes": sum(
+                        st.monthly_wind_direction_counts.get(mes, [0] * WIND_DIRECTION_SECTORS)
+                    ),
+                    "velocidade_media_ms": (
+                        round(st.monthly_wind_direction_speed_sum[mes] / speed_count, 2)
+                        if speed_count
+                        else None
+                    ),
+                }
+            )
+
+    print(f"\n4/4 Gravando {len(wind_rows)} normais mensais de direção do vento ...")
+    upsert_batched(
+        base_url,
+        service_key,
+        table="clima_vento_direcao_mensal",
+        on_conflict="codigo_wmo,mes",
+        rows=wind_rows,
+        batch_size=1000,
+        return_rows=False,
+    )
+    print("  OK! clima_vento_direcao_mensal atualizado.")
 
     print("\n=== Importação concluída com sucesso! ===")
     return 0

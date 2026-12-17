@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
 import { ModalFichaClimaticaPDF } from "@/components/clima/ModalFichaClimaticaPDF";
+import VentosDominantesInmet from "@/components/clima/VentosDominantesInmet";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
   buscarMunicipioPorSlug,
@@ -174,7 +175,10 @@ function CidadeClimaPage() {
 
       <article className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-10 space-y-8">
         {/* Breadcrumb visível conectado às páginas de Estado */}
-        <nav aria-label="Navegação estrutural" className="flex flex-wrap items-center gap-2 text-xs text-[#55635D]">
+        <nav
+          aria-label="Navegação estrutural"
+          className="flex flex-wrap items-center gap-2 text-xs text-[#55635D]"
+        >
           <Link to="/clima" className="font-medium hover:text-[#255841]">
             Clima Brasil
           </Link>
@@ -290,9 +294,7 @@ function CidadeClimaPage() {
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
               Vento médio:{" "}
-              {m.ventoMedioMs != null
-                ? `${m.ventoMedioMs.toFixed(1).replace(".", ",")} m/s`
-                : "—"}
+              {m.ventoMedioMs != null ? `${m.ventoMedioMs.toFixed(1).replace(".", ",")} m/s` : "—"}
             </p>
           </div>
 
@@ -314,11 +316,9 @@ function CidadeClimaPage() {
         </section>
 
         {/* Climograma Interativo 12 Meses */}
-        <ClimogramaInmet
-          estacao={estacao}
-          distanciaKm={m.distanciaEstacaoKm}
-          cidadeNome={m.nome}
-        />
+        <ClimogramaInmet estacao={estacao} distanciaKm={m.distanciaEstacaoKm} cidadeNome={m.nome} />
+
+        <VentosDominantesInmet estacao={estacao} distanciaKm={m.distanciaEstacaoKm} />
 
         {/* 2 Ferramentas Práticas Aplicadas à Cidade: Mofo (ISO 13788) + Cisterna */}
         <div className="grid gap-5 lg:grid-cols-2">
@@ -348,7 +348,7 @@ function CidadeClimaPage() {
               </h3>
               <p className="text-sm leading-relaxed text-[#4A5853]">{condensacao.resumo}</p>
 
-              <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] p-3 text-center">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] p-3 text-center sm:grid-cols-4">
                 <div>
                   <span className="block font-mono text-[10px] text-[#55635D]">Mês mais frio</span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F]">
@@ -365,14 +365,32 @@ function CidadeClimaPage() {
                   </strong>
                 </div>
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">
-                    Meses críticos
-                  </span>
+                  <span className="block font-mono text-[10px] text-[#55635D]">Meses críticos</span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F]">
                     {condensacao.mesesCriticos}/12 meses
                   </strong>
                 </div>
+                <div>
+                  <span className="block font-mono text-[10px] text-[#55635D]">
+                    Orvalho externo
+                    {condensacao.mesMaisFrio.pontoOrvalhoAnos != null &&
+                    condensacao.mesMaisFrio.pontoOrvalhoAnos > 0
+                      ? ` · ${condensacao.mesMaisFrio.pontoOrvalhoAnos} ${
+                          condensacao.mesMaisFrio.pontoOrvalhoAnos === 1 ? "ano" : "anos"
+                        }`
+                      : ""}
+                  </span>
+                  <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#2E5A72]">
+                    {condensacao.mesMaisFrio.pontoOrvalhoMediaC != null
+                      ? `${condensacao.mesMaisFrio.pontoOrvalhoMediaC.toFixed(1).replace(".", ",")} °C`
+                      : "—"}
+                  </strong>
+                </div>
               </div>
+              <p className="text-xs leading-relaxed text-[#55635D]">
+                Média INMET no mês mais frio. O ponto de orvalho externo complementa a análise; não
+                representa as condições internas do imóvel.
+              </p>
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-[#ECEFE9] pt-3">
@@ -542,8 +560,8 @@ function CidadeClimaPage() {
               <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
                 Esses dados mostram o clima geral de {m.nome}. No seu imóvel exato, a orientação da
                 fachada, o andar e a sombra dos prédios vizinhos (medida via satélite DSM) definem
-                ajudam a estimar as horas de sol disponíveis e a indicar qual brise ou vidro
-                oferece melhor desempenho.
+                ajudam a estimar as horas de sol disponíveis e a indicar qual brise ou vidro oferece
+                melhor desempenho.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">
