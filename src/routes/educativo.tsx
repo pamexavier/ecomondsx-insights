@@ -1747,8 +1747,8 @@ function LaboratorioInterativo() {
                     id: "iluminacao",
                     title: "Estúdio de iluminação",
                     description:
-                      "Compare 120 W de spots com reflexo na TV contra 56 W de iluminação em camadas e teste o degradê de 2200K a 6500K ao vivo.",
-                    meta: "Living à noite · UGR 15",
+                      "Compare 90 W de spots e 72 W de painéis contra 56 W de iluminação em camadas e teste o degradê de 2200K a 6500K ao vivo.",
+                    meta: "Living à noite · 16 m²",
                     feito: explorados.includes("iluminacao"),
                     preview: (
                       <svg viewBox="0 0 220 76" className="h-16 w-full" aria-hidden="true">
