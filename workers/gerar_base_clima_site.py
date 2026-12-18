@@ -10,6 +10,10 @@ Fontes:
       * estacoes_meteorologicas (521 estações INMET nas 27 UFs)
       * clima_normais_mensais (6.252 médias mensais INMET 2021–2025)
       * clima_vento_direcao_mensal (frequências mensais por setor do vento)
+  - workers/dados/normais_inmet_1991_2020.json (gerado por workers/baixar_normais_inmet.py):
+      * Normais Climatológicas INMET 1991-2020; substituem temperatura / umidade / chuva mensais
+        de 2021-2025 quando a estação convencional da normal está no mesmo local
+        (<= NORMAL_MAX_KM e <= NORMAL_MAX_DIF_ALT_M). A estação recebe o campo "nf".
   - Cache oficial LabEEE/UFSC (.cache_inmet/labeee_base_web_app.json):
       * 5.570 municípios com Zona NBR 15220-3:2024, lat/lng/alt e indicadores anuais
 
@@ -44,6 +48,12 @@ from importar_municipios_nbr15220 import (
 
 SITE_ORIGIN = "https://vector.ecomindsx.com.br"
 OUT_DIR = ROOT_DIR / "src" / "data" / "clima"
+# Normais Climatológicas INMET 1991-2020 (gerado por workers/baixar_normais_inmet.py)
+NORMAIS_9120_PATH = Path(__file__).resolve().parent / "dados" / "normais_inmet_1991_2020.json"
+# Só substitui os 5 anos medidos pela normal de 30 anos quando a estação convencional da normal
+# está praticamente no mesmo lugar (mesma cidade e altitude parecida).
+NORMAL_MAX_KM = 25.0
+NORMAL_MAX_DIF_ALT_M = 100.0
 WIND_PERIOD_MONTHS = (
     tuple(range(1, 13)),
     (12, 1, 2),
@@ -135,8 +145,70 @@ def summarize_wind_directions(
     ]
 
 
+def carregar_normais_9120() -> list[dict[str, Any]]:
+    if not NORMAIS_9120_PATH.exists():
+        raise FileNotFoundError(
+            f"{NORMAIS_9120_PATH} não encontrado. Rode antes: python workers/baixar_normais_inmet.py"
+        )
+    dados = json.loads(NORMAIS_9120_PATH.read_text(encoding="utf-8"))
+    return [{"codigo": c, **e} for c, e in dados["estacoes"].items()]
+
+
+def normal_proxima(
+    normais: list[dict[str, Any]], lat: float, lon: float, alt: float | None
+) -> tuple[dict[str, Any], float] | None:
+    melhor: tuple[dict[str, Any], float] | None = None
+    for n in normais:
+        d = haversine_km(lat, lon, n["la"], n["lo"])
+        if melhor is None or d < melhor[1]:
+            melhor = (n, d)
+    if melhor is None or melhor[1] > NORMAL_MAX_KM:
+        return None
+    if alt is not None and abs(alt - float(melhor[0].get("al") or 0)) > NORMAL_MAX_DIF_ALT_M:
+        return None
+    return melhor
+
+
+def completa(serie: list[float | None] | None) -> bool:
+    return bool(serie) and len(serie) == 12 and all(v is not None for v in serie)
+
+
+def aplicar_normal_9120(meses_arr: list[list[Any]], normal: dict[str, Any]) -> str:
+    """
+    Troca, mês a mês, temperatura / umidade / chuva medidas em 2021-2025 pela Normal 1991-2020.
+    Cada grupo só é trocado se a normal tiver os 12 meses (nunca mistura fontes dentro do grupo).
+    Retorna as letras dos grupos trocados: t (temperaturas), u (umidade), p (chuva).
+    """
+    trocados = ""
+    tmed, tmax, tmin = normal.get("tMed"), normal.get("tMax"), normal.get("tMin")
+    if (
+        completa(tmed)
+        and completa(tmax)
+        and completa(tmin)
+        and all(tmin[i] < tmed[i] < tmax[i] for i in range(12))
+    ):
+        for i in range(12):
+            meses_arr[i][0], meses_arr[i][1], meses_arr[i][2] = tmed[i], tmax[i], tmin[i]
+        trocados += "t"
+    if completa(normal.get("ur")):
+        for i in range(12):
+            meses_arr[i][3] = normal["ur"][i]
+        trocados += "u"
+    if completa(normal.get("chuva")):
+        for i in range(12):
+            meses_arr[i][4] = normal["chuva"][i]
+        trocados += "p"
+    # O ponto de orvalho continua medido (2021-2025); se ficar acima da nova temperatura média,
+    # deixa de ser fisicamente coerente e é descartado.
+    for mes in meses_arr:
+        if mes[5] is not None and mes[0] is not None and mes[5] > mes[0]:
+            mes[5], mes[6] = None, None
+    return trocados
+
+
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    normais_9120 = carregar_normais_9120()
     base_url, key = get_supabase_config()
 
     print("1/4 Lendo zonas e diretrizes NBR 15220-3:2024 do Supabase...")
@@ -201,16 +273,22 @@ def main() -> int:
         vento_direcoes_by_station_month[(row["codigo_wmo"], int(row["mes"]))] = row
 
     estacoes_compact: list[dict[str, Any]] = []
+    relatorio_normais: list[tuple[Any, ...]] = []
     for e in estacoes_raw:
         m_map = normais_by_name.get(e["nome"], {})
         if len(m_map) < 12:
             continue
         meses_arr = []
         chuva_total = 0.0
+        chuva_completa = True
         for m in range(1, 13):
             row = m_map[m]
-            ch = r1(row.get("precipitacao_media_mm")) or 0.0
-            chuva_total += ch
+            # Mês sem pluviômetro confiável fica nulo; antes virava 0 mm ("não choveu").
+            ch = r1(row.get("precipitacao_media_mm"))
+            if ch is None:
+                chuva_completa = False
+            else:
+                chuva_total += ch
             vento_row = vento_direcoes_by_station_month.get((e["codigo_wmo"], m))
             meses_arr.append(
                 [
@@ -223,15 +301,41 @@ def main() -> int:
                     int(row["ponto_orvalho_n_anos"]) if row.get("ponto_orvalho_n_anos") is not None else None,
                 ]
             )
+        # Normal oficial 1991-2020 no mesmo local substitui a média curta de 2021-2025.
+        fonte_normal = None
+        achada = normal_proxima(
+            normais_9120, float(e["latitude"]), float(e["longitude"]), r1(e.get("altitude"))
+        )
+        if achada:
+            normal, dist = achada
+            antes_tmed = [m[0] for m in meses_arr]
+            antes_ch = chuva_total if chuva_completa else None
+            trocados = aplicar_normal_9120(meses_arr, normal)
+            if trocados:
+                fonte_normal = {
+                    "c": normal["codigo"],
+                    "n": f"{normal['nome'].title()} - {normal['uf']}",
+                    "km": round(dist, 1),
+                    "v": trocados,
+                }
+                relatorio_normais.append((e, normal, dist, trocados, antes_tmed, antes_ch, meses_arr))
+                if "p" in trocados:
+                    chuva_total = sum(m[4] for m in meses_arr)
+                    chuva_completa = True
+        estacao_out = {
+            "c": e["codigo_wmo"],
+            "n": e["nome"],
+            "u": e["uf"],
+            "la": round(float(e["latitude"]), 4),
+            "lo": round(float(e["longitude"]), 4),
+            "al": r1(e.get("altitude")),
+            "ch": round(chuva_total) if chuva_completa else None,
+        }
+        if fonte_normal:
+            estacao_out["nf"] = fonte_normal
         estacoes_compact.append(
             {
-                "c": e["codigo_wmo"],
-                "n": e["nome"],
-                "u": e["uf"],
-                "la": round(float(e["latitude"]), 4),
-                "lo": round(float(e["longitude"]), 4),
-                "al": r1(e.get("altitude")),
-                "ch": round(chuva_total),
+                **estacao_out,
                 "m": meses_arr,
                 "w": [
                     summarize_wind_directions(vento_direcoes_by_station_month, e["codigo_wmo"], months)
@@ -245,6 +349,23 @@ def main() -> int:
         encoding="utf-8",
     )
     print(f"  OK: {len(estacoes_compact)} estações com 12 meses completos.")
+    print(
+        f"  Normal INMET 1991-2020 aplicada em {len(relatorio_normais)} estações "
+        f"(<= {NORMAL_MAX_KM:.0f} km e <= {NORMAL_MAX_DIF_ALT_M:.0f} m de diferença de altitude)."
+    )
+    # Diferenças grandes entre a média curta e a normal merecem revisão humana.
+    for e, normal, dist, trocados, antes_tmed, antes_ch, meses in relatorio_normais:
+        avisos = []
+        if "t" in trocados and None not in antes_tmed:
+            dif = sum(m[0] for m in meses) / 12 - sum(antes_tmed) / 12
+            if abs(dif) > 1.5:
+                avisos.append(f"Tmed anual {dif:+.1f} °C")
+        if "p" in trocados and antes_ch:
+            nova = sum(m[4] for m in meses)
+            if abs(nova - antes_ch) / antes_ch > 0.3:
+                avisos.append(f"chuva {antes_ch:.0f} -> {nova:.0f} mm")
+        if avisos:
+            print(f"    revisar {e['codigo_wmo']} {e['nome']} x normal {normal['codigo']} ({dist:.1f} km): {'; '.join(avisos)}")
 
     print("3/4 Cruzando os 5.570 municípios (LabEEE NBR 15220-3:2024) com a estação INMET mais próxima...")
     labeee = load_labeee_data()
@@ -318,6 +439,8 @@ def main() -> int:
         ("/guias/nbr-15220-2024-o-que-mudou-zoneamento-bioclimatico", "0.9", "monthly"),
         ("/guias/estudo-insolacao-sombreamento-3d-predios-vizinhos", "0.9", "monthly"),
         ("/educativo", "0.9", "weekly"),
+        ("/comparador-materiais", "0.9", "weekly"),
+        ("/cases", "0.8", "monthly"),
         ("/padroes-wellness", "0.8", "monthly"),
         ("/alertas-rs", "0.85", "daily"),
         ("/noticias", "0.8", "daily"),
@@ -347,7 +470,7 @@ def main() -> int:
     lines.append("</urlset>")
 
     sitemap_path = ROOT_DIR / "public" / "sitemap.xml"
-    sitemap_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    sitemap_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
     for p in [
         OUT_DIR / "zonasDiretrizes.json",

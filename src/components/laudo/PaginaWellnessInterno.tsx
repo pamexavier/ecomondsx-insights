@@ -13,7 +13,7 @@ import {
   fatorLuzDiaMedio,
   iluminanciaMedia,
 } from "@/lib/wellness";
-import { ZONAS_BIOCLIMATICAS } from "@/lib/climaBrasil";
+import { type ExtremosMediosClima, referenciaClimaticaDaZona } from "@/lib/climaBrasil";
 import {
   LaudoPageFooter,
   LaudoPageHeader,
@@ -121,13 +121,23 @@ export function calcularDiagnosticoWellnessInterno(params: {
   pontoOrvalhoC?: number;
   chuvaAnualMm?: number | null;
   estacaoInmetNome?: string | null;
+  /** Extremos médios da estação INMET da cidade (mín. do mês mais frio / máx. do mês mais quente). */
+  extremosClima?: ExtremosMediosClima | null;
 }) {
   const { config, fachada, zonaCodigo, anguloObstrucaoDsmGraus, chuvaAnualMm, estacaoInmetNome } =
     params;
   const pontoOrvalhoC = params.pontoOrvalhoC ?? 14.8;
-  const zonaInfo = zonaCodigo ? ZONAS_BIOCLIMATICAS[zonaCodigo.toUpperCase()] : null;
-  const tempProjInvernoC = zonaInfo?.temp_projeto_inverno_c ?? 12.0;
-  const tempProjVeraoC = zonaInfo?.temp_projeto_verao_c ?? 31.5;
+  // Temperaturas externas de cálculo, em ordem de preferência: estação INMET da cidade →
+  // mediana INMET da subzona → referência genérica. Cada caso fica rotulado em fonteTemperaturas.
+  const refZona = zonaCodigo ? referenciaClimaticaDaZona(zonaCodigo) : null;
+  const extremos = params.extremosClima ?? refZona;
+  const tempProjInvernoC = extremos?.minInvernoC ?? 12.0;
+  const tempProjVeraoC = extremos?.maxVeraoC ?? 31.5;
+  const fonteTemperaturas = params.extremosClima
+    ? `INMET${estacaoInmetNome ? ` ${estacaoInmetNome}` : ""}`
+    : refZona
+      ? `mediana INMET Zona ${zonaCodigo?.toUpperCase()}`
+      : "referência genérica";
 
   const comp = Math.max(2, config.comprimentoM);
   const larg = Math.max(2, config.larguraM);
@@ -334,6 +344,7 @@ export function calcularDiagnosticoWellnessInterno(params: {
     areaVidroM2,
     tempProjInvernoC,
     tempProjVeraoC,
+    fonteTemperaturas,
     deltaTInv,
     vidroAtual,
     vidroRefLowE,
@@ -383,6 +394,7 @@ export function PainelConfigWellnessInterno({
   pontoOrvalhoC,
   chuvaAnualMm,
   estacaoInmetNome,
+  extremosClima,
   onAbrirLaudo,
 }: {
   ambientes: AmbienteWellnessConfigurado[];
@@ -400,6 +412,7 @@ export function PainelConfigWellnessInterno({
   pontoOrvalhoC?: number;
   chuvaAnualMm?: number | null;
   estacaoInmetNome?: string | null;
+  extremosClima?: ExtremosMediosClima | null;
   onAbrirLaudo?: () => void;
 }) {
   const diagnostico = calcularDiagnosticoWellnessInterno({
@@ -410,6 +423,7 @@ export function PainelConfigWellnessInterno({
     pontoOrvalhoC,
     chuvaAnualMm,
     estacaoInmetNome,
+    extremosClima,
   });
   const selecionarAmbiente = (tipo: AmbienteWellnessKey) => {
     const preset = TIPOS_COMODO[tipo];
@@ -904,6 +918,7 @@ interface PaginaWellnessInternoProps {
   pontoOrvalhoC?: number;
   chuvaAnualMm?: number | null;
   estacaoInmetNome?: string | null;
+  extremosClima?: ExtremosMediosClima | null;
   paginaAtual: number;
   totalPaginas: number;
   marcaLaudo?: MarcaLaudoConfig;
@@ -919,6 +934,7 @@ export default function PaginaWellnessInterno(props: PaginaWellnessInternoProps)
     pontoOrvalhoC: props.pontoOrvalhoC,
     chuvaAnualMm: props.chuvaAnualMm,
     estacaoInmetNome: props.estacaoInmetNome,
+    extremosClima: props.extremosClima,
   });
 
   const barraCo2Pct = Math.min(100, Math.round((d.co2FinalPpm / 2200) * 100));
@@ -976,7 +992,7 @@ export default function PaginaWellnessInterno(props: PaginaWellnessInternoProps)
             </p>
             <span className="font-mono text-[7.5px] text-[#52605B]">
               T_inv {d.tempProjInvernoC.toFixed(1).replace(".", ",")} °C · T_ver{" "}
-              {d.tempProjVeraoC.toFixed(1).replace(".", ",")} °C
+              {d.tempProjVeraoC.toFixed(1).replace(".", ",")} °C ({d.fonteTemperaturas})
             </span>
           </div>
 

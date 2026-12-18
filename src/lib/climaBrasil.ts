@@ -35,10 +35,24 @@ export interface NormalMensal {
   tempMedia: number;
   tempMax: number;
   tempMin: number;
-  umidadePct: number;
-  chuvaMm: number;
+  /** Umidade relativa média do mês (%). `null` quando a estação não tem higrômetro válido no mês. */
+  umidadePct: number | null;
+  /** Chuva média do mês (mm). `null` quando o pluviômetro não teve cobertura suficiente. */
+  chuvaMm: number | null;
   pontoOrvalhoMediaC: number | null;
   pontoOrvalhoAnos: number | null;
+  /**
+   * `true` quando a leitura de temperatura do mês foi descartada por inconsistência física
+   * (sensor com defeito) e os valores exibidos foram interpolados entre os meses vizinhos válidos.
+   */
+  temperaturaEstimada: boolean;
+  /** Estação usada para estimar a temperatura ("A012 Goiás - GO, 95 km"); `null` = interpolação entre meses. */
+  fonteTemperaturaEstimada: string | null;
+  /** `true` quando a chuva do mês não foi medida e veio de uma estação vizinha. */
+  chuvaEstimada: boolean;
+  fonteChuvaEstimada: string | null;
+  /** `true` quando o pluviômetro da estação inteira foi descartado (mede muito menos que as vizinhas). */
+  pluviometroDescartado: boolean;
 }
 
 export interface VentoDominanteResumo {
@@ -55,7 +69,25 @@ export interface EstacaoInmetResumo {
   latitude: number;
   longitude: number;
   altitude: number | null;
+  /**
+   * Soma exata das médias mensais de chuva medidas (mm, 1 casa) — fecha com a tabela mensal.
+   * Quando `chuvaMesesSemDado > 0`, é um piso: o total real é maior.
+   */
   chuvaAnualMm: number;
+  /** Meses sem leitura confiável de chuva (0 = total anual completo). */
+  chuvaMesesSemDado: number;
+  /**
+   * Quando a estação tem uma estação da Normal Climatológica INMET 1991-2020 no mesmo local,
+   * temperatura / umidade / chuva mensais vêm dessa normal de 30 anos (em vez de 2021-2025).
+   */
+  normal9120: {
+    codigo: string;
+    nome: string;
+    distanciaKm: number;
+    temperatura: boolean;
+    umidade: boolean;
+    chuva: boolean;
+  } | null;
   ventosPorPeriodo: VentoDominanteResumo[];
   meses: NormalMensal[];
 }
@@ -72,7 +104,11 @@ export interface MunicipioClima {
   altitude: number | null;
   tempMediaAnual: number | null;
   umidadeMediaAnual: number | null;
-  radiacaoMediaWm2: number | null;
+  /**
+   * Irradiação global horizontal média diária em Wh/(m²·dia) — base LabEEE/UFSC.
+   * (A planilha de origem rotula a coluna como "W/m²", mas os valores 3.594–6.086 são energia diária.)
+   */
+  radiacaoDiariaWhM2: number | null;
   ventoMedioMs: number | null;
   amplitudeTermicaC: number | null;
   estacaoIdx: number;
@@ -139,6 +175,171 @@ export const NOMES_UFS: Record<string, string> = {
   TO: "Tocantins",
 };
 
+// ---------------------------------------------------------------------------
+// Formatação numérica pt-BR — fonte única para as rotas /clima* e a Ficha PDF
+// ---------------------------------------------------------------------------
+
+const FORMATADORES_BR = new Map<number, Intl.NumberFormat>();
+
+/** Formata número em pt-BR com casas decimais fixas (vírgula decimal, ponto de milhar). */
+export function formatarNumeroBr(valor: number | null | undefined, casas = 1, vazio = "—"): string {
+  if (valor == null || !Number.isFinite(valor)) return vazio;
+  let fmt = FORMATADORES_BR.get(casas);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat("pt-BR", {
+      minimumFractionDigits: casas,
+      maximumFractionDigits: casas,
+    });
+    FORMATADORES_BR.set(casas, fmt);
+  }
+  const txt = fmt.format(valor);
+  // Evita "-0,0" quando o valor arredondado é zero
+  return /^-0(,0+)?$/.test(txt) ? txt.slice(1) : txt;
+}
+
+/** Temperatura com 1 casa: "10,5 °C" */
+export function formatarTempC(valor: number | null | undefined, vazio = "—"): string {
+  return valor == null || !Number.isFinite(valor) ? vazio : `${formatarNumeroBr(valor, 1)} °C`;
+}
+
+/** Umidade relativa inteira: "79% UR" (ou "—" sem medição) */
+export function formatarUmidade(
+  valor: number | null | undefined,
+  sufixo = "% UR",
+  vazio = "—",
+): string {
+  return valor == null || !Number.isFinite(valor)
+    ? vazio
+    : `${formatarNumeroBr(valor, 0)}${sufixo}`;
+}
+
+/** Chuva com 1 casa (mensal) ou 0 casas (anual): "226,4 mm" */
+export function formatarChuvaMm(valor: number | null | undefined, casas = 1, vazio = "—"): string {
+  return valor == null || !Number.isFinite(valor) ? vazio : `${formatarNumeroBr(valor, casas)} mm`;
+}
+
+/**
+ * Total anual de chuva sem unidade: "1.625", ou "≥ 1.400" quando há meses sem leitura
+ * (a soma dos meses medidos é só um piso).
+ */
+export function formatarChuvaAnual(estacao: {
+  chuvaAnualMm: number;
+  chuvaMesesSemDado: number;
+}): string {
+  const valor = formatarNumeroBr(estacao.chuvaAnualMm, 0);
+  return estacao.chuvaMesesSemDado > 0 ? `≥ ${valor}` : valor;
+}
+
+/** "2 meses sem leitura de chuva" ou `null` quando o ano está completo. */
+export function notaChuvaIncompleta(estacao: { chuvaMesesSemDado: number }): string | null {
+  const n = estacao.chuvaMesesSemDado;
+  if (n <= 0) return null;
+  return `${n} ${n === 1 ? "mês" : "meses"} sem leitura de chuva`;
+}
+
+/** Distância da estação: "no município" (< 1 km) ou "4,3 km" */
+export function formatarDistanciaKm(km: number, textoLocal = "no município"): string {
+  return km < 1 ? textoLocal : `${formatarNumeroBr(km, 1)} km`;
+}
+
+/** Converte Wh/(m²·dia) → "4,60 kWh/m²·dia" */
+export function formatarRadiacaoDiaria(
+  whM2Dia: number | null | undefined,
+  unidade = "kWh/m²·dia",
+  vazio = "—",
+): string {
+  return whM2Dia == null || !Number.isFinite(whM2Dia)
+    ? vazio
+    : `${formatarNumeroBr(whM2Dia / 1000, 2)} ${unidade}`;
+}
+
+/** Etiquetas de origem dos dados exibidos nos cards de /clima */
+export const FONTE_LABEEE = "LabEEE/UFSC · NBR 15220-3:2024";
+export const FONTE_INMET = "INMET · 2021–2025";
+export const FONTE_NORMAL_9120 = "Normal INMET 1991–2020";
+
+type FonteEstacao = { normal9120: EstacaoInmetResumo["normal9120"] };
+
+/** Etiqueta curta da origem de uma grandeza mensal da estação (para os cards). */
+export function fonteDaGrandeza(
+  est: FonteEstacao,
+  grandeza: "temperatura" | "umidade" | "chuva",
+): string {
+  return est.normal9120?.[grandeza] ? FONTE_NORMAL_9120 : FONTE_INMET;
+}
+
+/**
+ * Descrição completa da origem dos dados mensais da estação, para o climograma e o PDF.
+ * Ex.: "Temperatura, umidade e chuva: Normal Climatológica INMET 1991–2020 (estação 82994
+ * Maceió - AL, 0 km). Vento e ponto de orvalho: estação automática INMET 2021–2025."
+ */
+export function descreverFonteDados(est: FonteEstacao & { codigoWmo: string }): string {
+  const nf = est.normal9120;
+  const automatica = `estação automática INMET ${est.codigoWmo}, média 2021–2025 (5 anos; não é normal de 30 anos)`;
+  if (!nf) return `Dados mensais: ${automatica}.`;
+  const nomes = { temperatura: "temperatura", umidade: "umidade", chuva: "chuva" } as const;
+  const grupos = (["temperatura", "umidade", "chuva"] as const).filter((g) => nf[g]);
+  const resto = (["temperatura", "umidade", "chuva"] as const).filter((g) => !nf[g]);
+  const lista = (gs: readonly string[]) =>
+    gs.length > 1 ? `${gs.slice(0, -1).join(", ")} e ${gs[gs.length - 1]}` : gs.join("");
+  const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const partes = [
+    `${capital(lista(grupos.map((g) => nomes[g])))}: Normal Climatológica INMET 1991–2020 (estação ${nf.codigo} ${nf.nome}, ${formatarNumeroBr(nf.distanciaKm, 0)} km).`,
+    `${capital(lista([...resto.map((g) => nomes[g]), "vento", "ponto de orvalho"]))}: ${automatica}.`,
+  ];
+  return partes.join(" ");
+}
+
+/** Período curto para cabeçalhos ("INMET 1991-2020", "INMET 2021-2025" ou os dois). */
+export function periodoDadosEstacao(est: FonteEstacao): string {
+  const nf = est.normal9120;
+  if (!nf) return "INMET 2021–2025";
+  return nf.temperatura && nf.umidade && nf.chuva
+    ? "Normal INMET 1991–2020"
+    : "Normal INMET 1991–2020 + INMET 2021–2025";
+}
+
+/** A partir desta distância a estação INMET passa a ser referência apenas regional. */
+export const LIMITE_ESTACAO_DISTANTE_KM = 50;
+/** Diferença de altitude que já altera as temperaturas em ~1 °C (gradiente ~0,6 °C/100 m). */
+export const LIMITE_DIF_ALTITUDE_M = 150;
+
+/**
+ * Avalia se a estação INMET representa bem o município (distância e altitude).
+ * Retorna um aviso em texto quando os dados devem ser lidos como referência regional.
+ */
+export function avaliarRepresentatividadeEstacao(
+  distanciaKm: number,
+  altitudeLocalM?: number | null,
+  altitudeEstacaoM?: number | null,
+): { distante: boolean; difAltitudeM: number | null; aviso: string | null } {
+  const distante = distanciaKm >= LIMITE_ESTACAO_DISTANTE_KM;
+  const difAltitudeM =
+    altitudeLocalM != null && altitudeEstacaoM != null
+      ? Math.round(altitudeLocalM - altitudeEstacaoM)
+      : null;
+  const altitudeRelevante = difAltitudeM != null && Math.abs(difAltitudeM) >= LIMITE_DIF_ALTITUDE_M;
+
+  const partes: string[] = [];
+  if (distante) {
+    partes.push(
+      `A estação INMET mais próxima fica a ${formatarNumeroBr(distanciaKm, 0)} km: use estes dados como referência regional, não como medição do município.`,
+    );
+  }
+  if (altitudeRelevante && difAltitudeM != null) {
+    const deltaT = Math.abs(difAltitudeM) * 0.006;
+    partes.push(
+      `O município está ${formatarNumeroBr(Math.abs(difAltitudeM), 0)} m ${difAltitudeM > 0 ? "acima" : "abaixo"} da estação; as temperaturas locais tendem a ser ~${formatarNumeroBr(deltaT, 1)} °C ${difAltitudeM > 0 ? "mais baixas" : "mais altas"}.`,
+    );
+  }
+
+  return {
+    distante,
+    difAltitudeM,
+    aviso: partes.length > 0 ? partes.join(" ") : null,
+  };
+}
+
 type RawEstacao = {
   c: string;
   n: string;
@@ -146,7 +347,9 @@ type RawEstacao = {
   la: number;
   lo: number;
   al: number | null;
-  ch: number;
+  ch: number | null;
+  /** Normal INMET 1991-2020 aplicada (estação convencional no mesmo local). v: t/u/p trocados. */
+  nf?: { c: string; n: string; km: number; v: string };
   m: Array<
     [
       number | null,
@@ -172,7 +375,7 @@ type RawMunicipioTuple = [
   number | null, // alt
   number | null, // tMed
   number | null, // ur
-  number | null, // radW
+  number | null, // radiação global diária, Wh/(m²·dia)
   number | null, // vento
   number | null, // amp
   number, // stIdx
@@ -204,35 +407,322 @@ export const CODIGOS_ZONA_ORDENADOS = [
   "6B",
 ] as const;
 
-export const ESTACOES_INMET: EstacaoInmetResumo[] = (
-  estacoesNormaisRaw as unknown as RawEstacao[]
-).map((e) => ({
-  codigoWmo: e.c,
-  nome: e.n,
-  uf: e.u,
-  latitude: e.la,
-  longitude: e.lo,
-  altitude: e.al,
-  chuvaAnualMm: e.ch,
-  ventosPorPeriodo: (e.w ?? []).map(([setor, frequenciaPct, velocidadeMediaMs, observacoes]) => ({
-    setor,
-    frequenciaPct,
-    velocidadeMediaMs,
-    observacoes,
-  })),
-  meses: e.m.map((m, idx) => ({
-    mes: idx + 1,
-    mesCurto: MESES_CURTOS[idx],
-    mesNome: MESES_NOMES[idx],
-    tempMedia: m[0] ?? 0,
-    tempMax: m[1] ?? 0,
-    tempMin: m[2] ?? 0,
-    umidadePct: m[3] ?? 0,
-    chuvaMm: m[4] ?? 0,
-    pontoOrvalhoMediaC: m[5] ?? null,
-    pontoOrvalhoAnos: m[6] ?? null,
-  })),
-}));
+/** Desvio máximo da Tmédia de um mês em relação à média dos vizinhos válidos (°C). */
+const LIMITE_DESVIO_TEMP_MENSAL_C = 4.5;
+/** Amplitude diária mínima plausível entre Tmáx e Tmín médias do mês (°C). */
+const AMPLITUDE_MINIMA_MENSAL_C = 1.5;
+/** UR média mensal abaixo disso não ocorre no Brasil — indica higrômetro com defeito. */
+const UR_MINIMA_PLAUSIVEL_PCT = 25;
+
+/** Raio máximo para buscar uma estação vizinha que preencha um mês sem leitura (km). */
+const RAIO_ESTACAO_VIZINHA_KM = 200;
+/** Meses medidos em comum exigidos para calibrar a diferença entre as duas estações. */
+const MIN_MESES_EM_COMUM = 6;
+/**
+ * Pluviômetro que registra menos que isso da chuva de TODAS as vizinhas próximas está com
+ * defeito (entupido ou subnotificando). Ex.: Ibitinga-SP, São Raimundo Nonato-PI e Santa Rita
+ * de Cássia-BA medem ~30% das três vizinhas. Regiões de fato mais secas (Arraial do Cabo-RJ,
+ * semiárido) ficam acima de 0,5.
+ */
+const RAZAO_CHUVA_PLUVIOMETRO_FALHO = 0.4;
+const RAIO_CHECAGEM_PLUVIOMETRO_KM = 150;
+
+const ESTACOES_SANEADAS: EstacaoInmetResumo[] = (estacoesNormaisRaw as unknown as RawEstacao[]).map(
+  (e) => ({
+    codigoWmo: e.c,
+    nome: e.n,
+    uf: e.u,
+    latitude: e.la,
+    longitude: e.lo,
+    altitude: e.al,
+    chuvaAnualMm: 0,
+    chuvaMesesSemDado: 0,
+    normal9120: e.nf
+      ? {
+          codigo: e.nf.c,
+          nome: e.nf.n,
+          distanciaKm: e.nf.km,
+          temperatura: e.nf.v.includes("t"),
+          umidade: e.nf.v.includes("u"),
+          chuva: e.nf.v.includes("p"),
+        }
+      : null,
+    ventosPorPeriodo: (e.w ?? []).map(([setor, frequenciaPct, velocidadeMediaMs, observacoes]) => ({
+      setor,
+      frequenciaPct,
+      velocidadeMediaMs,
+      observacoes,
+    })),
+    meses: sanearMesesEstacao(e.m),
+  }),
+);
+
+const PLUVIOMETROS_FALHOS = new Set(
+  ESTACOES_SANEADAS.filter((est) => pluviometroFalho(est, ESTACOES_SANEADAS)).map(
+    (est) => est.codigoWmo,
+  ),
+);
+
+export const ESTACOES_INMET: EstacaoInmetResumo[] = ESTACOES_SANEADAS.map((est) => {
+  const meses = preencherComEstacaoVizinha(est, ESTACOES_SANEADAS, PLUVIOMETROS_FALHOS);
+  return {
+    ...est,
+    meses,
+    // Soma exata dos meses exibidos (1 casa), para a tabela mensal fechar com o total.
+    chuvaAnualMm: Math.round(meses.reduce((acc, m) => acc + (m.chuvaMm ?? 0), 0) * 10) / 10,
+    chuvaMesesSemDado: meses.filter((m) => m.chuvaMm == null).length,
+  };
+});
+
+// ---------------------------------------------------------------------------
+// Controle de qualidade físico das normais mensais INMET
+// (constantes declaradas antes de ESTACOES_INMET, que roda na carga do módulo)
+// ---------------------------------------------------------------------------
+
+/**
+ * Descarta leituras fisicamente impossíveis (sensor com defeito) e devolve os 12 meses saneados:
+ * - temperatura: exige Tmín < Tmédia < Tmáx, amplitude ≥ 1,5 °C e ausência de salto anômalo
+ *   (> 4,5 °C) em relação aos meses vizinhos; meses reprovados são interpolados e marcados;
+ * - umidade: fora de 25–100% (ou em mês com temperatura reprovada) vira `null`;
+ * - ponto de orvalho: acima da Tmédia, ou em mês com temperatura/umidade reprovada, vira `null`.
+ */
+function sanearMesesEstacao(mesesRaw: RawEstacao["m"]): NormalMensal[] {
+  const n = mesesRaw.length;
+  const tMed = mesesRaw.map((m) => m[0]);
+  const reprovado = mesesRaw.map(
+    ([tm, tx, tn]) =>
+      tm == null ||
+      tx == null ||
+      tn == null ||
+      !(tn < tm && tm < tx) ||
+      tx - tn < AMPLITUDE_MINIMA_MENSAL_C,
+  );
+
+  const vizinhoValido = (i: number, passo: 1 | -1): number | null => {
+    for (let k = 1; k < n; k++) {
+      const j = (((i + passo * k) % n) + n) % n;
+      if (!reprovado[j]) return j;
+    }
+    return null;
+  };
+
+  // Remove o mês mais destoante por vez, para um defeito não contaminar os vizinhos bons
+  for (;;) {
+    let pior: { idx: number; desvio: number } | null = null;
+    for (let i = 0; i < n; i++) {
+      if (reprovado[i]) continue;
+      const a = vizinhoValido(i, -1);
+      const b = vizinhoValido(i, 1);
+      if (a == null || b == null || a === i || b === i) continue;
+      const desvio = Math.abs(
+        (tMed[i] as number) - ((tMed[a] as number) + (tMed[b] as number)) / 2,
+      );
+      if (desvio > LIMITE_DESVIO_TEMP_MENSAL_C && (!pior || desvio > pior.desvio)) {
+        pior = { idx: i, desvio };
+      }
+    }
+    if (!pior) break;
+    reprovado[pior.idx] = true;
+  }
+
+  const interpolar = (i: number, campo: 0 | 1 | 2): number => {
+    const a = vizinhoValido(i, -1);
+    const b = vizinhoValido(i, 1);
+    if (a == null || b == null) return mesesRaw[i][campo] ?? 0;
+    const da = (i - a + n) % n;
+    const db = (b - i + n) % n;
+    const va = mesesRaw[a][campo] as number;
+    const vb = mesesRaw[b][campo] as number;
+    return Math.round(((va * db + vb * da) / (da + db)) * 10) / 10;
+  };
+
+  return mesesRaw.map((m, idx) => {
+    const tempRuim = reprovado[idx];
+    // Temperatura ausente (sem cobertura) não invalida a umidade; temperatura incoerente
+    // indica defeito na estação, e a umidade do mesmo mês também é descartada.
+    const tempAusente = m[0] == null || m[1] == null || m[2] == null;
+    const ur = m[3];
+    const urValida =
+      (!tempRuim || tempAusente) && ur != null && ur >= UR_MINIMA_PLAUSIVEL_PCT && ur <= 100
+        ? ur
+        : null;
+    const urDescartada = ur != null && urValida == null;
+    const tempMedia = tempRuim ? interpolar(idx, 0) : (m[0] as number);
+    const po = m[5];
+    const orvalhoValido = !tempRuim && !urDescartada && po != null && po <= tempMedia ? po : null;
+
+    return {
+      mes: idx + 1,
+      mesCurto: MESES_CURTOS[idx],
+      mesNome: MESES_NOMES[idx],
+      tempMedia,
+      tempMax: tempRuim ? interpolar(idx, 1) : (m[1] as number),
+      tempMin: tempRuim ? interpolar(idx, 2) : (m[2] as number),
+      umidadePct: urValida,
+      chuvaMm: m[4] ?? null,
+      pontoOrvalhoMediaC: orvalhoValido,
+      pontoOrvalhoAnos: orvalhoValido != null ? (m[6] ?? null) : null,
+      temperaturaEstimada: tempRuim,
+      fonteTemperaturaEstimada: null,
+      chuvaEstimada: false,
+      fonteChuvaEstimada: null,
+      pluviometroDescartado: false,
+    };
+  });
+}
+
+function arred1(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+/**
+ * Preenche meses sem leitura confiável usando a estação vizinha mais próxima que mediu
+ * aquele mês (método clássico de preenchimento de falhas em climatologia):
+ * - temperatura: valor da vizinha + diferença média entre as duas nos meses medidos em comum;
+ * - chuva: valor da vizinha × proporção entre os totais das duas nos meses medidos em comum.
+ * Sem vizinha adequada, a temperatura fica com a interpolação entre meses e a chuva fica `null`.
+ */
+function vizinhasOrdenadas(est: EstacaoInmetResumo, todas: EstacaoInmetResumo[], raioKm: number) {
+  return todas
+    .filter((o) => o !== est)
+    .map((o) => ({
+      o,
+      d: distanciaHaversineKm(est.latitude, est.longitude, o.latitude, o.longitude),
+    }))
+    .filter((v) => v.d <= raioKm)
+    .sort((a, b) => a.d - b.d);
+}
+
+/** Chuva da estação ÷ chuva da vizinha nos meses medidos pelas duas (`null` sem base suficiente). */
+function razaoChuva(est: EstacaoInmetResumo, o: EstacaoInmetResumo): number | null {
+  const comuns = est.meses
+    .map((_, j) => j)
+    .filter((j) => est.meses[j].chuvaMm != null && o.meses[j].chuvaMm != null);
+  if (comuns.length < MIN_MESES_EM_COMUM) return null;
+  const somaEst = comuns.reduce((acc, j) => acc + (est.meses[j].chuvaMm as number), 0);
+  const somaViz = comuns.reduce((acc, j) => acc + (o.meses[j].chuvaMm as number), 0);
+  return somaViz > 0 ? somaEst / somaViz : null;
+}
+
+function pluviometroFalho(est: EstacaoInmetResumo, todas: EstacaoInmetResumo[]): boolean {
+  // Chuva da Normal 1991-2020 não vem do pluviômetro automático: não há o que descartar.
+  if (est.normal9120?.chuva) return false;
+  const razoes = vizinhasOrdenadas(est, todas, RAIO_CHECAGEM_PLUVIOMETRO_KM)
+    .slice(0, 3)
+    .map(({ o }) => razaoChuva(est, o))
+    .filter((r): r is number => r != null);
+  return razoes.length >= 2 && razoes.every((r) => r < RAZAO_CHUVA_PLUVIOMETRO_FALHO);
+}
+
+function preencherComEstacaoVizinha(
+  est: EstacaoInmetResumo,
+  todas: EstacaoInmetResumo[],
+  pluviometrosFalhos: Set<string>,
+): NormalMensal[] {
+  const descartarChuva = pluviometrosFalhos.has(est.codigoWmo);
+  const precisaTemp = est.meses.some((m) => m.temperaturaEstimada);
+  const precisaChuva = descartarChuva || est.meses.some((m) => m.chuvaMm == null);
+  if (!precisaTemp && !precisaChuva) return est.meses;
+
+  const vizinhas = vizinhasOrdenadas(est, todas, RAIO_ESTACAO_VIZINHA_KM);
+  const rotulo = (o: EstacaoInmetResumo, d: number) =>
+    `${o.codigoWmo} ${o.nome}, ${formatarNumeroBr(d, 0)} km`;
+
+  return est.meses.map((m, i) => {
+    const r: NormalMensal = { ...m };
+
+    if (m.temperaturaEstimada) {
+      for (const { o, d } of vizinhas) {
+        if (o.meses[i].temperaturaEstimada) continue;
+        const comuns = est.meses
+          .map((_, j) => j)
+          .filter((j) => !est.meses[j].temperaturaEstimada && !o.meses[j].temperaturaEstimada);
+        if (comuns.length < MIN_MESES_EM_COMUM) continue;
+        const desvio = (campo: "tempMedia" | "tempMax" | "tempMin") =>
+          comuns.reduce((acc, j) => acc + est.meses[j][campo] - o.meses[j][campo], 0) /
+          comuns.length;
+        const tm = arred1(o.meses[i].tempMedia + desvio("tempMedia"));
+        const tx = arred1(o.meses[i].tempMax + desvio("tempMax"));
+        const tn = arred1(o.meses[i].tempMin + desvio("tempMin"));
+        if (!(tn < tm && tm < tx)) continue;
+        r.tempMedia = tm;
+        r.tempMax = tx;
+        r.tempMin = tn;
+        r.fonteTemperaturaEstimada = rotulo(o, d);
+        break;
+      }
+    }
+
+    if (descartarChuva) {
+      // Pluviômetro inteiro descartado: usa a vizinha confiável mais próxima, sem escala
+      // (a proporção entre as duas reproduziria o defeito).
+      r.chuvaMm = null;
+      r.pluviometroDescartado = true;
+      for (const { o, d } of vizinhas) {
+        const valorVizinha = o.meses[i].chuvaMm;
+        if (pluviometrosFalhos.has(o.codigoWmo) || valorVizinha == null) continue;
+        r.chuvaMm = valorVizinha;
+        r.chuvaEstimada = true;
+        r.fonteChuvaEstimada = rotulo(o, d);
+        break;
+      }
+    } else if (m.chuvaMm == null) {
+      for (const { o, d } of vizinhas) {
+        const valorVizinha = o.meses[i].chuvaMm;
+        if (pluviometrosFalhos.has(o.codigoWmo) || valorVizinha == null) continue;
+        const razao = razaoChuva(est, o);
+        if (razao == null || razao <= 0) continue;
+        r.chuvaMm = arred1(valorVizinha * Math.min(3, Math.max(1 / 3, razao)));
+        r.chuvaEstimada = true;
+        r.fonteChuvaEstimada = rotulo(o, d);
+        break;
+      }
+    }
+    return r;
+  });
+}
+
+/**
+ * Notas de rodapé sobre meses estimados ou sem dado, para o climograma e o PDF.
+ * Ex.: "* Ago, Set: sem leitura confiável de temperatura; estimada pela estação vizinha A012 Goiás - GO, 95 km."
+ */
+export function notasDadosEstimados(estacao: EstacaoInmetResumo): string[] {
+  const agrupar = (lista: NormalMensal[], fonte: (m: NormalMensal) => string | null) => {
+    const grupos = new Map<string | null, string[]>();
+    for (const m of lista) {
+      const k = fonte(m);
+      grupos.set(k, [...(grupos.get(k) ?? []), m.mesCurto]);
+    }
+    return [...grupos.entries()];
+  };
+  const notas: string[] = [];
+  for (const [fonte, meses] of agrupar(
+    estacao.meses.filter((m) => m.temperaturaEstimada),
+    (m) => m.fonteTemperaturaEstimada,
+  )) {
+    notas.push(
+      `* ${meses.join(", ")}: sem leitura confiável de temperatura nesta estação; ${
+        fonte ? `estimada pela estação vizinha ${fonte}` : "interpolada entre os meses vizinhos"
+      }.`,
+    );
+  }
+  const descartado = estacao.meses.some((m) => m.pluviometroDescartado);
+  for (const [fonte, meses] of agrupar(
+    estacao.meses.filter((m) => m.chuvaEstimada),
+    (m) => m.fonteChuvaEstimada,
+  )) {
+    notas.push(
+      descartado
+        ? `† O pluviômetro desta estação registra bem menos chuva que todas as vizinhas (defeito provável); chuva ${meses.length === 12 ? "de todos os meses" : `de ${meses.join(", ")}`} tomada da estação vizinha ${fonte}.`
+        : `† Chuva de ${meses.join(", ")} estimada pela estação vizinha ${fonte}.`,
+    );
+  }
+  const semChuva = estacao.meses.filter((m) => m.chuvaMm == null).map((m) => m.mesCurto);
+  if (semChuva.length > 0) {
+    notas.push(`Sem leitura de chuva em ${semChuva.join(", ")}: o total anual é um piso.`);
+  }
+  return notas;
+}
 
 export const MUNICIPIOS_BRASIL: MunicipioClima[] = (
   municipiosBrasilRaw as unknown as RawMunicipioTuple[]
@@ -248,7 +738,7 @@ export const MUNICIPIOS_BRASIL: MunicipioClima[] = (
   altitude: r[7],
   tempMediaAnual: r[8],
   umidadeMediaAnual: r[9],
-  radiacaoMediaWm2: r[10],
+  radiacaoDiariaWhM2: r[10],
   ventoMedioMs: r[11],
   amplitudeTermicaC: r[12],
   estacaoIdx: r[13],
@@ -282,6 +772,55 @@ export function obterEstacaoDoMunicipio(m: MunicipioClima): EstacaoInmetResumo {
 
 export function obterZonaDoMunicipio(m: MunicipioClima): ZonaBioclimaticaInfo | null {
   return ZONAS_BIOCLIMATICAS[m.zonaCodigo] ?? null;
+}
+
+export interface ExtremosMediosClima {
+  /** Mínima média do mês mais frio (°C). */
+  minInvernoC: number;
+  /** Máxima média do mês mais quente (°C). */
+  maxVeraoC: number;
+}
+
+/**
+ * Extremos médios medidos na estação (os mesmos valores do climograma). Substituem as antigas
+ * "temperaturas de projeto" por zona, que não tinham fonte documentada.
+ */
+export function extremosMediosEstacao(est: EstacaoInmetResumo): ExtremosMediosClima {
+  return {
+    minInvernoC: Math.min(...est.meses.map((m) => m.tempMin)),
+    maxVeraoC: Math.max(...est.meses.map((m) => m.tempMax)),
+  };
+}
+
+let cacheReferenciaZona: Map<string, ExtremosMediosClima> | null = null;
+
+/**
+ * Referência da zona quando não há cidade/estação: mediana, entre os municípios da subzona,
+ * dos extremos médios da estação INMET de cada município.
+ */
+export function referenciaClimaticaDaZona(zonaCodigo: string): ExtremosMediosClima | null {
+  if (!cacheReferenciaZona) {
+    const porZona = new Map<string, { min: number[]; max: number[] }>();
+    for (const mun of MUNICIPIOS_BRASIL) {
+      const ext = extremosMediosEstacao(obterEstacaoDoMunicipio(mun));
+      const grupo = porZona.get(mun.zonaCodigo) ?? { min: [], max: [] };
+      grupo.min.push(ext.minInvernoC);
+      grupo.max.push(ext.maxVeraoC);
+      porZona.set(mun.zonaCodigo, grupo);
+    }
+    const mediana = (v: number[]) => {
+      const s = [...v].sort((a, b) => a - b);
+      const meio = Math.floor(s.length / 2);
+      return s.length % 2 ? s[meio] : (s[meio - 1] + s[meio]) / 2;
+    };
+    cacheReferenciaZona = new Map(
+      [...porZona].map(([codigo, g]) => [
+        codigo,
+        { minInvernoC: arred1(mediana(g.min)), maxVeraoC: arred1(mediana(g.max)) },
+      ]),
+    );
+  }
+  return cacheReferenciaZona.get(zonaCodigo.toUpperCase()) ?? null;
 }
 
 export function obterDiretrizesDaZona(zonaNumero: number): {
@@ -394,10 +933,26 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
   const tempCantoFrioC = tInt - (0.25 / rTotalCanto) * (tInt - mesMaisFrio.tempMin);
   const margemC = tempCantoFrioC - pontoOrvalhoC;
 
+  // UR externa do mês mais frio. Se a estação não mediu umidade nesse mês, usa a média
+  // dos meses medidos (nunca 0%, que subestimaria o risco de bolor).
+  const ursMedidas = estacao.meses
+    .map((m) => m.umidadePct)
+    .filter((u): u is number => u != null && Number.isFinite(u));
+  const urMesFrioEstimada = mesMaisFrio.umidadePct == null;
+  const urMesFrioPct: number | null =
+    mesMaisFrio.umidadePct ??
+    (ursMedidas.length > 0 ? ursMedidas.reduce((a, b) => a + b, 0) / ursMedidas.length : null);
+  const urMesFrioTexto =
+    urMesFrioPct == null
+      ? "UR externa sem medição"
+      : urMesFrioEstimada
+        ? `UR externa ~${formatarNumeroBr(urMesFrioPct, 0)}% (média dos meses medidos)`
+        : `UR externa ${formatarNumeroBr(urMesFrioPct, 0)}%`;
+
   const nivel: "alto" | "moderado" | "baixo" =
     mesesCriticos >= 3 || margemC <= -1.0
       ? "alto"
-      : mesesCriticos >= 1 || margemC <= 1.2 || mesMaisFrio.umidadePct >= 82
+      : mesesCriticos >= 1 || margemC <= 1.2 || (urMesFrioPct ?? 0) >= 82
         ? "moderado"
         : "baixo";
 
@@ -408,8 +963,8 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
     nivel === "alto"
       ? `Em ${mesMaisFrio.mesNome} (mínima média ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C), um canto sem isolante pode cair a ~${tempCantoFrioC.toFixed(1).replace(".", ",")} °C — abaixo do limiar de bolor da ISO 13788 (${tempCriticaMofoC.toFixed(1).replace(".", ",")} °C a 80% UR) e do ponto de orvalho (${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C a 100% UR). Exige isolamento térmico em pontes térmicas, atenção à face Sul e controle ativo de umidade.`
       : nivel === "moderado"
-        ? `Nos meses mais frios (${mesMaisFrio.mesNome}, mínima média ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C e UR externa ${Math.round(mesMaisFrio.umidadePct)}%), cantos frios (${tempCantoFrioC.toFixed(1).replace(".", ",")} °C) já cruzam ou tangenciam o limiar de bolor a 80% UR (${tempCriticaMofoC.toFixed(1).replace(".", ",")} °C, ISO 13788) mesmo antes da condensação líquida (${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C).`
-        : `Com mínimas amenas (${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C em ${mesMaisFrio.mesNome}), a condensação líquida por parede fria é incomum; o foco preventivo contra bolor (80% UR superficial) deve ser ventilação cruzada para dissipar a umidade elevada do ar (${Math.round(mesMaisFrio.umidadePct)}% UR).`;
+        ? `Nos meses mais frios (${mesMaisFrio.mesNome}, mínima média ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C e ${urMesFrioTexto}), cantos frios (${tempCantoFrioC.toFixed(1).replace(".", ",")} °C) já cruzam ou tangenciam o limiar de bolor a 80% UR (${tempCriticaMofoC.toFixed(1).replace(".", ",")} °C, ISO 13788) mesmo antes da condensação líquida (${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C).`
+        : `Com mínimas amenas (${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C em ${mesMaisFrio.mesNome}), a condensação líquida por parede fria é incomum; o foco preventivo contra bolor (80% UR superficial) deve ser ventilação cruzada para dissipar a umidade do ar (${urMesFrioTexto}).`;
 
   return {
     nivel,
@@ -438,10 +993,16 @@ export function calcularCaptacaoChuva(estacao: EstacaoInmetResumo, areaTelhadoM2
   let mesMaisSeco = estacao.meses[0];
   let mesesSecos = 0;
 
-  for (const m of estacao.meses) {
-    if (m.chuvaMm > mesMaisChuvoso.chuvaMm) mesMaisChuvoso = m;
-    if (m.chuvaMm < mesMaisSeco.chuvaMm) mesMaisSeco = m;
-    if (m.chuvaMm < 40) mesesSecos += 1;
+  const medidos = estacao.meses.filter((m) => m.chuvaMm != null);
+  if (medidos.length > 0) {
+    mesMaisChuvoso = medidos[0];
+    mesMaisSeco = medidos[0];
+  }
+  for (const m of medidos) {
+    const mm = m.chuvaMm as number;
+    if (mm > (mesMaisChuvoso.chuvaMm ?? -Infinity)) mesMaisChuvoso = m;
+    if (mm < (mesMaisSeco.chuvaMm ?? Infinity)) mesMaisSeco = m;
+    if (mm < 40) mesesSecos += 1;
   }
 
   return {

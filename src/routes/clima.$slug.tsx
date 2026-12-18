@@ -29,6 +29,17 @@ import {
   obterDiretrizesDaZona,
   obterEstacaoDoMunicipio,
   obterZonaDoMunicipio,
+  FONTE_LABEEE,
+  fonteDaGrandeza,
+  periodoDadosEstacao,
+  formatarChuvaAnual,
+  formatarChuvaMm,
+  formatarDistanciaKm,
+  formatarNumeroBr,
+  formatarRadiacaoDiaria,
+  formatarTempC,
+  formatarUmidade,
+  notaChuvaIncompleta,
 } from "@/lib/climaBrasil";
 import { LIBERAR_ANALISES } from "@/lib/flags";
 
@@ -49,7 +60,7 @@ export const Route = createFileRoute("/clima/$slug")({
     const est = obterEstacaoDoMunicipio(m);
     const canonicalUrl = `${SITE_ORIGIN}/clima/${m.slug}`;
     const title = `Zoneamento Bioclimático de ${m.nome} (${m.uf}) — Zona ${m.zonaCodigo} · NBR 15220-3:2024 e Clima | EcomindsX`;
-    const description = `Qual é a Zona Bioclimática de ${m.nome} - ${m.uf}? Classificação oficial Zona ${m.zonaCodigo} (${zona?.nome ?? "ABNT NBR 15220-3:2024"}), climograma real de 12 meses do INMET (${est.codigoWmo}, ${est.chuvaAnualMm} mm/ano), conforto térmico, risco de mofo e diretrizes construtivas.`;
+    const description = `Qual é a Zona Bioclimática de ${m.nome} - ${m.uf}? Classificação oficial Zona ${m.zonaCodigo} (${zona?.nome ?? "ABNT NBR 15220-3:2024"}), climograma real de 12 meses do INMET (${est.codigoWmo}, ${formatarChuvaAnual(est)} mm/ano), conforto térmico, risco de mofo e diretrizes construtivas.`;
     return {
       meta: [
         { title },
@@ -158,7 +169,7 @@ function CidadeClimaPage() {
             name: `Qual é a temperatura média anual e o volume de chuvas em ${m.nome} (${m.uf})?`,
             acceptedAnswer: {
               "@type": "Answer",
-              text: `${m.nome} (${m.uf}) apresenta ${m.tempMediaAnual != null ? `temperatura média anual de ${m.tempMediaAnual.toFixed(1).replace(".", ",")} °C` : "dados climáticos oficiais"} e acumulado médio real de ${estacao.chuvaAnualMm.toLocaleString("pt-BR")} mm/ano pela estação INMET ${estacao.nome} (${estacao.codigoWmo}).`,
+              text: `${m.nome} (${m.uf}) apresenta ${m.tempMediaAnual != null ? `temperatura média anual de ${m.tempMediaAnual.toFixed(1).replace(".", ",")} °C` : "dados climáticos oficiais"} e acumulado médio real de ${formatarChuvaAnual(estacao)} mm/ano pela estação INMET ${estacao.nome} (${estacao.codigoWmo}).`,
             },
           },
         ],
@@ -214,8 +225,10 @@ function CidadeClimaPage() {
             </div>
             <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#55635D]">
               <MapPin className="size-3.5 text-[#255841]" />
-              {m.latitude.toFixed(2)}°, {m.longitude.toFixed(2)}°
-              {m.altitude != null ? ` · Alt. ${Math.round(m.altitude)} m` : ""}
+              {formatarNumeroBr(m.latitude, 2)}°, {formatarNumeroBr(m.longitude, 2)}°
+              {m.altitude != null ? ` · Alt. ${formatarNumeroBr(m.altitude, 0)} m` : ""}
+              {" · "}
+              {FONTE_LABEEE}
             </span>
           </div>
 
@@ -230,7 +243,7 @@ function CidadeClimaPage() {
                     Zona {zona.codigo} — {zona.nome}:
                   </strong>{" "}
                   {zona.resumo_climatico ||
-                    `Classificação oficial segundo a ABNT NBR 15220-3:2024, combinada com a série climática real de 2021–2025 da estação INMET ${estacao.nome}.`}
+                    `Classificação oficial segundo a ABNT NBR 15220-3:2024, combinada com os dados mensais da estação INMET ${estacao.nome} (${periodoDadosEstacao(estacao)}).`}
                 </p>
               )}
             </div>
@@ -256,46 +269,56 @@ function CidadeClimaPage() {
               <Thermometer className="size-4 text-[#A84432]" />
             </div>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#18221F] tabular-nums">
-              {m.tempMediaAnual != null
-                ? `${m.tempMediaAnual.toFixed(1).replace(".", ",")} °C`
-                : "—"}
+              {m.tempMediaAnual != null ? formatarTempC(m.tempMediaAnual) : "—"}
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
               Amplitude média:{" "}
               {m.amplitudeTermicaC != null
-                ? `${m.amplitudeTermicaC.toFixed(1).replace(".", ",")} °C`
+                ? formatarTempC(m.amplitudeTermicaC)
                 : zona?.amplitude_termica || "—"}
             </p>
+            <FonteDado texto={FONTE_LABEEE} />
           </div>
 
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <div className="flex items-center justify-between text-[#55635D]">
-              <span className="font-mono text-[10.5px] font-medium">Projeto (Inv × Ver)</span>
+              <span
+                className="font-mono text-[10.5px] font-medium"
+                title="Mínima média do mês mais frio / máxima média do mês mais quente, medidas na estação INMET"
+              >
+                Mín. inverno × Máx. verão
+              </span>
               <Flame className="size-4 text-[#C58B2B]" />
             </div>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#255841] tabular-nums">
-              {zona?.temp_projeto_inverno_c != null && zona?.temp_projeto_verao_c != null
-                ? `${zona.temp_projeto_inverno_c}° / ${zona.temp_projeto_verao_c}°C`
-                : `${condensacao.mesMaisFrio.tempMin.toFixed(0)}° / ${Math.max(...estacao.meses.map((x) => x.tempMax)).toFixed(0)}°C`}
+              {`${formatarNumeroBr(condensacao.mesMaisFrio.tempMin, 1)}° / ${formatarTempC(Math.max(...estacao.meses.map((x) => x.tempMax)))}`}
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
-              Umidade média anual:{" "}
-              {m.umidadeMediaAnual != null ? `${Math.round(m.umidadeMediaAnual)}% UR` : "—"}
+              Umidade média anual: {formatarUmidade(m.umidadeMediaAnual)}
             </p>
+            <FonteDado
+              texto={`Temperaturas: ${fonteDaGrandeza(estacao, "temperatura")} · UR: ${FONTE_LABEEE}`}
+            />
           </div>
 
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <div className="flex items-center justify-between text-[#55635D]">
-              <span className="font-mono text-[10.5px] font-medium">Radiação solar média</span>
+              <span
+                className="font-mono text-[10.5px] font-medium"
+                title="Irradiação global horizontal média por dia (kWh/m²·dia)"
+              >
+                Radiação solar diária
+              </span>
               <Sun className="size-4 text-[#C58B2B]" />
             </div>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#18221F] tabular-nums">
-              {m.radiacaoMediaWm2 != null ? `${Math.round(m.radiacaoMediaWm2)} W/m²` : "—"}
+              {formatarRadiacaoDiaria(m.radiacaoDiariaWhM2, "kWh/m²")}
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
               Vento médio:{" "}
-              {m.ventoMedioMs != null ? `${m.ventoMedioMs.toFixed(1).replace(".", ",")} m/s` : "—"}
+              {m.ventoMedioMs != null ? `${formatarNumeroBr(m.ventoMedioMs, 1)} m/s` : "—"}
             </p>
+            <FonteDado texto={FONTE_LABEEE} />
           </div>
 
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
@@ -304,19 +327,28 @@ function CidadeClimaPage() {
               <CloudRain className="size-4 text-[#2E5A72]" />
             </div>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#2E5A72] tabular-nums">
-              {estacao.chuvaAnualMm.toLocaleString("pt-BR")} mm/ano
+              {formatarChuvaAnual(estacao)} mm/ano
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
-              INMET {estacao.codigoWmo} ·{" "}
+              Estação {estacao.codigoWmo} ·{" "}
               {m.distanciaEstacaoKm < 1
                 ? "no município"
-                : `a ${m.distanciaEstacaoKm.toFixed(1).replace(".", ",")} km`}
+                : `a ${formatarDistanciaKm(m.distanciaEstacaoKm)}`}
+              {notaChuvaIncompleta(estacao) && (
+                <span className="block text-amber-800">{notaChuvaIncompleta(estacao)}</span>
+              )}
             </p>
+            <FonteDado texto={fonteDaGrandeza(estacao, "chuva")} />
           </div>
         </section>
 
         {/* Climograma Interativo 12 Meses */}
-        <ClimogramaInmet estacao={estacao} distanciaKm={m.distanciaEstacaoKm} cidadeNome={m.nome} />
+        <ClimogramaInmet
+          estacao={estacao}
+          distanciaKm={m.distanciaEstacaoKm}
+          cidadeNome={m.nome}
+          altitudeLocalM={m.altitude}
+        />
 
         <VentosDominantesInmet estacao={estacao} distanciaKm={m.distanciaEstacaoKm} />
 
@@ -328,7 +360,7 @@ function CidadeClimaPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#255841]">
                   <Droplets className="size-3.5 text-[#2E5A72]" />
-                  Condensação e mofo · ISO 13788
+                  Condensação e mofo · cenário simplificado
                 </span>
                 <span
                   className={`rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase ${
@@ -347,6 +379,10 @@ function CidadeClimaPage() {
                 Parede fria suando no inverno em {m.nome}
               </h3>
               <p className="text-sm leading-relaxed text-[#4A5853]">{condensacao.resumo}</p>
+              <p className="text-xs leading-relaxed text-[#55635D]">
+                Hipóteses do cenário: {condensacao.metodologia} Não é avaliação de um imóvel
+                específico.
+              </p>
 
               <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] p-3 text-center sm:grid-cols-4">
                 <div>
@@ -452,7 +488,8 @@ function CidadeClimaPage() {
                 <div>
                   <span className="block font-mono text-[10px] text-[#55635D]">Mês pico</span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#2E5A72]">
-                    {chuva.mesMaisChuvoso.mesCurto} ({Math.round(chuva.mesMaisChuvoso.chuvaMm)} mm)
+                    {chuva.mesMaisChuvoso.mesCurto} ({formatarChuvaMm(chuva.mesMaisChuvoso.chuvaMm)}
+                    )
                   </strong>
                 </div>
                 <div>
@@ -642,5 +679,14 @@ function CidadeClimaPage() {
         onFechar={() => setModalFichaAberto(false)}
       />
     </div>
+  );
+}
+
+/** Micro-etiqueta de origem do dado exibido no card (LabEEE × INMET) */
+function FonteDado({ texto }: { texto: string }) {
+  return (
+    <span className="mt-2 block border-t border-[#F0EEE7] pt-1.5 font-mono text-[9.5px] leading-snug text-[#7A857F]">
+      Fonte: {texto}
+    </span>
   );
 }

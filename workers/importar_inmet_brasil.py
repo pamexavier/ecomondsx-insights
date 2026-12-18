@@ -61,6 +61,19 @@ MIN_ANNUAL_RAIN_MM = 120.0  # abaixo disso indica pluviômetro travado/defeituos
 WIND_DIRECTION_SECTORS = 16
 WIND_DIRECTION_MIN_SPEED_MS = 0.5
 
+# Critérios para um (ano, mês) entrar nas normais mensais. Sem fallback: se nenhum
+# ano passa, o mês é gravado com valores nulos (o site mostra "—" ou interpola).
+MIN_HORAS_MES = 240  # ~10 dias completos
+# Cada uma das 24 horas locais precisa de leituras. Estações com bateria fraca só
+# transmitem de dia, e a média sairia quente demais. A média do mês é a média das
+# 24 médias horárias, para que falhas parciais não puxem o valor para um lado.
+MIN_LEITURAS_POR_HORA = 10  # ~1/3 dos dias do mês em cada hora
+MIN_HORAS_DIA_EXTREMOS = 18  # dia só entra na média de Tmin/Tmax com >= 18 leituras
+MIN_HORAS_CHUVA_MES = 500
+# Média mensal de umidade abaixo disso não ocorre no Brasil (nem na seca de 2024 no
+# Cerrado); indica sensor quebrado, como Maraú-BA em 2021 (7%).
+UR_MEDIA_MINIMA_PCT = 20.0
+
 
 def strip_accents(text: str) -> str:
     nfkd = unicodedata.normalize("NFKD", text or "")
@@ -274,6 +287,15 @@ class StationAccumulator:
     monthly_wind_direction_speed_count: dict[int, int] = field(default_factory=lambda: defaultdict(int))
     # (ano, mes, dia) -> [min_temp, max_temp] para médias climatológicas de Tmin/Tmax diárias
     daily_minmax: dict[tuple[int, int, int], list[float]] = field(default_factory=dict)
+    # (ano, mes, dia) -> número de leituras horárias de temperatura no dia
+    daily_temp_count: dict[tuple[int, int, int], int] = field(default_factory=lambda: defaultdict(int))
+    # (ano, mes) -> 24 médias por hora local, para checar cobertura dia/noite
+    monthly_temp_hours: dict[tuple[int, int], list[RunningAvg]] = field(
+        default_factory=lambda: defaultdict(lambda: [RunningAvg() for _ in range(24)])
+    )
+    monthly_umid_hours: dict[tuple[int, int], list[RunningAvg]] = field(
+        default_factory=lambda: defaultdict(lambda: [RunningAvg() for _ in range(24)])
+    )
 
 
 def download_year_zip(ano: int, cache_dir: Path) -> Path | None:
@@ -484,7 +506,9 @@ def process_csv_stream(raw_bytes: bytes, stations: dict[str, StationAccumulator]
             slot.temp.add(temp)
             slot.n_registros += 1
             st.monthly_temp[(ly, lm)].add(temp)
+            st.monthly_temp_hours[(ly, lm)][lh].add(temp)
             day_key = (ly, lm, ld)
+            st.daily_temp_count[day_key] += 1
             mm = st.daily_minmax.get(day_key)
             if mm is None:
                 st.daily_minmax[day_key] = [temp, temp]
@@ -517,6 +541,7 @@ def process_csv_stream(raw_bytes: bytes, stations: dict[str, StationAccumulator]
         if umid is not None:
             slot.umid.add(umid)
             st.monthly_umid[(ly, lm)].add(umid)
+            st.monthly_umid_hours[(ly, lm)][lh].add(umid)
         if orvalho is not None:
             st.monthly_dewpoint[(ly, lm)].add(orvalho)
         if rad is not None:
@@ -566,62 +591,87 @@ def evaluate_station_quality(st: StationAccumulator) -> tuple[bool, str, float]:
     return True, "ok", mm_total_ano
 
 
+def media_horaria(horas: list[RunningAvg] | None) -> float | None:
+    """Média das 24 médias horárias, ou None se a cobertura não for suficiente."""
+    if not horas:
+        return None
+    if sum(h.count for h in horas) < MIN_HORAS_MES:
+        return None
+    if min(h.count for h in horas) < MIN_LEITURAS_POR_HORA:
+        return None
+    return round(sum(h.total / h.count for h in horas) / 24, 2)
+
+
+def temp_media_ano_mes(st: StationAccumulator, ano: int, mes: int) -> float | None:
+    return media_horaria(st.monthly_temp_hours.get((ano, mes)))
+
+
+def umid_media_ano_mes(st: StationAccumulator, ano: int, mes: int) -> float | None:
+    """Umidade com cobertura mínima e valor fisicamente plausível."""
+    valor = media_horaria(st.monthly_umid_hours.get((ano, mes)))
+    if valor is None or valor < UR_MEDIA_MINIMA_PCT:
+        return None
+    return valor
+
+
+def media(valores: list[float]) -> float | None:
+    return round(sum(valores) / len(valores), 2) if valores else None
+
+
 def build_normais_mensais(st: StationAccumulator, estacao_nome: str) -> list[dict[str, Any]]:
+    """Normais mensais por estação. Sempre devolve os 12 meses; um mês sem nenhum
+    ano confiável sai com valores nulos em vez de ser estimado com poucas horas."""
     rows: list[dict[str, Any]] = []
+    anos_todos = sorted({a for (a, _m) in st.monthly_temp} | {a for (a, _m) in st.monthly_rain_hours})
     for mes in range(1, 13):
-        # Anos válidos para esse mês (pelo menos 450 horas medidas ~60% do mês)
-        anos_validos = [
-            ano for (ano, m), avg in st.monthly_temp.items() if m == mes and avg.count >= 450
-        ]
-        if not anos_validos:
-            anos_validos = [ano for (ano, m), avg in st.monthly_temp.items() if m == mes and avg.count > 0]
-        if not anos_validos:
-            continue
+        temp_por_ano = {a: v for a in anos_todos if (v := temp_media_ano_mes(st, a, mes)) is not None}
+        umid_por_ano = {a: v for a in anos_todos if (v := umid_media_ano_mes(st, a, mes)) is not None}
+        anos_temp = list(temp_por_ano)
+        temp_means = list(temp_por_ano.values())
+        umid_means = list(umid_por_ano.values())
 
-        temp_means = [st.monthly_temp[(a, mes)].mean() for a in anos_validos]
-        temp_means = [v for v in temp_means if v is not None]
+        # O INMET calcula o ponto de orvalho a partir da umidade: só vale com a
+        # temperatura e a umidade do mesmo mês aprovadas, e nunca acima da média.
+        dewpoint_means: list[float] = []
+        for a in anos_temp:
+            if a not in umid_por_ano:
+                continue
+            po = st.monthly_dewpoint.get((a, mes))
+            t = temp_por_ano[a]
+            if po is None or po.count < MIN_HORAS_MES:
+                continue
+            po_media = po.mean()
+            if po_media is not None and t is not None and po_media <= t:
+                dewpoint_means.append(po_media)
 
-        umid_means = [st.monthly_umid[(a, mes)].mean() for a in anos_validos]
-        umid_means = [v for v in umid_means if v is not None]
+        # Média das máximas e mínimas diárias, só com dias quase completos
+        daily_mins: list[float] = []
+        daily_maxs: list[float] = []
+        for (a, m, d), mm in st.daily_minmax.items():
+            if m == mes and a in anos_temp and st.daily_temp_count.get((a, m, d), 0) >= MIN_HORAS_DIA_EXTREMOS:
+                daily_mins.append(mm[0])
+                daily_maxs.append(mm[1])
 
-        dewpoint_means = [st.monthly_dewpoint[(a, mes)].mean() for a in anos_validos]
-        dewpoint_means = [v for v in dewpoint_means if v is not None]
-
-        # Média das máximas e mínimas diárias no mês (padrão climatológico)
-        daily_mins = [mm[0] for (a, m, _d), mm in st.daily_minmax.items() if m == mes and a in anos_validos]
-        daily_maxs = [mm[1] for (a, m, _d), mm in st.daily_minmax.items() if m == mes and a in anos_validos]
-
-        # Precipitação mensal média (apenas meses com >= 500 horas de leitura de chuva)
+        # Chuva: o pluviômetro é independente do termômetro; sem ano com cobertura
+        # mínima, fica nulo (antes virava 0 mm, como se não tivesse chovido).
         rain_totals = [
             st.monthly_rain_sum[(a, mes)]
-            for a in anos_validos
-            if st.monthly_rain_hours.get((a, mes), 0) >= 500
+            for a in anos_todos
+            if st.monthly_rain_hours.get((a, mes), 0) >= MIN_HORAS_CHUVA_MES
         ]
-        if not rain_totals:
-            # Fallback usando média horária * 24 * dias do mês
-            rain_fallback = sum(
-                (st.hourly[(mes, h)].precip.total / st.hourly[(mes, h)].precip.count) * DAYS_IN_MONTH[mes]
-                for h in range(24)
-                if st.hourly[(mes, h)].precip.count > 0
-            )
-            precip_media_mm = round(rain_fallback, 2)
-        else:
-            precip_media_mm = round(sum(rain_totals) / len(rain_totals), 2)
 
         rows.append(
             {
                 "estacao_nome": estacao_nome,
                 "mes": mes,
-                "temp_media_c": round(sum(temp_means) / len(temp_means), 2) if temp_means else None,
-                "temp_max_media_c": round(sum(daily_maxs) / len(daily_maxs), 2) if daily_maxs else None,
-                "temp_min_media_c": round(sum(daily_mins) / len(daily_mins), 2) if daily_mins else None,
-                "umidade_media_pct": round(sum(umid_means) / len(umid_means), 2) if umid_means else None,
-                "ponto_orvalho_media_c": (
-                    round(sum(dewpoint_means) / len(dewpoint_means), 2) if dewpoint_means else None
-                ),
+                "temp_media_c": media(temp_means),
+                "temp_max_media_c": media(daily_maxs),
+                "temp_min_media_c": media(daily_mins),
+                "umidade_media_pct": media(umid_means),
+                "ponto_orvalho_media_c": media(dewpoint_means),
                 "ponto_orvalho_n_anos": len(dewpoint_means),
-                "precipitacao_media_mm": precip_media_mm,
-                "n_anos_considerados": len(anos_validos),
+                "precipitacao_media_mm": media(rain_totals),
+                "n_anos_considerados": len(temp_means),
             }
         )
     return rows
@@ -728,13 +778,22 @@ def main() -> int:
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR, help="Pasta local de cache dos ZIPs")
     parser.add_argument("--dry-run", action="store_true", help="Processa tudo localmente sem gravar no Supabase")
     parser.add_argument(
+        "--saida-local",
+        type=Path,
+        default=None,
+        help="Grava estações aprovadas e normais mensais neste JSON e encerra, sem acessar o Supabase",
+    )
+    parser.add_argument(
         "--sem-normais",
         action="store_true",
         help="Não atualiza normas.clima_normais_mensais (atualiza estações, agregados horários e direção do vento)",
     )
     args = parser.parse_args()
 
-    base_url, service_key = get_supabase_config()
+    if args.saida_local is not None:
+        args.dry_run = True
+    precisa_banco = args.test_conn or args.verify or not args.dry_run
+    base_url, service_key = get_supabase_config() if precisa_banco else ("", "")
 
     if args.test_conn:
         test_connection(base_url, service_key)
@@ -798,6 +857,18 @@ def main() -> int:
         print("Estações descartadas por falha/baixa cobertura:")
         for r, c in sorted(skipped_reasons.items(), key=lambda x: -x[1]):
             print(f"  - {r}: {c}")
+
+    if args.saida_local is not None:
+        saida = {
+            st.codigo_wmo: {
+                "nome": format_station_name(st.nome_raw, st.uf),
+                "uf": st.uf,
+                "normais": build_normais_mensais(st, st.codigo_wmo),
+            }
+            for st, _mm in valid_stations
+        }
+        args.saida_local.write_text(json.dumps(saida, ensure_ascii=False), encoding="utf-8")
+        print(f"\n[saida-local] {len(saida)} estações gravadas em {args.saida_local}")
 
     if args.dry_run:
         print("\n[dry-run] Concluído sem gravar no Supabase.")

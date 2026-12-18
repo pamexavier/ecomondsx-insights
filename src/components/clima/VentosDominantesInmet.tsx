@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Wind } from "lucide-react";
-import type { EstacaoInmetResumo } from "@/lib/climaBrasil";
+import {
+  formatarDistanciaKm,
+  formatarNumeroBr,
+  type EstacaoInmetResumo,
+} from "@/lib/climaBrasil";
 
 const DIRECOES = [
   "N",
@@ -156,7 +160,7 @@ export default function VentosDominantesInmet({
                 <strong className="mt-0.5 block text-3xl font-semibold text-[#255841]">
                   {DIRECOES[setorDominante]}
                   <span className="ml-2 text-base font-medium text-[#42514A]">
-                    {frequencia?.toFixed(0) ?? "—"}% das horas válidas
+                    {formatarNumeroBr(frequencia, 1)}% das horas válidas
                   </span>
                 </strong>
               </div>
@@ -164,7 +168,7 @@ export default function VentosDominantesInmet({
                 <div>
                   <span className="block text-xs text-[#55635D]">Velocidade média</span>
                   <strong className="mt-0.5 block text-lg font-semibold text-[#18221F]">
-                    {resumo.velocidadeMediaMs.toFixed(1).replace(".", ",")} m/s
+                    {formatarNumeroBr(resumo.velocidadeMediaMs, 1)} m/s
                   </strong>
                 </div>
               )}
@@ -172,7 +176,7 @@ export default function VentosDominantesInmet({
             <p className="text-xs leading-relaxed text-[#55635D]">
               {distanciaKm < 1
                 ? `Dados da estação no município de ${estacao.nome}.`
-                : `Dados da estação ${estacao.nome}, a ${distanciaKm.toFixed(1).replace(".", ",")} km do município.`}{" "}
+                : `Dados da estação ${estacao.nome}, a ${formatarDistanciaKm(distanciaKm)} do município.`}{" "}
               Série INMET 2021–2025. Horas com velocidade até 0,5 m/s não entram no cálculo.
             </p>
           </div>

@@ -2,7 +2,15 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Compass, MapPin } from "lucide-react";
 import { BrazilMapSvg } from "@/components/BrazilZonesMap";
-import { buscarMunicipioPorNomeUf } from "@/lib/climaBrasil";
+import { buscarMunicipioPorNomeUf, formatarNumeroBr, MUNICIPIOS_BRASIL } from "@/lib/climaBrasil";
+
+/** Contagem de municípios por subzona, calculada da própria base (nunca digitada à mão). */
+const MUNICIPIOS_POR_ZONA: Record<string, number> = MUNICIPIOS_BRASIL.reduce<
+  Record<string, number>
+>((acc, m) => {
+  acc[m.zonaCodigo] = (acc[m.zonaCodigo] ?? 0) + 1;
+  return acc;
+}, {});
 
 export type ZoneKey =
   | "1R"
@@ -114,12 +122,7 @@ type ZoneProfile = {
   repCity: string;
   repNome: string;
   repUf: string;
-  tbsm: string;
   criterio: string;
-  ur: string;
-  amp: string;
-  rad: string;
-  municipios: string;
   az: string;
   azSub: string;
   radExplain: string;
@@ -135,12 +138,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Canela/RS",
     repNome: "Canela",
     repUf: "RS",
-    tbsm: "16,26",
     criterio: "TBSm < 18,8 °C · subdivisão por carga térmica de aquecimento",
-    ur: "81",
-    amp: "8,5",
-    rad: "4,56",
-    municipios: "61",
     az: "15° N",
     azSub: "AZIMUTE DA FACHADA",
     radExplain: "Sol baixo no inverno e valioso: aberturas ao Norte captam calor gratuito.",
@@ -157,12 +155,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Curitiba/PR",
     repNome: "Curitiba",
     repUf: "PR",
-    tbsm: "17,54",
     criterio: "TBSm < 18,8 °C · inverno moderado",
-    ur: "83",
-    amp: "9,8",
-    rad: "4,15",
-    municipios: "476",
     az: "22° NE",
     azSub: "AZIMUTE DA FACHADA",
     radExplain:
@@ -180,12 +173,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Porto Alegre/RS",
     repNome: "Porto Alegre",
     repUf: "RS",
-    tbsm: "20,05",
     criterio: "18,8 ≤ TBSm < 20,9 °C · ao sul de 24,2°S e a oeste de 50,3°O",
-    ur: "79",
-    amp: "9,2",
-    rad: "4,60",
-    municipios: "385",
     az: "34° NE",
     azSub: "AZIMUTE DA FACHADA",
     radExplain:
@@ -203,12 +191,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "São Paulo/SP",
     repNome: "São Paulo",
     repUf: "SP",
-    tbsm: "20,39",
     criterio: "18,8 ≤ TBSm < 20,9 °C · inverno moderado",
-    ur: "71",
-    amp: "8,4",
-    rad: "4,63",
-    municipios: "573",
     az: "34° NE",
     azSub: "AZIMUTE DA FACHADA",
     radExplain:
@@ -226,12 +209,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Florianópolis/SC",
     repNome: "Florianópolis",
     repUf: "SC",
-    tbsm: "21,20",
     criterio: "20,9 ≤ TBSm < 22,9 °C · UR > 73,2%",
-    ur: "80",
-    amp: "6,8",
-    rad: "4,32",
-    municipios: "302",
     az: "45° NE",
     azSub: "AZIMUTE DA FACHADA",
     radExplain:
@@ -249,12 +227,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Brasília/DF",
     repNome: "Brasília",
     repUf: "DF",
-    tbsm: "21,98",
     criterio: "20,9 ≤ TBSm < 22,9 °C · UR ≤ 73,2%",
-    ur: "66",
-    amp: "11,3",
-    rad: "5,45",
-    municipios: "601",
     az: "45° NE",
     azSub: "AZIMUTE DA FACHADA",
     radExplain:
@@ -272,12 +245,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Rio de Janeiro/RJ",
     repNome: "Rio de Janeiro",
     repUf: "RJ",
-    tbsm: "24,38",
     criterio: "22,9 ≤ TBSm < 25,0 °C · UR > 70,3%",
-    ur: "75",
-    amp: "8,4",
-    rad: "4,69",
-    municipios: "549",
     az: "90° L",
     azSub: "AZIMUTE DA FACHADA",
     radExplain: "Sol forte de verão: sombreie Oeste e Norte com beirais e brises.",
@@ -294,12 +262,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Goiânia/GO",
     repNome: "Goiânia",
     repUf: "GO",
-    tbsm: "24,27",
     criterio: "22,9 ≤ TBSm < 25,0 °C · UR ≤ 70,3%",
-    ur: "65",
-    amp: "11,7",
-    rad: "5,52",
-    municipios: "781",
     az: "90° L",
     azSub: "AZIMUTE DA FACHADA",
     radExplain: "Radiação alta e céu aberto: proteção solar a Oeste e na cobertura.",
@@ -315,12 +278,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Recife/PE",
     repNome: "Recife",
     repUf: "PE",
-    tbsm: "25,90",
     criterio: "25,0 ≤ TBSm < 27,0 °C · UR > 68,7%",
-    ur: "78",
-    amp: "6,5",
-    rad: "5,34",
-    municipios: "797",
     az: "90° L",
     azSub: "AZIMUTE DA FACHADA",
     radExplain: "Radiação alta o ano todo: vidros sem proteção superaquecem o ambiente.",
@@ -336,12 +294,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Cuiabá/MT",
     repNome: "Cuiabá",
     repUf: "MT",
-    tbsm: "26,70",
     criterio: "25,0 ≤ TBSm < 27,0 °C · UR ≤ 68,7%",
-    ur: "70",
-    amp: "9,5",
-    rad: "5,37",
-    municipios: "443",
     az: "90° L",
     azSub: "AZIMUTE DA FACHADA",
     radExplain: "Radiação alta e céu aberto: fachadas a Oeste e coberturas precisam de proteção.",
@@ -358,12 +311,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Fortaleza/CE",
     repNome: "Fortaleza",
     repUf: "CE",
-    tbsm: "27,12",
     criterio: "TBSm ≥ 27,0 °C · UR > 66,8%",
-    ur: "74",
-    amp: "5,5",
-    rad: "5,77",
-    municipios: "297",
     az: "110° SE",
     azSub: "CAPTAÇÃO DE VENTOS",
     radExplain: "Radiação muito alta: sombreamento integral das aberturas e da cobertura.",
@@ -379,12 +327,7 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     repCity: "Petrolina/PE",
     repNome: "Petrolina",
     repUf: "PE",
-    tbsm: "27,53",
     criterio: "TBSm ≥ 27,0 °C · UR ≤ 66,8%",
-    ur: "58",
-    amp: "10,5",
-    rad: "5,72",
-    municipios: "305",
     az: "110° SE",
     azSub: "CAPTAÇÃO DE VENTOS",
     radExplain: "Radiação muito alta e ar seco: sombreamento integral e alto potencial fotovoltaico.",
@@ -416,6 +359,15 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
   const zoneCapitals = STATES.filter((s) => s.zone === activeZone);
 
   const cidadeRefMatch = buscarMunicipioPorNomeUf(currentZone.repNome, currentZone.repUf);
+  // Indicadores da cidade de referência vêm da base LabEEE/UFSC (mesma fonte da página /clima/$slug)
+  const refRad = formatarNumeroBr(
+    cidadeRefMatch?.radiacaoDiariaWhM2 != null ? cidadeRefMatch.radiacaoDiariaWhM2 / 1000 : null,
+    2,
+  );
+  const refAmp = formatarNumeroBr(cidadeRefMatch?.amplitudeTermicaC, 1);
+  const refUr = formatarNumeroBr(cidadeRefMatch?.umidadeMediaAnual, 0);
+  const refTbsm = formatarNumeroBr(cidadeRefMatch?.tempMediaAnual, 1);
+  const municipiosNaZona = formatarNumeroBr(MUNICIPIOS_POR_ZONA[activeZone] ?? 0, 0);
   const capitalSelecionadaMatch = selectedState
     ? buscarMunicipioPorNomeUf(selectedState.capital, selectedState.uf)
     : null;
@@ -712,13 +664,13 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                 <div className="mt-3.5 space-y-2.5 text-xs">
                   <div className="rounded-xl border border-[#DCE4DF] bg-white p-2.5">
                     <span className="font-bold text-[#18221F]">
-                      Radiação horizontal média: {currentZone.rad} kWh/m²/dia
+                      Radiação horizontal média: {refRad} kWh/m²·dia
                     </span>
                     <p className="mt-0.5 text-[#52605B]">{currentZone.radExplain}</p>
                   </div>
                   <div className="rounded-xl border border-[#DCE4DF] bg-white p-2.5">
                     <span className="font-bold text-[#18221F]">
-                      Amplitude {currentZone.amp} K · UR média {currentZone.ur}%
+                      Amplitude {refAmp} K · UR média {refUr}%
                     </span>
                     <p className="mt-0.5 text-[#52605B]">{currentZone.ampExplain}</p>
                   </div>
@@ -733,11 +685,11 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                 <div className="flex items-center justify-between">
                   <span className="text-[#52605B]">Municípios na zona:</span>
                   <span className="rounded-md bg-[#EBF3EE] px-2.5 py-0.5 font-mono font-bold text-[#255841]">
-                    {currentZone.municipios}
+                    {municipiosNaZona}
                   </span>
                 </div>
                 <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#6B7570]">
-                  Critério: {currentZone.criterio}. TBSm ref.: {currentZone.tbsm} °C.
+                  Critério: {currentZone.criterio}. TBSm ref.: {refTbsm} °C (LabEEE/UFSC).
                 </p>
               </div>
             </div>

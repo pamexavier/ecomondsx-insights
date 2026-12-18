@@ -3,6 +3,7 @@ import {
   buscarMunicipioPorNomeUf,
   calcularRiscoCondensacao,
   obterEstacaoDoMunicipio,
+  referenciaClimaticaDaZona,
   type EstacaoInmetResumo,
   type MunicipioClima,
 } from "@/lib/climaBrasil";
@@ -349,8 +350,11 @@ export function gerarDossieComparativo(
   const ehZonaQuenteUmida = zonaNum >= 4 && ehSubzonaUmida;
   const ehZonaMuitoQuente = zonaNum >= 5;
 
-  const tempProjVerao = numeroCampo(zonaInfo?.temp_projeto_verao_c);
-  const tempProjInverno = numeroCampo(zonaInfo?.temp_projeto_inverno_c);
+  // Sem estação da cidade: mediana INMET dos municípios da subzona (as antigas
+  // "temperaturas de projeto" por zona não tinham fonte documentada).
+  const refZona = codigoZona ? referenciaClimaticaDaZona(codigoZona) : null;
+  const tempProjVerao = refZona?.maxVeraoC ?? null;
+  const tempProjInverno = refZona?.minInvernoC ?? null;
 
   // ── 1. Simulação Física Real (Impacto no Dia a Dia) ──
   const impactosFisicos: CardImpactoFisico[] = [];
@@ -484,7 +488,7 @@ export function gerarDossieComparativo(
       impactosFisicos.push({
         id: "parede-fria-mofo",
         titulo: `Temperatura interna da superfície no inverno (ISO 13788${codigoZona ? ` · Zona ${codigoZona}` : ""})`,
-        subtitulo: `T_int = 20 °C · T_ext mínima = ${formatarNumeroBr(tExtSim, 1)} °C${clima ? ` (${clima.estacao.nome})` : codigoZona ? ` (T_projeto Zona ${codigoZona})` : ""}`,
+        subtitulo: `T_int = 20 °C · T_ext mínima = ${formatarNumeroBr(tExtSim, 1)} °C${clima ? ` (${clima.estacao.nome})` : refZona ? ` (mediana INMET Zona ${codigoZona})` : " (referência genérica)"}`,
         valorA: `${formatarNumeroBr(tsiA, 1)} °C`,
         valorB: `${formatarNumeroBr(tsiB, 1)} °C`,
         destaque:

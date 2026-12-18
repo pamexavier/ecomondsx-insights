@@ -92,6 +92,7 @@ import {
 } from "@/utils/prediosSimulados";
 import {
   calcularRiscoCondensacao,
+  extremosMediosEstacao,
   resolverClimaParaEndereco,
 } from "@/lib/climaBrasil";
 
@@ -3512,6 +3513,11 @@ export default function VectorZoneamento() {
     () => (climaInmetLaudo ? calcularRiscoCondensacao(climaInmetLaudo.estacao) : null),
     [climaInmetLaudo],
   );
+  // Extremos médios medidos na estação (substituem as "temperaturas de projeto" sem fonte).
+  const extremosClimaLaudo = useMemo(
+    () => (climaInmetLaudo ? extremosMediosEstacao(climaInmetLaudo.estacao) : null),
+    [climaInmetLaudo],
+  );
 
   const temPaginaEntorno = leituraSolar.pontosComDado > 0;
   const temPaginaClima = Boolean(climaInmetLaudo && riscoCondensacaoLaudo);
@@ -3620,6 +3626,8 @@ export default function VectorZoneamento() {
         anguloObstrucaoDsmGraus:
           obstrucaoPrincipal?.anguloObstrucaoGraus ?? null,
         pontoOrvalhoC: riscoCondensacaoLaudo?.pontoOrvalhoC,
+        estacaoInmetNome: climaInmetLaudo?.estacao?.nome ?? null,
+        extremosClima: extremosClimaLaudo,
       }).resumoParecer;
       return { ...resumo, ambienteNome: ambiente.nome || resumo.ambienteNome };
     });
@@ -3645,6 +3653,8 @@ export default function VectorZoneamento() {
     zonaCodigoWellness,
     obstrucaoPrincipal?.anguloObstrucaoGraus,
     riscoCondensacaoLaudo?.pontoOrvalhoC,
+    climaInmetLaudo?.estacao?.nome,
+    extremosClimaLaudo,
   ]);
 
   return (
@@ -6057,6 +6067,7 @@ export default function VectorZoneamento() {
                             pontoOrvalhoC={riscoCondensacaoLaudo?.pontoOrvalhoC}
                             chuvaAnualMm={climaInmetLaudo?.estacao?.chuvaAnualMm ?? null}
                             estacaoInmetNome={climaInmetLaudo?.estacao?.nome ?? null}
+                            extremosClima={extremosClimaLaudo}
                             onAbrirLaudo={() => setAbaAtiva("laudo")}
                           />
                         )}
@@ -6580,8 +6591,9 @@ export default function VectorZoneamento() {
                     tempMedia: dadosBioclimaticos.temp_media,
                     tempMin: dadosBioclimaticos.temp_bulbo_seco_min,
                     tempMax: dadosBioclimaticos.temp_bulbo_seco_max,
-                    tempProjetoInverno: dadosBioclimaticos.temp_projeto_inverno_c,
-                    tempProjetoVerao: dadosBioclimaticos.temp_projeto_verao_c,
+                    tempMinInverno: extremosClimaLaudo?.minInvernoC ?? null,
+                    tempMaxVerao: extremosClimaLaudo?.maxVeraoC ?? null,
+                    estacaoNome: climaInmetLaudo?.estacao?.nome ?? null,
                     umidade: dadosBioclimaticos.umidade_media,
                     radiacao: dadosBioclimaticos.radiacao_media,
                   }}
@@ -7771,6 +7783,7 @@ export default function VectorZoneamento() {
                     pontoOrvalhoC={riscoCondensacaoLaudo?.pontoOrvalhoC}
                     chuvaAnualMm={climaInmetLaudo?.estacao?.chuvaAnualMm ?? null}
                     estacaoInmetNome={climaInmetLaudo?.estacao?.nome ?? null}
+                    extremosClima={extremosClimaLaudo}
                     paginaAtual={numPaginaWellness + index}
                     totalPaginas={totalPaginas}
                     marcaLaudo={marcaLaudo}

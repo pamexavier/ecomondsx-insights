@@ -194,8 +194,8 @@ export default function CapaRelatorio({
   const anoImagemDsm = Number(imageryDate?.year);
   const imagemDsmAntiga =
     Number.isFinite(anoImagemDsm) && anoImagemDsm > 1990 && anoAtual - anoImagemDsm >= 5;
-  const temTempProjeto =
-    clima?.tempProjetoInverno != null && clima?.tempProjetoVerao != null;
+  // Extremos médios medidos na estação INMET (mín. do mês mais frio / máx. do mês mais quente).
+  const temExtremosEstacao = clima?.tempMinInverno != null && clima?.tempMaxVerao != null;
 
   const nomeMarca = marcaLaudo?.nomeEscritorio?.trim() || "";
   const registroMarca = marcaLaudo?.registroProfissional?.trim() || "";
@@ -440,13 +440,15 @@ export default function CapaRelatorio({
                 sub: "Normal INMET",
               },
               {
-                label: temTempProjeto ? "Projeto (Inv. / Ver.)" : "Faixa da subzona",
-                valor: temTempProjeto
-                  ? `${formatarNumero(clima.tempProjetoInverno, 0)} a ${formatarNumero(clima.tempProjetoVerao, 0)} °C`
+                label: temExtremosEstacao ? "Mín. inv. / Máx. ver." : "Faixa da subzona",
+                valor: temExtremosEstacao
+                  ? `${formatarNumero(clima.tempMinInverno, 0)} a ${formatarNumero(clima.tempMaxVerao, 0)} °C`
                   : clima?.tempMin != null && clima?.tempMax != null
                     ? `${formatarNumero(clima.tempMin, 0)} a ${formatarNumero(clima.tempMax, 0)} °C`
                     : "Ref. NBR",
-                sub: temTempProjeto ? "Temp. projeto NBR" : "Critério NBR 15220",
+                sub: temExtremosEstacao
+                  ? `Médias mensais INMET${clima.estacaoNome ? ` ${clima.estacaoNome}` : ""}`
+                  : "Critério NBR 15220",
               },
               {
                 label: "Umidade relativa",

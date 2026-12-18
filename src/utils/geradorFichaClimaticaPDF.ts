@@ -1,16 +1,19 @@
 import { jsPDF } from "jspdf";
 import {
+  avaliarRepresentatividadeEstacao,
   calcularCaptacaoChuva,
   calcularRiscoCondensacao,
+  descreverFonteDados,
+  formatarDistanciaKm,
+  formatarNumeroBr,
+  notasDadosEstimados,
   obterDiretrizesDaZona,
   obterEstacaoDoMunicipio,
   obterZonaDoMunicipio,
+  periodoDadosEstacao,
   type MunicipioClima,
 } from "@/lib/climaBrasil";
-import {
-  CONTACT_EMAIL,
-  CONTACT_WHATSAPP_DISPLAY,
-} from "@/components/FloatingContact";
+import { CONTACT_EMAIL, CONTACT_WHATSAPP_DISPLAY } from "@/components/FloatingContact";
 
 /** Normaliza símbolos que fontes padrão PDF (Helvetica) não renderizam nativamente */
 function pdfSafe(texto: string): string {
@@ -25,9 +28,9 @@ function pdfSafe(texto: string): string {
     .replace(/[^\u0000-\u00ff]/g, "");
 }
 
+/** Mesmo formatador pt-BR das rotas /clima (vírgula decimal, ponto de milhar) */
 function fmtNum(n: number | null | undefined, dec = 1): string {
-  if (n == null || !Number.isFinite(n)) return "-";
-  return n.toFixed(dec).replace(".", ",");
+  return formatarNumeroBr(n, dec, "-");
 }
 
 /**
@@ -76,7 +79,11 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   const dataHoje = new Date().toLocaleDateString("pt-BR");
-  doc.text(pdfSafe(`ABNT NBR 15220-3:2024 | INMET 2021-2025 | Emitido em ${dataHoje}`), M, 15.5);
+  doc.text(
+    pdfSafe(`ABNT NBR 15220-3:2024 | ${periodoDadosEstacao(est)} | Emitido em ${dataHoje}`),
+    M,
+    15.5,
+  );
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(20);
@@ -84,7 +91,8 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  const subHeader = `Zona Bioclimatica ${m.zonaCodigo}${zona?.nome ? ` - ${zona.nome}` : ""}  |  Estacao INMET ${est.nome} (${est.codigoWmo}, ${m.distanciaEstacaoKm < 1 ? "local" : `${Math.round(m.distanciaEstacaoKm)} km`})`;
+  const estacaoDistante = avaliarRepresentatividadeEstacao(m.distanciaEstacaoKm).distante;
+  const subHeader = `Zona Bioclimatica ${m.zonaCodigo}${zona?.nome ? ` - ${zona.nome}` : ""}  |  Estacao INMET ${est.nome} (${est.codigoWmo}, ${formatarDistanciaKm(m.distanciaEstacaoKm, "local")}${estacaoDistante ? " - referencia regional" : ""})`;
   doc.text(pdfSafe(subHeader), M, 32);
 
   // Badge da zona no canto direito do cabeçalho
@@ -126,24 +134,25 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
       color: TERRA_HOT,
     },
     {
-      label: "PROJETO (INV x VER)",
-      val:
-        zona?.temp_projeto_inverno_c != null && zona?.temp_projeto_verao_c != null
-          ? `${zona.temp_projeto_inverno_c} / ${zona.temp_projeto_verao_c} C`
-          : `${Math.round(cond.mesMaisFrio.tempMin)} / ${Math.round(Math.max(...est.meses.map((x) => x.tempMax)))} C`,
-      sub: `Umidade media: ${m.umidadeMediaAnual != null ? `${Math.round(m.umidadeMediaAnual)}% UR` : "-"}`,
+      // Valores da própria estação (verificáveis no climograma abaixo): mínima média do mês
+      // mais frio e máxima média do mês mais quente. Não são temperaturas de projeto normativas.
+      label: "MIN. x MAX. MEDIAS",
+      val: `${fmtNum(cond.mesMaisFrio.tempMin)} / ${fmtNum(Math.max(...est.meses.map((x) => x.tempMax)))} C`,
+      sub: `Umidade media: ${m.umidadeMediaAnual != null ? `${fmtNum(m.umidadeMediaAnual, 0)}% UR` : "-"}`,
       color: GREEN,
     },
     {
       label: "CHUVA & CISTERNA",
-      val: `${est.chuvaAnualMm.toLocaleString("pt-BR")} mm`,
+      // Com meses sem leitura, a soma é só um piso ("≥" não existe na fonte padrão do jsPDF).
+      val: `${est.chuvaMesesSemDado > 0 ? ">= " : ""}${fmtNum(est.chuvaAnualMm, 0)} mm`,
       sub: `120 m2: ${(chuva.litrosAno / 1000).toFixed(0)} mil L/ano`,
       color: BLUE_RAIN,
     },
     {
-      label: "RISCO MOFO (ISO 13788)",
+      // Cenário hipotético (hipóteses descritas na coluna de mofo abaixo), não avaliação do imóvel.
+      label: "MOFO (CENARIO SIMPLIF.)",
       val: cond.nivel.toUpperCase(),
-      sub: `${cond.mesesRiscoMofo}/12 meses <= 18,2 C`,
+      sub: `Canto <= ${fmtNum(cond.tempCriticaMofoC)} C: ${cond.mesesRiscoMofo}/12 meses`,
       color: cond.nivel === "alto" ? TERRA_HOT : cond.nivel === "moderado" ? GOLD : GREEN,
     },
   ];
@@ -210,7 +219,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   const gw = CW - 22;
   const gh = 34;
 
-  const maxChuva = Math.max(150, ...est.meses.map((x) => x.chuvaMm));
+  const maxChuva = Math.max(150, ...est.meses.map((x) => x.chuvaMm ?? 0));
   const maxTemp = Math.max(36, Math.ceil(Math.max(...est.meses.map((x) => x.tempMax)) + 3));
   const minTemp = Math.min(4, Math.floor(Math.min(...est.meses.map((x) => x.tempMin)) - 3));
   const tempSpan = Math.max(10, maxTemp - minTemp);
@@ -230,7 +239,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   const stepX = gw / 12;
   // Barras de chuva
   est.meses.forEach((mes, i) => {
-    const bh = (mes.chuvaMm / maxChuva) * gh;
+    const bh = ((mes.chuvaMm ?? 0) / maxChuva) * gh;
     const bx = gx + i * stepX + stepX * 0.22;
     const bw = stepX * 0.56;
     doc.setFillColor(186, 211, 224);
@@ -241,13 +250,19 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     doc.setTextColor(...DARK);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.5);
-    doc.text(mes.mesCurto, cx, gy + gh + 4.5, { align: "center" });
+    doc.text(`${mes.mesCurto}${mes.temperaturaEstimada ? "*" : ""}`, cx, gy + gh + 4.5, {
+      align: "center",
+    });
 
     doc.setTextColor(...SOFT);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(5.8);
-    doc.text(`${Math.round(mes.chuvaMm)}mm`, cx, gy + gh + 8.2, { align: "center" });
-    doc.text(`${Math.round(mes.tempMin)}/${Math.round(mes.tempMax)}C`, cx, gy + gh + 11.4, {
+    const rotuloChuva =
+      mes.chuvaMm == null ? "-" : `${fmtNum(mes.chuvaMm)}mm${mes.chuvaEstimada ? "**" : ""}`;
+    doc.text(rotuloChuva, cx, gy + gh + 8.2, {
+      align: "center",
+    });
+    doc.text(`${fmtNum(mes.tempMin)}/${fmtNum(mes.tempMax)}°`, cx, gy + gh + 11.4, {
       align: "center",
     });
   });
@@ -281,6 +296,20 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   );
 
   y += chartBoxH + 5;
+
+  // Origem dos dados (sempre) e notas sobre meses estimados ou sem dado, abaixo do climograma
+  const notasRodape = [descreverFonteDados(est), ...notasDadosEstimados(est)];
+  {
+    doc.setTextColor(...SOFT);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(5.5);
+    const linhas: string[] = doc.splitTextToSize(
+      pdfSafe(notasRodape.join("  ").replace(/†/g, "**")),
+      CW - 4,
+    );
+    doc.text(linhas, M + 2, y - 2.2);
+    y += linhas.length * 2.3;
+  }
 
   // Desafios Sazonais (Verão x Inverno)
   if (zona?.desafio_verao || zona?.desafio_inverno) {
@@ -324,7 +353,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   }
 
   // Diretrizes Oficiais ABNT NBR 15220-3:2024 (2 colunas)
-  const footerReserve = 30;
+  const footerReserve = 34;
   const maxDirY = H - footerReserve - 4;
   const dirBoxH = Math.max(40, maxDirY - y);
   const colW = (CW - 3) / 2;
@@ -349,16 +378,35 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     doc.setTextColor(...GREEN);
     doc.text(titleLines, x0 + 4, y + 6);
 
-    for (const item of itens) {
-      if (cy > limitY - 4) break;
-      const texto = item.detalhamento
-        ? `${item.diretriz}: ${item.detalhamento}`
-        : item.diretriz;
+    // Reserva uma linha para avisar quando algum item não couber (nunca cortar em silêncio).
+    const limiteItens = limitY - 3.5;
+    const textos = itens.map((item) =>
+      pdfSafe(item.detalhamento ? `${item.diretriz}: ${item.detalhamento}` : item.diretriz),
+    );
+    // Reduz a fonte aos poucos até todos os itens caberem; só então aceita omitir algum.
+    doc.setFont("helvetica", "normal");
+    const medir = (tam: number) => {
+      doc.setFontSize(tam);
+      const passo = tam * 0.446; // altura de linha proporcional à fonte (3,3 mm em 7,4 pt)
+      const blocos = textos.map((t) => doc.splitTextToSize(t, colW - 10) as string[]);
+      const total = blocos.reduce((s, l) => s + l.length * passo + 1.7, 0);
+      return { tam, passo, blocos, total };
+    };
+    const espaco = limiteItens - cy;
+    let ajuste = medir(7.4);
+    for (const tam of [7.0, 6.6, 6.3]) {
+      if (ajuste.total <= espaco) break;
+      ajuste = medir(tam);
+    }
+    let omitidos = 0;
+    for (const lines of ajuste.blocos) {
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.4);
-      const lines = doc.splitTextToSize(pdfSafe(texto), colW - 10);
-      const needed = lines.length * 3.5 + 2.2;
-      if (cy + needed > limitY) break;
+      doc.setFontSize(ajuste.tam);
+      const needed = lines.length * ajuste.passo + 1.7;
+      if (omitidos > 0 || cy + needed > limiteItens) {
+        omitidos += 1;
+        continue;
+      }
 
       doc.setFillColor(...bulletColor);
       doc.circle(x0 + 5, cy - 1.1, 0.8, "F");
@@ -367,29 +415,50 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
       doc.text(lines, x0 + 7.5, cy);
       cy += needed;
     }
+    doc.setTextColor(...SOFT);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(6.8);
+    doc.text(
+      pdfSafe(
+        omitidos > 0
+          ? `+ ${omitidos} ${omitidos === 1 ? "item" : "itens"} e detalhes na pagina online da cidade`
+          : "Detalhamento de cada diretriz na pagina online da cidade",
+      ),
+      x0 + 4,
+      limitY,
+      { maxWidth: colW - 8 },
+    );
   };
 
+  // Todas as diretrizes da zona entram pelo título; o detalhamento fica na página online
+  // (a página A4 não comporta os textos completos sem cortar diretrizes).
+  const soTitulo = (itens: Array<{ diretriz: string }>) =>
+    itens.map((d) => ({ diretriz: d.diretriz, detalhamento: null }));
+
+  // Texto curto de propósito: as hipóteses do card "MOFO (CENARIO SIMPLIF.)" precisam caber.
+  const itemMofo = {
+    diretriz: `Mofo, cenario simplificado (risco ${cond.nivel})`,
+    detalhamento: `quarto a 20 C e 72% UR, parede de concreto sem isolante: canto a ${fmtNum(cond.tempCantoFrioC)} C em ${cond.mesMaisFrio.mesCurto} (bolor abaixo de ${fmtNum(cond.tempCriticaMofoC)} C, ISO 13788). Nao avalia o imovel.`,
+  };
+  // O item de mofo vai para a coluna com menos diretrizes, para nenhuma coluna transbordar.
+  const mofoNaEsquerda = diretrizes.conforto.length < diretrizes.resiliencia.length;
   renderDirColumn(
-    `CONFORTO TERMICO PASSIVO (ZONA ${m.zonaCodigo})`,
-    diretrizes.conforto,
+    mofoNaEsquerda
+      ? `CONFORTO TERMICO PASSIVO E MOFO (ZONA ${m.zonaCodigo})`
+      : `CONFORTO TERMICO PASSIVO (ZONA ${m.zonaCodigo})`,
+    [...soTitulo(diretrizes.conforto), ...(mofoNaEsquerda ? [itemMofo] : [])],
     M,
     GREEN,
   );
   renderDirColumn(
-    "RESILIENCIA, ENVOLTORIA E MOFO",
-    [
-      ...diretrizes.resiliencia,
-      {
-        diretriz: `Condensacao e mofo (${cond.nivel})`,
-        detalhamento: cond.resumo,
-      },
-    ],
+    mofoNaEsquerda ? "RESILIENCIA E ENVOLTORIA" : "RESILIENCIA, ENVOLTORIA E MOFO",
+    [...soTitulo(diretrizes.resiliencia), ...(mofoNaEsquerda ? [] : [itemMofo])],
     M + colW + 3,
     GOLD,
   );
 
   // Rodapé comercial / institucional Vector-X
-  const fy = H - 25;
+  const fy = H - 29;
   doc.setFillColor(...CARD_BG);
   doc.setDrawColor(...BORDER);
   doc.roundedRect(M, fy, CW, 19, 2.5, 2.5, "FD");
@@ -423,6 +492,23 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     ),
     M + 4,
     fy + 15.8,
+  );
+
+  // O que esta ficha é (e não é): material informativo, não laudo.
+  doc.setTextColor(...SOFT);
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(6.5);
+  doc.text(
+    pdfSafe(
+      `Ficha informativa para estudo preliminar. ${
+        est.normal9120
+          ? "Dados mensais da Normal Climatologica INMET 1991-2020 e, no que ela nao cobre, de estacao automatica INMET 2021-2025 (5 anos)."
+          : "Dados medidos pelo INMET em 2021-2025 (5 anos; nao e normal climatologica de 30 anos)."
+      } Nao substitui a avaliacao de desempenho da NBR 15575 nem projeto assinado por profissional habilitado.`,
+    ),
+    W / 2,
+    H - 7.3,
+    { align: "center", maxWidth: CW },
   );
 
   doc.save(`ficha-bioclimatica-${m.slug}-ecomindsx.pdf`);

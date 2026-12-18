@@ -1,13 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import {
-  ArrowRight,
-  CloudRain,
-  MapPin,
-  Search,
-  Sun,
-  Thermometer,
-} from "lucide-react";
+import { ArrowRight, CloudRain, MapPin, Search, Sun, Thermometer } from "lucide-react";
 import { MapaZonasBrasil, TabelaComparativaZonas } from "@/components/clima/MapaZonasBrasil";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
@@ -20,6 +13,12 @@ import {
   NOMES_UFS,
   obterEstacaoDoMunicipio,
   ZONAS_BIOCLIMATICAS,
+  formatarDistanciaKm,
+  formatarChuvaAnual,
+  formatarNumeroBr,
+  formatarRadiacaoDiaria,
+  formatarTempC,
+  LIMITE_ESTACAO_DISTANTE_KM,
 } from "@/lib/climaBrasil";
 import { LIBERAR_ANALISES } from "@/lib/flags";
 
@@ -36,7 +35,7 @@ const FAQ_ZONEAMENTO = [
   {
     pergunta: "Como descobrir qual é a Zona Bioclimática da minha cidade?",
     resposta:
-      "Basta digitar o nome do município ou selecionar o estado na barra de busca acima. A página exibe instantaneamente a classificação oficial pela NBR 15220-3:2024, o climograma mensal real da estação INMET mais próxima (série 2021–2025), a radiação solar média, o volume anual de chuvas e as recomendações de projeto para conforto térmico.",
+      "Basta digitar o nome do município ou selecionar o estado na barra de busca acima. A página exibe instantaneamente a classificação oficial pela NBR 15220-3:2024, o climograma mensal da estação INMET mais próxima (Normal Climatológica 1991–2020 onde houver estação oficial no local; nas demais, média medida em 2021–2025), a radiação solar média, o volume anual de chuvas e as recomendações de projeto para conforto térmico.",
   },
   {
     pergunta: "Qual é a diferença entre a NBR 15220-3:2005 e a revisão 2024?",
@@ -60,7 +59,7 @@ export const Route = createFileRoute("/clima/")({
       {
         name: "description",
         content:
-          "Consulte gratuitamente o zoneamento bioclimático brasileiro (ABNT NBR 15220-3:2024), mapa bioclimático, climograma real de 12 meses (INMET 2021–2025), conforto térmico, risco de mofo e diretrizes construtivas para todos os 5.570 municípios do Brasil.",
+          "Consulte gratuitamente o zoneamento bioclimático brasileiro (ABNT NBR 15220-3:2024), mapa bioclimático, climograma de 12 meses (Normais INMET 1991–2020 e estações automáticas 2021–2025), conforto térmico, risco de mofo e diretrizes construtivas para todos os 5.570 municípios do Brasil.",
       },
       {
         name: "keywords",
@@ -73,8 +72,7 @@ export const Route = createFileRoute("/clima/")({
       },
       {
         property: "og:title",
-        content:
-          "Zoneamento Bioclimático do Brasil · 5.570 Municípios (NBR 15220-3:2024 & INMET)",
+        content: "Zoneamento Bioclimático do Brasil · 5.570 Municípios (NBR 15220-3:2024 & INMET)",
       },
       {
         property: "og:description",
@@ -116,7 +114,7 @@ function ExploradorClimaticoPage() {
           "@type": "Dataset",
           name: "Zoneamento Bioclimático do Brasil (NBR 15220-3:2024) e Normais Climáticas INMET",
           description:
-            "Base interativa com o zoneamento bioclimático oficial (ABNT NBR 15220-3:2024), climogramas mensais reais do INMET (2021–2025) e diretrizes construtivas para todos os 5.570 municípios brasileiros.",
+            "Base interativa com o zoneamento bioclimático oficial (ABNT NBR 15220-3:2024), climogramas mensais do INMET (Normais 1991–2020 e estações automáticas 2021–2025) e diretrizes construtivas para todos os 5.570 municípios brasileiros.",
           url: `${SITE_ORIGIN}/clima`,
           inLanguage: "pt-BR",
           keywords: [
@@ -163,7 +161,7 @@ function ExploradorClimaticoPage() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
               <p className="font-mono text-[11px] font-medium text-[#255841]">
-                ABNT NBR 15220-3:2024 · Série climática INMET 2021–2025
+                ABNT NBR 15220-3:2024 · Normais INMET 1991–2020 + INMET 2021–2025
               </p>
               <h1 className="mt-2 text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
                 Zoneamento bioclimático e clima real do Brasil
@@ -373,17 +371,18 @@ function ExploradorClimaticoPage() {
                             <Thermometer className="size-2.5 text-[#A84432]" /> Média
                           </span>
                           <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums">
-                            {m.tempMediaAnual != null
-                              ? `${m.tempMediaAnual.toFixed(1).replace(".", ",")} °C`
-                              : "—"}
+                            {formatarTempC(m.tempMediaAnual)}
                           </strong>
                         </div>
                         <div>
                           <span className="flex items-center justify-center gap-0.5 font-mono text-[9.5px] text-[#55635D]">
-                            <Sun className="size-2.5 text-[#C58B2B]" /> Sol
+                            <Sun className="size-2.5 text-[#C58B2B]" /> Sol/dia
                           </span>
-                          <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums">
-                            {m.radiacaoMediaWm2 != null ? `${Math.round(m.radiacaoMediaWm2)} W` : "—"}
+                          <strong
+                            className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums"
+                            title="Irradiação global horizontal média diária (LabEEE/UFSC)"
+                          >
+                            {formatarRadiacaoDiaria(m.radiacaoDiariaWhM2, "kWh/m²")}
                           </strong>
                         </div>
                         <div>
@@ -391,7 +390,7 @@ function ExploradorClimaticoPage() {
                             <CloudRain className="size-2.5 text-[#2E5A72]" /> Chuva
                           </span>
                           <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums">
-                            {est.chuvaAnualMm.toLocaleString("pt-BR")} mm
+                            {formatarChuvaAnual(est)} mm
                           </strong>
                         </div>
                       </div>
@@ -399,10 +398,15 @@ function ExploradorClimaticoPage() {
 
                     <div className="mt-3 flex items-center justify-between border-t border-[#ECEFE9] pt-2.5 text-xs font-semibold text-[#255841]">
                       <span className="truncate font-mono text-[10.5px] font-normal text-[#55635D]">
-                        INMET {est.codigoWmo} ·{" "}
-                        {m.distanciaEstacaoKm < 1
-                          ? "local"
-                          : `${Math.round(m.distanciaEstacaoKm)} km`}
+                        INMET {est.codigoWmo} · {formatarDistanciaKm(m.distanciaEstacaoKm, "local")}
+                        {m.distanciaEstacaoKm >= LIMITE_ESTACAO_DISTANTE_KM && (
+                          <span
+                            className="ml-1 text-amber-700"
+                            title="Estação distante: dados de referência regional"
+                          >
+                            · regional
+                          </span>
+                        )}
                       </span>
                       <span className="inline-flex shrink-0 items-center gap-1">
                         Ver climograma
@@ -529,8 +533,8 @@ function ExploradorClimaticoPage() {
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
                 O clima da cidade é o ponto de partida. No imóvel real, a orientação da fachada, o
-                andar e a sombra dos prédios vizinhos (medida por satélite 3D/DSM) definem o conforto
-                térmico e o dimensionamento exato de brises e envoltória.
+                andar e a sombra dos prédios vizinhos (medida por satélite 3D/DSM) definem o
+                conforto térmico e o dimensionamento exato de brises e envoltória.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">

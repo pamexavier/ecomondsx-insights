@@ -14,6 +14,8 @@ import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
   CODIGOS_ZONA_ORDENADOS,
   corBadgeZona,
+  formatarNumeroBr,
+  formatarTempC,
   MUNICIPIOS_BRASIL,
   NOMES_UFS,
   normalizarTexto,
@@ -171,7 +173,10 @@ function ZonaBioclimaticaPage() {
 
       <main className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-10 space-y-8">
         {/* Breadcrumb */}
-        <nav aria-label="Navegação estrutural" className="flex flex-wrap items-center gap-2 text-xs text-[#55635D]">
+        <nav
+          aria-label="Navegação estrutural"
+          className="flex flex-wrap items-center gap-2 text-xs text-[#55635D]"
+        >
           <Link to="/clima" className="hover:text-[#255841] font-medium">
             Clima Brasil
           </Link>
@@ -206,12 +211,16 @@ function ZonaBioclimaticaPage() {
         <section className="grid gap-3 rounded-2xl border border-[#DFDCD2] bg-[#EFECE4] p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#55635D]">
-              <Thermometer className="size-3.5 text-[#255841]" /> Projeto (Inv × Ver)
+              <Thermometer className="size-3.5 text-[#255841]" /> Temperatura média anual
             </span>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#18221F] tabular-nums">
-              {zona.temp_projeto_inverno_c != null && zona.temp_projeto_verao_c != null
-                ? `${zona.temp_projeto_inverno_c}° / ${zona.temp_projeto_verao_c}°C`
-                : "—"}
+              {zona.temp_bulbo_seco_min != null && zona.temp_bulbo_seco_max != null
+                ? `${formatarNumeroBr(zona.temp_bulbo_seco_min, 1)} a ${formatarTempC(zona.temp_bulbo_seco_max)}`
+                : zona.temp_bulbo_seco_max != null
+                  ? `≤ ${formatarTempC(zona.temp_bulbo_seco_max)}`
+                  : zona.temp_bulbo_seco_min != null
+                    ? `> ${formatarTempC(zona.temp_bulbo_seco_min)}`
+                    : "—"}
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
               Amplitude: {zona.amplitude_termica || "conforme estação"}
@@ -231,14 +240,13 @@ function ZonaBioclimaticaPage() {
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#255841] tabular-nums">
               {cidades.length.toLocaleString("pt-BR")}
             </p>
-            <p className="mt-1 text-xs text-[#55635D]">
-              municípios em {ufsPresentes.length} UFs
-            </p>
+            <p className="mt-1 text-xs text-[#55635D]">municípios em {ufsPresentes.length} UFs</p>
           </div>
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <span className="font-mono text-[10.5px] text-[#55635D]">Critério normativo</span>
             <p className="mt-1.5 text-xs leading-relaxed text-[#18221F]">
-              {zona.criterio_classificacao || "Classificação térmica e higrométrica NBR 15220-3:2024"}
+              {zona.criterio_classificacao ||
+                "Classificação térmica e higrométrica NBR 15220-3:2024"}
             </p>
           </div>
         </section>
@@ -324,7 +332,8 @@ function ZonaBioclimaticaPage() {
                 Municípios na Zona Bioclimática {zona.codigo} ({cidadesFiltradas.length})
               </h2>
               <p className="text-xs text-[#55635D]">
-                Selecione uma cidade para consultar o climograma mensal real do INMET e risco de mofo.
+                Selecione uma cidade para consultar o climograma mensal real do INMET e risco de
+                mofo.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -384,7 +393,8 @@ function ZonaBioclimaticaPage() {
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
                 Fazemos o estudo solar 3D completo do lote, sombreamento dos vizinhos via satélite e
-                recomendações práticas de brises, vidros e envoltória alinhadas à NBR 15220 e NBR 15575.
+                recomendações práticas de brises, vidros e envoltória alinhadas à NBR 15220 e NBR
+                15575.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">

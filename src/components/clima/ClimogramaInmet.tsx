@@ -1,11 +1,24 @@
 import { useState } from "react";
-import { CloudRain, Droplets, Thermometer } from "lucide-react";
-import type { EstacaoInmetResumo } from "@/lib/climaBrasil";
+import { AlertTriangle, CloudRain, Droplets, Thermometer } from "lucide-react";
+import {
+  avaliarRepresentatividadeEstacao,
+  formatarChuvaAnual,
+  formatarChuvaMm,
+  formatarDistanciaKm,
+  formatarNumeroBr,
+  formatarUmidade,
+  descreverFonteDados,
+  notasDadosEstimados,
+  periodoDadosEstacao,
+  type EstacaoInmetResumo,
+} from "@/lib/climaBrasil";
 
 interface ClimogramaInmetProps {
   estacao: EstacaoInmetResumo;
   distanciaKm: number;
   cidadeNome: string;
+  /** Altitude do município (m), para avisar quando difere muito da estação. */
+  altitudeLocalM?: number | null;
   compactoPdf?: boolean;
 }
 
@@ -13,17 +26,32 @@ export default function ClimogramaInmet({
   estacao,
   distanciaKm,
   cidadeNome,
+  altitudeLocalM,
   compactoPdf = false,
 }: ClimogramaInmetProps) {
   const [mesAtivoIdx, setMesAtivoIdx] = useState<number>(0);
   const meses = estacao.meses;
   const ativo = meses[mesAtivoIdx] ?? meses[0];
+  const representatividade = avaliarRepresentatividadeEstacao(
+    distanciaKm,
+    altitudeLocalM,
+    estacao.altitude,
+  );
+  const textoDistancia = distanciaKm < 1 ? "no município" : `a ${formatarDistanciaKm(distanciaKm)}`;
+  const textoAltitude =
+    estacao.altitude != null ? ` · Alt. ${formatarNumeroBr(estacao.altitude, 0)} m` : "";
+  const notasEstimativas = notasDadosEstimados(estacao);
+  const periodo = periodoDadosEstacao(estacao);
+  const fonteDados = descreverFonteDados(estacao);
 
   const mesMaisQuente = meses.reduce((best, m) => (m.tempMax > best.tempMax ? m : best), meses[0]);
   const mesMaisFrio = meses.reduce((best, m) => (m.tempMin < best.tempMin ? m : best), meses[0]);
-  const mesMaisChuvoso = meses.reduce((best, m) => (m.chuvaMm > best.chuvaMm ? m : best), meses[0]);
+  const mesMaisChuvoso = meses.reduce(
+    (best, m) => ((m.chuvaMm ?? -1) > (best.chuvaMm ?? -1) ? m : best),
+    meses[0],
+  );
 
-  const maxChuva = Math.max(120, ...meses.map((m) => m.chuvaMm)) * 1.12;
+  const maxChuva = Math.max(120, ...meses.map((m) => m.chuvaMm ?? 0)) * 1.12;
   const minTemp = Math.floor(Math.min(8, ...meses.map((m) => m.tempMin)) - 2);
   const maxTemp = Math.ceil(Math.max(34, ...meses.map((m) => m.tempMax)) + 2);
 
@@ -38,12 +66,16 @@ export default function ClimogramaInmet({
   const stepX = plotW / 12;
 
   const xCenter = (idx: number) => padL + stepX * idx + stepX / 2;
-  const yTemp = (t: number) => padT + plotH - ((t - minTemp) / Math.max(1, maxTemp - minTemp)) * plotH;
+  const yTemp = (t: number) =>
+    padT + plotH - ((t - minTemp) / Math.max(1, maxTemp - minTemp)) * plotH;
   const yChuva = (mm: number) => padT + plotH - (mm / maxChuva) * plotH;
 
   const linePath = (getter: (m: (typeof meses)[number]) => number) =>
     meses
-      .map((m, idx) => `${idx === 0 ? "M" : "L"} ${xCenter(idx).toFixed(1)} ${yTemp(getter(m)).toFixed(1)}`)
+      .map(
+        (m, idx) =>
+          `${idx === 0 ? "M" : "L"} ${xCenter(idx).toFixed(1)} ${yTemp(getter(m)).toFixed(1)}`,
+      )
       .join(" ");
 
   const tempTicks = [minTemp, Math.round((minTemp + maxTemp) / 2), maxTemp];
@@ -58,25 +90,30 @@ export default function ClimogramaInmet({
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="font-mono text-[8px] font-black uppercase tracking-[0.14em] text-[#255841]">
-              Climograma Real · 12 Meses (INMET 2021–2025)
+              Climograma Real · 12 Meses ({periodo})
             </p>
             <p className="text-[11px] font-bold text-[#18221F] mt-0.5">
-              Estação {estacao.nome} ({estacao.codigoWmo}) ·{" "}
-              {distanciaKm < 1
-                ? "no município"
-                : `a ${distanciaKm.toFixed(1).replace(".", ",")} km`}
-              {estacao.altitude != null ? ` · Alt. ${Math.round(estacao.altitude)} m` : ""}
+              Estação {estacao.nome} ({estacao.codigoWmo}) · {textoDistancia}
+              {textoAltitude}
             </p>
+            {representatividade.aviso && (
+              <p className="mt-0.5 text-[8.5px] font-semibold leading-snug text-amber-800">
+                Atenção: {representatividade.aviso}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2.5 text-[7.5px] font-bold shrink-0">
             <span className="inline-flex items-center gap-1 text-rose-700">
-              <span style={{ backgroundColor: "#F43F5E" }} className="h-0.5 w-2.5 inline-block" /> Tmáx
+              <span style={{ backgroundColor: "#F43F5E" }} className="h-0.5 w-2.5 inline-block" />{" "}
+              Tmáx
             </span>
             <span className="inline-flex items-center gap-1 text-[#255841]">
-              <span style={{ backgroundColor: "#255841" }} className="h-0.5 w-2.5 inline-block" /> Tmédia
+              <span style={{ backgroundColor: "#255841" }} className="h-0.5 w-2.5 inline-block" />{" "}
+              Tmédia
             </span>
             <span className="inline-flex items-center gap-1 text-sky-700">
-              <span style={{ backgroundColor: "#0284C7" }} className="h-0.5 w-2.5 inline-block" /> Tmín
+              <span style={{ backgroundColor: "#0284C7" }} className="h-0.5 w-2.5 inline-block" />{" "}
+              Tmín
             </span>
             <span className="inline-flex items-center gap-1 text-cyan-800">
               <span
@@ -120,7 +157,7 @@ export default function ClimogramaInmet({
               Chuva acumulada
             </span>
             <strong className="block font-mono text-[10px] font-black text-[#18221F] mt-0.5">
-              {Math.round(estacao.chuvaAnualMm).toLocaleString("pt-BR")} mm/ano
+              {formatarChuvaAnual(estacao)} mm/ano
             </strong>
           </div>
           <div
@@ -131,7 +168,7 @@ export default function ClimogramaInmet({
               Mês mais chuvoso
             </span>
             <strong className="block font-mono text-[10px] font-black text-[#18221F] mt-0.5">
-              {mesMaisChuvoso.mesCurto} · {Math.round(mesMaisChuvoso.chuvaMm)} mm
+              {mesMaisChuvoso.mesCurto} · {formatarChuvaMm(mesMaisChuvoso.chuvaMm)}
             </strong>
           </div>
         </div>
@@ -181,6 +218,7 @@ export default function ClimogramaInmet({
             ))}
 
             {meses.map((m, idx) => {
+              if (m.chuvaMm == null) return null;
               const barW = stepX * 0.46;
               const x = xCenter(idx) - barW / 2;
               const y = yChuva(m.chuvaMm);
@@ -207,9 +245,30 @@ export default function ClimogramaInmet({
               const cx = xCenter(idx);
               return (
                 <g key={m.mes}>
-                  <circle cx={cx} cy={yTemp(m.tempMax)} r={3.1} fill="#f43f5e" stroke="#ffffff" strokeWidth="1.2" />
-                  <circle cx={cx} cy={yTemp(m.tempMedia)} r={3.4} fill="#255841" stroke="#ffffff" strokeWidth="1.2" />
-                  <circle cx={cx} cy={yTemp(m.tempMin)} r={3.1} fill="#0284c7" stroke="#ffffff" strokeWidth="1.2" />
+                  <circle
+                    cx={cx}
+                    cy={yTemp(m.tempMax)}
+                    r={3.1}
+                    fill="#f43f5e"
+                    stroke="#ffffff"
+                    strokeWidth="1.2"
+                  />
+                  <circle
+                    cx={cx}
+                    cy={yTemp(m.tempMedia)}
+                    r={3.4}
+                    fill="#255841"
+                    stroke="#ffffff"
+                    strokeWidth="1.2"
+                  />
+                  <circle
+                    cx={cx}
+                    cy={yTemp(m.tempMin)}
+                    r={3.1}
+                    fill="#0284c7"
+                    stroke="#ffffff"
+                    strokeWidth="1.2"
+                  />
                   <text
                     x={cx}
                     y={H - 7}
@@ -238,13 +297,16 @@ export default function ClimogramaInmet({
                 {meses.map((m) => (
                   <th key={m.mes} className="py-1 px-0.5 font-bold">
                     {m.mesCurto}
+                    {m.temperaturaEstimada ? "*" : ""}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E6EDE8]">
               <tr style={{ backgroundColor: "#FFFFFF" }}>
-                <td className="py-0.5 px-1.5 text-left font-sans font-bold text-rose-700">Tmáx (°C)</td>
+                <td className="py-0.5 px-1.5 text-left font-sans font-bold text-rose-700">
+                  Tmáx (°C)
+                </td>
                 {meses.map((m) => (
                   <td key={m.mes} className="py-0.5 px-0.5 text-[#18221F]">
                     {m.tempMax.toFixed(1).replace(".", ",")}
@@ -252,7 +314,9 @@ export default function ClimogramaInmet({
                 ))}
               </tr>
               <tr style={{ backgroundColor: "#F7FAF8" }}>
-                <td className="py-0.5 px-1.5 text-left font-sans font-bold text-sky-700">Tmín (°C)</td>
+                <td className="py-0.5 px-1.5 text-left font-sans font-bold text-sky-700">
+                  Tmín (°C)
+                </td>
                 {meses.map((m) => (
                   <td key={m.mes} className="py-0.5 px-0.5 text-[#18221F]">
                     {m.tempMin.toFixed(1).replace(".", ",")}
@@ -260,24 +324,35 @@ export default function ClimogramaInmet({
                 ))}
               </tr>
               <tr style={{ backgroundColor: "#FFFFFF" }}>
-                <td className="py-0.5 px-1.5 text-left font-sans font-bold text-[#255841]">UR (%)</td>
+                <td className="py-0.5 px-1.5 text-left font-sans font-bold text-[#255841]">
+                  UR (%)
+                </td>
                 {meses.map((m) => (
                   <td key={m.mes} className="py-0.5 px-0.5 text-[#52605B]">
-                    {Math.round(m.umidadePct)}%
+                    {formatarUmidade(m.umidadePct, "%")}
                   </td>
                 ))}
               </tr>
               <tr style={{ backgroundColor: "#F7FAF8" }}>
-                <td className="py-0.5 px-1.5 text-left font-sans font-bold text-cyan-800">Chuva (mm)</td>
+                <td className="py-0.5 px-1.5 text-left font-sans font-bold text-cyan-800">
+                  Chuva (mm)
+                </td>
                 {meses.map((m) => (
                   <td key={m.mes} className="py-0.5 px-0.5 font-bold text-cyan-900">
-                    {Math.round(m.chuvaMm)}
+                    {formatarNumeroBr(m.chuvaMm, 1)}
+                    {m.chuvaEstimada ? "†" : ""}
                   </td>
                 ))}
               </tr>
             </tbody>
           </table>
         </div>
+        <p className="text-[7.5px] leading-snug text-[#52605B]">{fonteDados}</p>
+        {notasEstimativas.map((nota) => (
+          <p key={nota} className="text-[7.5px] leading-snug text-amber-800">
+            {nota}
+          </p>
+        ))}
       </div>
     );
   }
@@ -287,7 +362,7 @@ export default function ClimogramaInmet({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-            Climograma Real · INMET (2021–2025)
+            Climograma Real · {periodo}
           </span>
           <h2 className="mt-1 text-display text-xl font-semibold text-[#18221F] sm:text-2xl">
             Temperatura, umidade e chuva mês a mês em {cidadeNome}
@@ -297,9 +372,18 @@ export default function ClimogramaInmet({
             <strong className="text-[#18221F]">
               {estacao.nome} ({estacao.codigoWmo})
             </strong>{" "}
-            · {distanciaKm < 1 ? "no município" : `a ${distanciaKm.toFixed(1).replace(".", ",")} km`}
-            {estacao.altitude != null ? ` · Alt. ${Math.round(estacao.altitude)} m` : ""}
+            · {textoDistancia}
+            {textoAltitude}
           </p>
+          {representatividade.aviso && (
+            <p
+              role="note"
+              className="mt-2 flex max-w-2xl items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11.5px] leading-snug text-amber-900"
+            >
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+              <span>{representatividade.aviso}</span>
+            </p>
+          )}
         </div>
 
         {/* Legenda */}
@@ -323,7 +407,9 @@ export default function ClimogramaInmet({
       {/* Painel do mês selecionado (interativo por toque/hover) */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 rounded-2xl border border-[#E2EAE3] bg-[#F7FAF8] p-3">
         <div>
-          <span className="block font-mono text-[9.5px] uppercase text-[#6B7570]">Mês selecionado</span>
+          <span className="block font-mono text-[9.5px] uppercase text-[#6B7570]">
+            Mês selecionado
+          </span>
           <strong className="mt-0.5 block text-sm font-extrabold text-[#255841]">
             {ativo.mesNome}
           </strong>
@@ -335,6 +421,9 @@ export default function ClimogramaInmet({
           <strong className="mt-0.5 block font-mono text-sm font-extrabold text-[#18221F] tabular-nums">
             {ativo.tempMax.toFixed(1).replace(".", ",")}° /{" "}
             {ativo.tempMin.toFixed(1).replace(".", ",")}°C
+            {ativo.temperaturaEstimada && (
+              <span className="ml-1 text-[10px] font-semibold text-amber-700">*estimado</span>
+            )}
           </strong>
         </div>
         <div>
@@ -348,7 +437,7 @@ export default function ClimogramaInmet({
             <Droplets className="size-3 text-sky-600" /> Umidade média
           </span>
           <strong className="mt-0.5 block font-mono text-sm font-extrabold text-[#18221F] tabular-nums">
-            {Math.round(ativo.umidadePct)}% UR
+            {ativo.umidadePct != null ? formatarUmidade(ativo.umidadePct) : "— (sem medição)"}
           </strong>
         </div>
         <div className="col-span-2 sm:col-span-1">
@@ -356,7 +445,10 @@ export default function ClimogramaInmet({
             <CloudRain className="size-3 text-cyan-700" /> Chuva média
           </span>
           <strong className="mt-0.5 block font-mono text-sm font-extrabold text-cyan-800 tabular-nums">
-            {Math.round(ativo.chuvaMm)} mm
+            {formatarChuvaMm(ativo.chuvaMm)}
+            {ativo.chuvaEstimada && (
+              <span className="ml-1 text-[10px] font-semibold text-amber-700">†estimada</span>
+            )}
           </strong>
         </div>
       </div>
@@ -416,6 +508,7 @@ export default function ClimogramaInmet({
 
           {/* Barras de precipitação mensal */}
           {meses.map((m, idx) => {
+            if (m.chuvaMm == null) return null;
             const barW = stepX * 0.48;
             const x = xCenter(idx) - barW / 2;
             const y = yChuva(m.chuvaMm);
@@ -500,8 +593,14 @@ export default function ClimogramaInmet({
       </div>
 
       <p className="text-[11px] text-[#6B7570]">
-        Toque ou passe o mouse sobre qualquer mês para inspecionar as médias reais (2021–2025).
+        Toque ou passe o mouse sobre qualquer mês para inspecionar as médias mensais.
       </p>
+      <p className="text-[11px] leading-snug text-[#52605B]">{fonteDados}</p>
+      {notasEstimativas.map((nota) => (
+        <p key={nota} className="text-[11px] leading-snug text-amber-800">
+          {nota}
+        </p>
+      ))}
     </div>
   );
 }

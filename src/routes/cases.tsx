@@ -195,7 +195,7 @@ function CasesPortfolioPage() {
         tempMinExt: Number(m.tempMin.toFixed(1)),
         semIsolamento: Number(tCantoSemIsol.toFixed(1)),
         comIsolamento: Number(tCantoIsolada.toFixed(1)),
-        urExt: Math.round(m.umidadePct),
+        urExt: m.umidadePct != null ? Math.round(m.umidadePct) : null,
       };
     });
 
