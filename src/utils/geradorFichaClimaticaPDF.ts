@@ -503,7 +503,9 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
       `Ficha informativa para estudo preliminar. ${
         est.normal9120
           ? "Dados mensais da Normal Climatologica INMET 1991-2020 e, no que ela nao cobre, de estacao automatica INMET 2021-2025 (5 anos)."
-          : "Dados medidos pelo INMET em 2021-2025 (5 anos; nao e normal climatologica de 30 anos)."
+          : est.chuvaGrade
+            ? "Chuva: media 1991-2020 da grade BR-DWGD (estimativa). Demais dados: INMET 2021-2025 (5 anos; nao e normal de 30 anos)."
+            : "Dados medidos pelo INMET em 2021-2025 (5 anos; nao e normal climatologica de 30 anos)."
       } Nao substitui a avaliacao de desempenho da NBR 15575 nem projeto assinado por profissional habilitado.`,
     ),
     W / 2,

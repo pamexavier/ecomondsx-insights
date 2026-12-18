@@ -50,6 +50,8 @@ SITE_ORIGIN = "https://vector.ecomindsx.com.br"
 OUT_DIR = ROOT_DIR / "src" / "data" / "clima"
 # Normais Climatológicas INMET 1991-2020 (gerado por workers/baixar_normais_inmet.py)
 NORMAIS_9120_PATH = Path(__file__).resolve().parent / "dados" / "normais_inmet_1991_2020.json"
+CHUVA_BRDWGD_PATH = Path(__file__).resolve().parent / "dados" / "chuva_brdwgd_1991_2020.json"
+BRDWGD_MAX_KM = 15.0
 # Só substitui os 5 anos medidos pela normal de 30 anos quando a estação convencional da normal
 # está praticamente no mesmo lugar (mesma cidade e altitude parecida).
 NORMAL_MAX_KM = 25.0
@@ -169,6 +171,27 @@ def normal_proxima(
     return melhor
 
 
+def carregar_chuva_brdwgd() -> list[dict[str, Any]]:
+    """Chuva 1991-2020 por município (BR-DWGD). Gerada por workers/baixar_chuva_brdwgd.py."""
+    if not CHUVA_BRDWGD_PATH.exists():
+        print(f"AVISO: {CHUVA_BRDWGD_PATH} ausente; chuva sem normal oficial fica com 2021-2025.")
+        return []
+    dados = json.loads(CHUVA_BRDWGD_PATH.read_text(encoding="utf-8"))
+    return [{"codigo": c, **m} for c, m in dados["municipios"].items()]
+
+
+def chuva_grade_proxima(
+    municipios: list[dict[str, Any]], lat: float, lon: float
+) -> tuple[dict[str, Any], float] | None:
+    """Município cuja sede está a até BRDWGD_MAX_KM da estação."""
+    melhor = min(
+        ((m, haversine_km(lat, lon, m["la"], m["lo"])) for m in municipios),
+        key=lambda x: x[1],
+        default=None,
+    )
+    return melhor if melhor and melhor[1] <= BRDWGD_MAX_KM else None
+
+
 def completa(serie: list[float | None] | None) -> bool:
     return bool(serie) and len(serie) == 12 and all(v is not None for v in serie)
 
@@ -209,6 +232,7 @@ def aplicar_normal_9120(meses_arr: list[list[Any]], normal: dict[str, Any]) -> s
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     normais_9120 = carregar_normais_9120()
+    chuva_brdwgd = carregar_chuva_brdwgd()
     base_url, key = get_supabase_config()
 
     print("1/4 Lendo zonas e diretrizes NBR 15220-3:2024 do Supabase...")
@@ -322,6 +346,17 @@ def main() -> int:
                 if "p" in trocados:
                     chuva_total = sum(m[4] for m in meses_arr)
                     chuva_completa = True
+        # Sem normal oficial de chuva: média 1991-2020 da grade BR-DWGD no município da estação.
+        fonte_grade = None
+        if not (fonte_normal and "p" in fonte_normal["v"]):
+            mun = chuva_grade_proxima(chuva_brdwgd, float(e["latitude"]), float(e["longitude"]))
+            if mun:
+                m_info, dist = mun
+                for i in range(12):
+                    meses_arr[i][4] = round(m_info["chuva"][i], 1)
+                chuva_total = sum(m[4] for m in meses_arr)
+                chuva_completa = True
+                fonte_grade = {"m": m_info["n"], "km": round(dist, 1)}
         estacao_out = {
             "c": e["codigo_wmo"],
             "n": e["nome"],
@@ -333,6 +368,8 @@ def main() -> int:
         }
         if fonte_normal:
             estacao_out["nf"] = fonte_normal
+        if fonte_grade:
+            estacao_out["gr"] = fonte_grade
         estacoes_compact.append(
             {
                 **estacao_out,

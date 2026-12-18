@@ -88,6 +88,11 @@ export interface EstacaoInmetResumo {
     umidade: boolean;
     chuva: boolean;
   } | null;
+  /**
+   * Sem normal oficial de chuva: chuva mensal = média 1991-2020 da grade BR-DWGD
+   * (Xavier et al., 2022) no município cuja sede está mais próxima da estação.
+   */
+  chuvaGrade: { municipio: string; distanciaKm: number } | null;
   ventosPorPeriodo: VentoDominanteResumo[];
   meses: NormalMensal[];
 }
@@ -257,15 +262,25 @@ export function formatarRadiacaoDiaria(
 export const FONTE_LABEEE = "LabEEE/UFSC · NBR 15220-3:2024";
 export const FONTE_INMET = "INMET · 2021–2025";
 export const FONTE_NORMAL_9120 = "Normal INMET 1991–2020";
+export const FONTE_BRDWGD = "BR-DWGD 1991–2020 (grade)";
 
-type FonteEstacao = { normal9120: EstacaoInmetResumo["normal9120"] };
+type FonteEstacao = {
+  normal9120: EstacaoInmetResumo["normal9120"];
+  chuvaGrade?: EstacaoInmetResumo["chuvaGrade"];
+};
 
 /** Etiqueta curta da origem de uma grandeza mensal da estação (para os cards). */
 export function fonteDaGrandeza(
   est: FonteEstacao,
   grandeza: "temperatura" | "umidade" | "chuva",
 ): string {
-  return est.normal9120?.[grandeza] ? FONTE_NORMAL_9120 : FONTE_INMET;
+  if (est.normal9120?.[grandeza]) return FONTE_NORMAL_9120;
+  if (grandeza === "chuva" && est.chuvaGrade) return FONTE_BRDWGD;
+  return FONTE_INMET;
+}
+
+function descreverChuvaGrade(g: NonNullable<EstacaoInmetResumo["chuvaGrade"]>): string {
+  return `Chuva: média 1991–2020 da grade BR-DWGD (Xavier et al., 2022) no município de ${g.municipio}; estimativa interpolada, não medição local.`;
 }
 
 /**
@@ -275,28 +290,33 @@ export function fonteDaGrandeza(
  */
 export function descreverFonteDados(est: FonteEstacao & { codigoWmo: string }): string {
   const nf = est.normal9120;
+  const grade = !nf?.chuva ? est.chuvaGrade : null;
   const automatica = `estação automática INMET ${est.codigoWmo}, média 2021–2025 (5 anos; não é normal de 30 anos)`;
-  if (!nf) return `Dados mensais: ${automatica}.`;
-  const nomes = { temperatura: "temperatura", umidade: "umidade", chuva: "chuva" } as const;
-  const grupos = (["temperatura", "umidade", "chuva"] as const).filter((g) => nf[g]);
-  const resto = (["temperatura", "umidade", "chuva"] as const).filter((g) => !nf[g]);
+  const todos = ["temperatura", "umidade", "chuva"] as const;
+  const grupos = todos.filter((g) => nf?.[g]);
+  const resto = todos.filter((g) => !nf?.[g] && !(g === "chuva" && grade));
   const lista = (gs: readonly string[]) =>
     gs.length > 1 ? `${gs.slice(0, -1).join(", ")} e ${gs[gs.length - 1]}` : gs.join("");
   const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  const partes = [
-    `${capital(lista(grupos.map((g) => nomes[g])))}: Normal Climatológica INMET 1991–2020 (estação ${nf.codigo} ${nf.nome}, ${formatarNumeroBr(nf.distanciaKm, 0)} km).`,
-    `${capital(lista([...resto.map((g) => nomes[g]), "vento", "ponto de orvalho"]))}: ${automatica}.`,
-  ];
+  const partes: string[] = [];
+  if (nf && grupos.length) {
+    partes.push(
+      `${capital(lista(grupos))}: Normal Climatológica INMET 1991–2020 (estação ${nf.codigo} ${nf.nome}, ${formatarNumeroBr(nf.distanciaKm, 0)} km).`,
+    );
+  }
+  if (grade) partes.push(descreverChuvaGrade(grade));
+  partes.push(`${capital(lista([...resto, "vento", "ponto de orvalho"]))}: ${automatica}.`);
   return partes.join(" ");
 }
 
-/** Período curto para cabeçalhos ("INMET 1991-2020", "INMET 2021-2025" ou os dois). */
+/** Período curto para cabeçalhos ("INMET 1991-2020", "INMET 2021-2025" ou combinações). */
 export function periodoDadosEstacao(est: FonteEstacao): string {
   const nf = est.normal9120;
-  if (!nf) return "INMET 2021–2025";
-  return nf.temperatura && nf.umidade && nf.chuva
-    ? "Normal INMET 1991–2020"
-    : "Normal INMET 1991–2020 + INMET 2021–2025";
+  const partes: string[] = [];
+  if (nf) partes.push("Normal INMET 1991–2020");
+  if (!nf?.chuva && est.chuvaGrade) partes.push("BR-DWGD 1991–2020");
+  if (!(nf?.temperatura && nf.umidade)) partes.push("INMET 2021–2025");
+  return partes.join(" + ");
 }
 
 /** A partir desta distância a estação INMET passa a ser referência apenas regional. */
@@ -350,6 +370,7 @@ type RawEstacao = {
   ch: number | null;
   /** Normal INMET 1991-2020 aplicada (estação convencional no mesmo local). v: t/u/p trocados. */
   nf?: { c: string; n: string; km: number; v: string };
+  gr?: { m: string; km: number };
   m: Array<
     [
       number | null,
@@ -447,6 +468,7 @@ const ESTACOES_SANEADAS: EstacaoInmetResumo[] = (estacoesNormaisRaw as unknown a
           chuva: e.nf.v.includes("p"),
         }
       : null,
+    chuvaGrade: e.gr ? { municipio: e.gr.m, distanciaKm: e.gr.km } : null,
     ventosPorPeriodo: (e.w ?? []).map(([setor, frequenciaPct, velocidadeMediaMs, observacoes]) => ({
       setor,
       frequenciaPct,
@@ -606,7 +628,7 @@ function razaoChuva(est: EstacaoInmetResumo, o: EstacaoInmetResumo): number | nu
 
 function pluviometroFalho(est: EstacaoInmetResumo, todas: EstacaoInmetResumo[]): boolean {
   // Chuva da Normal 1991-2020 não vem do pluviômetro automático: não há o que descartar.
-  if (est.normal9120?.chuva) return false;
+  if (est.normal9120?.chuva || est.chuvaGrade) return false;
   const razoes = vizinhasOrdenadas(est, todas, RAIO_CHECAGEM_PLUVIOMETRO_KM)
     .slice(0, 3)
     .map(({ o }) => razaoChuva(est, o))
