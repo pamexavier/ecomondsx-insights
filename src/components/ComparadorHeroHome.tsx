@@ -1,6 +1,12 @@
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight } from "lucide-react";
+import {
+  AREA_ESTUDO_LIVING_M2,
+  calcCustoAnualRs,
+  IMAGENS_LIVING,
+  POTENCIA_LIVING_W,
+} from "@/data/estudoLiving";
 
 type MiniCasoHeroId = "iluminacao" | "oeste" | "sul";
 
@@ -30,20 +36,26 @@ const MINI_CASOS_HERO: Record<
   iluminacao: {
     id: "iluminacao",
     labelAba: "Iluminação na TV",
-    titulo: "Spots frios com reflexo na tela × iluminação em camadas (3000K)",
-    antesCurto: "Antes: 120 W, spots 6000K",
-    depoisCurto: "Depois: 56 W, camadas 3000K",
-    imgAntes: "/images/educativo/living-luz-spots.jpg",
-    imgDepois: "/images/educativo/living-luz-camadas.jpg",
+    titulo: "Só spots no teto × iluminação em camadas",
+    antesCurto: `Antes: 9 spots, ${POTENCIA_LIVING_W.spots} W`,
+    depoisCurto: `Depois: camadas, ${POTENCIA_LIVING_W.camadas} W`,
+    imgAntes: IMAGENS_LIVING.spots,
+    imgDepois: IMAGENS_LIVING.camadas,
     altAntes:
-      "Living à noite com grade de spots LED gerando reflexo intenso na TV e sombras duras",
+      "Living à noite com 9 spots no teto: teto escuro, poças de luz no piso e pontos de reflexo na TV",
     altDepois:
-      "Mesmo living à noite com iluminação em camadas 3000K, sanca indireta e tela livre de reflexo",
+      "Mesmo living à noite com luz indireta no teto, no painel da TV e sob o rack, sem reflexo direto na tela",
     metricas: [
-      { valor: "−53%", label: "potência instalada" },
-      { valor: "UGR 15", label: "sem reflexo na TV" },
+      {
+        valor: `−${Math.round((1 - POTENCIA_LIVING_W.camadas / POTENCIA_LIVING_W.spots) * 100)}%`,
+        label: "potência instalada",
+      },
+      {
+        valor: `−R$ ${calcCustoAnualRs(POTENCIA_LIVING_W.spots) - calcCustoAnualRs(POTENCIA_LIVING_W.camadas)}`,
+        label: "por ano, com 5 h por dia",
+      },
     ],
-    nota: "Estudo ilustrativo em living de 32 m² à noite.",
+    nota: `Estudo ilustrativo em living de ${AREA_ESTUDO_LIVING_M2} m² à noite.`,
     educativoSearch: { trilha: "iluminacao" },
   },
   oeste: {

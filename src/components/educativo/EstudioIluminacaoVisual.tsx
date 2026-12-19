@@ -1,4 +1,10 @@
 import {
+  AREA_ESTUDO_LIVING_M2,
+  calcCustoAnualRs,
+  IMAGENS_LIVING,
+  POTENCIA_LIVING_W,
+} from "@/data/estudoLiving";
+import {
   useEffect,
   useId,
   useRef,
@@ -55,17 +61,10 @@ interface EstrategiaMetrica {
   custoAnualRs: number;
 }
 
-const AREA_ESTUDO_LIVING_M2 = 16;
 const MF_ESTUDO = 0.8;
-const TARIFA_KWH_RS = 0.92;
-const HORAS_ANO = 1825; // 5 h/dia × 365 dias
 
 function calcLuxMedio(potenciaW: number, lmW: number, uf: number): number {
   return Math.round((potenciaW * lmW * uf * MF_ESTUDO) / AREA_ESTUDO_LIVING_M2);
-}
-
-function calcCustoAnualRs(potenciaW: number): number {
-  return Math.round((potenciaW / 1000) * HORAS_ANO * TARIFA_KWH_RS);
 }
 
 // UF típicos (Método dos Lúmens) para K ≈ 1,0 (4 × 4 m, pé-direito 2,7 m, plano 0,75 m) e
@@ -74,8 +73,8 @@ function calcCustoAnualRs(potenciaW: number): number {
 // superfícies verticais e no teto iluminados, não no lux sobre o plano.
 const METRICAS_LIVING: Record<EstrategiaLuzId, EstrategiaMetrica> = {
   spots: {
-    potenciaW: 90,
-    densidadeWm2: 90 / AREA_ESTUDO_LIVING_M2,
+    potenciaW: POTENCIA_LIVING_W.spots,
+    densidadeWm2: POTENCIA_LIVING_W.spots / AREA_ESTUDO_LIVING_M2,
     eficaciaRefLmW: 65,
     ufEstimado: 0.6,
     luxUteisMedios: calcLuxMedio(90, 65, 0.6), // ~176 lux
@@ -85,8 +84,8 @@ const METRICAS_LIVING: Record<EstrategiaLuzId, EstrategiaMetrica> = {
     custoAnualRs: calcCustoAnualRs(90), // ~R$ 151/ano
   },
   plafon: {
-    potenciaW: 72,
-    densidadeWm2: 72 / AREA_ESTUDO_LIVING_M2,
+    potenciaW: POTENCIA_LIVING_W.plafon,
+    densidadeWm2: POTENCIA_LIVING_W.plafon / AREA_ESTUDO_LIVING_M2,
     eficaciaRefLmW: 92,
     ufEstimado: 0.55,
     luxUteisMedios: calcLuxMedio(72, 92, 0.55), // ~182 lux
@@ -96,8 +95,8 @@ const METRICAS_LIVING: Record<EstrategiaLuzId, EstrategiaMetrica> = {
     custoAnualRs: calcCustoAnualRs(72), // ~R$ 121/ano
   },
   camadas: {
-    potenciaW: 56,
-    densidadeWm2: 56 / AREA_ESTUDO_LIVING_M2,
+    potenciaW: POTENCIA_LIVING_W.camadas,
+    densidadeWm2: POTENCIA_LIVING_W.camadas / AREA_ESTUDO_LIVING_M2,
     eficaciaRefLmW: 110,
     // média ponderada: sanca 26 W (UF ~0,25) + lavagem TV/rack 20 W (~0,30) + leitura 10 W (~0,60)
     ufEstimado: 0.32,
@@ -248,11 +247,7 @@ const AMBIENTES_LUZ: Record<
   living: {
     label: "Living à Noite · 21h",
     labelCurto: "Living",
-    imagens: {
-      spots: "/images/educativo/living-luz-spots.jpeg",
-      plafon: "/images/educativo/living-luz-plafon.jpeg",
-      camadas: "/images/educativo/living-luz-camadas.jpeg",
-    },
+    imagens: IMAGENS_LIVING,
     alt: "Estudo de caso ilustrativo: living à noite comparando 9 spots (30°), 2 painéis embutidos de 36 W e iluminação em camadas",
     descricaoBase:
       "Compare em um estudo ilustrativo de 16 m² 9 spots focais (90 W), 2 painéis embutidos (72 W) e iluminação em camadas (56 W, dimerizada).",
