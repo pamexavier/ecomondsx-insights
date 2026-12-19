@@ -125,14 +125,8 @@ function VectorZoneamentoComAcesso() {
   );
 }
 
-const N8N_WEBHOOK_URL =
-  import.meta.env.VITE_N8N_WEBHOOK_URL ||
-  "https://n8n.ecomindsx.com.br/webhook/analise-solar";
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
 const TABELA_PROPRIA = "analises_vectorx";
-const HORIZONTE_API_URL =
-  import.meta.env.VITE_HORIZONTE_API_URL || "https://horizonte.ecomindsx.com.br";
-const HORIZONTE_API_KEY = import.meta.env.VITE_HORIZONTE_API_KEY || "";
 
 type ParedeDetectada = {
   azimute: number;
@@ -2717,17 +2711,12 @@ export default function VectorZoneamento() {
   const { obraId } = Route.useSearch();
   const runtimeConfig = useSimulacaoRuntimeConfig();
   const { sessao, atualizarUsosRealizados } = useSessaoAcesso();
-  const n8nWebhookUrl = runtimeConfig.n8nWebhookUrl || N8N_WEBHOOK_URL;
   const googleMapsApiKey = runtimeConfig.googleMapsApiKey || GOOGLE_MAPS_API_KEY;
   const google3DTilesKey =
     runtimeConfig.google3DTilesKey ||
     runtimeConfig.googleMapsApiKey ||
     GOOGLE_MAPS_API_KEY;
-  // No servidor local, passa pelo proxy do vite.config.ts (evita bloqueio de CORS).
-  const horizonteApiUrl = import.meta.env.DEV
-    ? "/horizonte-local"
-    : runtimeConfig.horizonteApiUrl || HORIZONTE_API_URL;
-  const horizonteApiKey = runtimeConfig.horizonteApiKey || HORIZONTE_API_KEY;
+  const codigoSessao = sessao?.codigo ?? "";
   const [form, setForm] = useState({
     cep: "",
     logradouro: "",
@@ -2835,11 +2824,11 @@ export default function VectorZoneamento() {
     setAvisoParedes("");
     setParedeSelecionadaAz(null);
 
-    fetch(`${horizonteApiUrl}/paredes`, {
+    fetch("/api/paredes", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": horizonteApiKey,
+        ...(codigoSessao ? { "x-vectorx-codigo": codigoSessao } : {}),
       },
       body: JSON.stringify({ lat: form.lat, lng: form.lng }),
     })
@@ -2877,7 +2866,7 @@ export default function VectorZoneamento() {
     return () => {
       cancelado = true;
     };
-  }, [form.lat, form.lng, horizonteApiUrl, horizonteApiKey]);
+  }, [form.lat, form.lng, codigoSessao]);
 
   const router = useRouter();
 

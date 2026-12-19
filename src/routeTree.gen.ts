@@ -29,6 +29,7 @@ import { Route as ApiAnaliseSolarRouteImport } from './routes/api.analise-solar'
 import { Route as ApiCapturarLeadRouteImport } from './routes/api.capturar-lead'
 import { Route as ApiComparativoMateriaisRouteImport } from './routes/api.comparativo-materiais'
 import { Route as ApiEntornoOsmRouteImport } from './routes/api.entorno-osm'
+import { Route as ApiParedesRouteImport } from './routes/api.paredes'
 import { Route as ApiSolicitarComparativoRouteImport } from './routes/api.solicitar-comparativo'
 import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
 import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
@@ -140,6 +141,11 @@ const ApiEntornoOsmRoute = ApiEntornoOsmRouteImport.update({
   path: '/api/entorno-osm',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiParedesRoute = ApiParedesRouteImport.update({
+  id: '/api/paredes',
+  path: '/api/paredes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSolicitarComparativoRoute = ApiSolicitarComparativoRouteImport.update({
   id: '/api/solicitar-comparativo',
   path: '/api/solicitar-comparativo',
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
   '/api/entorno-osm': typeof ApiEntornoOsmRoute
+  '/api/paredes': typeof ApiParedesRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
@@ -244,6 +251,7 @@ export interface FileRoutesByTo {
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
   '/api/entorno-osm': typeof ApiEntornoOsmRoute
+  '/api/paredes': typeof ApiParedesRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/api/capturar-lead': typeof ApiCapturarLeadRoute
   '/api/comparativo-materiais': typeof ApiComparativoMateriaisRoute
   '/api/entorno-osm': typeof ApiEntornoOsmRoute
+  '/api/paredes': typeof ApiParedesRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
   '/api/tendencias': typeof ApiTendenciasRoute
@@ -311,6 +320,7 @@ export interface FileRouteTypes {
     | '/api/capturar-lead'
     | '/api/comparativo-materiais'
     | '/api/entorno-osm'
+    | '/api/paredes'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
     | '/api/tendencias'
@@ -343,6 +353,7 @@ export interface FileRouteTypes {
     | '/api/capturar-lead'
     | '/api/comparativo-materiais'
     | '/api/entorno-osm'
+    | '/api/paredes'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
     | '/api/tendencias'
@@ -375,6 +386,7 @@ export interface FileRouteTypes {
     | '/api/capturar-lead'
     | '/api/comparativo-materiais'
     | '/api/entorno-osm'
+    | '/api/paredes'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
     | '/api/tendencias'
@@ -408,6 +420,7 @@ export interface RootRouteChildren {
   ApiCapturarLeadRoute: typeof ApiCapturarLeadRoute
   ApiComparativoMateriaisRoute: typeof ApiComparativoMateriaisRoute
   ApiEntornoOsmRoute: typeof ApiEntornoOsmRoute
+  ApiParedesRoute: typeof ApiParedesRoute
   ApiSolicitarComparativoRoute: typeof ApiSolicitarComparativoRoute
   ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
   ApiTendenciasRoute: typeof ApiTendenciasRoute
@@ -562,6 +575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEntornoOsmRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/paredes': {
+      id: '/api/paredes'
+      path: '/api/paredes'
+      fullPath: '/api/paredes'
+      preLoaderRoute: typeof ApiParedesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/solicitar-comparativo': {
       id: '/api/solicitar-comparativo'
       path: '/api/solicitar-comparativo'
@@ -656,6 +676,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCapturarLeadRoute: ApiCapturarLeadRoute,
   ApiComparativoMateriaisRoute: ApiComparativoMateriaisRoute,
   ApiEntornoOsmRoute: ApiEntornoOsmRoute,
+  ApiParedesRoute: ApiParedesRoute,
   ApiSolicitarComparativoRoute: ApiSolicitarComparativoRoute,
   ApiSyncAlertasRoute: ApiSyncAlertasRoute,
   ApiTendenciasRoute: ApiTendenciasRoute,

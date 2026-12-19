@@ -287,7 +287,8 @@ function Acervo() {
 
               {/* Wellness Hub */}
               <Link
-                to="/wellness"
+                to="/wellness-analise-solar"
+                search={{ obraId: undefined, acesso: undefined }}
                 className="text-mono text-[8px] sm:text-[10px] uppercase tracking-[0.1em] sm:tracking-[0.2em] whitespace-nowrap px-2 sm:px-3 py-1 transition-all hover:brightness-125"
                 style={{
                   color: "#5EEAD4",

@@ -24,9 +24,6 @@ const STORAGE_KEY = "vectorx_codigo_acesso_v1";
 export interface SimulacaoRuntimeConfig {
   googleMapsApiKey: string;
   google3DTilesKey: string;
-  n8nWebhookUrl: string;
-  horizonteApiUrl: string;
-  horizonteApiKey: string;
 }
 
 const DEFAULT_RUNTIME_CONFIG: SimulacaoRuntimeConfig = {
@@ -35,10 +32,6 @@ const DEFAULT_RUNTIME_CONFIG: SimulacaoRuntimeConfig = {
     import.meta.env.VITE_GOOGLE_3D_TILES_KEY ||
     import.meta.env.VITE_GOOGLE_MAPS_API_KEY ||
     "",
-  n8nWebhookUrl: import.meta.env.VITE_N8N_WEBHOOK_URL || "",
-  horizonteApiUrl:
-    import.meta.env.VITE_HORIZONTE_API_URL || "https://horizonte.ecomindsx.com.br",
-  horizonteApiKey: import.meta.env.VITE_HORIZONTE_API_KEY || "",
 };
 
 const RuntimeConfigContext = createContext<SimulacaoRuntimeConfig>(
@@ -75,12 +68,6 @@ function mesclarRuntimeConfig(
       recebida.google3DTilesKey ||
       googleMapsApiKey ||
       DEFAULT_RUNTIME_CONFIG.google3DTilesKey,
-    n8nWebhookUrl:
-      recebida.n8nWebhookUrl || DEFAULT_RUNTIME_CONFIG.n8nWebhookUrl,
-    horizonteApiUrl:
-      recebida.horizonteApiUrl || DEFAULT_RUNTIME_CONFIG.horizonteApiUrl,
-    horizonteApiKey:
-      recebida.horizonteApiKey || DEFAULT_RUNTIME_CONFIG.horizonteApiKey,
   };
 }
 

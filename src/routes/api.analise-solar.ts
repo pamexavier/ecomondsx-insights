@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  acessoServicoHorizonte,
   limparEnv,
   registrarConsumoCodigo,
   runtimeEnv,
@@ -71,12 +72,17 @@ export const Route = createFileRoute("/api/analise-solar")({
           );
         }
 
+        // O webhook do n8n exige esta credencial (a mesma do serviço de relevo),
+        // para que só o servidor do site consiga gerar análises.
+        const { chave } = acessoServicoHorizonte(env);
+
         try {
           const upstream = await fetch(webhookUrl, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               Accept: "application/json",
+              ...(chave ? { "x-api-key": chave } : {}),
             },
             body: payloadTexto,
           });

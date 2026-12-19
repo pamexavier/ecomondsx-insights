@@ -13,6 +13,8 @@ export interface RuntimeEnv {
   VITE_GOOGLE_3D_TILES_KEY?: string;
   VITE_N8N_WEBHOOK_URL?: string;
   N8N_WEBHOOK_URL?: string;
+  HORIZONTE_API_URL?: string;
+  HORIZONTE_API_KEY?: string;
   VITE_HORIZONTE_API_URL?: string;
   VITE_HORIZONTE_API_KEY?: string;
 }
@@ -33,6 +35,23 @@ export function limparEnv(valor?: string): string {
     .replace(/^["']|["']$/g, "");
 }
 
+// Uso exclusivo do servidor: nunca incluir este retorno em resposta ao navegador.
+export function acessoServicoHorizonte(env: RuntimeEnv) {
+  const url =
+    limparEnv(
+      env.HORIZONTE_API_URL ||
+        env.VITE_HORIZONTE_API_URL ||
+        import.meta.env.VITE_HORIZONTE_API_URL,
+    ) || "https://horizonte.ecomindsx.com.br";
+  const chave = limparEnv(
+    env.HORIZONTE_API_KEY ||
+      env.VITE_HORIZONTE_API_KEY ||
+      import.meta.env.VITE_HORIZONTE_API_KEY,
+  );
+  return { url: url.replace(/\/+$/, ""), chave };
+}
+
+// Configuração entregue ao navegador: só o que o mapa precisa para abrir.
 export function montarRuntimeConfig(env: RuntimeEnv) {
   const googleMapsApiKey = limparEnv(
     env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
@@ -41,26 +60,10 @@ export function montarRuntimeConfig(env: RuntimeEnv) {
     limparEnv(
       env.VITE_GOOGLE_3D_TILES_KEY || import.meta.env.VITE_GOOGLE_3D_TILES_KEY,
     ) || googleMapsApiKey;
-  const n8nWebhookUrl =
-    limparEnv(
-      env.N8N_WEBHOOK_URL ||
-        env.VITE_N8N_WEBHOOK_URL ||
-        import.meta.env.VITE_N8N_WEBHOOK_URL,
-    ) || "https://n8n.ecomindsx.com.br/webhook/analise-solar";
-  const horizonteApiUrl =
-    limparEnv(
-      env.VITE_HORIZONTE_API_URL || import.meta.env.VITE_HORIZONTE_API_URL,
-    ) || "https://horizonte.ecomindsx.com.br";
-  const horizonteApiKey = limparEnv(
-    env.VITE_HORIZONTE_API_KEY || import.meta.env.VITE_HORIZONTE_API_KEY,
-  );
 
   return {
     googleMapsApiKey,
     google3DTilesKey,
-    n8nWebhookUrl,
-    horizonteApiUrl,
-    horizonteApiKey,
   };
 }
 
