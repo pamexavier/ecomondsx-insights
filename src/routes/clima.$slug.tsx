@@ -376,7 +376,7 @@ function CidadeClimaPage() {
               </div>
 
               <h3 className="text-display text-xl font-medium text-[#18221F]">
-                Parede fria suando no inverno em {m.nome}
+                {condensacao.titulo}
               </h3>
               <p className="text-sm leading-relaxed text-[#4A5853]">{condensacao.resumo}</p>
               <p className="text-xs leading-relaxed text-[#55635D]">
@@ -401,9 +401,9 @@ function CidadeClimaPage() {
                   </strong>
                 </div>
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">Meses críticos</span>
+                  <span className="block font-mono text-[10px] text-[#55635D]">Meses com risco de bolor</span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F]">
-                    {condensacao.mesesCriticos}/12 meses
+                    {condensacao.mesesRiscoMofo}/12 meses
                   </strong>
                 </div>
                 <div>

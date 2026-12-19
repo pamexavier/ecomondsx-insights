@@ -917,6 +917,9 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
   tempCriticaMofoC: number;
   margemC: number;
   metodologia: string;
+  /** Verdadeiro quando o mês mais frio já é tão quente quanto o quarto do cenário: a parede não esfria. */
+  paredeNaoEsfria: boolean;
+  titulo: string;
   resumo: string;
 } {
   // Cenário de estresse higrotérmico noturno: dormitório fechado no inverno a 20 °C e 72% UR interna
@@ -934,6 +937,9 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
   const gammaMofo = Math.log(urInt / urCriticaMofo) + (a * tInt) / (b + tInt);
   const tempCriticaMofoC = (b * gammaMofo) / (a - gammaMofo); // ~18,2 °C
 
+  // Compara com a mesma precisão mostrada na tela, para texto e números nunca se contradizerem
+  const umaCasa = (v: number) => Math.round(v * 10) / 10;
+
   // Parede de concreto maciço sem isolamento (U = 3,70 W/m²·K) com Rsi de canto = 0,25 m²·K/W (ISO 13788)
   const rTotalCanto = 1 / 3.7 - 0.13 + 0.25;
 
@@ -947,7 +953,7 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
     if (tCanto <= pontoOrvalhoC + 0.5) {
       mesesCriticos += 1;
     }
-    if (tCanto <= tempCriticaMofoC) {
+    if (umaCasa(tCanto) < umaCasa(tempCriticaMofoC)) {
       mesesRiscoMofo += 1;
     }
   }
@@ -971,22 +977,59 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
         ? `UR externa ~${formatarNumeroBr(urMesFrioPct, 0)}% (média dos meses medidos)`
         : `UR externa ${formatarNumeroBr(urMesFrioPct, 0)}%`;
 
+  // O nível sai só da temperatura da parede. A umidade externa é outro problema (ar parado,
+  // ar-condicionado) e entra como aviso no texto, sem elevar o risco de parede fria.
   const nivel: "alto" | "moderado" | "baixo" =
-    mesesCriticos >= 3 || margemC <= -1.0
-      ? "alto"
-      : mesesCriticos >= 1 || margemC <= 1.2 || (urMesFrioPct ?? 0) >= 82
-        ? "moderado"
-        : "baixo";
+    mesesCriticos >= 3 || margemC <= -1.0 ? "alto" : mesesRiscoMofo >= 1 ? "moderado" : "baixo";
 
   const metodologia =
     "Ensaio de estresse noturno (dormitório fechado a 20 °C / 72% UR, parede U = 3,70 W/m²K, Rsi = 0,25 m²K/W) · limiar de bolor a 80% UR superficial (ISO 13788:2012) e condensação líquida a 100% UR (Magnus-Tetens).";
 
+  const g = (v: number) => `${v.toFixed(1).replace(".", ",")} °C`;
+  const canto = umaCasa(tempCantoFrioC);
+  const orvalho = umaCasa(pontoOrvalhoC);
+  const limiteMofo = umaCasa(tempCriticaMofoC);
+  const mes = mesMaisFrio.mesNome.toLowerCase();
+  const paredeNaoEsfria = mesMaisFrio.tempMin >= tInt;
+  const condensa = canto < orvalho;
+  const mesesTexto = `${mesesRiscoMofo} ${mesesRiscoMofo === 1 ? "mês" : "meses"} do ano`;
+
+  const avisoUmidade =
+    (urMesFrioPct ?? 0) >= 75
+      ? `A atenção aqui é com a umidade do ar (${urMesFrioTexto}): ar úmido parado mofa armários e cantos sem ventilação, e superfícies resfriadas pelo ar-condicionado podem suar.`
+      : "Ventilar todos os dias e ter exaustão em banheiros e cozinhas costuma bastar.";
+
+  const titulo =
+    nivel === "alto"
+      ? "Parede fria pode suar e mofar no inverno"
+      : nivel === "moderado"
+        ? "Cantos frios podem mofar no inverno"
+        : paredeNaoEsfria
+          ? "Aqui a parede não esfria a ponto de mofar"
+          : "Parede fria não é o principal risco aqui";
+
   const resumo =
     nivel === "alto"
-      ? `Em ${mesMaisFrio.mesNome} (mínima média ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C), um canto sem isolante pode cair a ~${tempCantoFrioC.toFixed(1).replace(".", ",")} °C — abaixo do limiar de bolor da ISO 13788 (${tempCriticaMofoC.toFixed(1).replace(".", ",")} °C a 80% UR) e do ponto de orvalho (${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C a 100% UR). Exige isolamento térmico em pontes térmicas, atenção à face Sul e controle ativo de umidade.`
+      ? `Em ${mes} (mínima média de ${g(mesMaisFrio.tempMin)}), um canto sem isolante pode cair a cerca de ${g(canto)}, abaixo do limite de bolor (${g(limiteMofo)}) e ${
+          condensa
+            ? `do ponto de orvalho (${g(orvalho)}), quando o ar deixa água na parede`
+            : `praticamente no ponto de orvalho (${g(orvalho)})`
+        }. Pede isolamento nos cantos e pontes térmicas, e controle da umidade interna.`
       : nivel === "moderado"
-        ? `Nos meses mais frios (${mesMaisFrio.mesNome}, mínima média ${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C e ${urMesFrioTexto}), cantos frios (${tempCantoFrioC.toFixed(1).replace(".", ",")} °C) já cruzam ou tangenciam o limiar de bolor a 80% UR (${tempCriticaMofoC.toFixed(1).replace(".", ",")} °C, ISO 13788) mesmo antes da condensação líquida (${pontoOrvalhoC.toFixed(1).replace(".", ",")} °C).`
-        : `Com mínimas amenas (${mesMaisFrio.tempMin.toFixed(1).replace(".", ",")} °C em ${mesMaisFrio.mesNome}), a condensação líquida por parede fria é incomum; o foco preventivo contra bolor (80% UR superficial) deve ser ventilação cruzada para dissipar a umidade do ar (${urMesFrioTexto}).`;
+        ? `Em ${mes} (mínima média de ${g(mesMaisFrio.tempMin)}), um canto sem isolante pode cair a cerca de ${g(canto)}, abaixo do limite de bolor (${g(limiteMofo)})${
+            condensa
+              ? ` e também do ponto de orvalho (${g(orvalho)})`
+              : canto === orvalho
+                ? `, no ponto de orvalho (${g(orvalho)})`
+                : `, mas acima do ponto de orvalho (${g(orvalho)}): pode mofar mesmo sem a parede suar`
+          }. Isso acontece em ${mesesTexto}.`
+        : paredeNaoEsfria
+          ? `Mesmo em ${mes}, o mês mais frio, a mínima média é de ${g(mesMaisFrio.tempMin)}, ${
+              umaCasa(mesMaisFrio.tempMin) > tInt ? "mais que os" : "igual aos"
+            } 20 °C do quarto neste cenário. O canto da parede fica em ${g(canto)}, acima do limite de bolor (${g(limiteMofo)}) o ano todo. ${avisoUmidade}`
+          : `Em ${mes}, o mês mais frio (mínima média de ${g(mesMaisFrio.tempMin)}), o canto da parede fica em ${g(canto)}, ${
+              canto > limiteMofo ? "acima do" : "no"
+            } limite de bolor (${g(limiteMofo)}), e não passa dele em nenhum mês. ${avisoUmidade}`;
 
   return {
     nivel,
@@ -998,6 +1041,8 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
     tempCriticaMofoC: Number(tempCriticaMofoC.toFixed(1)),
     margemC: Number(margemC.toFixed(1)),
     metodologia,
+    paredeNaoEsfria,
+    titulo,
     resumo,
   };
 }
