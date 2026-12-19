@@ -322,3 +322,17 @@ export function calcularEconomiaSolar(
       : `Geração estimada de ${formatarNumero(geracaoAc, 0)} kWh AC/ano (~${formatarNumero(geracaoAc / 12, 0)} kWh/mês), com economia realista estimada de ${formatarMoeda(economiaMensalEstimada)}/mês (já considerando perdas AC e Fio B da Lei 14.300).`,
   };
 }
+
+/**
+ * Telhado de uso coletivo (condomínio). Nesses casos a economia de energia e de água da
+ * cobertura não pertence à unidade analisada e não deve ser prometida ao morador.
+ * Sem tipo "Casa" informado, do 3º andar em diante é tratado como unidade em prédio.
+ */
+export const telhadoEhCompartilhado = (
+  tipoImovel: string | null | undefined,
+  andar: number | string | null | undefined,
+): boolean => {
+  if (tipoImovel === "Apartamento") return true;
+  if (tipoImovel === "Casa") return false;
+  return Number(andar) >= 3;
+};

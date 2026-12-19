@@ -34,6 +34,7 @@ import {
   X,
   Zap,
   LayoutDashboard,
+  Loader2,
   FileText,
   Upload,
   BadgeCheck,
@@ -47,6 +48,7 @@ import {
   formatarMoeda,
   calcularEconomiaAgua,
   calcularEconomiaSolar,
+  telhadoEhCompartilhado,
   normalizarPotencialFotovoltaico,
   obterAreaTelhadoComOrigem,
 } from "@/utils/calculosBioclimaticos";
@@ -62,17 +64,15 @@ import SimuladorSombreamento3D, {
 import { precarregarCesium } from "@/components/PalcoGoogle3D";
 import AnaliseAvancadaSolar from "@/components/AnaliseAvancadaSolar";
 import { SolarAnalysisDemo } from "@/components/SolarAnalysisDemo";
-import CapaRelatorio from "./-CapaRelatorio";
 import { ResumoEntorno } from "./ResumoEntorno";
 import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
 import {
   gerarCodigoLaudo,
-  LaudoPageFooter,
-  LaudoPageHeader,
-  LaudoTopBar,
 } from "@/components/laudo/LaudoChrome";
-import PaginaParecerFinal from "@/components/laudo/PaginaParecerFinal";
-import PaginaWellnessInterno, {
+import RelatorioLaudo, { listarPaginasLaudo } from "@/components/laudo/RelatorioLaudo";
+import { useEntornoPlanta } from "@/components/laudo/useEntornoPlanta";
+import { grupoFachada } from "@/components/laudo/conteudoLaudo";
+import {
   type AmbienteWellnessConfigurado,
   calcularDiagnosticoWellnessInterno,
   criarConfigWellnessPadrao,
@@ -93,6 +93,7 @@ import {
 import {
   calcularRiscoCondensacao,
   extremosMediosEstacao,
+  periodoDadosEstacao,
   resolverClimaParaEndereco,
 } from "@/lib/climaBrasil";
 
@@ -1579,7 +1580,8 @@ function MapaEntorno({
         <svg
           viewBox={`${svgX} ${svgY} ${w} ${h}`}
           preserveAspectRatio="xMidYMid slice"
-          className={`block w-full ${compacto ? "aspect-[16/8.1]" : "aspect-[16/9]"}`}
+          className={`block w-full ${compacto ? "" : "aspect-[16/9]"}`}
+          style={compacto ? { aspectRatio: `${w} / ${h}` } : undefined}
           role="img"
           aria-label="Mapa aéreo do entorno com obstáculos solares"
         >
@@ -2221,7 +2223,20 @@ function MapaEntorno({
         )}
       </ul>
 
-      {calculoSolar && (
+      {calculoSolar && !onSelectEstacao && (
+        <p className="legenda">
+          Horários por estação:{" "}
+          {resumoEstacoes
+            .map((e) =>
+              e.horasBloq > 0
+                ? `${e.rotulo.toLowerCase()}, ${e.horasBloq} com bloqueio`
+                : `${e.rotulo.toLowerCase()}, ${e.horasSol} com sol livre`,
+            )
+            .join("; ")}
+          .
+        </p>
+      )}
+      {calculoSolar && onSelectEstacao && (
         <div className="mt-1.5 grid grid-cols-4 gap-1.5">
           {resumoEstacoes.map((item) => {
             const ativo = estacaoSelecionada === item.estacao;
@@ -2275,20 +2290,14 @@ function MapaEntorno({
     </div>
   );
 }
-function PaginaCartaSolar({
+function CartaSolarPainel({
   fachadaAtual,
   sombreamentoReal,
   perfilHorizonte: perfilHorizonteProp,
   calculoSolarAtual,
   percentualReal,
   fonteSombreamentoResumo,
-  leituraSolar,
   obstrucaoPrincipal,
-  paginaAtual = 3,
-  totalPaginas,
-  marcaLaudo,
-  codigoLaudo,
-  modoPainel = false,
 }: any) {
   const azNominal = azimuteNominal(fachadaAtual);
   const azUsadoBruto =
@@ -2311,36 +2320,20 @@ function PaginaCartaSolar({
   );
 
   return (
-    <div
-      id={modoPainel ? undefined : "pdf-page-3"}
-      className={
-        modoPainel
-          ? "bg-white w-full rounded-2xl border border-[#DCE4DF] overflow-hidden relative text-[#18221F] p-5 sm:p-6 flex flex-col"
-          : "pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
-      }
-    >
-      <LaudoTopBar />
-      <div className="flex-1 flex flex-col justify-start gap-3 py-2">
-        <LaudoPageHeader
-          secao="GEOMETRIA SOLAR & SOMBREAMENTO"
-          titulo={`Carta Solar · Fachada voltada para ${rotuloFachada}`}
-          paginaAtual={paginaAtual}
-          totalPaginas={totalPaginas}
-          marcaLaudo={marcaLaudo}
-          codigoLaudo={codigoLaudo}
-        />
-
+    <div className="space-y-4">
+      <div>
+        <h4 className="text-display text-xl font-semibold text-[#14261E]">
+          Carta solar da fachada {rotuloFachada}
+        </h4>
         {divergeDoInformado && (
-          <p className="text-[9.5px] text-[#52605B] mb-2">
+          <p className="text-xs text-[#52605B] mt-1">
             Orientação nominal informada: {fachadaAtual}; o contorno predial indica{" "}
             <strong>{Math.round(azReal)}°</strong>.
           </p>
         )}
 
-        <div className="flex-1 flex flex-col bg-[#F7FAF8] border border-[#DCE4DF] rounded-xl p-4">
-          <p className="text-xs text-[#18221F] leading-relaxed mb-3 font-medium">
-            {resumoSolar}
-          </p>
+        <p className="text-sm text-[#18221F] leading-relaxed mt-2">{resumoSolar}</p>
+      </div>
 
           {calculoSolarAtual?.Verao ? (
             (() => {
@@ -2360,14 +2353,13 @@ function PaginaCartaSolar({
               const fim = nomeOrientacao(azReal + 90).nome;
               const pa = anguloParaXY(cx, cy, raio, azReal - 90);
               const pb = anguloParaXY(cx, cy, raio, azReal + 90);
-              const pRotulo = anguloParaXY(cx, cy, raio * 0.86, azReal);
 
               return (
-                <div className="flex-1 grid grid-cols-[1.15fr_0.85fr] gap-4 items-stretch">
-                  <div className="flex flex-col justify-center bg-white border border-[#DCE4DF] rounded-xl p-2">
+                <div className="grid md:grid-cols-[1.25fr_0.75fr] gap-4 items-start">
+                  <div className="border border-[#DCE4DF] rounded-xl p-1.5 sm:p-3">
                     <svg
-                      viewBox="0 0 380 320"
-                      className="w-full h-auto max-h-[360px]"
+                      viewBox="50 18 280 264"
+                      className="w-full h-auto max-h-[460px]"
                     >
                       <circle
                         cx={cx}
@@ -2391,7 +2383,7 @@ function PaginaCartaSolar({
                         paintOrder="stroke"
                         stroke="#FFFFFF"
                         strokeWidth="3"
-                        className="fill-[#7A8883] text-[7.5px] font-mono font-bold"
+                        className="fill-[#7A8883] text-[9.5px] font-mono font-bold"
                       >
                         30°
                       </text>
@@ -2410,7 +2402,7 @@ function PaginaCartaSolar({
                         paintOrder="stroke"
                         stroke="#FFFFFF"
                         strokeWidth="3"
-                        className="fill-[#7A8883] text-[7.5px] font-mono font-bold"
+                        className="fill-[#7A8883] text-[9.5px] font-mono font-bold"
                       >
                         60°
                       </text>
@@ -2432,7 +2424,7 @@ function PaginaCartaSolar({
                         x={cx}
                         y={cy - raio - 10}
                         textAnchor="middle"
-                        className="fill-[#52605B] text-[11px] font-black"
+                        className="fill-[#52605B] text-[13px] font-black"
                       >
                         N
                       </text>
@@ -2440,7 +2432,7 @@ function PaginaCartaSolar({
                         x={cx}
                         y={cy + raio + 17}
                         textAnchor="middle"
-                        className="fill-[#52605B] text-[11px] font-black"
+                        className="fill-[#52605B] text-[13px] font-black"
                       >
                         S
                       </text>
@@ -2448,7 +2440,7 @@ function PaginaCartaSolar({
                         x={cx + raio + 14}
                         y={cy + 4}
                         textAnchor="middle"
-                        className="fill-[#52605B] text-[11px] font-black"
+                        className="fill-[#52605B] text-[13px] font-black"
                       >
                         L
                       </text>
@@ -2456,7 +2448,7 @@ function PaginaCartaSolar({
                         x={cx - raio - 14}
                         y={cy + 4}
                         textAnchor="middle"
-                        className="fill-[#52605B] text-[11px] font-black"
+                        className="fill-[#52605B] text-[13px] font-black"
                       >
                         O
                       </text>
@@ -2476,17 +2468,6 @@ function PaginaCartaSolar({
                         stroke="#3A7D5E"
                         strokeWidth="2.5"
                       />
-                      <text
-                        x={pRotulo.x}
-                        y={pRotulo.y}
-                        textAnchor="middle"
-                        paintOrder="stroke"
-                        stroke="#FFFFFF"
-                        strokeWidth="3.5"
-                        className="fill-[#255841] text-[9px] font-black"
-                      >
-                        {orient.sigla} · {Math.round(azReal)}°
-                      </text>
 
                       {pathMascara && (
                         <path
@@ -2585,7 +2566,7 @@ function PaginaCartaSolar({
                                 paintOrder="stroke"
                                 stroke="#FFFFFF"
                                 strokeWidth="3.5"
-                                className="fill-[#2E3532] text-[8px] font-mono font-bold"
+                                className="fill-[#2E3532] text-[10.5px] font-mono font-bold"
                               >
                                 {String(h).padStart(2, "0")}h
                               </text>
@@ -2594,8 +2575,8 @@ function PaginaCartaSolar({
                         )}
                     </svg>
 
-                    <div className="space-y-1.5 pt-1 border-t border-[#EEF3F0]">
-                      <div className="flex flex-wrap justify-center gap-3 text-[8.5px] font-bold uppercase tracking-wider text-[#52605B]">
+                    <div className="space-y-2 pt-2.5 border-t border-[#EEF3F0]">
+                      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold text-[#3C4A44]">
                         {estacoes.map((estacao) => (
                           <span key={estacao} className="flex items-center gap-1">
                             <i
@@ -2606,7 +2587,7 @@ function PaginaCartaSolar({
                           </span>
                         ))}
                       </div>
-                      <div className="flex flex-wrap justify-center gap-3 text-[8px] text-[#7A8883]">
+                      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 pb-1 text-[11px] text-[#52605B]">
                         <span className="flex items-center gap-1">
                           <i className="size-2 rounded-full bg-amber-500" />
                           Sol direto
@@ -2623,19 +2604,19 @@ function PaginaCartaSolar({
                     </div>
                   </div>
 
-                  <div className="flex flex-col justify-center gap-2.5">
+                  <div className="grid gap-3">
                     <div className="bg-white rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] p-3">
-                      <p className="text-[8.5px] font-black uppercase tracking-widest text-[#255841]">
+                      <p className="text-xs font-bold text-[#255841]">
                         {fonteSombreamentoResumo === "perfil_real_dsm"
-                          ? "INSOLAÇÃO REAL MEDIDA (DSM)"
-                          : "INSOLAÇÃO ESTIMADA"}
+                          ? "Insolação medida com o entorno real"
+                          : "Insolação estimada"}
                       </p>
                       {percentualReal != null ? (
                         <>
                           <p className="text-2xl font-black font-mono text-[#255841] mt-1 leading-none tabular-nums">
                             {percentualReal}%
                           </p>
-                          <p className="text-[10.5px] text-[#52605B] mt-1 leading-snug">
+                          <p className="text-xs text-[#52605B] mt-1 leading-snug">
                             dos horários diurnos avaliados recebem sol direto na fachada.
                           </p>
                         </>
@@ -2647,10 +2628,10 @@ function PaginaCartaSolar({
                     </div>
 
                     <div className="bg-white rounded-xl border border-[#DCE4DF] p-3">
-                      <p className="text-[8.5px] font-black uppercase tracking-widest text-[#52605B]">
-                        COMO LER ESTE GRÁFICO
+                      <p className="text-xs font-bold text-[#52605B]">
+                        Como ler este gráfico
                       </p>
-                      <p className="text-[11px] font-medium text-[#18221F] mt-1 leading-snug">
+                      <p className="text-[13px] text-[#18221F] mt-1 leading-relaxed">
                         A faixa verde mostra o campo de visão da janela: do{" "}
                         <strong>{ini}</strong> ao <strong>{fim}</strong>.{" "}
                         {pathMascara
@@ -2661,10 +2642,10 @@ function PaginaCartaSolar({
 
                     {obstrucaoPrincipal && (
                       <div className="bg-rose-50/90 rounded-xl border border-rose-200 border-l-4 border-l-rose-600 p-3">
-                        <p className="text-[8.5px] font-black uppercase tracking-widest text-rose-800">
-                          MAIOR OBSTRUÇÃO SOLAR ({obstrucaoPrincipal.direcao})
+                        <p className="text-xs font-bold text-rose-800">
+                          Maior obstrução solar ({obstrucaoPrincipal.direcao})
                         </p>
-                        <p className="text-[11px] text-rose-950 mt-1 leading-snug">
+                        <p className="text-[13px] text-rose-950 mt-1 leading-relaxed">
                           Obstáculo localizado a{" "}
                           <strong>
                             {formatarNumero(
@@ -2706,35 +2687,28 @@ function PaginaCartaSolar({
             <p className="text-sm text-[#52605B]">Dados solares indisponíveis.</p>
           )}
 
-          <div className="mt-auto pt-3 grid grid-cols-4 gap-2">
-            {["Verao", "Outono", "Inverno", "Primavera"].map((estacao) => {
-              const ensolaradas = horasComSol(calculoSolarAtual?.[estacao]).length;
-              return (
-                <div
-                  key={estacao}
-                  className="bg-white border border-[#DCE4DF] rounded-lg p-2.5"
-                >
-                  <p className="text-[8px] font-black uppercase tracking-widest text-[#52605B]">
-                    {ROTULO_ESTACAO[estacao]}
-                  </p>
-                  <p className="text-base font-black text-[#18221F] mt-0.5">
-                    {ensolaradas}{" "}
-                    <span className="text-[10px] font-semibold text-[#52605B]">
-                      horários com sol
-                    </span>
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {["Verao", "Outono", "Inverno", "Primavera"].map((estacao) => {
+          const ensolaradas = horasComSol(calculoSolarAtual?.[estacao]).length;
+          return (
+            <div key={estacao} className="border border-[#DCE4DF] rounded-xl p-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-[#52605B]">
+                <i
+                  className="size-2.5 rounded-full"
+                  style={{ backgroundColor: CORES_ESTACAO[estacao] }}
+                />
+                {ROTULO_ESTACAO[estacao]}
+              </p>
+              <p className="text-lg font-bold text-[#18221F] mt-0.5">
+                {ensolaradas}{" "}
+                <span className="text-xs font-medium text-[#52605B]">
+                  {ensolaradas === 1 ? "horário com sol" : "horários com sol"}
+                </span>
+              </p>
+            </div>
+          );
+        })}
       </div>
-
-      <LaudoPageFooter
-        notaEsquerda="Geometria solar estereográfica e máscara de obstrução DSM"
-        marcaLaudo={marcaLaudo}
-        codigoLaudo={codigoLaudo}
-      />
     </div>
   );
 }
@@ -2749,7 +2723,10 @@ export default function VectorZoneamento() {
     runtimeConfig.google3DTilesKey ||
     runtimeConfig.googleMapsApiKey ||
     GOOGLE_MAPS_API_KEY;
-  const horizonteApiUrl = runtimeConfig.horizonteApiUrl || HORIZONTE_API_URL;
+  // No servidor local, passa pelo proxy do vite.config.ts (evita bloqueio de CORS).
+  const horizonteApiUrl = import.meta.env.DEV
+    ? "/horizonte-local"
+    : runtimeConfig.horizonteApiUrl || HORIZONTE_API_URL;
   const horizonteApiKey = runtimeConfig.horizonteApiKey || HORIZONTE_API_KEY;
   const [form, setForm] = useState({
     cep: "",
@@ -2773,6 +2750,7 @@ export default function VectorZoneamento() {
     [],
   );
   const [buscandoParedes, setBuscandoParedes] = useState(false);
+  const [avisoParedes, setAvisoParedes] = useState("");
   const [paredeSelecionadaAz, setParedeSelecionadaAz] = useState<number | null>(
     null,
   );
@@ -2854,6 +2832,7 @@ export default function VectorZoneamento() {
 
     let cancelado = false;
     setBuscandoParedes(true);
+    setAvisoParedes("");
     setParedeSelecionadaAz(null);
 
     fetch(`${horizonteApiUrl}/paredes`, {
@@ -2864,17 +2843,32 @@ export default function VectorZoneamento() {
       },
       body: JSON.stringify({ lat: form.lat, lng: form.lng }),
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error(`paredes: HTTP ${res.status}`);
+        return res.json();
+      })
       .then((data) => {
         if (cancelado) return;
-        if (data?.disponivel && Array.isArray(data.paredes)) {
+        if (
+          data?.disponivel &&
+          Array.isArray(data.paredes) &&
+          data.paredes.length > 0
+        ) {
           setParedesDetectadas(data.paredes);
         } else {
           setParedesDetectadas([]);
+          setAvisoParedes(
+            "Não encontramos um telhado neste ponto. Clique no mapa bem em cima do prédio ou escolha a fachada abaixo.",
+          );
         }
       })
-      .catch(() => {
-        if (!cancelado) setParedesDetectadas([]);
+      .catch((erro) => {
+        console.error("[fachadas] detecção falhou:", erro);
+        if (cancelado) return;
+        setParedesDetectadas([]);
+        setAvisoParedes(
+          "A detecção automática de fachadas não respondeu agora. Escolha a fachada abaixo para continuar.",
+        );
       })
       .finally(() => {
         if (!cancelado) setBuscandoParedes(false);
@@ -3291,11 +3285,14 @@ export default function VectorZoneamento() {
     [perfilHorizonteBase, prediosSimulados, alturaJanelaAnalise, observadorEntorno],
   );
 
-  const economiaAgua = calcularEconomiaAgua(
-    chuvaMilimetros,
-    areaTelhado.areaM2,
+  const telhadoCompartilhado = telhadoEhCompartilhado(
+    form.tipoImovel,
+    andarAnalise,
   );
-  const economiaSolar = potencialFotovoltaico
+  const economiaAgua = telhadoCompartilhado
+    ? null
+    : calcularEconomiaAgua(chuvaMilimetros, areaTelhado.areaM2);
+  const economiaSolar = potencialFotovoltaico && !telhadoCompartilhado
     ? calcularEconomiaSolar(potencialFotovoltaico.geracaoAnualMaximaKwh)
     : null;
 
@@ -3303,12 +3300,13 @@ export default function VectorZoneamento() {
     if (exportandoPdf) return;
     setExportandoPdf(true);
     const abaAnterior = abaAtiva;
+    const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
     try {
-      if (abaAnterior !== "laudo") {
-        toast.info("Montando páginas A4 para gerar seu PDF…");
-        setAbaAtiva("laudo");
-        await new Promise((r) => setTimeout(r, 520));
-      }
+      if (abaAnterior !== "laudo") setAbaAtiva("laudo");
+      // O relatório monta em A4; sem imagem de satélite, espera os contornos da planta
+      await pausa(520);
+      await entornoPlanta.aguardar();
+      await pausa(300);
       await gerarPDFPaginado(
         relatorioRef,
         `Relatorio_Bioclimatico_${(form.nomeProjeto || "VectorX").replace(
@@ -3526,17 +3524,13 @@ export default function VectorZoneamento() {
     [ambientesWellness],
   );
 
-  // Sequência editorial lógica (de fora para dentro):
-  // 01 Capa → 02 Zona → (03 Climograma & Mofo) → Carta Solar → (Entorno DSM) → (Vista 3D) → Guia Fachada & Cômodos → (Wellness & Interior) → Parecer Final
-  const numPaginaClima = 3;
-  const numPaginaCartaSolar = 2 + (temPaginaClima ? 1 : 0) + 1;
-  const numPaginaEntorno = numPaginaCartaSolar + 1;
-  const numPagina3D = numPaginaCartaSolar + (temPaginaEntorno ? 1 : 0) + 1;
-  const numPaginaGuia =
-    numPaginaCartaSolar + (temPaginaEntorno ? 1 : 0) + (vista3DLaudo ? 1 : 0) + 1;
-  const numPaginaWellness = numPaginaGuia + 1;
-  const totalPaginas = numPaginaGuia + ambientesWellnessAtivos.length + 1;
-  const numPaginaParecer = totalPaginas;
+  const paginasLaudo = listarPaginasLaudo({
+    temClima: temPaginaClima,
+    temEntorno: temPaginaEntorno,
+    temVista3D: Boolean(vista3DLaudo),
+    ambientes: ambientesWellnessAtivos,
+  });
+  const totalPaginas = paginasLaudo.length;
 
   const zonaCodigoWellness =
     dadosBioclimaticos?.zona && dadosBioclimaticos?.subzona
@@ -3548,29 +3542,6 @@ export default function VectorZoneamento() {
     dadosBioclimaticos?.municipio || form.cidade,
     dadosBioclimaticos?.uf || form.uf,
   );
-  const sumarioPaginasLaudo: Array<{ num: string; label: string }> = [
-    { num: "01", label: "Capa & Recursos" },
-    { num: "02", label: "Zona Bioclimática" },
-    ...(temPaginaClima
-      ? [{ num: String(numPaginaClima).padStart(2, "0"), label: "Climograma & Mofo" }]
-      : []),
-    { num: String(numPaginaCartaSolar).padStart(2, "0"), label: "Carta Solar" },
-    ...(temPaginaEntorno
-      ? [{ num: String(numPaginaEntorno).padStart(2, "0"), label: "Entorno DSM" }]
-      : []),
-    ...(vista3DLaudo
-      ? [{ num: String(numPagina3D).padStart(2, "0"), label: "Vista 3D" }]
-      : []),
-    { num: String(numPaginaGuia).padStart(2, "0"), label: "Cômodos & Fachada" },
-    ...ambientesWellnessAtivos.map((ambiente, index) => ({
-      num: String(numPaginaWellness + index).padStart(2, "0"),
-      label: `Interior · ${ambiente.nome}`,
-    })),
-    {
-      num: String(numPaginaParecer).padStart(2, "0"),
-      label: "Parecer & Ações",
-    },
-  ];
   const imageryDateResumo =
     sombreamentoReal?.imageryDate ??
     dadosBioclimaticos?.horizonteImageryDate ??
@@ -3616,6 +3587,20 @@ export default function VectorZoneamento() {
   const lngAnalise = Number.isFinite(Number(dadosBioclimaticos?.lng))
     ? Number(dadosBioclimaticos.lng)
     : form.lng;
+
+  const entornoPlanta = useEntornoPlanta({
+    ativo:
+      Boolean(dadosBioclimaticos) &&
+      (abaAtiva === "laudo" || exportandoPdf) &&
+      !(mapaEntornoAtual?.imagem && mapaEntornoAtual?.observador),
+    lat: latAnalise,
+    lng: lngAnalise,
+    modelo3D:
+      sombreamentoReal?.modelo3D ??
+      dadosBioclimaticos?.horizonteModelo3D ??
+      mapaEntornoAtual?.modelo3D,
+    perfil: perfilHorizonteReal,
+  });
 
   const resumoWellnessLaudo = useMemo(() => {
     const resumos = ambientesWellnessAtivos.map((ambiente) => {
@@ -4180,6 +4165,18 @@ export default function VectorZoneamento() {
                 </p>
               )}
 
+              {!buscandoParedes &&
+                avisoParedes &&
+                form.lat !== null &&
+                form.lng !== null && (
+                  <p
+                    role="status"
+                    className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"
+                  >
+                    {avisoParedes}
+                  </p>
+                )}
+
               {!buscandoParedes && paredesDetectadas.length > 0 && (
                 <div className="rounded-xl border border-[#255841]/25 bg-[#EBF3EE]/50 p-3 space-y-2">
                   <span className="text-[10px] font-black uppercase tracking-wider text-[#255841] block">
@@ -4623,6 +4620,26 @@ export default function VectorZoneamento() {
           </div>
         )}
 
+        {exportandoPdf && (
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Gerando o PDF"
+            tabIndex={-1}
+            ref={(el) => el?.focus()}
+            onKeyDown={(e) => e.preventDefault()}
+            className="fixed inset-0 z-[110] grid place-items-center bg-[#18221F]/55 p-5 outline-none"
+          >
+            <div className="w-full max-w-xs rounded-xl bg-white p-5 text-center shadow-lg">
+              <Loader2 className="mx-auto size-6 animate-spin text-[#255841]" />
+              <p className="mt-3 text-sm font-semibold text-[#18221F]">Gerando o PDF</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#52605B]">
+                Pode levar até um minuto. Mantenha esta página aberta.
+              </p>
+            </div>
+          </div>
+        )}
+
         {dadosBioclimaticos && !loading && (
           <div className="w-full max-w-6xl mx-auto space-y-5 pb-16">
             {/* Barra Superior de Navegação do Diagnóstico (Editorial e Limpa) */}
@@ -4679,26 +4696,11 @@ export default function VectorZoneamento() {
                       }`}
                     >
                       <FileText className="size-3.5 shrink-0" />
-                      <span className="truncate">Relatório orientativo</span>
+                      <span className="truncate">Relatório</span>
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setModalMarcaAberto(true)}
-                      className={`rounded-xl h-9 px-3.5 text-xs font-semibold cursor-pointer ${
-                        temMarcaPersonalizada
-                          ? "border-[#255841] bg-[#EDF5F0] text-[#255841]"
-                          : "border-[#DCE2DD] bg-white text-[#18221F] hover:border-[#255841]"
-                      }`}
-                    >
-                      <span className="truncate">
-                        {temMarcaPersonalizada ? "Marca ativa" : "Sua logo"}
-                      </span>
-                    </Button>
-
+                  <div className="grid sm:flex items-center gap-2">
                     <Button
                       onClick={exportarPDF}
                       disabled={exportandoPdf}
@@ -4714,141 +4716,83 @@ export default function VectorZoneamento() {
               </div>
 
               {abaAtiva === "laudo" && (
-                <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-[#DCE4DF] text-[11px]">
-                  <span className="text-[10px] font-mono uppercase text-[#7A8883] mr-1 shrink-0">
-                    Páginas A4:
-                  </span>
-                  {[
-                    { id: "pdf-page-1", label: "01. Capa" },
-                    { id: "pdf-page-2", label: "02. Clima & Zona" },
-                    ...(temPaginaClima
-                      ? [
-                          {
-                            id: "pdf-page-clima",
-                            label: `${String(numPaginaClima).padStart(2, "0")}. Climograma & Mofo`,
-                          },
-                        ]
-                      : []),
-                    {
-                      id: "pdf-page-3",
-                      label: `${String(numPaginaCartaSolar).padStart(2, "0")}. Carta Solar`,
-                    },
-                    ...(temPaginaEntorno
-                      ? [
-                          {
-                            id: "pdf-page-5",
-                            label: `${String(numPaginaEntorno).padStart(2, "0")}. Entorno`,
-                          },
-                        ]
-                      : []),
-                    ...(vista3DLaudo
-                      ? [
-                          {
-                            id: "pdf-page-3d",
-                            label: `${String(numPagina3D).padStart(2, "0")}. Vista 3D`,
-                          },
-                        ]
-                      : []),
-                    {
-                      id: "pdf-page-4",
-                      label: `${String(numPaginaGuia).padStart(2, "0")}. Cômodos & Materiais`,
-                    },
-                    ...ambientesWellnessAtivos.map((ambiente, index) => ({
-                      id: `pdf-page-wellness-${ambiente.id}`,
-                      label: `${String(numPaginaWellness + index).padStart(2, "0")}. Interior · ${ambiente.nome}`,
-                    })),
-                    {
-                      id: "pdf-page-parecer",
-                      label: `${String(numPaginaParecer).padStart(2, "0")}. Parecer & Ações`,
-                    },
-                  ].map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => irParaSecao(p.id)}
-                      className="px-2.5 py-1 rounded-md bg-[#F7FAF8] hover:bg-[#EBF3EE] text-[#18221F] font-semibold border border-[#DCE4DF] shrink-0 cursor-pointer"
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                  {temPaginaEntorno && (
-                    <div
-                      className="inline-flex items-center rounded-md border border-[#DCE4DF] bg-[#F7FAF8] p-0.5 shrink-0"
-                      title="Filtrar obstáculos e direção solar do mapa DSM por estação (também sai no PDF)"
-                    >
-                      {(
-                        [
-                          "Todas",
-                          "Verao",
-                          "Outono",
-                          "Inverno",
-                          "Primavera",
-                        ] as EstacaoMapaEntorno[]
-                      ).map((est) => {
-                        const ativo = estacaoMapaEntorno === est;
-                        return (
-                          <button
-                            key={est}
-                            type="button"
-                            onClick={() => setEstacaoMapaEntorno(est)}
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
-                              ativo
-                                ? "text-white"
-                                : "text-[#52605B] hover:text-[#18221F]"
-                            }`}
-                            style={
-                              ativo
-                                ? {
-                                    backgroundColor:
-                                      COR_ESTACAO_MAPA[est].badgeBg,
-                                  }
-                                : undefined
+                <div className="flex flex-col sm:flex-row sm:items-start gap-3 pt-3 border-t border-[#DCE4DF] text-sm">
+                  <select
+                    aria-label="Ir para a página"
+                    value=""
+                    onChange={(e) => irParaSecao(e.target.value)}
+                    className="h-11 sm:h-9 w-full sm:w-72 rounded-xl border border-[#DCE2DD] bg-white px-3 text-[#18221F] cursor-pointer"
+                  >
+                    <option value="" disabled>
+                      Ir para a página…
+                    </option>
+                    {paginasLaudo.map((p, i) => (
+                      <option key={p.id} value={p.id}>
+                        {i + 1}. {p.nome}
+                      </option>
+                    ))}
+                  </select>
+
+                  <details className="sm:flex-1 rounded-xl border border-[#DCE2DD] px-3 sm:py-1.5 text-[#18221F]">
+                    <summary className="cursor-pointer font-semibold leading-[44px] sm:leading-normal">
+                      Ajustes do relatório
+                    </summary>
+                    <div className="grid sm:grid-cols-2 gap-x-5 gap-y-3 pt-3 pb-1.5">
+                      {temPaginaEntorno && mapaEntornoAtual?.imagem && (
+                        <label className="grid gap-1 text-[#52605B]">
+                          Estação no mapa do entorno
+                          <select
+                            value={estacaoMapaEntorno}
+                            onChange={(e) =>
+                              setEstacaoMapaEntorno(e.target.value as EstacaoMapaEntorno)
                             }
+                            className="h-11 sm:h-9 rounded-lg border border-[#DCE2DD] bg-white px-2 text-[#18221F]"
                           >
-                            {COR_ESTACAO_MAPA[est].rotulo}
+                            {(["Todas", "Verao", "Outono", "Inverno", "Primavera"] as const).map(
+                              (est) => (
+                                <option key={est} value={est}>
+                                  {COR_ESTACAO_MAPA[est].rotulo}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                      )}
+                      {temPaginaEntorno && temMapaFluxoSolar && (
+                        <label className="grid gap-1 text-[#52605B]">
+                          Imagem do mapa
+                          <select
+                            value={modoMapaEntorno}
+                            onChange={(e) =>
+                              setModoMapaEntorno(e.target.value as "rgb" | "fluxo")
+                            }
+                            className="h-11 sm:h-9 rounded-lg border border-[#DCE2DD] bg-white px-2 text-[#18221F]"
+                          >
+                            <option value="rgb">Satélite</option>
+                            <option value="fluxo">Fluxo solar anual</option>
+                          </select>
+                        </label>
+                      )}
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:col-span-2">
+                        <button
+                          type="button"
+                          onClick={() => setModalMarcaAberto(true)}
+                          className="min-h-11 sm:min-h-0 font-semibold text-[#255841] underline underline-offset-4 cursor-pointer"
+                        >
+                          {temMarcaPersonalizada ? "Trocar a sua logo" : "Usar a sua logo"}
+                        </button>
+                        {vista3DLaudo && (
+                          <button
+                            type="button"
+                            onClick={() => setVista3DLaudo(null)}
+                            className="min-h-11 sm:min-h-0 font-semibold text-[#A83246] underline underline-offset-4 cursor-pointer"
+                          >
+                            Tirar a vista 3D
                           </button>
-                        );
-                      })}
+                        )}
+                      </div>
                     </div>
-                  )}
-                  {temPaginaEntorno && temMapaFluxoSolar && (
-                    <div className="inline-flex items-center rounded-md border border-[#DCE4DF] bg-[#F7FAF8] p-0.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setModoMapaEntorno("rgb")}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
-                          modoMapaEntorno === "rgb"
-                            ? "bg-[#255841] text-white"
-                            : "text-[#52605B] hover:text-[#18221F]"
-                        }`}
-                        title="Exibir foto aérea RGB na Página 05"
-                      >
-                        Satélite
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setModoMapaEntorno("fluxo")}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
-                          modoMapaEntorno === "fluxo"
-                            ? "bg-orange-600 text-white"
-                            : "text-[#52605B] hover:text-[#18221F]"
-                        }`}
-                        title="Exibir Mapa de Fluxo Solar Anual na Página 05 (também sai no PDF)"
-                      >
-                        Fluxo Solar
-                      </button>
-                    </div>
-                  )}
-                  {vista3DLaudo && (
-                    <button
-                      type="button"
-                      onClick={() => setVista3DLaudo(null)}
-                      className="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-800 font-semibold border border-rose-200 shrink-0 cursor-pointer"
-                      title="Remover página da Vista 3D do relatório"
-                    >
-                      × Remover 3D
-                    </button>
-                  )}
+                  </details>
                 </div>
               )}
             </div>
@@ -4983,7 +4927,7 @@ export default function VectorZoneamento() {
                   >
                     <div className="flex items-center justify-between w-full">
                       <span className="text-[10px] font-black uppercase tracking-[0.14em] text-orange-700">
-                        Telhado & Solar
+                        {telhadoCompartilhado ? "Telhado do prédio" : "Telhado & Solar"}
                       </span>
                       <Zap className="size-4 text-orange-600" />
                     </div>
@@ -4996,7 +4940,9 @@ export default function VectorZoneamento() {
                             : `${formatarNumero(areaTelhado.areaM2, 0)} m²`}
                       </p>
                       <p className="text-xs text-[#52605B] mt-0.5 line-clamp-1">
-                        {economiaSolar
+                        {telhadoCompartilhado
+                          ? "Área comum: depende do condomínio"
+                          : economiaSolar
                           ? `Economia resid. est.: ${formatarMoeda(economiaSolar.economiaMensalEstimada)}/mês`
                           : `Área da cobertura (${areaTelhado.origem === "medida" ? "medida DSM" : "referência"}): ${formatarNumero(areaTelhado.areaM2, 0)} m²`}
                       </p>
@@ -5058,7 +5004,7 @@ export default function VectorZoneamento() {
                   const azRef =
                     azimuteFachadaAtual ?? azimuteNominal(fachadaAtual);
                   const orient = nomeOrientacao(azRef);
-                  const chaveOrient = semAcento(orient.nome);
+                  const chaveOrient = grupoFachada(azRef);
 
                   const resumoTurnosPainel = ESTACOES_RELATORIO.map((est) => {
                     const horariosObj = calculoSolarNaAlturaAtiva?.[est] || {};
@@ -5415,6 +5361,21 @@ export default function VectorZoneamento() {
                     },
                   ];
 
+                  const modulosVisiveis = cardsModulos.filter((c) => c.visivel !== false);
+                  const proximoModulo =
+                    modulosVisiveis[modulosVisiveis.findIndex((c) => c.id === moduloPainel) + 1];
+                  // No celular o conteúdo fica abaixo dos botões: leva a pessoa até ele
+                  const abrirModulo = (id: (typeof cardsModulos)[number]["id"]) => {
+                    setModuloPainel(id);
+                    if (window.matchMedia("(max-width: 639px)").matches) {
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector("[data-modulo]")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                      );
+                    }
+                  };
+
                   return (
                     <section
                       ref={modulosPainelRef}
@@ -5426,7 +5387,7 @@ export default function VectorZoneamento() {
                             Central de Dados Técnicos
                           </p>
                           <h3 className="text-lg font-black text-[#18221F]">
-                            Explore cada módulo do diagnóstico clicando nos cards
+                            Escolha o que quer ver
                           </h3>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -5462,23 +5423,6 @@ export default function VectorZoneamento() {
                               <Building2 className="size-3.5 mr-1.5" /> Simulador 3D ↓
                             </Button>
                           )}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setAbaAtiva("laudo")}
-                            className="rounded-full h-8 text-[11px] font-bold border-[#DCE4DF] cursor-pointer"
-                          >
-                            <FileText className="size-3.5 mr-1.5" /> Relatório orientativo (
-                            {totalPaginas} págs.)
-                          </Button>
-                          <Button
-                            type="button"
-                            onClick={exportarPDF}
-                            disabled={exportandoPdf}
-                            className="rounded-full h-8 text-[11px] font-bold bg-[#255841] hover:bg-[#1D4633] text-white cursor-pointer"
-                          >
-                            <Download className="size-3.5 mr-1.5" /> Baixar PDF
-                          </Button>
                         </div>
                       </div>
 
@@ -5496,7 +5440,7 @@ export default function VectorZoneamento() {
                       )}
 
                       {/* Cards Clicáveis de Navegação dos Módulos */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-2 sm:gap-3">
                         {cardsModulos
                           .filter((c) => c.visivel !== false)
                           .map((card) => {
@@ -5506,10 +5450,10 @@ export default function VectorZoneamento() {
                               <button
                                 key={card.id}
                                 type="button"
-                                onClick={() => setModuloPainel(card.id)}
+                                onClick={() => abrirModulo(card.id)}
                                 title={`${card.titulo} — ${card.subtitulo}`}
                                 aria-label={`${card.titulo}: ${card.subtitulo}`}
-                                className={`text-left rounded-2xl border p-3.5 transition-all cursor-pointer flex items-start gap-3 ${
+                                className={`text-left rounded-2xl border p-2.5 sm:p-3.5 transition-all cursor-pointer flex items-center sm:items-start gap-2 sm:gap-3 ${
                                   ativo
                                     ? "bg-[#255841] border-[#255841] text-white shadow-md"
                                     : "bg-white border-[#DCE4DF] hover:border-[#255841]/50 text-[#18221F] shadow-2xs"
@@ -5525,11 +5469,11 @@ export default function VectorZoneamento() {
                                   <Icone className="size-4" />
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="text-xs font-black leading-tight truncate">
+                                  <p className="text-[13px] sm:text-xs font-bold leading-tight sm:truncate">
                                     {card.titulo}
                                   </p>
                                   <p
-                                    className={`text-[10.5px] mt-0.5 truncate ${
+                                    className={`hidden sm:block text-[10.5px] mt-0.5 truncate ${
                                       ativo ? "text-white/80" : "text-[#52605B]"
                                     }`}
                                   >
@@ -5542,7 +5486,10 @@ export default function VectorZoneamento() {
                       </div>
 
                       {/* Conteúdo do Módulo Selecionado */}
-                      <div className="rounded-3xl border border-[#DCE4DF] bg-white p-5 sm:p-6 shadow-sm">
+                      <div
+                        data-modulo
+                        className="painel-modulo scroll-mt-20 rounded-3xl border border-[#DCE4DF] bg-white p-4 sm:p-6 shadow-sm"
+                      >
                         {/* MÓDULO 1: HORÁRIOS DO SOL & MATRIZ SOLAR ARQUITETÔNICA */}
                         {moduloPainel === "horarios" &&
                           (() => {
@@ -5684,26 +5631,24 @@ export default function VectorZoneamento() {
                                   </div>
 
                                   <div className="overflow-x-auto pb-1">
-                                    <div className="min-w-[600px] space-y-2">
+                                    <div className="matriz-sol sm:min-w-[600px] space-y-2">
                                       {/* Faixa de Turnos (Manhã / Meio-dia / Tarde) */}
-                                      <div className="grid grid-cols-[92px_repeat(13,minmax(0,1fr))] gap-1.5 text-[9.5px] font-mono uppercase tracking-[0.14em] text-[#7A8883]">
+                                      <div className="grid grid-cols-[30px_repeat(13,minmax(0,1fr))] sm:grid-cols-[92px_repeat(13,minmax(0,1fr))] gap-[2px] sm:gap-1.5 text-[9.5px] font-mono uppercase tracking-[0.14em] text-[#7A8883]">
                                         <span />
                                         <span className="col-span-5 text-center border-b border-[#DCE4DF] pb-1">
-                                          Manhã · 06h–10h
+                                          Manhã<span className="hidden sm:inline"> · 06h–10h</span>
                                         </span>
                                         <span className="col-span-4 text-center border-b border-[#DCE4DF] pb-1">
-                                          Meio-dia · 11h–14h
+                                          Meio-dia<span className="hidden sm:inline"> · 11h–14h</span>
                                         </span>
                                         <span className="col-span-4 text-center border-b border-[#DCE4DF] pb-1">
-                                          Tarde · 15h–18h
+                                          Tarde<span className="hidden sm:inline"> · 15h–18h</span>
                                         </span>
                                       </div>
 
                                       {/* Grid de Horas + Estações */}
-                                      <div className="grid grid-cols-[92px_repeat(13,minmax(0,1fr))] gap-1.5 items-center text-xs font-mono">
-                                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7570]">
-                                          Estação
-                                        </span>
+                                      <div className="grid grid-cols-[30px_repeat(13,minmax(0,1fr))] sm:grid-cols-[92px_repeat(13,minmax(0,1fr))] gap-[2px] sm:gap-1.5 items-center text-xs font-mono">
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7570]"><span className="hidden sm:inline">Estação</span></span>
                                         {[
                                           6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
                                           16, 17, 18,
@@ -5712,7 +5657,8 @@ export default function VectorZoneamento() {
                                             key={h}
                                             className="text-center text-[10.5px] text-[#52605B] font-semibold tabular-nums"
                                           >
-                                            {String(h).padStart(2, "0")}h
+                                            {String(h).padStart(2, "0")}
+                                            <span className="hidden sm:inline">h</span>
                                           </span>
                                         ))}
 
@@ -5721,8 +5667,11 @@ export default function VectorZoneamento() {
                                             calculoSolarNaAlturaAtiva?.[est] || {};
                                           return (
                                             <div key={est} className="contents">
-                                              <span className="font-sans text-xs font-bold text-[#14261E] pr-2">
-                                                {ROTULO_ESTACAO[est]}
+                                              <span className="font-sans text-xs font-bold text-[#14261E] sm:pr-2">
+                                                <span className="hidden sm:inline">{ROTULO_ESTACAO[est]}</span>
+                                                <span className="sm:hidden text-[11px]">
+                                                  {ROTULO_ESTACAO[est].slice(0, 3)}
+                                                </span>
                                               </span>
                                               {[
                                                 6, 7, 8, 9, 10, 11, 12, 13, 14,
@@ -5808,7 +5757,7 @@ export default function VectorZoneamento() {
 
                                 {/* Tabela Executiva por Turno (tipografia limpa, sem badges infantis) */}
                                 <div className="overflow-x-auto rounded-2xl border border-[#DCE4DF] bg-white">
-                                  <table className="w-full text-left border-collapse min-w-[640px]">
+                                  <table className="tabela-cartoes w-full text-left border-collapse sm:min-w-[640px]">
                                     <thead>
                                       <tr className="bg-[#14261E] font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white">
                                         <th className="py-2.5 px-4">Estação</th>
@@ -5862,16 +5811,16 @@ export default function VectorZoneamento() {
                                             <td className="py-3 px-4 font-bold text-[#14261E]">
                                               {r.rotulo}
                                             </td>
-                                            <td className="py-3 px-4">
+                                            <td data-rotulo="Manhã (06h–10h)" className="py-3 px-4">
                                               {badgeTurno(r.manha)}
                                             </td>
-                                            <td className="py-3 px-4">
+                                            <td data-rotulo="Meio-dia (11h–14h)" className="py-3 px-4">
                                               {badgeTurno(r.meioDia)}
                                             </td>
-                                            <td className="py-3 px-4">
+                                            <td data-rotulo="Tarde (15h–18h)" className="py-3 px-4">
                                               {badgeTurno(r.tarde)}
                                             </td>
-                                            <td className="py-3 px-4 font-mono text-[11.5px] font-semibold text-[#255841]">
+                                            <td data-rotulo="Janela de sol direto" className="py-3 px-4 font-mono text-[11.5px] font-semibold text-[#255841]">
                                               {r.janelaTexto}
                                             </td>
                                           </tr>
@@ -5907,17 +5856,14 @@ export default function VectorZoneamento() {
                         {/* MÓDULO 2: CARTA SOLAR COMPLETA */}
                         {moduloPainel === "carta" && (
                           <div className="max-w-4xl mx-auto">
-                            <PaginaCartaSolar
+                            <CartaSolarPainel
                               fachadaAtual={fachadaAtual}
                               sombreamentoReal={sombreamentoReal}
                               perfilHorizonte={perfilHorizonteReal}
                               calculoSolarAtual={calculoSolarNaAlturaAtiva}
                               percentualReal={percentualReal}
                               fonteSombreamentoResumo={fonteSombreamentoResumo}
-                              leituraSolar={leituraSolar}
                               obstrucaoPrincipal={obstrucaoPrincipal}
-                              totalPaginas={totalPaginas}
-                              modoPainel
                             />
                           </div>
                         )}
@@ -6288,6 +6234,14 @@ export default function VectorZoneamento() {
                                     {formatarNumero(areaTelhado.areaM2, 0)} m²
                                   </span>
                                 </div>
+                                {telhadoCompartilhado && (
+                                  <p className="text-xs text-[#18221F] leading-relaxed">
+                                    O telhado é área comum do prédio. O potencial
+                                    abaixo é do edifício inteiro e depende de decisão
+                                    do condomínio; não representa economia para esta
+                                    unidade.
+                                  </p>
+                                )}
                                 {economiaSolar && (
                                   <p className="text-xs text-[#18221F] leading-relaxed">
                                     {economiaSolar.textoImpacto}
@@ -6371,14 +6325,15 @@ export default function VectorZoneamento() {
                                   </>
                                 ) : (
                                   <p className="text-xs text-[#52605B]">
-                                    Dados pluviométricos insuficientes para
-                                    estimar captação neste endereço.
+                                    {telhadoCompartilhado
+                                      ? "A captação de chuva usa o telhado, que é área comum. Só é viável como projeto do condomínio."
+                                      : "Dados pluviométricos insuficientes para estimar captação neste endereço."}
                                   </p>
                                 )}
                               </div>
                             </div>
 
-                            {/* Climograma 12 Meses (INMET 2021-2025) & Risco de Condensação / Mofo (ISO 13788) */}
+                            {/* Climograma 12 Meses (INMET) & Risco de Condensação / Mofo (ISO 13788) */}
                             {climaInmetLaudo && riscoCondensacaoLaudo && (
                               <div className="space-y-4 pt-4 border-t border-[#EEF2EF]">
                                 <ClimogramaInmet
@@ -6451,10 +6406,10 @@ export default function VectorZoneamento() {
                                     </div>
                                     <div className="rounded-xl bg-white border border-[#DCE4DF] p-2.5">
                                       <span className="block font-mono text-[9.5px] uppercase text-[#6B7570]">
-                                        Meses críticos
+                                        Meses com risco de bolor
                                       </span>
                                       <strong className="mt-0.5 block font-mono text-xs font-extrabold text-[#18221F]">
-                                        {riscoCondensacaoLaudo.mesesCriticos}/12 meses
+                                        {riscoCondensacaoLaudo.mesesRiscoMofo}/12 meses
                                       </strong>
                                     </div>
                                   </div>
@@ -6490,6 +6445,15 @@ export default function VectorZoneamento() {
                           </div>
                         )}
                       </div>
+                      {proximoModulo && (
+                        <button
+                          type="button"
+                          onClick={() => abrirModulo(proximoModulo.id)}
+                          className="sm:hidden w-full min-h-12 rounded-2xl border border-[#255841]/30 bg-white px-4 text-sm font-semibold text-[#255841] cursor-pointer"
+                        >
+                          Próximo: {proximoModulo.titulo} →
+                        </button>
+                      )}
                     </section>
                   );
                 })()}
@@ -6558,1278 +6522,81 @@ export default function VectorZoneamento() {
                 )}
             </div>
 
-            {/* ── ABA 2: PRÉVIA DO RELATÓRIO A4 (PADRÃO IMPRESSÃO 850px, COM SCROLL NO MOBILE) ── */}
-            {abaAtiva === "laudo" && (
-              <div className="space-y-4">
-                <div className="overflow-x-auto pb-2 -mx-1 px-1">
-                  <div
-                    ref={relatorioRef}
-                    className="w-[820px] max-w-none md:w-full md:max-w-[850px] mx-auto bg-[#E5ECE7] border border-[#D4DFD7] flex flex-col gap-8 p-4 sm:p-6 rounded-2xl shadow-inner"
-                  >
-                {/* PÁGINA 1: CAPA */}
-                <CapaRelatorio
-                  nomeProjeto={form.nomeProjeto || "Projeto Bioclimático"}
-                  endereco={
-                    dadosBioclimaticos.endereco ||
-                    `${form.logradouro}${
-                      form.numero ? ", " + form.numero : ""
-                    }${form.bairro ? " - " + form.bairro : ""}, ${
-                      form.cidade
-                    } - ${form.uf}`
-                  }
-                  fachada={rotuloFachadaPadronizado}
-                  zona={dadosBioclimaticos.zona}
-                  subzona={dadosBioclimaticos.subzona}
-                  nota={dadosBioclimaticos.score_bioclimatico?.nota}
-                  resumoScore={dadosBioclimaticos.score_bioclimatico?.resumo}
-                  fonteSolar={
-                    fonteSombreamentoResumo === "perfil_real_dsm"
-                      ? "Trajetória + DSM"
-                      : "Trajetória calculada"
-                  }
-                  clima={{
-                    tempMedia: dadosBioclimaticos.temp_media,
-                    tempMin: dadosBioclimaticos.temp_bulbo_seco_min,
-                    tempMax: dadosBioclimaticos.temp_bulbo_seco_max,
-                    tempMinInverno: extremosClimaLaudo?.minInvernoC ?? null,
-                    tempMaxVerao: extremosClimaLaudo?.maxVeraoC ?? null,
-                    estacaoNome: climaInmetLaudo?.estacao?.nome ?? null,
-                    umidade: dadosBioclimaticos.umidade_media,
-                    radiacao: dadosBioclimaticos.radiacao_media,
-                  }}
-                  economiaAgua={economiaAgua}
-                  economiaSolar={economiaSolar}
-                  potencialFotovoltaico={potencialFotovoltaico}
-                  areaTelhado={areaTelhado}
-                  chuvaMilimetros={chuvaMilimetros}
-                  imageryDate={imageryDateResumo}
-                  coberturaMascara={coberturaMascaraResumo}
-                  cotaBaseMetros={cotaBaseResumo}
-                  fluxoSolar={fluxoSolarReal}
-                  totalPaginas={totalPaginas}
-                  marcaLaudo={marcaLaudo}
-                  imagemAerea={
-                    typeof mapaEntornoAtual?.imagem === "string"
-                      ? mapaEntornoAtual.imagem
-                      : null
-                  }
-                  codigoLaudo={codigoLaudo}
-                  andarLabel={
-                    Number.isFinite(andarAnalise) && andarAnalise > 0
-                      ? `${andarAnalise}º andar (~${formatarNumero(alturaJanelaAnalise, 1)} m)`
-                      : `Térreo (~${formatarNumero(alturaJanelaAnalise, 1)} m)`
-                  }
-                  sumarioPaginas={sumarioPaginasLaudo}
-                  resumoPrediosSimulados={resumoPrediosSimulados}
-                />
-
-                {/* PÁGINA 2: DIAGNÓSTICO DA ZONA BIOCLIMÁTICA */}
-                <div
-                  id="pdf-page-2"
-                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col"
-                >
-                  <LaudoTopBar />
-                  <div className="flex-1 flex flex-col justify-start gap-3 py-2">
-                    <LaudoPageHeader
-                      secao="ENQUADRAMENTO NORMATIVO ABNT NBR 15220-3:2024"
-                      titulo={`Zona Bioclimática ${dadosBioclimaticos.zona}${dadosBioclimaticos.subzona} · ${dadosBioclimaticos.municipio || form.cidade}/${dadosBioclimaticos.uf || form.uf}`}
-                      paginaAtual={2}
-                      totalPaginas={totalPaginas}
-                      marcaLaudo={marcaLaudo}
-                      codigoLaudo={codigoLaudo}
+            {/* ── ABA 2: RELATÓRIO ── */}
+            {/* Permanece montado durante a exportação: desmontar quebraria as páginas do PDF */}
+            {(abaAtiva === "laudo" || exportandoPdf) && (
+              <RelatorioLaudo
+                containerRef={relatorioRef}
+                modoA4={exportandoPdf}
+                paginas={paginasLaudo}
+                nomeProjeto={form.nomeProjeto || "Projeto Bioclimático"}
+                endereco={
+                  dadosBioclimaticos.endereco ||
+                  `${form.logradouro}${form.numero ? ", " + form.numero : ""}${
+                    form.bairro ? " - " + form.bairro : ""
+                  }, ${form.cidade} - ${form.uf}`
+                }
+                cidade={dadosBioclimaticos.municipio || form.cidade}
+                uf={dadosBioclimaticos.uf || form.uf}
+                municipioSlug={climaInmetLaudo?.municipioMatch?.slug}
+                codigoLaudo={codigoLaudo}
+                marca={marcaLaudo}
+                dados={dadosBioclimaticos}
+                zona={`${dadosBioclimaticos.zona ?? ""}${dadosBioclimaticos.subzona ?? ""}`}
+                zonaCodigo={zonaCodigoWellness}
+                fachadaInformada={fachadaAtual}
+                rotuloFachada={rotuloFachadaPadronizado}
+                azimuteFachada={azimuteFachadaAtual ?? azimuteNominal(fachadaAtual)}
+                azimuteInformado={azimuteNominal(fachadaAtual)}
+                andar={andarAnalise}
+                alturaJanelaM={alturaJanelaAtiva}
+                entornoPlanta={entornoPlanta.entorno}
+                clima={climaInmetLaudo}
+                risco={riscoCondensacaoLaudo}
+                extremos={extremosClimaLaudo}
+                calculoSolar={calculoSolarNaAlturaAtiva}
+                percentualSol={percentualReal}
+                relevoReal={fonteSombreamentoResumo === "perfil_real_dsm"}
+                perfil={perfilHorizonteReal}
+                setores={setoresEntorno}
+                direcaoPrincipal={direcaoPrincipal}
+                obstrucao={obstrucaoPrincipal}
+                mapaAereo={
+                  mapaEntornoAtual?.imagem && mapaEntornoAtual?.observador ? (
+                    <MapaEntorno
+                      mapa={mapaEntornoAtual}
+                      perfil={perfilHorizonteReal}
+                      azimuteFachada={azimuteFachadaAtual}
+                      calculoSolar={calculoSolarNaAlturaAtiva}
+                      modoMapa={modoMapaEntorno}
+                      prediosSimulados={prediosSimulados}
+                      estacaoSelecionada={estacaoMapaEntorno}
+                      compacto
                     />
-
-                    <div className="bg-[#F7FAF8] border border-[#DCE4DF] border-l-4 border-l-[#255841] rounded-xl p-3.5">
-                      <p className="text-[9px] font-mono font-bold uppercase tracking-[0.14em] text-[#255841] flex items-center gap-1.5 mb-1">
-                        <Thermometer className="size-3.5" /> Comportamento
-                        Climático da Subzona {dadosBioclimaticos.zona}
-                        {dadosBioclimaticos.subzona}
-                      </p>
-                      <p className="text-[10.5px] text-[#18221F] leading-relaxed font-medium">
-                        {dadosBioclimaticos.resumo_climatico ||
-                          `O município de ${
-                            dadosBioclimaticos.municipio || form.cidade
-                          } insere-se na Zona Bioclimática ${
-                            dadosBioclimaticos.zona
-                          }${dadosBioclimaticos.subzona} (${
-                            dadosBioclimaticos.caracteristica || "Oficial"
-                          }).`}
-                      </p>
-                    </div>
-
-                    {(dadosBioclimaticos.desafio_inverno ||
-                      dadosBioclimaticos.desafio_verao) && (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div className="rounded-xl bg-[#F2F7FA] border border-[#C8D9E2] border-l-4 border-l-[#2E5A72] p-3">
-                          <p className="text-[8.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#1E4458]">
-                            Solicitação de Inverno
-                          </p>
-                          <p className="text-[9.5px] leading-snug text-[#18221F] mt-1">
-                            {dadosBioclimaticos.desafio_inverno}
-                          </p>
-                        </div>
-                        <div className="rounded-xl bg-[#FBF7EE] border border-[#E3D2AE] border-l-4 border-l-[#B89352] p-3">
-                          <p className="text-[8.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#6F4C10]">
-                            Solicitação de Verão
-                          </p>
-                          <p className="text-[9.5px] leading-snug text-[#18221F] mt-1">
-                            {dadosBioclimaticos.desafio_verao}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {(() => {
-                      const confortoDetalhado: Array<{
-                        diretriz: string;
-                        detalhamento?: string;
-                      }> =
-                        Array.isArray(
-                          dadosBioclimaticos.diretrizes_conforto_detalhadas,
-                        ) &&
-                        dadosBioclimaticos.diretrizes_conforto_detalhadas
-                          .length > 0
-                          ? dadosBioclimaticos.diretrizes_conforto_detalhadas
-                          : (Array.isArray(
-                              dadosBioclimaticos.estrategias_conforto,
-                            )
-                              ? dadosBioclimaticos.estrategias_conforto
-                              : []
-                            ).map((d: string) => ({
-                              diretriz: d,
-                              detalhamento:
-                                "Estratégia passiva recomendada para esta subzona.",
-                            }));
-
-                      const resilienciaDetalhada: Array<{
-                        diretriz: string;
-                        detalhamento?: string;
-                      }> =
-                        Array.isArray(
-                          dadosBioclimaticos.diretrizes_resiliencia_detalhadas,
-                        ) &&
-                        dadosBioclimaticos.diretrizes_resiliencia_detalhadas
-                          .length > 0
-                          ? dadosBioclimaticos.diretrizes_resiliencia_detalhadas
-                          : (Array.isArray(
-                              dadosBioclimaticos.estrategias_resiliencia,
-                            )
-                              ? dadosBioclimaticos.estrategias_resiliencia
-                              : []
-                            ).map((d: string) => ({
-                              diretriz: d,
-                              detalhamento:
-                                "Medida de resiliência física para o clima regional.",
-                            }));
-
-                      return (
-                        <div className="grid flex-1 grid-cols-2 gap-3">
-                          <div className="h-full rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#F7FAF8] p-3 space-y-2">
-                            <p className="text-[8.5px] font-mono font-bold uppercase tracking-wider text-[#255841]">
-                              Conforto Térmico ({confortoDetalhado.length})
-                            </p>
-                            {confortoDetalhado.slice(0, 4).map((item, idx) => (
-                              <div
-                                key={idx}
-                                className="rounded-lg bg-white border border-[#DCE4DF] p-2 flex items-start gap-2"
-                              >
-                                <span className="shrink-0 mt-0.5 rounded bg-[#EBF3EE] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#255841]">
-                                  {String(idx + 1).padStart(2, "0")}
-                                </span>
-                                <div className="min-w-0">
-                                  <p className="text-[9.5px] font-semibold text-[#18221F] leading-snug">
-                                    {item.diretriz}
-                                  </p>
-                                  {item.detalhamento && (
-                                    <p className="text-[8.2px] text-[#52605B] mt-0.5 leading-snug">
-                                      {item.detalhamento}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="h-full rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#18221F] bg-[#F7FAF8] p-3 space-y-2">
-                            <p className="text-[8.5px] font-mono font-bold uppercase tracking-wider text-[#18221F]">
-                              Resiliência Climática ({resilienciaDetalhada.length})
-                            </p>
-                            {resilienciaDetalhada
-                              .slice(0, 4)
-                              .map((item, idx) => (
-                                <div
-                                  key={idx}
-                                  className="rounded-lg bg-white border border-[#DCE4DF] p-2 flex items-start gap-2"
-                                >
-                                  <span className="shrink-0 mt-0.5 rounded bg-[#EEF2F0] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#18221F]">
-                                    {String(idx + 1).padStart(2, "0")}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-[9.5px] font-semibold text-[#18221F] leading-snug">
-                                      {item.diretriz}
-                                    </p>
-                                    {item.detalhamento && (
-                                      <p className="text-[8.2px] text-[#52605B] mt-0.5 leading-snug">
-                                        {item.detalhamento}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    <aside className="mt-auto rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-2.5 text-[9px] leading-relaxed text-[#52605B]">
-                      As diretrizes são referências para a subzona climática e
-                      devem ser compatibilizadas com implantação, orientação
-                      real dos vãos, ventilação, uso e requisitos do projeto.
-                    </aside>
-                  </div>
-
-                  <LaudoPageFooter
-                    notaEsquerda="Diagnóstico de Zoneamento Bioclimático · ABNT NBR 15220-3:2024 e INMET"
-                    marcaLaudo={marcaLaudo}
-                    codigoLaudo={codigoLaudo}
-                  />
-                </div>
-
-                {/* BLOCO I (CONT.): CLIMOGRAMA 12 MESES (INMET) + RISCO DE MOFO (ISO 13788) */}
-                {temPaginaClima && climaInmetLaudo && riscoCondensacaoLaudo && (
-                  <div
-                    id="pdf-page-clima"
-                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-6 pb-5 flex flex-col justify-between"
-                  >
-                    <LaudoTopBar />
-                    <div className="flex-1 min-h-0 flex flex-col justify-start gap-2.5 py-1">
-                      <LaudoPageHeader
-                        secao="SAZONALIDADE CLIMÁTICA & HIGROTERMIA"
-                        titulo="Climograma 12 Meses (INMET) & Risco de Condensação/Mofo (ISO 13788)"
-                        paginaAtual={numPaginaClima}
-                        totalPaginas={totalPaginas}
-                        marcaLaudo={marcaLaudo}
-                        codigoLaudo={codigoLaudo}
-                        compacto
-                      />
-
-                      <ClimogramaInmet
-                        estacao={climaInmetLaudo.estacao}
-                        distanciaKm={climaInmetLaudo.distanciaKm}
-                        cidadeNome={
-                          dadosBioclimaticos.municipio ||
-                          form.cidade ||
-                          climaInmetLaudo.estacao.nome
-                        }
-                        compactoPdf
-                      />
-
-                      {/* Diagnóstico de Condensação & Mofo (ISO 13788) */}
-                      <section
-                        style={{
-                          backgroundColor: "#F7FAF8",
-                          borderColor: "#DCE4DF",
-                          borderLeft:
-                            riscoCondensacaoLaudo.nivel === "alto"
-                              ? "4px solid #A83246"
-                              : riscoCondensacaoLaudo.nivel === "moderado"
-                                ? "4px solid #B89352"
-                                : "4px solid #255841",
-                        }}
-                        className="rounded-xl border p-3 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <Droplets className="size-3.5 text-[#2E5A72] shrink-0" />
-                            <h3 className="text-[9px] font-mono font-bold uppercase tracking-[0.12em] text-[#14261E]">
-                              Diagnóstico de Condensação Superficial &amp; Mofo (ISO 13788)
-                            </h3>
-                          </div>
-                          <span
-                            style={
-                              riscoCondensacaoLaudo.nivel === "alto"
-                                ? {
-                                    backgroundColor: "#FDF2F4",
-                                    borderColor: "#EABAC3",
-                                    color: "#882236",
-                                  }
-                                : riscoCondensacaoLaudo.nivel === "moderado"
-                                  ? {
-                                      backgroundColor: "#FBF6EC",
-                                      borderColor: "#DFC99B",
-                                      color: "#6F4C10",
-                                    }
-                                  : {
-                                      backgroundColor: "#EBF3EE",
-                                      borderColor: "#C1D9C9",
-                                      color: "#255841",
-                                    }
-                            }
-                            className="rounded-full border px-2 py-0.5 font-mono text-[8px] font-bold uppercase"
-                          >
-                            Risco {riscoCondensacaoLaudo.nivel}
-                          </span>
-                        </div>
-
-                        <p className="text-[8.8px] leading-relaxed text-[#18221F]">
-                          {riscoCondensacaoLaudo.resumo}
-                        </p>
-
-                        <div className="grid grid-cols-4 gap-2 text-center">
-                          <div
-                            style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
-                            className="rounded-lg border px-2 py-1.5"
-                          >
-                            <span className="block font-mono text-[7.5px] uppercase text-[#687570]">
-                              Mês mais frio
-                            </span>
-                            <strong className="mt-0.5 block font-mono text-[9.5px] font-bold text-[#14261E]">
-                              {riscoCondensacaoLaudo.mesMaisFrio.mesCurto} ·{" "}
-                              {riscoCondensacaoLaudo.mesMaisFrio.tempMin
-                                .toFixed(1)
-                                .replace(".", ",")}
-                              °C
-                            </strong>
-                          </div>
-                          <div
-                            style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
-                            className="rounded-lg border px-2 py-1.5"
-                          >
-                            <span className="block font-mono text-[7.5px] uppercase text-[#687570]">
-                              Canto s/ isolante
-                            </span>
-                            <strong className="mt-0.5 block font-mono text-[9.5px] font-bold text-[#2E5A72]">
-                              {riscoCondensacaoLaudo.tempCantoFrioC
-                                .toFixed(1)
-                                .replace(".", ",")}{" "}
-                              °C
-                            </strong>
-                          </div>
-                          <div
-                            style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
-                            className="rounded-lg border px-2 py-1.5"
-                          >
-                            <span className="block font-mono text-[7.5px] uppercase text-[#687570]">
-                              Ponto de orvalho
-                            </span>
-                            <strong className="mt-0.5 block font-mono text-[9.5px] font-bold text-[#14261E]">
-                              {riscoCondensacaoLaudo.pontoOrvalhoC
-                                .toFixed(1)
-                                .replace(".", ",")}{" "}
-                              °C
-                            </strong>
-                          </div>
-                          <div
-                            style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
-                            className="rounded-lg border px-2 py-1.5"
-                          >
-                            <span className="block font-mono text-[7.5px] uppercase text-[#687570]">
-                              Meses críticos
-                            </span>
-                            <strong className="mt-0.5 block font-mono text-[9.5px] font-bold text-[#14261E]">
-                              {riscoCondensacaoLaudo.mesesCriticos} / 12 meses
-                            </strong>
-                          </div>
-                        </div>
-
-                        <div
-                          style={{ backgroundColor: "#FFFFFF", borderColor: "#DCE4DF" }}
-                          className="rounded-lg border p-2.5 grid grid-cols-2 gap-3 text-[8.2px] leading-snug"
-                        >
-                          <div>
-                            <p className="font-mono font-bold uppercase tracking-wider text-[7.6px] text-[#255841] mb-1">
-                              Medidas preventivas recomendadas
-                            </p>
-                            <ul className="space-y-0.5 text-[#35473F]">
-                              {riscoCondensacaoLaudo.nivel === "alto" ? (
-                                <>
-                                  <li>• Evitar armários embutidos colados a paredes externas frias sem câmara ventilada.</li>
-                                  <li>• Adotar revestimento interno isolante (drywall + lã mineral/EPS) em pontes térmicas de vigas e pilares.</li>
-                                  <li>• Prever renovação de ar mecânica (ERV) ou ventilação higiênica diária em dormitórios.</li>
-                                </>
-                              ) : riscoCondensacaoLaudo.nivel === "moderado" ? (
-                                <>
-                                  <li>• Priorizar ventilação cruzada após banho e sono para manter umidade interna abaixo de 65% UR.</li>
-                                  <li>• Tratar cantos de fachadas sombreadas (Sul/SE/SO) com argamassa térmica ou parede de menor U.</li>
-                                  <li>• Especificar esquadrias com boa estanqueidade e evitar frestas com infiltração de chuva dirigida.</li>
-                                </>
-                              ) : (
-                                <>
-                                  <li>• Manter ventilação natural permanente para dissipar a carga de umidade do ar externo.</li>
-                                  <li>• Garantir exaustão dedicada em banheiros, lavanderias e cozinhas para evitar acúmulo de vapor.</li>
-                                  <li>• Especificar tintas minerais/acrílicas com permeabilidade ao vapor e aditivo antimofo.</li>
-                                </>
-                              )}
-                            </ul>
-                          </div>
-                          <div>
-                            <p className="font-mono font-bold uppercase tracking-wider text-[7.6px] text-[#14261E] mb-1">
-                              Premissas normativas do cálculo
-                            </p>
-                            <p className="text-[#52605B]">
-                              Simulação higrotérmica conforme <strong className="text-[#18221F]">ISO 13788:2012</strong> (limiar de mofo a 80% UR: {riscoCondensacaoLaudo.tempCriticaMofoC.toFixed(1).replace(".", ",")} °C) e Magnus-Tetens (orvalho 100% UR), considerando dormitório fechado a 20 °C e 72% UR interna em parede externa de concreto sem isolamento (U = 3,70 W/m²·K, Rsi = 0,25 m²·K/W) frente às mínimas mensais da estação INMET {climaInmetLaudo.estacao.codigoWmo}.
-                            </p>
-                          </div>
-                        </div>
-                      </section>
-                    </div>
-
-                    <LaudoPageFooter
-                      notaEsquerda="Série Climatológica INMET (2021–2025) · Avaliação Higrotérmica ISO 13788:2012"
-                      marcaLaudo={marcaLaudo}
-                      codigoLaudo={codigoLaudo}
-                    />
-                  </div>
-                )}
-
-                {/* BLOCO II: CARTA SOLAR, ENTORNO DSM & VISTA 3D */}
-                <PaginaCartaSolar
-                  fachadaAtual={fachadaAtual}
-                  sombreamentoReal={sombreamentoReal}
-                  perfilHorizonte={perfilHorizonteReal}
-                  calculoSolarAtual={calculoSolarNaAlturaAtiva}
-                  percentualReal={percentualReal}
-                  fonteSombreamentoResumo={fonteSombreamentoResumo}
-                  leituraSolar={leituraSolar}
-                  obstrucaoPrincipal={obstrucaoPrincipal}
-                  paginaAtual={numPaginaCartaSolar}
-                  totalPaginas={totalPaginas}
-                  marcaLaudo={marcaLaudo}
-                  codigoLaudo={codigoLaudo}
-                  resumoPrediosSimulados={resumoPrediosSimulados}
-                />
-
-                {temPaginaEntorno && (
-                  <div
-                    id="pdf-page-5"
-                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-6 pb-5 flex flex-col justify-between"
-                  >
-                    <LaudoTopBar />
-                    <div className="flex-1 min-h-0 flex flex-col justify-start gap-2 py-1">
-                      <LaudoPageHeader
-                        secao="ANÁLISE DE OBSTRUÇÕES DO ENTORNO (DSM)"
-                        titulo={`Fachada ${rotuloFachadaPadronizado} · ${rotuloRaioEntorno}`}
-                        paginaAtual={numPaginaEntorno}
-                        totalPaginas={totalPaginas}
-                        marcaLaudo={marcaLaudo}
-                        codigoLaudo={codigoLaudo}
-                        compacto
-                      />
-
-                      {imagemDsmAntiga && (
-                        <div
-                          style={{
-                            backgroundColor: "#FBF6EC",
-                            borderColor: "#DFC99B",
-                            color: "#5C4114",
-                          }}
-                          className="rounded-lg border px-2.5 py-1.5 text-[8px] leading-snug shrink-0"
-                        >
-                          <strong>Aviso — relevo DSM de {anoImagemDsm}:</strong>{" "}
-                          edificações ou árvores alteradas desde {anoImagemDsm} não aparecem neste mapa/tabela. Para conferência visual de obras recentes, utilize o <strong>Simulador 3D Real</strong> (malha urbana geralmente mais atualizada) e confirme em vistoria local.
-                        </div>
-                      )}
-
-                      <ResumoEntorno
-                        setores={setoresEntorno}
-                        direcaoPrincipal={direcaoPrincipal}
-                        azimuteFachada={azimuteFachadaAtual}
-                      />
-
-                      <div className="min-h-0 overflow-hidden">
-                        <MapaEntorno
-                          mapa={mapaEntornoAtual}
-                          perfil={perfilHorizonteReal}
-                          azimuteFachada={azimuteFachadaAtual}
-                          calculoSolar={calculoSolarNaAlturaAtiva}
-                          modoMapa={modoMapaEntorno}
-                          prediosSimulados={prediosSimulados}
-                          estacaoSelecionada={estacaoMapaEntorno}
-                          onSelectEstacao={setEstacaoMapaEntorno}
-                          compacto
-                        />
-                      </div>
-                    </div>
-
-                    <LaudoPageFooter
-                      notaEsquerda={`Mapeamento DSM por satélite${anoImagemDsm ? ` (${anoImagemDsm})` : ""} · ${rotuloRaioEntorno} a partir da fachada`}
-                      marcaLaudo={marcaLaudo}
-                      codigoLaudo={codigoLaudo}
-                    />
-                  </div>
-                )}
-
-                {vista3DLaudo && (
-                  <div
-                    id="pdf-page-3d"
-                    className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-7 pb-6 flex flex-col justify-between"
-                  >
-                    <LaudoTopBar />
-                    <div className="flex-1 flex flex-col justify-start gap-3 py-2">
-                      <LaudoPageHeader
-                        secao="REGISTRO DA SIMULAÇÃO ESPACIAL 3D"
-                        titulo={
-                          vista3DLaudo.modoVisual === "dsm"
-                            ? vista3DLaudo.mapaFluxoSolar
-                              ? "Relevo DSM 3D · Mapa de Fluxo Solar Anual"
-                              : vista3DLaudo.texturaSatelite
-                                ? "Relevo DSM 3D com Foto Aérea Real (Satélite)"
-                                : "Malha Digital de Superfície (DSM 3D)"
-                            : vista3DLaudo.fonteMaquete === "dsm"
-                              ? "Maquete 3D Simplificada · Perfil DSM"
-                              : "Maquete 3D do Entorno · OSM e DSM"
-                        }
-                        paginaAtual={numPagina3D}
-                        totalPaginas={totalPaginas}
-                        marcaLaudo={marcaLaudo}
-                        codigoLaudo={codigoLaudo}
-                      />
-
-                      <div className="rounded-2xl border border-[#DCE4DF] bg-[#0F172A] overflow-hidden shadow-xs">
-                        <img
-                          src={vista3DLaudo.dataUrl}
-                          alt="Vista capturada do Simulador Solar 3D"
-                          className="w-full h-auto max-h-[540px] object-contain block mx-auto"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-4 gap-2.5">
-                        <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#F7FAF8] p-2.5">
-                          <p className="text-[7.8px] font-mono font-semibold uppercase tracking-wider text-[#687570]">
-                            Estação & Horário
-                          </p>
-                          <p className="text-sm font-bold font-mono text-[#14261E] mt-0.5">
-                            {vista3DLaudo.estacao} · {vista3DLaudo.hora}h
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#F7FAF8] p-2.5">
-                          <p className="text-[7.8px] font-mono font-semibold uppercase tracking-wider text-[#687570]">
-                            Fachada & Janela
-                          </p>
-                          <p className="text-sm font-bold font-mono text-[#14261E] mt-0.5">
-                            {vista3DLaudo.azimute}° · {formatarNumero(vista3DLaudo.alturaJanelaM, 1)} m
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-[#DCE4DF] border-t-2 border-t-[#255841] bg-[#F7FAF8] p-2.5">
-                          <p className="text-[7.8px] font-mono font-semibold uppercase tracking-wider text-[#687570]">
-                            Posição Solar
-                          </p>
-                          <p className="text-sm font-bold font-mono text-[#14261E] mt-0.5">
-                            {vista3DLaudo.azimuteSolar != null && vista3DLaudo.elevacaoSolar != null
-                              ? `Az ${formatarNumero(vista3DLaudo.azimuteSolar, 0)}° · El ${formatarNumero(vista3DLaudo.elevacaoSolar, 1)}°`
-                              : "—"}
-                          </p>
-                        </div>
-                        <div
-                          className={`rounded-xl border border-t-2 p-2.5 ${
-                            vista3DLaudo.status === "sol"
-                              ? "border-[#DFC99B] border-t-[#B89352] bg-[#FBF7EE]"
-                              : vista3DLaudo.status === "bloqueado"
-                                ? "border-[#EABAC3] border-t-[#A83246] bg-[#FDF2F4]"
-                                : "border-[#DCE4DF] border-t-[#7A8883] bg-[#F7FAF8]"
-                          }`}
-                        >
-                          <p className="text-[7.8px] font-mono font-semibold uppercase tracking-wider text-[#52605B]">
-                            Condição na Janela
-                          </p>
-                          <p className="text-[11px] font-bold text-[#14261E] mt-0.5 leading-tight">
-                            {vista3DLaudo.statusLabel}
-                          </p>
-                        </div>
-                      </div>
-
-                      <aside className="mt-auto rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3 text-[9px] leading-relaxed text-[#52605B]">
-                        Registro gerado diretamente do Estúdio Solar 3D Vector-X para a fachada{" "}
-                        <strong className="text-[#18221F]">
-                          {vista3DLaudo.orientacao} ({vista3DLaudo.azimute}°)
-                        </strong>{" "}
-                        com janela simulada a{" "}
-                        <strong className="text-[#18221F]">
-                          {formatarNumero(vista3DLaudo.alturaJanelaM, 1)} m
-                        </strong>{" "}
-                        do solo. {vista3DLaudo.modoVisual === "maquete"
-                          ? vista3DLaudo.fonteMaquete === "dsm"
-                            ? "Os volumes representam pontos de obstáculo do perfil DSM, com geometria simplificada. A condição da janela permanece vinculada ao cálculo solar atual do DSM."
-                            : "Os volumes do entorno usam contornos do OpenStreetMap e alturas do DSM quando há amostras correspondentes; alturas sem medição são estimadas. Fonte: © OpenStreetMap contributors. A condição da janela permanece vinculada ao cálculo solar atual do DSM."
-                          : "A projeção de sombra reflete a posição solar calculada e os obstáculos mapeados no modelo digital de superfície (DSM)."}
-                      </aside>
-                    </div>
-
-                    <LaudoPageFooter
-                      notaEsquerda={`Anexo Visual 3D · ${form.nomeProjeto || "Imóvel Analisado"}`}
-                      marcaLaudo={marcaLaudo}
-                      codigoLaudo={codigoLaudo}
-                    />
-                  </div>
-                )}
-
-                {/* BLOCO III: GUIA PRÁTICO DA FACHADA (SOL POR TURNO + CÔMODOS + MATERIAIS) */}
-                <div
-                  id="pdf-page-4"
-                  className="pdf-page bg-white w-full aspect-[210/297] rounded-md shadow-md border border-[#DCE4DF] overflow-hidden relative text-[#18221F] px-7 pt-6 pb-5 flex flex-col justify-between"
-                >
-                  <LaudoTopBar />
-                  {(() => {
-                    const azRef =
-                      azimuteFachadaAtual ?? azimuteNominal(fachadaAtual);
-                    const orient = nomeOrientacao(azRef);
-                    const chaveOrient = semAcento(orient.nome);
-
-                    const resumoTurnos = ESTACOES_RELATORIO.map((est) => {
-                      const horariosObj = calculoSolarNaAlturaAtiva?.[est] || {};
-                      const entradas = Object.entries(horariosObj)
-                        .map(([h, d]: [string, any]) => ({
-                          hora: parseInt(h.replace("h", ""), 10),
-                          estado: estadoDoPonto(d?.status),
-                          elevacao: Number(d?.elevacao) || 0,
-                        }))
-                        .filter((e) => Number.isFinite(e.hora) && e.elevacao > 0)
-                        .sort((a, b) => a.hora - b.hora);
-
-                      const statusTurno = (hMin: number, hMax: number) => {
-                        const faixa = entradas.filter(
-                          (e) => e.hora >= hMin && e.hora <= hMax,
-                        );
-                        const comSol = faixa
-                          .filter((e) => e.estado === "sol")
-                          .map((e) => `${e.hora}h`);
-                        const bloq = faixa
-                          .filter((e) => e.estado === "bloqueado")
-                          .map((e) => `${e.hora}h`);
-                        if (comSol.length > 0) {
-                          return {
-                            tipo: "sol" as const,
-                            texto: `Sol (${comSol[0]}–${comSol[comSol.length - 1]})`,
-                          };
-                        }
-                        if (bloq.length > 0) {
-                          return {
-                            tipo: "bloqueado" as const,
-                            texto: `Bloqueado (${bloq.join(", ")})`,
-                          };
-                        }
-                        return {
-                          tipo: "sombra" as const,
-                          texto: "Luz difusa / Sombra",
-                        };
-                      };
-
-                      const todasComSol = entradas
-                        .filter((e) => e.estado === "sol")
-                        .map((e) => e.hora);
-                      const janelaTexto =
-                        todasComSol.length > 0
-                          ? `Registros de ${todasComSol[0]}h a ${
-                              todasComSol[todasComSol.length - 1]
-                            }h (${todasComSol.length} ${todasComSol.length === 1 ? "horário" : "horários"})`
-                          : "Sem incidência direta (100% luz difusa)";
-
-                      return {
-                        estacao: est,
-                        rotulo: ROTULO_ESTACAO[est],
-                        horasSol: todasComSol.length,
-                        janelaTexto,
-                        manha: statusTurno(6, 10),
-                        meioDia: statusTurno(11, 14),
-                        tarde: statusTurno(15, 18),
-                      };
-                    });
-
-                    const vocacao = (() => {
-                      if (chaveOrient.includes("norte")) {
-                        return {
-                          perfil:
-                            "Fachada de insolação privilegiada no inverno e sol alto no verão.",
-                          ideais: [
-                            "Sala de Estar e Jantar",
-                            "Varanda Gourmet / Living",
-                            "Dormitórios Principais",
-                          ],
-                          motivoIdeais:
-                            "Recebe sol de inverno que aquece e higieniza os ambientes de longa permanência.",
-                          ressalva: [
-                            "Home Office / Escritório",
-                            "Cozinha Integrada",
-                          ],
-                          motivoRessalva:
-                            "Exige brise horizontal ou cortina tela solar para evitar reflexo em monitores.",
-                          evitar: [
-                            "Despensa de alimentos",
-                            "Adega climatizada na parede externa",
-                          ],
-                          motivoEvitar:
-                            "O ganho térmico contínuo exige maior consumo de refrigeração.",
-                        };
-                      }
-                      if (chaveOrient.includes("leste")) {
-                        return {
-                          perfil:
-                            "Fachada com sol da manhã (ameno e saudável) e tarde fresca à sombra.",
-                          ideais: [
-                            "Suíte Master e Quartos",
-                            "Quartos Infantis",
-                            "Copa / Café da Manhã",
-                          ],
-                          motivoIdeais:
-                            "O sol matinal ajuda a regular o ciclo circadiano, reduz a umidade interna e o risco de mofo e mantém o quarto fresco à noite.",
-                          ressalva: ["Home Office", "Sala de TV"],
-                          motivoRessalva:
-                            "Controlar o ofuscamento direto nas primeiras horas da manhã (06h às 09h).",
-                          evitar: [
-                            "Ambientes que dependam de calor no fim da tarde no inverno",
-                          ],
-                          motivoEvitar:
-                            "Perde radiação direta após o meio-dia.",
-                        };
-                      }
-                      if (chaveOrient.includes("oeste")) {
-                        return {
-                          perfil:
-                            "Fachada com sol intenso à tarde, acumulando calor no fim do dia.",
-                          ideais: [
-                            "Lavanderia e Área de Serviço",
-                            "Banheiros e Closet",
-                            "Escadas e Circulação",
-                          ],
-                          motivoIdeais:
-                            "O calor da tarde seca roupas e áreas úmidas rapidamente e protege os quartos.",
-                          ressalva: ["Sala de Estar", "Varanda Social"],
-                          motivoRessalva:
-                            "Viável desde que protegida por brises verticais móveis, árvores ou vidro de controle solar.",
-                          evitar: [
-                            "Dormitórios sem ar-condicionado",
-                            "Home Office colado à janela",
-                          ],
-                          motivoEvitar:
-                            "Forte carga térmica entre 14h e 18h no verão e ofuscamento baixo.",
-                        };
-                      }
-                      return {
-                        perfil:
-                          "Iluminação natural difusa constante ao longo do dia, com pouca ou nenhuma radiação direta no inverno.",
-                        ideais: [
-                          "Home Office / Estúdio de Criação",
-                          "Cozinha e Área Técnica",
-                          "Closet, Banheiros e Lavabo",
-                        ],
-                        motivoIdeais:
-                          "Luz uniforme o dia inteiro, sem ofuscamento em telas e sem superaquecimento no verão.",
-                        ressalva: ["Sala de Estar", "Dormitórios"],
-                        motivoRessalva:
-                          "Em climas frios (Zona 1 a 3), exige parede com melhor isolamento térmico e ventilação higiênica.",
-                        evitar: [
-                          "Quartos de bebês/idosos sem calefação ou parede isolada",
-                        ],
-                        motivoEvitar:
-                          "Baixo ganho de calor solar passivo durante os meses de inverno.",
-                      };
-                    })();
-
-                    const materiaisBackend = Array.isArray(
-                      dadosBioclimaticos.cards_materiais,
-                    )
-                      ? dadosBioclimaticos.cards_materiais.slice(0, 3)
-                      : [];
-
-                    const materiaisPadrao = [
-                      {
-                        categoria: "PAREDE / VEDAÇÃO EXTERNA",
-                        nome:
-                          dadosBioclimaticos.material_recomendado?.nome ||
-                          (chaveOrient.includes("sul") ||
-                          chaveOrient.includes("oeste")
-                            ? "Alvenaria Dupla ou Bloco Cerâmico com Isolamento (EPS)"
-                            : "Bloco Cerâmico Vazado (14 a 19 cm) com Reboco Externo"),
-                        especificacao:
-                          dadosBioclimaticos.material_recomendado
-                            ?.transmitancia ||
-                          "Transmitância U ≤ 2,50 W/(m²·K) · Capacidade Térmica CT ≥ 130 kJ/(m²·K)",
-                        beneficio: chaveOrient.includes("sul")
-                          ? "Reduz a perda de calor interno no inverno e evita condensação superficial."
-                          : "Amortece a onda de calor externo e estabiliza a temperatura interna.",
-                      },
-                      {
-                        categoria: "VIDROS E ESQUADRIAS",
-                        nome: chaveOrient.includes("oeste")
-                          ? "Vidro Laminado de Controle Solar (FS ≤ 0,45)"
-                          : chaveOrient.includes("sul")
-                            ? "Esquadria com Vedação Dupla + Vidro Laminado/Insulado"
-                            : "Vidro Laminado Incolor (Alto Fator Luminoso + Proteção UV)",
-                        especificacao:
-                          "Estanqueidade ao ar e água conforme ABNT NBR 10821",
-                        beneficio: chaveOrient.includes("oeste")
-                          ? "Barra até 55% do calor infravermelho da tarde mantendo a transparência."
-                          : "Maximiza a entrada de luz natural e garante isolamento termoacústico.",
-                      },
-                      {
-                        categoria: "PROTEÇÃO SOLAR EXTERNA",
-                        nome: chaveOrient.includes("norte")
-                          ? "Brise Horizontal Fixo ou Beiral Dimensionado"
-                          : chaveOrient.includes("oeste") ||
-                              chaveOrient.includes("leste")
-                            ? "Brise Vertical Móvel / Veneziana Externa Regulável"
-                            : "Peitoril Claro Reflexivo + Cortina Translúcida Interna",
-                        especificacao: `Ajustado para o azimute ${Math.round(
-                          azRef,
-                        )}° (${orient.sigla})`,
-                        beneficio: chaveOrient.includes("norte")
-                          ? "Barra o sol alto de verão e permite a entrada do sol baixo de inverno."
-                          : "Permite controlar o ângulo baixo do sol nascente/poente sem escurecer o cômodo.",
-                      },
-                    ];
-
-                    return (
-                      <>
-                        <div className="space-y-2">
-                          <LaudoPageHeader
-                            secao="GUIA PRÁTICO DE PROJETO E USO"
-                            titulo={`O que a orientação ${orient.nome} (${Math.round(azRef)}°) significa na prática`}
-                            paginaAtual={numPaginaGuia}
-                            totalPaginas={totalPaginas}
-                            marcaLaudo={marcaLaudo}
-                            codigoLaudo={codigoLaudo}
-                            compacto
-                          />
-
-                          <p className="rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-2.5 py-1 text-[8px] leading-snug text-[#52605B]">
-                            Orientações preliminares baseadas na orientação da fachada e nos dados climáticos disponíveis. Confirme dimensões, desempenho e especificações no projeto arquitetônico e em avaliação técnica do imóvel.
-                          </p>
-
-                          {/* 1. TABELA DO SOL POR TURNO */}
-                          <section>
-                            <div className="flex items-center justify-between mb-1">
-                              <h3 className="text-[9px] font-mono font-bold uppercase tracking-[0.13em] text-[#14261E] flex items-center gap-1.5">
-                                <Sun className="size-3 text-[#B89352]" /> 1. Quando o Sol Bate Nesta Fachada (Por Turno do Dia)
-                              </h3>
-                              <span className="text-[8px] font-semibold text-[#52605B]">
-                                Fonte:{" "}
-                                {fonteSombreamentoResumo === "perfil_real_dsm"
-                                  ? "Trajetória + Satélite DSM"
-                                  : "Trajetória Solar"}
-                              </span>
-                            </div>
-
-                            <div className="overflow-hidden rounded-lg border border-[#DCE4DF]">
-                              <table className="w-full text-left border-collapse">
-                                <thead>
-                                  <tr
-                                    style={{ backgroundColor: "#1B3529", color: "#FFFFFF" }}
-                                    className="text-[7.5px] font-mono font-bold uppercase tracking-wider"
-                                  >
-                                    <th className="py-1 px-2">Estação</th>
-                                    <th className="py-1 px-2">Manhã (06h–10h)</th>
-                                    <th className="py-1 px-2">Meio-dia (11h–14h)</th>
-                                    <th className="py-1 px-2">Tarde (15h–18h)</th>
-                                    <th className="py-1 px-2">Resumo Prático</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#DCE4DF] text-[8.2px]">
-                                  {resumoTurnos.map((r) => {
-                                    const badgeTurno = (t: {
-                                      tipo: "sol" | "bloqueado" | "sombra";
-                                      texto: string;
-                                    }) => {
-                                      if (t.tipo === "sol") {
-                                        return (
-                                          <span
-                                            style={{
-                                              backgroundColor: "#FBF6EB",
-                                              borderColor: "#E2CCA0",
-                                              color: "#6F4C10",
-                                            }}
-                                            className="inline-block rounded border px-1.5 py-0.5 font-mono text-[7.4px] font-bold"
-                                          >
-                                            ● {t.texto.replace(/^Sol\s*\((.+)\)$/, "$1")}
-                                          </span>
-                                        );
-                                      }
-                                      if (t.tipo === "bloqueado") {
-                                        return (
-                                          <span
-                                            style={{
-                                              backgroundColor: "#FDF2F4",
-                                              borderColor: "#EABAC3",
-                                              color: "#882236",
-                                            }}
-                                            className="inline-block rounded border px-1.5 py-0.5 font-mono text-[7.4px] font-bold"
-                                          >
-                                            ■ {t.texto}
-                                          </span>
-                                        );
-                                      }
-                                      return (
-                                        <span className="text-[7.5px] text-[#7A8883]">
-                                          — Luz difusa
-                                        </span>
-                                      );
-                                    };
-
-                                    return (
-                                      <tr key={r.estacao} style={{ backgroundColor: "#FFFFFF" }}>
-                                        <td className="py-1 px-2 font-bold text-[#14261E]">
-                                          {r.rotulo}
-                                        </td>
-                                        <td className="py-1 px-2">{badgeTurno(r.manha)}</td>
-                                        <td className="py-1 px-2">{badgeTurno(r.meioDia)}</td>
-                                        <td className="py-1 px-2">{badgeTurno(r.tarde)}</td>
-                                        <td className="py-1 px-2 font-medium text-[#255841]">
-                                          {r.janelaTexto}
-                                        </td>
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
-
-                            {/* Mapa de Calor Solar Anual (Tabela sólida para fidelidade 100% no PDF) */}
-                            <div
-                              style={{ backgroundColor: "#F7FAF8", borderColor: "#DCE4DF" }}
-                              className="mt-1.5 rounded-lg border px-2.5 py-1.5"
-                            >
-                              <div className="flex items-center justify-between gap-2 mb-1">
-                                <span className="text-[7.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#255841]">
-                                  Mapa de Calor Solar (06h–18h) · Janela{" "}
-                                  {formatarNumero(alturaJanelaAtiva, 1)} m
-                                </span>
-                                <div className="flex items-center gap-2.5 text-[7.2px] font-semibold text-[#52605B]">
-                                  <span className="inline-flex items-center gap-1">
-                                    <span
-                                      style={{
-                                        display: "inline-block",
-                                        width: "9px",
-                                        height: "7px",
-                                        borderRadius: "2px",
-                                        backgroundColor: "#C98E27",
-                                      }}
-                                    />
-                                    Sol direto
-                                  </span>
-                                  <span className="inline-flex items-center gap-1">
-                                    <span
-                                      style={{
-                                        display: "inline-block",
-                                        width: "9px",
-                                        height: "7px",
-                                        borderRadius: "2px",
-                                        backgroundColor: "#A83246",
-                                      }}
-                                    />
-                                    Bloqueio DSM
-                                  </span>
-                                  <span className="inline-flex items-center gap-1">
-                                    <span
-                                      style={{
-                                        display: "inline-block",
-                                        width: "9px",
-                                        height: "7px",
-                                        borderRadius: "2px",
-                                        backgroundColor: "#DFE6E3",
-                                        border: "1px solid #C5D1CC",
-                                      }}
-                                    />
-                                    Luz difusa
-                                  </span>
-                                </div>
-                              </div>
-                              <table
-                                style={{
-                                  width: "100%",
-                                  borderCollapse: "separate",
-                                  borderSpacing: "3px 2px",
-                                  tableLayout: "fixed",
-                                }}
-                              >
-                                <thead>
-                                  <tr>
-                                    <th style={{ width: "54px" }} />
-                                    {[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(
-                                      (h) => (
-                                        <th
-                                          key={h}
-                                          className="text-center font-mono text-[7px] font-bold text-[#7A8883] pb-0.5"
-                                        >
-                                          {String(h).padStart(2, "0")}
-                                        </th>
-                                      ),
-                                    )}
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {ESTACOES_RELATORIO.map((est) => {
-                                    const horariosObj =
-                                      calculoSolarNaAlturaAtiva?.[est] || {};
-                                    return (
-                                      <tr key={est}>
-                                        <td className="font-sans text-[7.5px] font-bold text-[#18221F] pr-1">
-                                          {ROTULO_ESTACAO[est]}
-                                        </td>
-                                        {[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(
-                                          (h) => {
-                                            const item =
-                                              horariosObj[`${h}h`] ??
-                                              horariosObj[`${String(h).padStart(2, "0")}h`];
-                                            const elev = Number(item?.elevacao) || 0;
-                                            const st =
-                                              elev > 0 ? estadoDoPonto(item?.status) : "sem";
-                                            const hexCor =
-                                              st === "sol"
-                                                ? "#C98E27"
-                                                : st === "bloqueado"
-                                                  ? "#A83246"
-                                                  : elev > 0
-                                                    ? "#DFE6E3"
-                                                    : "#F2F5F4";
-                                            return (
-                                              <td key={h} style={{ padding: 0 }}>
-                                                <div
-                                                  style={{
-                                                    backgroundColor: hexCor,
-                                                    height: "9px",
-                                                    borderRadius: "2px",
-                                                    width: "100%",
-                                                  }}
-                                                />
-                                              </td>
-                                            );
-                                          },
-                                        )}
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
-                          </section>
-
-                          {/* 2. CÔMODOS RECOMENDADOS */}
-                          <section>
-                            <div className="mb-1">
-                              <h3 className="text-[9px] font-mono font-bold uppercase tracking-[0.13em] text-[#14261E]">
-                                2. Cômodos Potencialmente Adequados à Fachada {orient.nome}
-                              </h3>
-                              <p className="text-[8px] text-[#52605B]">{vocacao.perfil}</p>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-2">
-                              <div
-                                style={{
-                                  backgroundColor: "#F2F7F4",
-                                  borderColor: "#C7D9CE",
-                                }}
-                                className="rounded-lg border p-2"
-                              >
-                                <span
-                                  style={{ backgroundColor: "#255841", color: "#FFFFFF" }}
-                                  className="inline-block rounded px-1.5 py-0.5 font-mono text-[7.2px] font-bold uppercase tracking-wider"
-                                >
-                                  ✓ Compatíveis com o perfil
-                                </span>
-                                <ul className="mt-1.5 space-y-0.5 text-[8.8px] font-semibold text-[#14261E]">
-                                  {vocacao.ideais.map((c, i) => (
-                                    <li key={i}>• {c}</li>
-                                  ))}
-                                </ul>
-                                <p className="mt-1.5 pt-1 border-t border-[#C7D9CE] text-[7.8px] text-[#35473F] leading-snug">
-                                  {vocacao.motivoIdeais}
-                                </p>
-                              </div>
-
-                              <div
-                                style={{
-                                  backgroundColor: "#FBF7EE",
-                                  borderColor: "#E3D2AE",
-                                }}
-                                className="rounded-lg border p-2"
-                              >
-                                <span
-                                  style={{ backgroundColor: "#8A6728", color: "#FFFFFF" }}
-                                  className="inline-block rounded px-1.5 py-0.5 font-mono text-[7.2px] font-bold uppercase tracking-wider"
-                                >
-                                  ◐ Com proteção solar
-                                </span>
-                                <ul className="mt-1.5 space-y-0.5 text-[8.8px] font-semibold text-[#14261E]">
-                                  {vocacao.ressalva.map((c, i) => (
-                                    <li key={i}>• {c}</li>
-                                  ))}
-                                </ul>
-                                <p className="mt-1.5 pt-1 border-t border-[#E3D2AE] text-[7.8px] text-[#5C4114] leading-snug">
-                                  {vocacao.motivoRessalva}
-                                </p>
-                              </div>
-
-                              <div
-                                style={{
-                                  backgroundColor: "#FDF4F5",
-                                  borderColor: "#E7C1C8",
-                                }}
-                                className="rounded-lg border p-2"
-                              >
-                                <span
-                                  style={{ backgroundColor: "#9E2E42", color: "#FFFFFF" }}
-                                  className="inline-block rounded px-1.5 py-0.5 font-mono text-[7.2px] font-bold uppercase tracking-wider"
-                                >
-                                  ✕ Exigem controle térmico
-                                </span>
-                                <ul className="mt-1.5 space-y-0.5 text-[8.8px] font-semibold text-[#14261E]">
-                                  {vocacao.evitar.map((c, i) => (
-                                    <li key={i}>• {c}</li>
-                                  ))}
-                                </ul>
-                                <p className="mt-1.5 pt-1 border-t border-[#E7C1C8] text-[7.8px] text-[#7A1E30] leading-snug">
-                                  {vocacao.motivoEvitar}
-                                </p>
-                              </div>
-                            </div>
-                          </section>
-
-                          {/* 3. MATERIAIS E ENVOLTÓRIA */}
-                          <section>
-                            <div className="flex items-center justify-between mb-1">
-                              <h3 className="text-[9px] font-mono font-bold uppercase tracking-[0.13em] text-[#14261E]">
-                                3. Materiais e Envoltória Recomendados (Zona{" "}
-                                {dadosBioclimaticos.zona}
-                                {dadosBioclimaticos.subzona} · Fachada {orient.nome})
-                              </h3>
-                              <span className="text-[7.5px] font-mono text-[#52605B]">
-                                NBR 15575 / NBR 15220
-                              </span>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              {(materiaisBackend.length > 0
-                                ? materiaisBackend.map((m: any, idx: number) => ({
-                                    categoria:
-                                      m.tipo ||
-                                      m.categoria ||
-                                      materiaisPadrao[idx]?.categoria ||
-                                      "ELEMENTO CONSTRUTIVO",
-                                    nome:
-                                      m.nome ||
-                                      m.titulo ||
-                                      materiaisPadrao[idx]?.nome,
-                                    especificacao:
-                                      m.transmitancia ||
-                                      m.especificacao ||
-                                      materiaisPadrao[idx]?.especificacao,
-                                    beneficio:
-                                      m.justificativa ||
-                                      m.descricao ||
-                                      m.beneficio ||
-                                      materiaisPadrao[idx]?.beneficio,
-                                  }))
-                                : materiaisPadrao
-                              ).map(
-                                (
-                                  mat: {
-                                    categoria: string;
-                                    nome: string;
-                                    especificacao: string;
-                                    beneficio: string;
-                                  },
-                                  idx: number,
-                                ) => (
-                                  <div
-                                    key={idx}
-                                    style={{
-                                      backgroundColor: "#F7FAF8",
-                                      borderColor: "#DCE4DF",
-                                      borderLeft: "3px solid #255841",
-                                    }}
-                                    className="rounded-lg border p-1.5 grid grid-cols-[155px_1fr] gap-2.5 items-center"
-                                  >
-                                    <div className="border-r border-[#DCE4DF] pr-2">
-                                      <span className="text-[7.2px] font-mono font-bold uppercase tracking-wider text-[#255841] block">
-                                        {mat.categoria}
-                                      </span>
-                                      <strong className="text-[8.8px] font-bold text-[#14261E] leading-tight block mt-0.5">
-                                        {mat.nome}
-                                      </strong>
-                                    </div>
-                                    <div>
-                                      <p className="text-[8px] font-mono font-bold text-[#255841]">
-                                        {mat.especificacao}
-                                      </p>
-                                      <p className="text-[8px] text-[#52605B] leading-snug mt-0.5">
-                                        {mat.beneficio}
-                                      </p>
-                                    </div>
-                                  </div>
-                                ),
-                              )}
-                            </div>
-                          </section>
-                        </div>
-
-                        <LaudoPageFooter
-                          notaEsquerda={`Recomendações baseadas na trajetória solar da fachada e nos limites normativos da Zona ${dadosBioclimaticos.zona}${dadosBioclimaticos.subzona}`}
-                          marcaLaudo={marcaLaudo}
-                          codigoLaudo={codigoLaudo}
-                        />
-                      </>
-                    );
-                  })()}
-                </div>
-
-                {/* BLOCO III (CONT.): MÓDULO 2 — WELLNESS & AMBIENTE INTERNO (OPCIONAL) */}
-                {ambientesWellnessAtivos.map((ambiente, index) => (
-                  <PaginaWellnessInterno
-                    key={ambiente.id}
-                    ambienteId={ambiente.id}
-                    nomeAmbiente={ambiente.nome}
-                    config={ambiente.config}
-                    fachada={rotuloFachadaPadronizado}
-                    zonaCodigo={zonaCodigoWellness}
-                    anguloObstrucaoDsmGraus={obstrucaoPrincipal?.anguloObstrucaoGraus ?? null}
-                    pontoOrvalhoC={riscoCondensacaoLaudo?.pontoOrvalhoC}
-                    chuvaAnualMm={climaInmetLaudo?.estacao?.chuvaAnualMm ?? null}
-                    estacaoInmetNome={climaInmetLaudo?.estacao?.nome ?? null}
-                    extremosClima={extremosClimaLaudo}
-                    paginaAtual={numPaginaWellness + index}
-                    totalPaginas={totalPaginas}
-                    marcaLaudo={marcaLaudo}
-                    codigoLaudo={codigoLaudo}
-                  />
-                ))}
-
-                {/* BLOCO IV: PARECER EXECUTIVO, PLANO DE AÇÃO (P1–P4), CERTIFICAÇÕES & ASSINATURA */}
-                <PaginaParecerFinal
-                  nomeProjeto={form.nomeProjeto || "Projeto Bioclimático"}
-                  endereco={
-                    dadosBioclimaticos.endereco ||
-                    `${form.logradouro}${form.numero ? ", " + form.numero : ""}${
-                      form.bairro ? " - " + form.bairro : ""
-                    }, ${form.cidade} - ${form.uf}`
-                  }
-                  cidade={dadosBioclimaticos.municipio || form.cidade}
-                  uf={dadosBioclimaticos.uf || form.uf}
-                  municipioSlug={climaInmetLaudo?.municipioMatch?.slug ?? null}
-                  fachada={rotuloFachadaPadronizado}
-                  zona={dadosBioclimaticos.zona}
-                  subzona={dadosBioclimaticos.subzona}
-                  percentualInsolacao={percentualReal}
-                  obstrucaoPrincipal={
-                    obstrucaoPrincipal
-                      ? `${obstrucaoPrincipal.direcao || "Entorno"} (${formatarNumero(obstrucaoPrincipal.anguloObstrucaoGraus, 0)}° de obstrução)`
-                      : null
-                  }
-                  riscoCondensacao={riscoCondensacaoLaudo}
-                  desafioInverno={dadosBioclimaticos.desafio_inverno}
-                  desafioVerao={dadosBioclimaticos.desafio_verao}
-                  potencialFotovoltaico={potencialFotovoltaico}
-                  economiaSolar={economiaSolar}
-                  economiaAgua={economiaAgua}
-                  anoImagemDsm={anoImagemDsm}
-                  imagemDsmAntiga={imagemDsmAntiga}
-                  paginaAtual={numPaginaParecer}
-                  totalPaginas={totalPaginas}
-                  marcaLaudo={marcaLaudo}
-                  codigoLaudo={codigoLaudo}
-                  resumoPrediosSimulados={resumoPrediosSimulados}
-                  resumoWellness={resumoWellnessLaudo}
-                />
-                  </div>
-                </div>
-              </div>
+                  ) : null
+                }
+                mapaBruto={mapaEntornoAtual}
+                raioEntornoM={raioEntornoMetros > 0 ? raioEntornoMetros : 60}
+                lat={latAnalise}
+                lng={lngAnalise}
+                anoRelevo={anoImagemDsm}
+                mesRelevo={imageryDateResumo?.month}
+                relevoAntigo={imagemDsmAntiga}
+                coberturaMascara={coberturaMascaraResumo}
+                cotaBaseM={cotaBaseResumo}
+                prediosSimulados={prediosSimulados}
+                resumoPredios={resumoPrediosSimulados}
+                vista3D={vista3DLaudo}
+                ambientes={ambientesWellnessAtivos}
+                resumoWellness={resumoWellnessLaudo}
+                telhadoCompartilhado={telhadoCompartilhado}
+                areaTelhado={areaTelhado}
+                chuvaMm={chuvaMilimetros}
+                fotovoltaico={potencialFotovoltaico}
+                economiaSolar={economiaSolar}
+                economiaAgua={economiaAgua}
+                fluxoSolar={fluxoSolarReal}
+              />
             )}
           </div>
         )}

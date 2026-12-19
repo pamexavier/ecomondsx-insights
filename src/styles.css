@@ -348,3 +348,55 @@
     }
   }
 }
+
+/* Painel do diagnóstico no celular: tabelas viram fichas e nada fica abaixo de 11px */
+@media (max-width: 639px) {
+  .tabela-cartoes thead {
+    display: none;
+  }
+  .tabela-cartoes,
+  .tabela-cartoes tbody,
+  .tabela-cartoes tr,
+  .tabela-cartoes td {
+    display: block;
+    width: 100%;
+  }
+  .tabela-cartoes tr {
+    padding: 12px 14px;
+  }
+  .tabela-cartoes td {
+    padding: 0;
+    white-space: normal;
+  }
+  .tabela-cartoes td:first-child {
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+  .tabela-cartoes td[data-rotulo] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 28px;
+  }
+  .tabela-cartoes td[data-rotulo]::before {
+    content: attr(data-rotulo);
+    flex: none;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    color: #52605b;
+  }
+  .tabela-cartoes .linha-vazia td[data-rotulo]:not(:last-child) {
+    display: none;
+  }
+  .painel-modulo
+    :is(
+      [class*="text-[7"],
+      [class*="text-[8"],
+      [class*="text-[9"],
+      [class*="text-[10"]
+    ):not(svg *):not(.matriz-sol *) {
+    font-size: 11px;
+  }
+}

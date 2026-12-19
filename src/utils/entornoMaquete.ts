@@ -312,6 +312,7 @@ export function parseOverpass(
 
 /* ───────────────────────── Rede e cache ───────────────────────── */
 
+/** Servidores públicos consultados direto pelo navegador. */
 const ENDPOINTS_OVERPASS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
@@ -330,41 +331,132 @@ function comTimeout<T>(p: Promise<T>, ms: number, msg: string): Promise<T> {
   });
 }
 
-async function consultarEndpointOverpass(ep: string, consulta: string): Promise<any> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 11000);
-  try {
-    const r = await fetch(ep, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-      body: "data=" + encodeURIComponent(consulta),
-      signal: controller.signal,
+/**
+ * Lê a resposta do Overpass. Os servidores públicos devolvem HTTP 200 também em falhas:
+ * ora uma página HTML, ora um JSON vazio com o erro em `remark`.
+ */
+export function lerRespostaOverpass(texto: string): any {
+  if (texto.trim()[0] !== "{") throw new Error("servidor de mapa ocupado");
+  const dados = JSON.parse(texto);
+  if (!Array.isArray(dados?.elements)) throw new Error("resposta de mapa inválida");
+  if (typeof dados.remark === "string" && /error|timed out|out of memory/i.test(dados.remark)) {
+    throw new Error("consulta de mapa interrompida: " + dados.remark);
+  }
+  return dados;
+}
+
+/**
+ * Primeira resposta válida vence. Cada tentativa começa quando a anterior falha ou demora
+ * mais que `intervaloMs`; as restantes são canceladas.
+ */
+export async function primeiraRespostaValida<T>(
+  tentativas: Array<(sinal: AbortSignal) => Promise<T>>,
+  { intervaloMs, limiteMs }: { intervaloMs: number; limiteMs: number },
+): Promise<T> {
+  const controle = new AbortController();
+  const limite = setTimeout(() => controle.abort(), limiteMs);
+  const { signal } = controle;
+  const esperar = (ms: number) =>
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        resolve();
+      });
     });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const txt = await r.text();
-    if (txt.trim()[0] !== "{") throw new Error("servidor ocupado");
-    return JSON.parse(txt);
-  } finally {
-    window.clearTimeout(timeout);
-  }
-}
-
-async function consultarOverpass(consulta: string): Promise<any> {
-  // Dispara os 2 servidores principais em paralelo para evitar falhas por rate-limit/timeout
+  let vez: Promise<unknown> = Promise.resolve();
   try {
-    return await Promise.any([
-      consultarEndpointOverpass(ENDPOINTS_OVERPASS[0], consulta),
-      consultarEndpointOverpass(ENDPOINTS_OVERPASS[1], consulta),
-    ]);
-  } catch {
-    // Fallback para o 3º servidor se ambos falharem
-    return await consultarEndpointOverpass(ENDPOINTS_OVERPASS[2], consulta);
+    return await Promise.any(
+      tentativas.map((tentar) => {
+        const minhaVez = vez;
+        const resultado = minhaVez.then(() => {
+          if (signal.aborted) throw new Error("consulta cancelada");
+          return tentar(signal);
+        });
+        vez = minhaVez.then(() =>
+          Promise.race([
+            esperar(intervaloMs),
+            resultado.then(
+              () => new Promise<void>(() => {}),
+              () => undefined,
+            ),
+          ]),
+        );
+        return resultado;
+      }),
+    );
+  } finally {
+    clearTimeout(limite);
+    controle.abort();
   }
 }
 
+export async function consultarServidorOverpass(
+  endpoint: string,
+  consulta: string,
+  sinal: AbortSignal,
+  cabecalhos: Record<string, string> = {},
+): Promise<any> {
+  const r = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+      ...cabecalhos,
+    },
+    body: "data=" + encodeURIComponent(consulta),
+    signal: sinal,
+  });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return lerRespostaOverpass(await r.text());
+}
+
+async function consultarEntornoProprio(
+  lat: number,
+  lng: number,
+  raioM: number,
+  sinal: AbortSignal,
+): Promise<EntornoMaquete> {
+  const qs = new URLSearchParams({
+    lat: String(lat),
+    lng: String(lng),
+    raioM: String(Math.round(raioM)),
+  });
+  const r = await fetch(`/api/entorno-osm?${qs}`, { signal: sinal });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = (await r.json()) as EntornoMaquete;
+  if (j?.versao !== 1 || !Array.isArray(j.predios)) throw new Error("resposta inválida");
+  return j;
+}
+
+/**
+ * Mapas prontos em CDN primeiro: respondem rápido e sempre com o mesmo entorno.
+ * Só se falharem ou demorarem entram a rota própria e os servidores de consulta, que
+ * vivem lotados (uns recusam IPs de datacenter, outros recusam o navegador).
+ */
+async function buscarEntornoOsm(
+  lat: number,
+  lng: number,
+  raioM: number,
+): Promise<EntornoMaquete> {
+  const consulta = montarConsultaOverpass(lat, lng, raioM);
+  return primeiraRespostaValida<EntornoMaquete>(
+    [
+      async (sinal) =>
+        (await import("./entornoTiles")).buscarEntornoTiles(lat, lng, raioM, sinal),
+      (sinal) => consultarEntornoProprio(lat, lng, raioM, sinal),
+      ...ENDPOINTS_OVERPASS.map(
+        (ep) => async (sinal: AbortSignal) =>
+          parseOverpass(await consultarServidorOverpass(ep, consulta, sinal), lat, lng, raioM),
+      ),
+    ],
+    { intervaloMs: 4000, limiteMs: 28000 },
+  );
+}
+
+const consultasEmCurso = new Map<string, Promise<EntornoMaquete>>();
 const TTL_CACHE_MS = 30 * 24 * 3600 * 1000;
 const chaveCache = (lat: number, lng: number, raioM: number) =>
-  `vx-entorno-v2:${lat.toFixed(4)},${lng.toFixed(4)},${raioM}`;
+  `vx-entorno-v3:${lat.toFixed(4)},${lng.toFixed(4)},${raioM}`;
 
 function lerCache(chave: string): EntornoMaquete | null {
   try {
@@ -397,7 +489,7 @@ function gravarCache(chave: string, e: EntornoMaquete) {
 
 /**
  * Carrega o entorno de um ponto.
- * Ordem: cache local → endpoint próprio (se informado) → Overpass direto.
+ * Ordem: cache local → endpoint próprio (se informado) → mapas prontos (OpenFreeMap) → rota /api/entorno-osm e Overpass direto.
  *
  * Endpoint próprio (recomendado em produção): POST { lat, lng, raioM }
  * e resposta no formato EntornoMaquete (versao 1). Veja o guia de integração.
@@ -431,9 +523,13 @@ export async function carregarEntornoMaquete(
     if (j?.versao !== 1 || !Array.isArray(j.predios)) throw new Error("resposta inválida");
     entorno = j;
   } else {
-    // Consulta Overpass direto pelo navegador (IPs de datacenter Cloudflare sofrem 429/403 nos mirrors públicos)
-    const data = await consultarOverpass(montarConsultaOverpass(lat, lng, raioM));
-    entorno = parseOverpass(data, lat, lng, raioM);
+    // Remontagens do simulador reaproveitam a consulta que já está em andamento
+    let emCurso = consultasEmCurso.get(chave);
+    if (!emCurso) {
+      emCurso = buscarEntornoOsm(lat, lng, raioM).finally(() => consultasEmCurso.delete(chave));
+      consultasEmCurso.set(chave, emCurso);
+    }
+    entorno = await emCurso;
   }
   gravarCache(chave, entorno);
   return entorno;
@@ -635,7 +731,7 @@ export type Modelo3DDsm = {
   origem?: { x?: number; y?: number };
 };
 
-function decodificarElevacoesDsm(modelo: Modelo3DDsm): Float32Array | null {
+export function decodificarElevacoesDsm(modelo: Modelo3DDsm): Float32Array | null {
   if (Array.isArray(modelo.elevacoesDecimetros) && modelo.elevacoesDecimetros.length > 0) {
     const out = new Float32Array(modelo.elevacoesDecimetros.length);
     for (let i = 0; i < modelo.elevacoesDecimetros.length; i++) {

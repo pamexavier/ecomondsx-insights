@@ -249,8 +249,8 @@ const AMBIENTES_LUZ: Record<
     label: "Living à Noite · 21h",
     labelCurto: "Living",
     imagens: {
-      spots: "/images/educativo/living-luz-spots.jpg",
-      plafon: "/images/educativo/living-luz-plafon.jpg",
+      spots: "/images/educativo/living-luz-spots.jpeg",
+      plafon: "/images/educativo/living-luz-plafon.jpeg",
       camadas: "/images/educativo/living-luz-camadas.jpg",
     },
     alt: "Estudo de caso ilustrativo: living à noite comparando 9 spots (30°), 2 painéis embutidos de 36 W e iluminação em camadas",

@@ -39,6 +39,7 @@ interface PaginaParecerFinalProps {
   desafioInverno?: string | null;
   desafioVerao?: string | null;
   potencialFotovoltaico?: any;
+  telhadoCompartilhado?: boolean;
   economiaSolar?: any;
   economiaAgua?: any;
   anoImagemDsm?: number | null;
@@ -124,7 +125,12 @@ function montarPlanoAcao(props: PaginaParecerFinalProps) {
     "Integrar especificações de baixa absortância solar em cobertura (cores claras/refletivas) e dimensionamento correto de HVAC com base nas temperaturas de projeto da subzona.";
   let p3Norma = "Eficiência Energética & Hídrica";
 
-  if (kwp && reaisSolar && m3Agua) {
+  if (props.telhadoCompartilhado) {
+    p3Titulo = "Eficiência dentro da unidade";
+    p3Detalhe =
+      "Priorizar sombreamento e película ou vidro de controle solar nas janelas mais expostas, vedação das esquadrias e ar-condicionado dimensionado por ambiente. Energia solar e captação de chuva na cobertura são área comum e dependem de decisão do condomínio.";
+    p3Norma = "Eficiência energética da unidade";
+  } else if (kwp && reaisSolar && m3Agua) {
     p3Titulo = "Viabilizar geração fotovoltaica e reserva pluvial na cobertura";
     p3Detalhe = `A cobertura comporta até ${formatarNumero(kwp, 1)} kWp (economia residencial estimada de ${formatarMoeda(reaisSolar)}/ano já em base AC e Lei 14.300) e ${formatarNumero(m3Agua, 0)} m³/ano aproveitáveis de água da chuva (${reaisAgua ? formatarMoeda(reaisAgua) + "/ano" : "uso não potável"}). Prever infraestrutura seca (eletrodutos e cisterna) desde o projeto.`;
     p3Norma = "Google Solar (AC) · ABNT NBR 15527";
@@ -251,7 +257,7 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
         <section>
           <p className="text-[8.2px] font-mono font-bold uppercase tracking-[0.16em] text-[#255841] mb-1.5 flex items-center gap-1.5">
             <Compass className="size-3 text-[#B89352]" />
-            1. Plano de Ação Priorizado (Baseado nos Dados Reais do Imóvel)
+            1. Plano de Ação Priorizado (com base nos dados desta análise)
           </p>
           <div className={temP4 ? "space-y-1" : "space-y-1.5"}>
             {acoes.map((acao) => (

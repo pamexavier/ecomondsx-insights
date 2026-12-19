@@ -1,0 +1,527 @@
+import type { ReactNode } from "react";
+import { formatarNumero } from "@/utils/calculosBioclimaticos";
+import { M_LAT, metrosPorGrauLon, type EntornoMaquete, type LonLat } from "@/utils/entornoMaquete";
+import type { PredioSimulado } from "@/utils/prediosSimulados";
+
+const RAD = Math.PI / 180;
+export const COR_ESTACAO: Record<string, string> = {
+  Verao: "#D0762A",
+  Outono: "#14856A",
+  Primavera: "#14856A",
+  Inverno: "#2F6DB5",
+};
+export const COR_BLOQUEIO = "#4A5866";
+
+export type EstadoHora = "sol" | "bloqueado" | "sem" | "noite";
+export type HoraSolar = { hora: number; estado: EstadoHora; azimute: number; elevacao: number };
+export type EstacaoSolar = { chave: string; nome: string; horas: HoraSolar[] };
+
+type MesClima = { mesCurto: string; tempMax: number; tempMedia: number; tempMin: number };
+
+export function GraficoTemperatura({ meses }: { meses: MesClima[] }) {
+  const valores = meses.flatMap((m) => [m.tempMax, m.tempMin]);
+  const piso = Math.floor(Math.min(...valores) / 5) * 5;
+  const topo = Math.ceil(Math.max(...valores) / 5) * 5;
+  const x = (i: number) => 62 + i * 49;
+  const y = (t: number) => 178 - ((t - piso) / Math.max(5, topo - piso)) * 148;
+  const passo = topo - piso > 20 ? 10 : 5;
+  const marcas: number[] = [];
+  for (let t = Math.ceil(piso / passo) * passo; t <= topo; t += passo) marcas.push(t);
+  const iMax = meses.reduce((a, m, i) => (m.tempMax > meses[a].tempMax ? i : a), 0);
+  const iMin = meses.reduce((a, m, i) => (m.tempMin < meses[a].tempMin ? i : a), 0);
+  const series: [keyof MesClima, string, string][] = [
+    ["tempMax", "#C8502E", "Máxima"],
+    ["tempMedia", "#52605B", "Média"],
+    ["tempMin", "#2F6DB5", "Mínima"],
+  ];
+  const ultimo = meses.length - 1;
+  // Rótulos no fim das linhas, afastados quando as temperaturas são parecidas
+  const alturas = series.map(([k]) => y(meses[ultimo][k] as number) + 4);
+  for (let i = 1; i < alturas.length; i++) alturas[i] = Math.max(alturas[i], alturas[i - 1] + 14);
+
+  return (
+    <svg viewBox="0 0 660 212" role="img" aria-label="Temperatura máxima, média e mínima por mês">
+      {marcas.map((t) => (
+        <g key={t}>
+          <line x1="40" x2="612" y1={y(t)} y2={y(t)} stroke="#E3E8E5" />
+          <text x="32" y={y(t) + 4} textAnchor="end">
+            {`${t}°`}
+          </text>
+        </g>
+      ))}
+      {series.map(([k, cor, nome], s) => (
+        <g key={k}>
+          <path
+            d={`M${meses.map((m, i) => `${x(i)} ${y(m[k] as number)}`).join("L")}`}
+            fill="none"
+            stroke={cor}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {meses.map((m, i) => (
+            <circle key={i} cx={x(i)} cy={y(m[k] as number)} r="3.2" fill={cor} />
+          ))}
+          <text x="613" y={alturas[s]} className="b">
+            {nome}
+          </text>
+        </g>
+      ))}
+      <text x={x(iMax)} y={y(meses[iMax].tempMax) - 9} textAnchor="middle" className="b">
+        {`${formatarNumero(meses[iMax].tempMax, 1)}°`}
+      </text>
+      <text x={x(iMin)} y={y(meses[iMin].tempMin) + 17} textAnchor="middle" className="b halo">
+        {`${formatarNumero(meses[iMin].tempMin, 1)}°`}
+      </text>
+      {meses.map((m, i) => (
+        <text key={i} x={x(i)} y="208" textAnchor="middle">
+          {m.mesCurto}
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+export function GraficoBarras({
+  valores,
+  rotulos,
+  cor,
+  destaques,
+  descricao,
+}: {
+  valores: (number | null)[];
+  rotulos: string[];
+  cor: string;
+  destaques: number[];
+  descricao: string;
+}) {
+  const x = (i: number) => 62 + i * 49;
+  const k = 78 / Math.max(1, ...valores.map((v) => v ?? 0));
+  return (
+    <svg viewBox="0 0 660 125" role="img" aria-label={descricao}>
+      <line x1="40" x2="625" y1="102" y2="102" stroke="#C9D3CD" />
+      {valores.map((v, i) => {
+        const h = Math.max(v ? 4 : 0, (v ?? 0) * k);
+        const forte = destaques.includes(i);
+        return (
+          <g key={i}>
+            {h > 0 && (
+              <path
+                d={`M${x(i) - 15} 102V${106 - h}q0-4 4-4h22q4 0 4 4V102Z`}
+                fill={cor}
+                opacity={forte ? 1 : 0.55}
+              />
+            )}
+            <text x={x(i)} y={96 - h} textAnchor="middle" className={forte ? "b" : undefined}>
+              {v == null ? "–" : formatarNumero(v, 0)}
+            </text>
+            <text x={x(i)} y="119" textAnchor="middle">
+              {rotulos[i]}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Régua com a temperatura do canto da parede frente aos limites de bolor e condensação. */
+export function ReguaUmidade({
+  canto,
+  orvalho,
+  bolor,
+}: {
+  canto: number;
+  orvalho: number;
+  bolor: number;
+}) {
+  const de = Math.floor((Math.min(canto, orvalho) - 1) / 2) * 2;
+  const ate = Math.ceil((Math.max(canto, bolor) + 1) / 2) * 2;
+  const x = (t: number) => 40 + ((t - de) / (ate - de)) * 580;
+  const marcas: number[] = [];
+  for (let t = de; t <= ate; t += ate - de > 14 ? 4 : 2) marcas.push(t);
+  const xc = x(canto);
+  return (
+    <svg viewBox="0 0 660 122" role="img" aria-label="Canto da parede comparado aos limites">
+      <line x1="40" x2="620" y1="66" y2="66" stroke="#AEBBB4" strokeWidth="2" />
+      {marcas.map((t) => (
+        <text key={t} x={x(t)} y="118" textAnchor="middle">
+          {`${t} °C`}
+        </text>
+      ))}
+      <line x1={x(orvalho)} x2={x(orvalho)} y1="12" y2="76" stroke="#2F6DB5" strokeWidth="3" />
+      <text x={x(orvalho) + 8} y="22" className="b">
+        {`Condensação: ${formatarNumero(orvalho, 1)}`}
+      </text>
+      <line x1={x(bolor)} x2={x(bolor)} y1="28" y2="76" stroke="#52605B" strokeWidth="3" />
+      <text x={x(bolor) + 8} y="42" className="b">
+        {`Bolor: ${formatarNumero(bolor, 1)}`}
+      </text>
+      <circle cx={xc} cy="66" r="8" fill={canto < bolor ? "#A83246" : "#255841"} />
+      <text x={Math.max(95, Math.min(565, xc))} y="94" textAnchor="middle" className="b">
+        {`Canto da parede: ${formatarNumero(canto, 1)}`}
+      </text>
+    </svg>
+  );
+}
+
+type Par = [number, number];
+
+/** Curva suave que passa por todos os pontos (Catmull-Rom). */
+function curva(p: Par[]): string {
+  if (p.length < 2) return "";
+  let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[Math.max(0, i - 1)];
+    const b = p[i];
+    const c = p[i + 1];
+    const e = p[Math.min(p.length - 1, i + 2)];
+    const v = [
+      b[0] + (c[0] - a[0]) / 6,
+      b[1] + (c[1] - a[1]) / 6,
+      c[0] - (e[0] - b[0]) / 6,
+      c[1] - (e[1] - b[1]) / 6,
+      c[0],
+      c[1],
+    ];
+    d += `C${v.map((n) => n.toFixed(1)).join(" ")}`;
+  }
+  return d;
+}
+
+/** Outono e primavera têm o sol no mesmo caminho quando as posições calculadas coincidem. */
+export function equinociosCoincidem(estacoes: EstacaoSolar[]): boolean {
+  const o = estacoes.find((e) => e.chave === "Outono")?.horas ?? [];
+  const p = estacoes.find((e) => e.chave === "Primavera")?.horas ?? [];
+  return (
+    o.length === p.length &&
+    o.every(
+      (h, i) =>
+        h.estado === p[i].estado &&
+        Math.abs(h.elevacao - p[i].elevacao) < 1.5 &&
+        (h.elevacao <= 0 || Math.abs(((h.azimute - p[i].azimute + 540) % 360) - 180) < 2.5),
+    )
+  );
+}
+
+export function CartaSolar({
+  estacoes,
+  azimuteFachada,
+  perfil,
+}: {
+  estacoes: EstacaoSolar[];
+  azimuteFachada: number;
+  perfil: any[];
+}) {
+  const R = 190;
+  const c = 230;
+  const raioDe = (el: number) => R * Math.tan(((90 - Math.max(0, el)) / 2) * RAD);
+  const P = (az: number, el: number): Par => {
+    const r = raioDe(el);
+    return [c + r * Math.sin(az * RAD), c - r * Math.cos(az * RAD)];
+  };
+  const a = P(azimuteFachada - 90, 0);
+  const b = P(azimuteFachada + 90, 0);
+
+  // Céu tapado por vizinhos, só no lado que a janela enxerga
+  const tapado = (perfil || [])
+    .filter((p) => !p?.referenciaNaoEncontrada && typeof p?.azimute === "number")
+    .map((p) => ({
+      desvio: ((p.azimute - azimuteFachada + 540) % 360) - 180,
+      az: p.azimute as number,
+      ang: Math.max(0, Number(p.anguloObstrucaoGraus) || 0),
+    }))
+    .filter((p) => Math.abs(p.desvio) <= 91)
+    .sort((p, q) => p.desvio - q.desvio);
+  const dentro: Par[] = [];
+  const fora: Par[] = [];
+  if (tapado.length > 1 && tapado.some((p) => p.ang > 0)) {
+    for (let i = 0; i < tapado.length - 1; i++) {
+      const p = tapado[i];
+      const q = tapado[i + 1];
+      const vao = q.desvio - p.desvio;
+      const passos = Math.max(1, Math.ceil(vao / 3));
+      for (let k = 0; k <= passos; k++) {
+        const t = k / passos;
+        dentro.push(P(p.az + vao * t, p.ang + (q.ang - p.ang) * t));
+        fora.push(P(p.az + vao * t, 0));
+      }
+    }
+  }
+  const linha = (l: Par[]) => l.map((q) => q.map((v) => v.toFixed(1)).join(" ")).join("L");
+  const juntos = equinociosCoincidem(estacoes);
+
+  return (
+    <svg viewBox="0 0 460 460" role="img" aria-label="Carta solar da fachada">
+      <circle cx={c} cy={c} r={R} fill="#fff" stroke="#AEBBB4" />
+      <path d={`M${a.join(" ")}A${R} ${R} 0 0 1 ${b.join(" ")}Z`} fill="#EAF3ED" />
+      {dentro.length > 0 && (
+        <path
+          d={`M${linha(dentro)}L${linha([...fora].reverse())}Z`}
+          fill="#7C8A99"
+          opacity=".38"
+        />
+      )}
+      {[30, 60].map((e) => (
+        <g key={e}>
+          <circle cx={c} cy={c} r={raioDe(e)} fill="none" stroke="#C9D3CD" strokeDasharray="3 4" />
+          <text x={c - 5} y={c + raioDe(e) - 4} textAnchor="end">
+            {`${e}°`}
+          </text>
+        </g>
+      ))}
+      <path d={`M${c} ${c - R}V${c + R}M${c - R} ${c}H${c + R}`} stroke="#DCE4DF" />
+      <path d={`M${a.join(" ")}L${b.join(" ")}`} stroke="#255841" strokeWidth="2.5" />
+      {estacoes.map((est) => {
+        if (est.chave === "Primavera" && juntos) return null;
+        const cor = COR_ESTACAO[est.chave];
+        const visiveis = est.horas.filter((h) => h.elevacao > 0);
+        if (!visiveis.length) return null;
+        const caminho = visiveis.map((h) => P(h.azimute, h.elevacao));
+        // Prolonga até o horizonte quando o horário vizinho já está abaixo dele
+        const horizonte = (dia: HoraSolar, noite?: HoraSolar): Par | null => {
+          if (!noite || noite.elevacao > 0) return null;
+          const t = dia.elevacao / (dia.elevacao - noite.elevacao);
+          const giro = ((noite.azimute - dia.azimute + 540) % 360) - 180;
+          return Number.isFinite(t) && Number.isFinite(giro) ? P(dia.azimute + giro * t, 0) : null;
+        };
+        const nasce = horizonte(visiveis[0], est.horas[est.horas.indexOf(visiveis[0]) - 1]);
+        const fim = visiveis[visiveis.length - 1];
+        const poe = horizonte(fim, est.horas[est.horas.indexOf(fim) + 1]);
+        if (nasce) caminho.unshift(nasce);
+        if (poe) caminho.push(poe);
+        return (
+          <g key={est.chave}>
+            <path
+              d={curva(caminho)}
+              fill="none"
+              stroke={cor}
+              strokeWidth="2.4"
+              strokeDasharray={est.chave === "Primavera" ? "6 4" : undefined}
+            />
+            {visiveis.map((h) => {
+              const [px, py] = P(h.azimute, h.elevacao);
+              if (h.estado === "sol") {
+                return (
+                  <circle key={h.hora} cx={px} cy={py} r="5.2" fill={cor} stroke="#fff" strokeWidth="1.6" />
+                );
+              }
+              if (h.estado === "bloqueado") {
+                return (
+                  <rect
+                    key={h.hora}
+                    x={px - 4.5}
+                    y={py - 4.5}
+                    width="9"
+                    height="9"
+                    fill={COR_BLOQUEIO}
+                    stroke="#fff"
+                    strokeWidth="1.4"
+                  />
+                );
+              }
+              return (
+                <circle key={h.hora} cx={px} cy={py} r="3.4" fill="#fff" stroke={cor} strokeWidth="1.5" />
+              );
+            })}
+            {est.chave === "Inverno" &&
+              visiveis
+                .filter((h) => Number.isInteger(h.hora) && h.hora % 2 === 0)
+                .map((h) => {
+                  const [px, py] = P(h.azimute, h.elevacao);
+                  const d = Math.hypot(px - c, py - c) || 1;
+                  return (
+                    <text
+                      key={`t${h.hora}`}
+                      x={px + ((px - c) / d) * 16}
+                      y={py + ((py - c) / d) * 14 + 4}
+                      textAnchor="middle"
+                      className="halo"
+                    >
+                      {`${h.hora}h`}
+                    </text>
+                  );
+                })}
+          </g>
+        );
+      })}
+      <PontosCardeais cx={c} cy={c} r={R} />
+    </svg>
+  );
+}
+
+function PontosCardeais({ cx, cy, r }: { cx: number; cy: number; r: number }) {
+  const itens: [string, number, number][] = [
+    ["N", cx, cy - r - 6],
+    ["S", cx, cy + r + 19],
+    ["L", cx + r + 13, cy + 5],
+    ["O", cx - r - 13, cy + 5],
+  ];
+  return (
+    <>
+      {itens.map(([t, x, y]) => (
+        <text key={t} x={x} y={y} textAnchor="middle" className="g">
+          {t}
+        </text>
+      ))}
+    </>
+  );
+}
+
+export function HorasDeSol({ estacoes }: { estacoes: EstacaoSolar[] }) {
+  const horas = Array.from({ length: 13 }, (_, i) => i + 6);
+  const estado = (e: EstacaoSolar, h: number) =>
+    e.horas.find((x) => x.hora === h)?.estado ?? "noite";
+  const legenda: [EstadoHora, string][] = [
+    ["sol", "Sol direto"],
+    ["bloqueado", "Bloqueado por vizinho"],
+    ["sem", "Luz difusa, sem sol direto"],
+  ];
+  if (estacoes.some((e) => horas.some((h) => estado(e, h) === "noite"))) {
+    legenda.push(["noite", "Sol abaixo do horizonte"]);
+  }
+  return (
+    <>
+      <table className="calor">
+        <thead>
+          <tr>
+            <th className="l" />
+            {horas.map((h) => (
+              <th key={h}>{`${h}h`}</th>
+            ))}
+            <th className="r" />
+          </tr>
+        </thead>
+        <tbody>
+          {estacoes.map((e) => (
+            <tr key={e.chave}>
+              <th className="l">{e.nome}</th>
+              {horas.map((h) => (
+                <td key={h} className={estado(e, h)} />
+              ))}
+              <th className="r">{`${e.horas.filter((x) => x.estado === "sol").length} h`}</th>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="leg">
+        {legenda.map(([c, t]) => (
+          <span key={c}>
+            <i className={c} />
+            {t}
+          </span>
+        ))}
+      </p>
+    </>
+  );
+}
+
+/** Planta do entorno desenhada com o mapa aberto, usada quando não há foto aérea. */
+export function PlantaEntorno({
+  entorno,
+  lat,
+  lng,
+  raioM,
+  poligonoXY,
+  observador,
+  alvos,
+  predios,
+}: {
+  entorno: EntornoMaquete | null;
+  lat: number;
+  lng: number;
+  raioM: number;
+  poligonoXY?: number[][] | null;
+  observador?: { x: number; y: number } | null;
+  alvos: { azimute: number; distancia: number; cor: string; x?: number; y?: number }[];
+  predios: PredioSimulado[];
+}) {
+  const S = 183 / raioM;
+  const mLon = metrosPorGrauLon(lat);
+  const XY = (x: number, y: number): Par => [200 + x * S, 200 - y * S];
+  const local = ([lo, la]: LonLat): Par => [(lo - lng) * mLon, (la - lat) * M_LAT];
+  const anel = (l: LonLat[]) =>
+    l.map((q) => XY(...local(q)).map((v) => v.toFixed(1)).join(",")).join(" ");
+  const obs = observador ?? { x: 0, y: 0 };
+  const [ox, oy] = XY(obs.x, obs.y);
+  const rotulos: ReactNode[] = [];
+  return (
+    <svg viewBox="0 0 400 412" role="img" aria-label="Planta do entorno com os obstáculos">
+      <defs>
+        <clipPath id="vxr-planta">
+          <circle cx="200" cy="200" r="183" />
+        </clipPath>
+      </defs>
+      <circle cx="200" cy="200" r="183" fill="#E6E7D8" />
+      <g clipPath="url(#vxr-planta)">
+        {(entorno?.vias ?? [])
+          .filter((v) => !/foot|path|steps/.test(v.tipo))
+          .map((v, i) => (
+            <polyline
+              key={i}
+              points={anel(v.anel)}
+              fill="none"
+              stroke="#BFC3BE"
+              strokeWidth={(/second|tert|prim/.test(v.tipo) ? 10 : 6.5) * S}
+            />
+          ))}
+        {(entorno?.predios ?? [])
+          .filter((p) => p.anel.some((q) => Math.hypot(...local(q)) < raioM * 1.3))
+          .map((p) => (
+            <polygon key={p.id} points={anel(p.anel)} fill="#F7F1E4" stroke="#B9B09D" />
+          ))}
+        {poligonoXY && poligonoXY.length > 2 && (
+          <polygon
+            points={poligonoXY.map(([x, y]) => XY(x, y).join(",")).join(" ")}
+            fill="#D4663F"
+            stroke="#8E3D20"
+          />
+        )}
+        {predios
+          .filter((p) => p.ativo)
+          .map((p) => {
+            const d = p.distanciaMetros + p.profundidadeMetros / 2;
+            const [x, y] = XY(
+              obs.x + Math.sin(p.azimuteGraus * RAD) * d,
+              obs.y + Math.cos(p.azimuteGraus * RAD) * d,
+            );
+            return (
+              <rect
+                key={p.id}
+                x={(-p.larguraMetros / 2) * S}
+                y={(-p.profundidadeMetros / 2) * S}
+                width={p.larguraMetros * S}
+                height={p.profundidadeMetros * S}
+                transform={`translate(${x} ${y}) rotate(${p.azimuteGraus})`}
+                fill="#A86A78"
+                stroke="#6E3C48"
+                strokeDasharray="4 3"
+              />
+            );
+          })}
+      </g>
+      <circle cx="200" cy="200" r="183" fill="none" stroke="#AEBBB4" />
+      {alvos.map((t) => {
+        const [x, y] =
+          t.x != null && t.y != null
+            ? XY(t.x, t.y)
+            : XY(
+                obs.x + Math.sin(t.azimute * RAD) * t.distancia,
+                obs.y + Math.cos(t.azimute * RAD) * t.distancia,
+              );
+        rotulos.push(
+          <text key={t.azimute} x={x + 10} y={y + 4} className="b halo">
+            {`${formatarNumero(t.distancia, 0)} m`}
+          </text>,
+        );
+        return (
+          <g key={t.azimute}>
+            <line x1={ox} y1={oy} x2={x} y2={y} stroke={t.cor} strokeWidth="2" />
+            <circle cx={x} cy={y} r="6" fill={t.cor} stroke="#fff" strokeWidth="2" />
+          </g>
+        );
+      })}
+      {rotulos}
+      <PontosCardeais cx={200} cy={200} r={183} />
+    </svg>
+  );
+}

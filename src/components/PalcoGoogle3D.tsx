@@ -78,6 +78,9 @@ type AmostraArco = {
   elevacao: number;
 };
 
+/** Situação da busca dos prédios vizinhos no mapa público (OpenStreetMap). */
+export type EstadoMapaPredios = "buscando" | "completo" | "poucos" | "falhou";
+
 type Props = {
   apiKey: string;
   latitude: number;
@@ -99,6 +102,8 @@ type Props = {
   modoMaquete: boolean;
   entornoMaquete: EntornoMaquete | null;
   estadoEntornoMaquete: "inativo" | "carregando" | "pronto" | "erro";
+  mapaPredios: EstadoMapaPredios;
+  onTentarEntorno: () => void;
   poligonoImovel: LonLat[];
   onFallbackSatelite?: () => void;
 };
@@ -196,6 +201,8 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       modoMaquete,
       entornoMaquete,
       estadoEntornoMaquete,
+      mapaPredios,
+      onTentarEntorno,
       poligonoImovel,
       onFallbackSatelite,
     },
@@ -1320,7 +1327,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
               <Loader2 className="mx-auto mb-2 size-5 animate-spin text-[#255841]" />
               <p className="text-sm font-semibold text-[#18221F]">Preparando a maquete do entorno</p>
               <p className="mt-1 text-xs leading-relaxed text-[#52605B]">
-                Buscando contornos de prédios, vias e vegetação para este ponto.
+                Buscando prédios, ruas e vegetação deste endereço. Pode levar até 1 minuto.
               </p>
             </div>
           </div>
@@ -1332,11 +1339,53 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
               <AlertTriangle className="mx-auto mb-2 size-5 text-amber-700" />
               <p className="text-sm font-semibold text-[#18221F]">Entorno indisponível</p>
               <p className="mt-1 text-xs leading-relaxed text-[#52605B]">
-                Não foi possível carregar os dados do OpenStreetMap. Selecione “3D Real” para voltar à cena anterior.
+                O mapa de prédios não respondeu agora. Tente de novo ou use o modo “3D Real”.
               </p>
+              <button
+                type="button"
+                onClick={onTentarEntorno}
+                className="mt-3 min-h-10 cursor-pointer rounded-lg bg-[#255841] px-4 text-xs font-semibold text-white hover:bg-[#1D4633]"
+              >
+                Tentar de novo
+              </button>
             </div>
           </div>
         )}
+
+        {modoMaquete &&
+          status === "pronto" &&
+          estadoEntornoMaquete === "pronto" &&
+          mapaPredios !== "completo" && (
+            <div
+              role="status"
+              className="absolute left-1/2 top-14 z-10 flex w-[calc(100%-24px)] max-w-sm -translate-x-1/2 items-center gap-2.5 rounded-lg border border-[#D5DED2] bg-white/95 px-3 py-2 text-xs leading-snug text-[#18221F] shadow-sm"
+            >
+              {mapaPredios === "buscando" ? (
+                <>
+                  <Loader2 className="size-4 shrink-0 animate-spin text-[#255841]" />
+                  <span>Completando os prédios vizinhos…</span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle className="size-4 shrink-0 text-amber-700" />
+                  <span className="flex-1">
+                    {mapaPredios === "falhou"
+                      ? "Entorno parcial: o mapa de prédios não respondeu."
+                      : "Entorno parcial: há poucos prédios mapeados neste endereço."}
+                  </span>
+                  {mapaPredios === "falhou" && (
+                    <button
+                      type="button"
+                      onClick={onTentarEntorno}
+                      className="min-h-9 shrink-0 cursor-pointer rounded-lg px-2 font-semibold text-[#255841] underline underline-offset-2"
+                    >
+                      Tentar de novo
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
         {modoMaquete && status === "pronto" && estadoEntornoMaquete === "pronto" && entornoMaquete && (
           <div className="hidden sm:block pointer-events-auto absolute bottom-[58px] left-3 z-10 max-w-[min(92%,290px)]">

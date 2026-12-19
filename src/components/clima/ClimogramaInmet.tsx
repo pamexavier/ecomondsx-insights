@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, CloudRain, Droplets, Thermometer } from "lucide-react";
 import {
   avaliarRepresentatividadeEstacao,
@@ -55,10 +55,20 @@ export default function ClimogramaInmet({
   const minTemp = Math.floor(Math.min(8, ...meses.map((m) => m.tempMin)) - 2);
   const maxTemp = Math.ceil(Math.max(34, ...meses.map((m) => m.tempMax)) + 2);
 
-  const W = 720;
+  // No celular o desenho é mais estreito, para as letras não encolherem
+  const [telaEstreita, setTelaEstreita] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const atualizar = () => setTelaEstreita(mq.matches);
+    atualizar();
+    mq.addEventListener("change", atualizar);
+    return () => mq.removeEventListener("change", atualizar);
+  }, []);
+  const estreito = telaEstreita && !compactoPdf;
+  const W = estreito ? 330 : 720;
   const H = compactoPdf ? 205 : 260;
-  const padL = 44;
-  const padR = 46;
+  const padL = estreito ? 26 : 44;
+  const padR = estreito ? 38 : 46;
   const padT = compactoPdf ? 16 : 22;
   const padB = compactoPdf ? 26 : 34;
   const plotW = W - padL - padR;
@@ -358,7 +368,7 @@ export default function ClimogramaInmet({
   }
 
   return (
-    <div className="rounded-3xl border border-[#DCE4DF] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+    <div className="rounded-3xl border border-[#DCE4DF] bg-white p-3.5 sm:p-6 shadow-xs space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
@@ -454,7 +464,7 @@ export default function ClimogramaInmet({
       </div>
 
       {/* Gráfico SVG responsivo */}
-      <div className="overflow-hidden rounded-2xl border border-[#EEF3F0] bg-[#FCFDFC] p-2 sm:p-3">
+      <div className="overflow-hidden rounded-2xl border border-[#EEF3F0] bg-[#FCFDFC] p-0.5 sm:p-3">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="h-auto w-full select-none"

@@ -63,6 +63,7 @@ export default function CapaRelatorio({
   economiaSolar,
   potencialFotovoltaico,
   areaTelhado,
+  telhadoCompartilhado = false,
   chuvaMilimetros,
   imageryDate,
   coberturaMascara,
@@ -89,6 +90,7 @@ export default function CapaRelatorio({
   economiaSolar?: any;
   potencialFotovoltaico?: any;
   areaTelhado?: any;
+  telhadoCompartilhado?: boolean;
   chuvaMilimetros?: number | null;
   imageryDate?: any;
   coberturaMascara?: number | null;
@@ -510,6 +512,20 @@ export default function CapaRelatorio({
         </section>
 
         {/* 3. POTENCIAL DE RECURSOS (SOLAR + ÁGUA) + PROJEÇÃO LINEAR 10 ANOS */}
+        {telhadoCompartilhado ? (
+          <section className="border-t border-[#DCE4DF] pt-3">
+            <p className="text-[11px] font-bold text-[#14261E]">
+              Telhado do prédio: área comum
+            </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-[#35473F]">
+              Energia solar e captação de chuva na cobertura dependem de decisão do condomínio.
+              Por isso, este relatório não atribui essa economia à unidade analisada.
+              {kwhAno
+                ? ` Como referência para o condomínio, a cobertura inteira tem potencial de até ${formatarNumero(kwhAno, 0)} kWh/ano.`
+                : ""}
+            </p>
+          </section>
+        ) : (
         <section className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[8.2px] font-mono font-bold uppercase tracking-[0.16em] text-[#52605B]">
@@ -701,6 +717,7 @@ export default function CapaRelatorio({
             </div>
           )}
         </section>
+        )}
 
         {/* 4. SUMÁRIO DO DOSSIÊ + NOTA DE ESCOPO */}
         <section className="space-y-1.5">

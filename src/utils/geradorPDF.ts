@@ -1,7 +1,8 @@
 import type { RefObject } from "react";
-import { toPng } from "html-to-image";
+import { toJpeg } from "html-to-image";
 import { jsPDF } from "jspdf";
 import { toast } from "sonner";
+import { cssFontesPDF } from "@/utils/fontesPDF";
 
 function normalizarTextoPesquisavel(valor: string): string {
   return valor
@@ -81,16 +82,37 @@ function adicionarCamadaTextoPesquisavel(pdf: jsPDF, pagina: HTMLElement) {
 
       pdf.setFont("helvetica", varianteFonte);
       pdf.setFontSize(tamanhoFontePt);
-      pdf.text(palavra, x, y, { renderingMode: "invisible" });
+      // Ajusta à largura real da palavra, para a busca e a cópia não grudarem as palavras
+      const larguraPdf = pdf.getTextWidth(palavra);
+      pdf.text(palavra, x, y, {
+        renderingMode: "invisible",
+        horizontalScale: larguraPdf > 0 ? (retangulo.width * escalaX) / larguraPdf : 1,
+      });
     }
   }
 }
 
+class PaginaIndisponivelError extends Error {}
+
+// Página fora do documento perde todo o CSS: sairia crua e sem texto no PDF.
+function garantirPaginaVisivel(pagina: HTMLElement, numero: number) {
+  const { width, height } = pagina.getBoundingClientRect();
+  if (!pagina.isConnected || width <= 0 || height <= 0) {
+    throw new PaginaIndisponivelError(
+      `A página ${numero} saiu da tela durante a geração.`,
+    );
+  }
+}
+
+/** Gera e baixa o PDF. Retorna false (sem baixar nada) se alguma página falhar. */
 export const gerarPDFPaginado = async (
   containerRef: RefObject<HTMLDivElement | null>,
   nomeArquivo: string,
-) => {
-  if (!containerRef.current) return;
+): Promise<boolean> => {
+  if (!containerRef.current) {
+    toast.error("O relatório ainda não está pronto. Tente novamente.");
+    return false;
+  }
   const toastId = toast.loading(
     "Preparando relatório executivo em alta resolução (A4)...",
   );
@@ -140,6 +162,13 @@ export const gerarPDFPaginado = async (
       keywords: "bioclimatico, NBR 15220, carta solar, DSM, Vector-X, EcomindsX",
     });
 
+    const fontEmbedCSS = await cssFontesPDF();
+    // A biblioteca arredonda "font-size" para baixo e desloca as quebras de linha; em maiúsculas
+    // o navegador aceita a propriedade e o valor exato é mantido. Variáveis CSS são dispensáveis.
+    const includeStyleProperties = [...getComputedStyle(containerRef.current)]
+      .filter((p) => !p.startsWith("--"))
+      .map((p) => (p === "font-size" ? "FONT-SIZE" : p));
+
     for (let i = 0; i < total; i += 1) {
       toast.loading(
         `Renderizando página ${i + 1} de ${total} em alta definição (A4)...`,
@@ -152,14 +181,17 @@ export const gerarPDFPaginado = async (
       );
 
       const pagina = paginas[i];
+      garantirPaginaVisivel(pagina, i + 1);
       const rect = pagina.getBoundingClientRect();
       const larguraReal = Math.max(720, Math.round(rect.width) || 794);
       const alturaReal = Math.round(larguraReal * (297 / 210));
 
-      const dataUrl = await toPng(pagina, {
-        quality: 1,
+      const dataUrl = await toJpeg(pagina, {
+        quality: 0.95,
         pixelRatio: 2,
         cacheBust: false,
+        fontEmbedCSS,
+        includeStyleProperties,
         skipAutoScale: true,
         backgroundColor: "#ffffff",
         width: larguraReal,
@@ -175,8 +207,10 @@ export const gerarPDFPaginado = async (
         },
       });
 
+      garantirPaginaVisivel(pagina, i + 1);
       if (i > 0) pdf.addPage("a4", "portrait");
-      pdf.addImage(dataUrl, "PNG", 0, 0, 210, 297, `page-${i + 1}`, "FAST");
+      // JPEG entra direto no PDF; PNG obrigava o jsPDF a decodificar cada página (~2 s)
+      pdf.addImage(dataUrl, "JPEG", 0, 0, 210, 297, `page-${i + 1}`, "FAST");
       adicionarCamadaTextoPesquisavel(pdf, pagina);
     }
 
@@ -186,8 +220,15 @@ export const gerarPDFPaginado = async (
       `Relatório executivo (${total} páginas A4) exportado com sucesso!`,
       { id: toastId },
     );
+    return true;
   } catch (error) {
     console.error("Erro ao gerar PDF:", error);
-    toast.error("Erro ao gerar PDF paginado. Tente novamente.", { id: toastId });
+    toast.error(
+      error instanceof PaginaIndisponivelError
+        ? "A geração foi interrompida e nenhum arquivo foi baixado. Tente de novo sem sair do relatório."
+        : "Erro ao gerar PDF paginado. Tente novamente.",
+      { id: toastId },
+    );
+    return false;
   }
 };

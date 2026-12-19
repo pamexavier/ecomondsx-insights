@@ -1,0 +1,515 @@
+/* Relatório A4. Medidas em var(--u) (1 mm) e em; --f reduz tudo junto quando a página enche. */
+.vxr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+.vxr .pdf-page {
+  --f: 1;
+  --u: calc(1mm * var(--f));
+  width: 210mm;
+  height: 297mm;
+  flex: none;
+  padding: 13mm 18mm 10mm;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  color: #18221f;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  font-size: calc(10pt * var(--f));
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgb(24 34 31 / 18%);
+  scroll-margin-top: 84px;
+}
+.vxr .miolo {
+  flex: 1;
+  min-height: 0;
+}
+.vxr .topo {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  font-size: 9pt;
+  line-height: 1.3;
+  color: #52605b;
+  flex: none;
+}
+.vxr .topo img {
+  height: 8mm;
+  width: auto;
+  max-width: 42mm;
+  object-fit: contain;
+}
+.vxr .topo b {
+  color: #18221f;
+  font-size: 11pt;
+}
+.vxr .topo .fim {
+  margin-left: auto;
+  text-align: right;
+}
+.vxr h1,
+.vxr h2 {
+  font-family: Newsreader, Georgia, serif;
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: #18221f;
+}
+.vxr h1 {
+  font-size: 2.7em;
+  margin-top: calc(7 * var(--u));
+}
+.vxr h2 {
+  font-size: 1.8em;
+  margin-top: calc(6 * var(--u));
+}
+.vxr .lead {
+  font-size: 1.2em;
+  line-height: 1.45;
+  margin-top: calc(2.5 * var(--u));
+  color: #34423b;
+  text-wrap: pretty;
+}
+.vxr .end {
+  color: #52605b;
+  margin-top: calc(2 * var(--u));
+}
+.vxr h3 {
+  font-family: inherit;
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.vxr h3.h {
+  font-size: 1.15em;
+  margin-bottom: calc(1.5 * var(--u));
+}
+.vxr .sec {
+  margin-top: calc(6.5 * var(--u));
+}
+.vxr .num {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), 1fr);
+  gap: calc(7 * var(--u));
+  margin-top: calc(6.5 * var(--u));
+}
+.vxr .num strong,
+.vxr .mini strong {
+  display: block;
+  font: 500 1.7em/1.15 Newsreader, Georgia, serif;
+  color: #255841;
+  margin: calc(0.5 * var(--u)) 0 calc(1 * var(--u));
+}
+.vxr .num p {
+  font-size: 0.95em;
+  color: #34423b;
+}
+.vxr .num ul + p {
+  margin-top: calc(2 * var(--u));
+}
+.vxr ul,
+.vxr ol {
+  padding-left: calc(4.6 * var(--u));
+  list-style: disc;
+}
+.vxr ol {
+  list-style: decimal;
+}
+.vxr li {
+  margin-top: calc(1.2 * var(--u));
+}
+.vxr .duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(10 * var(--u));
+  align-items: start;
+  margin-top: calc(5 * var(--u));
+}
+.vxr .sec > .duo {
+  margin-top: calc(2 * var(--u));
+}
+.vxr .miolo svg:not(.mapa *) {
+  overflow: visible;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.vxr table.t {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+  margin-top: calc(5 * var(--u));
+}
+.vxr .sec > table.t,
+.vxr .duo table.t {
+  margin-top: 0;
+}
+.vxr .t th {
+  text-align: left;
+  font-weight: 700;
+  border-bottom: 0.4mm solid #18221f;
+  padding: calc(1.5 * var(--u)) calc(3 * var(--u)) calc(1.5 * var(--u)) 0;
+}
+.vxr .t td {
+  vertical-align: top;
+  border-bottom: 0.2mm solid #d5ddd8;
+  padding: calc(1.8 * var(--u)) calc(3 * var(--u)) calc(1.8 * var(--u)) 0;
+}
+.vxr .d2 td:first-child {
+  width: 38%;
+}
+.vxr table.mes {
+  font-size: 0.85em;
+  table-layout: fixed;
+}
+.vxr .mes th,
+.vxr .mes td {
+  text-align: right;
+  padding: calc(1.3 * var(--u)) 0;
+}
+.vxr .mes th:first-child,
+.vxr .mes td:first-child {
+  text-align: left;
+  width: 23mm;
+  font-weight: 600;
+}
+.vxr .ma td {
+  width: 25%;
+}
+.vxr .vi td:first-child {
+  width: 32%;
+}
+.vxr .vi + p {
+  margin-top: calc(3 * var(--u));
+}
+.vxr .nota {
+  font-size: 0.9em;
+  color: #52605b;
+  margin-top: calc(5 * var(--u));
+  line-height: 1.45;
+}
+.vxr .nota + .nota {
+  margin-top: calc(2 * var(--u));
+}
+.vxr .aviso {
+  margin-top: calc(5 * var(--u));
+  padding: calc(2.5 * var(--u)) calc(4 * var(--u));
+  background: #fbf3e2;
+  color: #4d3a12;
+  font-size: 0.92em;
+}
+.vxr .base {
+  margin-top: calc(4 * var(--u));
+  color: #34423b;
+}
+.vxr .mapa {
+  margin-top: calc(5 * var(--u));
+}
+.vxr .mapa ul {
+  list-style: none;
+  padding: calc(1.5 * var(--u)) 0 0;
+  border: 0;
+  background: none;
+  justify-content: flex-start;
+  font-size: 0.85em;
+  font-weight: 400;
+  color: #34423b;
+}
+.vxr .mapa li {
+  margin: 0;
+  font-size: 1em;
+}
+.vxr .mapa .legenda {
+  font-size: 0.9em;
+  margin-top: calc(1 * var(--u));
+}
+.vxr .cs {
+  display: grid;
+  grid-template-columns: 108mm 1fr;
+  gap: 9mm;
+  margin-top: calc(5 * var(--u));
+  align-items: center;
+}
+.vxr .cs p {
+  margin-top: calc(1.5 * var(--u));
+}
+.vxr .cs .lg {
+  display: flex;
+  align-items: center;
+  gap: 2.5mm;
+  line-height: 1.3;
+}
+.vxr .lg i {
+  width: 4mm;
+  height: 4mm;
+  border-radius: 50%;
+  flex: none;
+}
+.vxr .mini {
+  margin-top: calc(5 * var(--u));
+}
+.vxr .mini h3 {
+  margin-top: calc(2.5 * var(--u));
+}
+.vxr .calor {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.vxr .calor th {
+  font-size: 0.9em;
+  font-weight: 500;
+  color: #52605b;
+  padding-bottom: 1mm;
+  text-align: center;
+}
+.vxr .calor td {
+  height: calc(12 * var(--u));
+  border: 0.7mm solid #fff;
+}
+.vxr .sol {
+  background: #e2a83a;
+}
+.vxr .bloqueado {
+  background: #7c8a99;
+}
+.vxr .sem {
+  background: #e6eae7;
+}
+.vxr .noite {
+  background: #fafbfa;
+}
+.vxr .leg .noite {
+  border: 0.2mm solid #c9d3cd;
+}
+.vxr .calor .l,
+.vxr .calor .r {
+  font-size: 1em;
+  font-weight: 600;
+  color: #18221f;
+  text-align: left;
+  padding: 0;
+  width: 25mm;
+}
+.vxr .calor .r {
+  text-align: right;
+  width: 12mm;
+}
+.vxr .leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1mm 6mm;
+  font-size: 0.9em;
+  margin-top: calc(2.5 * var(--u));
+}
+.vxr .leg i {
+  display: inline-block;
+  width: 4mm;
+  height: 4mm;
+  margin-right: 2mm;
+  vertical-align: -0.7mm;
+}
+.vxr .foto {
+  display: block;
+  width: 100%;
+  max-height: 128mm;
+  object-fit: contain;
+  margin-top: calc(6 * var(--u));
+}
+.vxr .acao {
+  display: grid;
+  grid-template-columns: 13mm 1fr;
+  margin-top: calc(7 * var(--u));
+  padding-top: calc(6 * var(--u));
+  border-top: 0.2mm solid #c9d3cd;
+}
+.vxr .lead + .acao {
+  border: 0;
+  padding: 0;
+}
+.vxr .acao strong {
+  font: 500 2.6em/1 Newsreader, Georgia, serif;
+  color: #255841;
+}
+.vxr .acao h3 {
+  font-size: 1.2em;
+}
+.vxr .acao p {
+  margin-top: calc(1.5 * var(--u));
+}
+.vxr .acao .fo {
+  font-size: 0.9em;
+  color: #52605b;
+}
+.vxr .sum {
+  columns: 2;
+  column-gap: 10mm;
+}
+.vxr .sum a {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  border-bottom: 0.2mm solid #d5ddd8;
+  padding: calc(1.2 * var(--u)) 0;
+  break-inside: avoid;
+  color: inherit;
+  text-decoration: none;
+}
+.vxr .ck {
+  list-style: none;
+  padding: 0;
+}
+.vxr .ck li {
+  padding-left: 7mm;
+  position: relative;
+  margin-top: calc(2.2 * var(--u));
+}
+.vxr .ck i {
+  position: absolute;
+  left: 0;
+  top: calc(0.6 * var(--u));
+  width: 3.6mm;
+  height: 3.6mm;
+  border: 0.35mm solid #255841;
+}
+.vxr .ct {
+  display: grid;
+  grid-template-columns: 1fr 78mm;
+  gap: 8mm;
+  margin-top: calc(8 * var(--u));
+  background: #edf3ef;
+  padding: calc(5 * var(--u)) 6mm;
+}
+.vxr .ct div p {
+  margin-top: 1mm;
+}
+.vxr .ct p {
+  overflow-wrap: anywhere;
+}
+.vxr .pe {
+  margin-top: 4mm;
+  border-top: 0.2mm solid #c9d3cd;
+  padding-top: 2mm;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 7mm;
+  font-size: 8.5pt;
+  line-height: 1.35;
+  color: #52605b;
+  flex: none;
+}
+.vxr .capa {
+  padding: 0;
+}
+.vxr .cc {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 13mm 18mm 10mm;
+}
+.vxr .capa .miolo {
+  padding-top: 6mm;
+}
+/* Na tela a capa termina junto com o texto; no PDF ela segue no A4 */
+.vxr:not(.vxr-a4) .capa {
+  height: auto;
+}
+.vxr .capa h1 {
+  font-size: 3.1em;
+  overflow-wrap: anywhere;
+}
+
+/* Leitura no celular: a página vira texto corrido. No PDF vale sempre o A4 acima. */
+@media (max-width: 860px) {
+  .vxr:not(.vxr-a4) {
+    align-items: stretch;
+    gap: 12px;
+  }
+  .vxr:not(.vxr-a4) .pdf-page {
+    width: 100%;
+    height: auto;
+    padding: 20px 18px 16px;
+    font-size: 15px;
+  }
+  .vxr:not(.vxr-a4) .capa {
+    padding: 0;
+  }
+  .vxr:not(.vxr-a4) .cc {
+    padding: 18px;
+  }
+  .vxr:not(.vxr-a4) .capa .miolo {
+    padding-top: 0;
+  }
+  .vxr:not(.vxr-a4) .topo {
+    font-size: 12px;
+  }
+  .vxr:not(.vxr-a4) .topo b {
+    font-size: 14px;
+  }
+  .vxr:not(.vxr-a4) h1 {
+    font-size: 28px;
+  }
+  .vxr:not(.vxr-a4) .num {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .vxr:not(.vxr-a4) .num.largo,
+  .vxr:not(.vxr-a4) .duo,
+  .vxr:not(.vxr-a4) .cs,
+  .vxr:not(.vxr-a4) .ct {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .vxr:not(.vxr-a4) .sec svg:not(.mapa *) text {
+    font-size: 15px;
+  }
+  .vxr:not(.vxr-a4) .sum {
+    columns: 1;
+  }
+  .vxr:not(.vxr-a4) .sum a {
+    padding: 10px 0;
+  }
+  /* Sombra na borda direita enquanto houver tabela para rolar */
+  .vxr:not(.vxr-a4) .rolar {
+    overflow-x: auto;
+    background:
+      linear-gradient(to left, #fff 60%, transparent) right / 36px 100% no-repeat local,
+      linear-gradient(to left, rgb(24 34 31 / 22%), transparent) right / 16px 100% no-repeat scroll;
+  }
+  .vxr:not(.vxr-a4) .rolar > * {
+    min-width: 560px;
+  }
+  .vxr:not(.vxr-a4) .rolar > table.t:not(.mes) {
+    min-width: 480px;
+  }
+  .vxr:not(.vxr-a4) .rolar > table.t.vi {
+    min-width: 0;
+  }
+  .vxr:not(.vxr-a4) .calor th {
+    white-space: nowrap;
+  }
+  .vxr:not(.vxr-a4) .calor th:not(.l, .r, :nth-child(3n + 2)) {
+    visibility: hidden;
+  }
+  .vxr:not(.vxr-a4) .calor .l {
+    width: 74px;
+    font-size: 13px;
+  }
+  .vxr:not(.vxr-a4) .calor .r {
+    width: 34px;
+  }
+  .vxr:not(.vxr-a4) .pe {
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    font-size: 11.5px;
+  }
+  .vxr:not(.vxr-a4) .pe span:first-child {
+    grid-column: 1 / -1;
+  }
+}

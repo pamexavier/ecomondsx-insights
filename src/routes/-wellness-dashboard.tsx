@@ -46,6 +46,7 @@ import {
   calcularEconomiaSolar,
   normalizarPotencialFotovoltaico,
   obterAreaTelhadoComOrigem,
+  telhadoEhCompartilhado,
 } from "@/utils/calculosBioclimaticos";
 import { gerarPDFPaginado } from "@/utils/geradorPDF";
 
@@ -3325,11 +3326,14 @@ export default function VectorZoneamento() {
     sombreamentoReal?.perfil ??
     [];
 
-  const economiaAgua = calcularEconomiaAgua(
-    chuvaMilimetros,
-    areaTelhado.areaM2,
+  const telhadoCompartilhado = telhadoEhCompartilhado(
+    form.tipoImovel,
+    dadosBioclimaticos?.andar ?? form.andar,
   );
-  const economiaSolar = potencialFotovoltaico
+  const economiaAgua = telhadoCompartilhado
+    ? null
+    : calcularEconomiaAgua(chuvaMilimetros, areaTelhado.areaM2);
+  const economiaSolar = potencialFotovoltaico && !telhadoCompartilhado
     ? calcularEconomiaSolar(potencialFotovoltaico.geracaoAnualMaximaKwh)
     : null;
 

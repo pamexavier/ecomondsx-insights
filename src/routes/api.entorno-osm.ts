@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  consultarServidorOverpass,
   montarConsultaOverpass,
   parseOverpass,
+  primeiraRespostaValida,
   type EntornoMaquete,
 } from "@/utils/entornoMaquete";
 
@@ -12,48 +14,19 @@ const OVERPASS_ENDPOINTS = [
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
 
-async function buscarOverpassServidor(
-  endpoint: string,
-  consulta: string,
-): Promise<any> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
-  try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-        "User-Agent": "VectorX-EcomindsX/1.0 (https://vector.ecomindsx.com.br)",
-      },
-      body: "data=" + encodeURIComponent(consulta),
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const txt = await res.text();
-    if (!txt || txt.trim()[0] !== "{") {
-      throw new Error("Resposta Overpass não-JSON");
-    }
-    return JSON.parse(txt);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const CABECALHOS_OVERPASS = {
+  "User-Agent": "VectorX-EcomindsX/1.0 (https://vector.ecomindsx.com.br)",
+};
+const TRINTA_DIAS_S = 30 * 24 * 3600;
 
-async function consultarOverpassComFallback(consulta: string): Promise<any> {
-  // Tenta os 2 mirrors mais rápidos em paralelo primeiro
-  try {
-    return await Promise.any([
-      buscarOverpassServidor(OVERPASS_ENDPOINTS[0], consulta),
-      buscarOverpassServidor(OVERPASS_ENDPOINTS[1], consulta),
-    ]);
-  } catch {
-    // Fallback paralelo nos 2 mirrors restantes
-    return await Promise.any([
-      buscarOverpassServidor(OVERPASS_ENDPOINTS[2], consulta),
-      buscarOverpassServidor(OVERPASS_ENDPOINTS[3], consulta),
-    ]);
-  }
-}
+const consultarOverpassComFallback = (consulta: string): Promise<any> =>
+  primeiraRespostaValida<any>(
+    OVERPASS_ENDPOINTS.map(
+      (endpoint) => (sinal: AbortSignal) =>
+        consultarServidorOverpass(endpoint, consulta, sinal, CABECALHOS_OVERPASS),
+    ),
+    { intervaloMs: 1500, limiteMs: 25000 },
+  );
 
 export const Route = createFileRoute("/api/entorno-osm")({
   server: {
@@ -118,7 +91,7 @@ export const Route = createFileRoute("/api/entorno-osm")({
             headers: {
               "Content-Type": "application/json; charset=utf-8",
               "Cache-Control": temPredios
-                ? "public, max-age=604800, s-maxage=604800"
+                ? `public, max-age=604800, s-maxage=${TRINTA_DIAS_S}`
                 : "no-store",
             },
           });

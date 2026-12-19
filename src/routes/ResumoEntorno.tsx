@@ -130,7 +130,7 @@ export function ResumoEntorno({
       >
         <table
           className={`w-full text-left border-collapse ${
-            modoPainel ? "min-w-[680px]" : "min-w-0"
+            modoPainel ? "tabela-cartoes sm:min-w-[680px]" : "min-w-0"
           }`}
         >
           <thead>
@@ -180,12 +180,12 @@ export function ResumoEntorno({
                 <tr
                   key={s.direcao}
                   style={{ backgroundColor: bgLinha }}
-                  className={ehPrincipal ? "font-semibold" : ""}
+                  className={`${ehPrincipal ? "font-semibold" : ""} ${s.pico ? "" : "linha-vazia"}`}
                 >
                   <td className={`${cellPad} font-bold text-[#14261E] whitespace-nowrap`}>
                     {s.direcao}
                   </td>
-                  <td className={`${cellPad} font-mono tabular-nums whitespace-nowrap`}>
+                  <td data-rotulo="Ângulo máximo" className={`${cellPad} font-mono tabular-nums whitespace-nowrap`}>
                     {ang != null ? (
                       <div className="flex items-center gap-2">
                         <span className={modoPainel ? "w-11" : "w-8"}>
@@ -216,13 +216,13 @@ export function ResumoEntorno({
                       <span className="text-[#8A9791]">Sem dado</span>
                     )}
                   </td>
-                  <td className={`${cellPad} font-mono tabular-nums whitespace-nowrap`}>
+                  <td data-rotulo="Distância" className={`${cellPad} font-mono tabular-nums whitespace-nowrap`}>
                     {dist != null ? `${formatarNumero(dist, 0)} m` : "—"}
                   </td>
-                  <td className={`${cellPad} font-mono tabular-nums whitespace-nowrap`}>
+                  <td data-rotulo="Altura" className={`${cellPad} font-mono tabular-nums whitespace-nowrap`}>
                     {alt != null ? `${formatarNumero(alt, 1)} m` : "—"}
                   </td>
-                  <td className={`${cellPad} whitespace-nowrap`}>
+                  <td data-rotulo="Tipo" className={`${cellPad} whitespace-nowrap`}>
                     {mascaraObs === 1 ? (
                       <span
                         style={{
@@ -253,7 +253,7 @@ export function ResumoEntorno({
                       <span className="text-[#8A9791]">—</span>
                     )}
                   </td>
-                  <td className={`${cellPad} whitespace-nowrap`}>
+                  <td data-rotulo="Efeito solar" className={`${cellPad} whitespace-nowrap`}>
                     {ehPrincipal ? (
                       <span
                         style={{

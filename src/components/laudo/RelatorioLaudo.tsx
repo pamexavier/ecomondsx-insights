@@ -1,0 +1,1565 @@
+import { useLayoutEffect, useEffect, useRef, type ReactNode, type RefObject } from "react";
+import ecomindsxLogo from "@/assets/ecomindsx-logo.png";
+import type { CapturaSimulador3D } from "@/components/SimuladorSombreamento3D";
+import type { MarcaLaudoConfig } from "@/components/laudo/LaudoChrome";
+import {
+  calcularDiagnosticoWellnessInterno,
+  type AmbienteWellnessConfigurado,
+  type ResumoWellnessParecer,
+} from "@/components/laudo/PaginaWellnessInterno";
+import {
+  grupoFachada,
+  MEDIDAS_UMIDADE,
+  montarMateriais,
+  montarPlanoAcao,
+  PERFIL_FACHADA,
+  type RiscoUmidade,
+} from "@/components/laudo/conteudoLaudo";
+import {
+  CartaSolar,
+  COR_BLOQUEIO,
+  COR_ESTACAO,
+  equinociosCoincidem,
+  GraficoBarras,
+  GraficoTemperatura,
+  HorasDeSol,
+  PlantaEntorno,
+  ReguaUmidade,
+  type EstacaoSolar,
+  type EstadoHora,
+} from "@/components/laudo/GraficosLaudo";
+import type { EntornoMaquete } from "@/utils/entornoMaquete";
+import {
+  avaliarRepresentatividadeEstacao,
+  descreverFonteDados,
+  formatarChuvaAnual,
+  formatarDistanciaKm,
+  formatarNumeroBr,
+  notasDadosEstimados,
+  periodoDadosEstacao,
+  type EstacaoInmetResumo,
+  type ExtremosMediosClima,
+} from "@/lib/climaBrasil";
+import { formatarMoeda, formatarNumero } from "@/utils/calculosBioclimaticos";
+import type { PredioSimulado } from "@/utils/prediosSimulados";
+import "./relatorio-laudo.css";
+
+const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const ESTACOES: [string, string][] = [
+  ["Verao", "Verão"],
+  ["Outono", "Outono"],
+  ["Inverno", "Inverno"],
+  ["Primavera", "Primavera"],
+];
+
+export type PaginaListada = { id: string; nome: string };
+
+/** Páginas do relatório, na ordem. Fonte única da numeração, do sumário e do menu. */
+export function listarPaginasLaudo(p: {
+  temClima: boolean;
+  temEntorno: boolean;
+  temVista3D: boolean;
+  ambientes: AmbienteWellnessConfigurado[];
+}): PaginaListada[] {
+  return [
+    { id: "laudo-capa", nome: "Resumo" },
+    { id: "laudo-zona", nome: "Clima e zona bioclimática" },
+    ...(p.temClima
+      ? [
+          { id: "laudo-ano", nome: "O ano mês a mês" },
+          { id: "laudo-umidade", nome: "Umidade e mofo" },
+        ]
+      : []),
+    { id: "laudo-carta", nome: "Carta solar" },
+    { id: "laudo-horas", nome: "Sol hora a hora" },
+    ...(p.temEntorno ? [{ id: "laudo-entorno", nome: "Entorno" }] : []),
+    ...(p.temVista3D ? [{ id: "laudo-3d", nome: "Vista 3D" }] : []),
+    { id: "laudo-comodos", nome: "Cômodos e materiais" },
+    ...p.ambientes.flatMap((a) => [
+      { id: `laudo-ar-${a.id}`, nome: `${a.nome}: vidro e ar` },
+      { id: `laudo-luz-${a.id}`, nome: `${a.nome}: luz natural` },
+    ]),
+    { id: "laudo-recursos", nome: "Energia e água" },
+    { id: "laudo-plano", nome: "Plano de ação" },
+    { id: "laudo-normas", nome: "Normas e checklist" },
+  ];
+}
+
+type Setor = {
+  direcao: string;
+  pico: any;
+  afetaFachada: boolean;
+  atrasDaFachada: boolean;
+  bloqueio: { horas: string[] } | null;
+};
+
+export type RelatorioLaudoProps = {
+  containerRef: RefObject<HTMLDivElement | null>;
+  /** Força o A4 também no celular, para gerar o PDF. */
+  modoA4: boolean;
+  paginas: PaginaListada[];
+  nomeProjeto: string;
+  endereco: string;
+  cidade: string;
+  uf: string;
+  municipioSlug?: string | null;
+  codigoLaudo: string;
+  marca?: MarcaLaudoConfig;
+  dados: any;
+  zona: string;
+  zonaCodigo?: string;
+  fachadaInformada: string;
+  rotuloFachada: string;
+  azimuteFachada: number;
+  azimuteInformado: number;
+  andar: number;
+  alturaJanelaM: number;
+  /** Contornos dos vizinhos, usados só quando não há imagem de satélite. */
+  entornoPlanta: EntornoMaquete | null;
+  clima: { estacao: EstacaoInmetResumo; distanciaKm: number } | null;
+  risco: RiscoUmidade | null;
+  extremos: ExtremosMediosClima | null;
+  calculoSolar: any;
+  percentualSol?: number | null;
+  relevoReal: boolean;
+  perfil: any[];
+  setores: Setor[];
+  direcaoPrincipal?: string;
+  obstrucao: {
+    direcao: string;
+    anguloObstrucaoGraus: number | null;
+    distanciaMetros?: number | null;
+    alturaMetros?: number | null;
+  } | null;
+  /** Mapa com foto aérea ou fluxo solar; sem ele, desenha a planta. */
+  mapaAereo: ReactNode | null;
+  mapaBruto: any;
+  raioEntornoM: number;
+  lat?: number | null;
+  lng?: number | null;
+  anoRelevo: number | null;
+  mesRelevo?: number | null;
+  relevoAntigo: boolean;
+  coberturaMascara?: number | null;
+  cotaBaseM?: number | null;
+  prediosSimulados: PredioSimulado[];
+  resumoPredios?: string | null;
+  vista3D: CapturaSimulador3D | null;
+  ambientes: AmbienteWellnessConfigurado[];
+  resumoWellness?: ResumoWellnessParecer | null;
+  telhadoCompartilhado: boolean;
+  areaTelhado: any;
+  chuvaMm?: number | null;
+  fotovoltaico: any;
+  economiaSolar: any;
+  economiaAgua: any;
+  fluxoSolar: any;
+};
+
+const n0 = (v: number) => formatarNumero(v, 0);
+const n1 = (v: number) => formatarNumero(v, 1);
+const valido = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const positivo = (v: unknown): number | null => (valido(v) && v > 0 ? v : null);
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const listar = (l: string[]) =>
+  l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`;
+const horarios = (n: number) => `${n} ${n === 1 ? "horário" : "horários"}`;
+
+function estadoHora(d: any): EstadoHora {
+  if (!(Number(d?.elevacao) > 0)) return "noite";
+  const s = String(d?.status || "").toLowerCase();
+  if (s === "pleno sol" || s === "meia sombra") return "sol";
+  return s.includes("obstru") || s.includes("vegeta") ? "bloqueado" : "sem";
+}
+
+const lerEstacoes = (calculo: any): EstacaoSolar[] =>
+  ESTACOES.map(([chave, nome]) => ({
+    chave,
+    nome,
+    horas: Object.entries(calculo?.[chave] ?? {})
+      .map(([h, d]: [string, any]) => ({
+        hora: parseFloat(h),
+        estado: estadoHora(d),
+        azimute: Number(d?.azimute) || 0,
+        elevacao: Number(d?.elevacao) || 0,
+      }))
+      .filter((h) => Number.isFinite(h.hora))
+      .sort((a, b) => a.hora - b.hora),
+  }));
+
+/* ───────────── Blocos ───────────── */
+
+function Numeros({ itens, largo }: { itens: [string, ReactNode, ReactNode?][]; largo?: boolean }) {
+  return (
+    <div
+      className={`num${largo ? " largo" : ""}`}
+      style={{ ["--n" as string]: itens.length }}
+    >
+      {itens.map(([titulo, valor, texto]) => (
+        <div key={titulo}>
+          <h3>{titulo}</h3>
+          <strong>{valor}</strong>
+          {texto && <p>{texto}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Tabela({
+  cabecalho,
+  linhas,
+  className = "",
+}: {
+  cabecalho: ReactNode[];
+  linhas: ReactNode[][];
+  className?: string;
+}) {
+  return (
+    <table className={`t ${className}`}>
+      <thead>
+        <tr>
+          {cabecalho.map((c, i) => (
+            <th key={i}>{c}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {linhas.map((l, i) => (
+          <tr key={i}>
+            {l.map((c, j) => (
+              <td key={j}>{c}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const Secao = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
+  <section className="sec">
+    <h3 className="h">{titulo}</h3>
+    {children}
+  </section>
+);
+
+const Lista = ({ itens }: { itens: string[] }) => (
+  <ul>
+    {itens.map((i) => (
+      <li key={i}>{i}</li>
+    ))}
+  </ul>
+);
+
+const Duo = ({ itens }: { itens: [string, ReactNode][] }) => (
+  <div className="duo">
+    {itens.map(([t, x]) => (
+      <div key={t}>
+        <h3>{t}</h3>
+        <p>{x}</p>
+      </div>
+    ))}
+  </div>
+);
+
+// Vai dentro da página: na captura do PDF, os textos de um SVG só enxergam estilos que estejam junto dela.
+const CSS_GRAFICOS = `
+.pdf-page svg:not(.mapa *) text { font: 11px "Plus Jakarta Sans", sans-serif; fill: #52605b }
+.pdf-page svg:not(.mapa *) .b { font-weight: 700; fill: #18221f }
+.pdf-page svg:not(.mapa *) .g { font-weight: 700; font-size: 14px; fill: #18221f }
+.pdf-page svg:not(.mapa *) .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px }`;
+
+const TAMANHOS = [1, 0.95, 0.9, 0.86, 0.82, 0.78, 0.74, 0.7];
+
+/** Folha A4. Se o conteúdo não couber, reduz letra e espaços juntos em vez de cortar. */
+function Folha({ id, className = "", children }: { id: string; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const ajustar = () => {
+    const folha = ref.current;
+    const miolo = folha?.querySelector<HTMLElement>(".miolo");
+    if (!folha || !miolo) return;
+    for (const f of TAMANHOS) {
+      folha.style.setProperty("--f", String(f));
+      if (miolo.scrollHeight <= miolo.clientHeight + 1) return;
+    }
+  };
+  useLayoutEffect(ajustar);
+  useEffect(() => {
+    let vivo = true;
+    document.fonts?.ready.then(() => vivo && ajustar());
+    window.addEventListener("resize", ajustar);
+    return () => {
+      vivo = false;
+      window.removeEventListener("resize", ajustar);
+    };
+  }, []);
+  return (
+    <section ref={ref} id={id} className={`pdf-page ${className}`} onLoad={ajustar}>
+      <style>{CSS_GRAFICOS}</style>
+      {children}
+    </section>
+  );
+}
+
+/* ───────────── Relatório ───────────── */
+
+export default function RelatorioLaudo(p: RelatorioLaudoProps) {
+  const data = new Date().toLocaleDateString("pt-BR");
+  const total = p.paginas.length;
+  const tem = (id: string) => p.paginas.some((x) => x.id === id);
+  const numero = (id: string) => p.paginas.findIndex((x) => x.id === id) + 1;
+
+  const nomeMarca = p.marca?.nomeEscritorio?.trim() || "";
+  const registro = p.marca?.registroProfissional?.trim() || "";
+  const logo = p.marca?.logoDataUrl || "";
+  const propria = Boolean(nomeMarca || logo);
+
+  const topo = (texto: string) => (
+    <header className="topo">
+      {(logo || !propria) && (
+        <img src={logo || ecomindsxLogo} alt={nomeMarca || "Vector-X by EcomindsX"} />
+      )}
+      <b>{propria ? nomeMarca || "Estudo bioclimático" : "Vector-X"}</b>
+      <span>{propria ? registro : "por EcomindsX"}</span>
+      <span className="fim">{texto}</span>
+    </header>
+  );
+  const pe = (id: string, fonte: string) => (
+    <footer className="pe">
+      <span>{fonte}</span>
+      <span>
+        {p.codigoLaudo}, {data}
+      </span>
+      <span>
+        {numero(id)} de {total}
+      </span>
+    </footer>
+  );
+  const pagina = (id: string, titulo: string, lead: ReactNode, corpo: ReactNode, fonte: string) =>
+    tem(id) && (
+      <Folha key={id} id={id}>
+        {topo(p.nomeProjeto)}
+        <div className="miolo">
+          <h1>{titulo}</h1>
+          {lead && <p className="lead">{lead}</p>}
+          {corpo}
+        </div>
+        {pe(id, fonte)}
+      </Folha>
+    );
+
+  /* Sol */
+  const estacoes = lerEstacoes(p.calculoSolar);
+  const horasSol = (e: EstacaoSolar) => e.horas.filter((h) => h.estado === "sol");
+  const porEstacao = estacoes.map((e) => horasSol(e).length);
+  const minSol = Math.min(...porEstacao);
+  const maxSol = Math.max(...porEstacao);
+  const todas = estacoes.flatMap((e) => horasSol(e).map((h) => h.hora));
+  const primeira = todas.length ? Math.min(...todas) : null;
+  const ultima = todas.length ? Math.max(...todas) : null;
+  const turno =
+    primeira == null || ultima == null
+      ? "nenhum"
+      : ultima <= 12
+        ? "manhã"
+        : primeira >= 12
+          ? "tarde"
+          : "dia";
+  const semSol = estacoes.filter((_, i) => porEstacao[i] === 0).map((e) => e.nome.toLowerCase());
+  const bloqueadas = estacoes.map((e) => e.horas.filter((h) => h.estado === "bloqueado").length);
+  const maxBloqueadas = Math.max(...bloqueadas);
+  const minBloqueadas = Math.min(...bloqueadas);
+  const fachada = p.rotuloFachada.toLowerCase();
+  const fachadaCurta = fachada.replace(/\s*\(.*\)$/, "");
+  const perfil = PERFIL_FACHADA[grupoFachada(p.azimuteFachada)];
+
+  /* Nota */
+  const notaBruta = Number(String(p.dados?.score_bioclimatico?.nota ?? "").replace(",", "."));
+  const temNota =
+    String(p.dados?.score_bioclimatico?.nota ?? "").trim() !== "" &&
+    Number.isFinite(notaBruta) &&
+    notaBruta >= 0;
+  const escala = notaBruta <= 10 ? 10 : 100;
+  const pct = (notaBruta / escala) * 100;
+  const rotuloNota = pct >= 80 ? "alto potencial" : pct >= 60 ? "equilibrado" : "pede atenção";
+  const textoNota = `${formatarNumero(notaBruta, escala === 10 ? 1 : 0)} de ${escala}`;
+
+  const andarTexto =
+    p.andar > 0
+      ? `${p.andar}º andar (cerca de ${n1(p.alturaJanelaM)} m)`
+      : `Térreo (cerca de ${n1(p.alturaJanelaM)} m)`;
+
+  const manchete = [
+    { manhã: "Sol direto pela manhã", tarde: "Sol direto à tarde", dia: "Sol direto ao longo do dia", nenhum: "Luz difusa, sem sol direto" }[
+      turno
+    ],
+    p.risco
+      ? { alto: "com atenção à umidade no inverno", moderado: "com cuidado com a umidade no inverno", baixo: "com baixo risco de parede fria" }[
+          p.risco.nivel
+        ]
+      : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const acoes = montarPlanoAcao({
+    azimute: p.azimuteFachada,
+    rotuloFachada: fachada,
+    zona: p.zona,
+    percentualInsolacao: p.percentualSol,
+    risco: p.risco,
+    desafioInverno: p.dados?.desafio_inverno,
+    desafioVerao: p.dados?.desafio_verao,
+    potencialFotovoltaico: p.fotovoltaico,
+    telhadoCompartilhado: p.telhadoCompartilhado,
+    economiaSolar: p.economiaSolar,
+    economiaAgua: p.economiaAgua,
+    wellness: p.resumoWellness,
+  });
+
+  const avisoPredios = p.resumoPredios && (
+    <p className="aviso">
+      <b>Cenário simulado com prédio adicionado manualmente:</b> {p.resumoPredios}. O sol, a carta
+      solar e o entorno deste relatório consideram esse cenário.
+    </p>
+  );
+
+  /* ── Capa ── */
+  const capa = (
+    <Folha key="laudo-capa" id="laudo-capa" className="capa">
+      <div className="cc">
+        {topo(p.cidade && p.uf ? `${p.cidade}, ${p.uf}` : "")}
+        <div className="miolo">
+          <h1>{p.nomeProjeto}</h1>
+          <p className="end">
+            {p.endereco}. {andarTexto}, fachada {fachada}. Zona Bioclimática {p.zona}.
+          </p>
+          <h2>{manchete}</h2>
+          <Numeros
+            itens={[
+              temNota
+                ? ["Nota bioclimática", textoNota, rotuloNota]
+                : ["Zona bioclimática", p.zona, "ABNT NBR 15220-3:2024"],
+              [
+                "Sol direto",
+                maxSol === 0 ? "Nenhum" : minSol === maxSol ? horarios(maxSol) : `${minSol} a ${horarios(maxSol)}`,
+                maxSol === 0 ? "a fachada recebe luz difusa" : "por dia, conforme a estação",
+              ],
+              p.risco
+                ? [
+                    "Risco de bolor",
+                    p.risco.mesesRiscoMofo === 0
+                      ? "Nenhum mês"
+                      : `${p.risco.mesesRiscoMofo} ${p.risco.mesesRiscoMofo === 1 ? "mês" : "meses"}`,
+                    "do ano, em paredes sem isolamento",
+                  ]
+                : ["Fachada", maiuscula(fachadaCurta), `azimute de ${Math.round(p.azimuteFachada)}°`],
+            ]}
+          />
+          <h2>Resumo para decidir</h2>
+          <p className="lead">
+            {p.dados?.score_bioclimatico?.resumo ||
+      `Imóvel na Zona Bioclimática ${p.zona}, com análise solar da fachada ${fachada}.`}
+          </p>
+          <Numeros itens={perfil.resumo} />
+          <Secao titulo="Prioridades">
+            <ol>
+              {acoes.map((a) => (
+                <li key={a.titulo}>
+                  <b>{a.titulo}</b>
+                </li>
+              ))}
+            </ol>
+          </Secao>
+          {temNota && (
+            <Secao titulo={`Nota bioclimática: ${textoNota}, ${rotuloNota}`}>
+              <p>
+                Combina o sol direto ao longo do ano, o bloqueio dos vizinhos (
+                {p.relevoReal ? "trajetória solar e relevo" : "trajetória solar calculada"}) e a
+                adequação à subzona {p.zona}.
+              </p>
+            </Secao>
+          )}
+          <Secao titulo="Neste relatório">
+            <div className="sum">
+              {p.paginas.slice(1).map((x) => (
+                <a key={x.id} href={`#${x.id}`}>
+                  {x.nome}
+                  <span>{numero(x.id)}</span>
+                </a>
+              ))}
+            </div>
+          </Secao>
+          {avisoPredios}
+          <p className="nota">
+            {p.relevoAntigo && p.anoRelevo && (
+              <>
+                <b>Data do relevo: {p.anoRelevo}.</b> Obras ou árvores posteriores devem ser confirmadas
+                no Simulador 3D Real e em vistoria.{" "}
+              </>
+            )}
+            Estudo preliminar de apoio à decisão: áreas, implantação, sombreamentos recentes e premissas
+            tarifárias devem ser confirmados em vistoria e projeto executivo.
+          </p>
+        </div>
+        {pe("laudo-capa", [
+      `${p.relevoReal ? "Trajetória solar e relevo por satélite" : "Trajetória solar calculada"}${
+        p.anoRelevo
+          ? `${p.relevoReal ? "" : ", relevo"} de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
+          : ""
+      }`,
+      valido(p.coberturaMascara) ? `Máscara do prédio: ${Math.round(p.coberturaMascara * 100)}%` : "",
+      valido(p.cotaBaseM) ? `Cota do terreno: ${n0(p.cotaBaseM)} m` : "",
+    ]
+      .filter(Boolean)
+      .join(". "))}
+      </div>
+    </Folha>
+  );
+
+  /* ── Zona ── */
+  const diretrizes = (detalhadas: any, simples: any, texto: string): [string, string][] =>
+    (Array.isArray(detalhadas) && detalhadas.length
+      ? detalhadas.map((d: any) => [d.diretriz, d.detalhamento || ""] as [string, string])
+      : (Array.isArray(simples) ? simples : []).map((d: string) => [d, texto] as [string, string])
+    ).slice(0, 4);
+  const conforto = diretrizes(
+    p.dados?.diretrizes_conforto_detalhadas,
+    p.dados?.estrategias_conforto,
+    "Estratégia passiva recomendada para esta subzona.",
+  );
+  const resiliencia = diretrizes(
+    p.dados?.diretrizes_resiliencia_detalhadas,
+    p.dados?.estrategias_resiliencia,
+    "Medida de resiliência física para o clima regional.",
+  );
+  const estacao = p.clima?.estacao ?? null;
+  const faixaTemp: [string, ReactNode, ReactNode] = p.extremos
+    ? [
+        "Mínima e máxima",
+        `${n0(p.extremos.minInvernoC)} a ${n0(p.extremos.maxVeraoC)} °C`,
+        `inverno e verão, INMET${estacao ? ` ${estacao.nome}` : ""}`,
+      ]
+    : p.dados?.temp_bulbo_seco_min != null && p.dados?.temp_bulbo_seco_max != null
+      ? [
+          "Faixa da subzona",
+          `${n0(Number(p.dados.temp_bulbo_seco_min))} a ${n0(Number(p.dados.temp_bulbo_seco_max))} °C`,
+          "critério NBR 15220",
+        ]
+      : ["Faixa da subzona", "Ver norma", "critério NBR 15220"];
+  const doDado = (v: unknown, casas: number, unidade: string) =>
+    v != null && v !== "" && Number.isFinite(Number(v))
+      ? `${formatarNumero(Number(v), casas)}${unidade}`
+      : "Sem dado";
+  const zona = pagina(
+    "laudo-zona",
+    `Zona Bioclimática ${p.zona}`,
+    p.dados?.resumo_climatico ||
+      `${p.cidade} fica na Zona Bioclimática ${p.zona}${p.dados?.caracteristica ? ` (${p.dados.caracteristica})` : ""}.`,
+    <>
+      <Numeros
+        itens={[
+          ["Temperatura média", doDado(p.dados?.temp_media ?? p.dados?.temperatura_media, 1, " °C"), "no ano, Normal INMET"],
+          faixaTemp,
+          ["Umidade relativa", doDado(p.dados?.umidade_media, 0, "%"), "média anual do ar"],
+          ["Radiação global", doDado(p.dados?.radiacao_media, 0, " W/m²"), "no plano horizontal"],
+        ]}
+      />
+      {(p.dados?.desafio_inverno || p.dados?.desafio_verao) && (
+        <Duo
+          itens={[
+            ["O que o inverno pede", p.dados?.desafio_inverno || "Sem exigência específica."],
+            ["O que o verão pede", p.dados?.desafio_verao || "Sem exigência específica."],
+          ]}
+        />
+      )}
+      {conforto.length > 0 && (
+        <Secao titulo="Estratégias de conforto térmico">
+          <Tabela className="d2" cabecalho={["Estratégia", "Aplicação"]} linhas={conforto} />
+        </Secao>
+      )}
+      {resiliencia.length > 0 && (
+        <Secao titulo="Resiliência climática">
+          <Tabela className="d2" cabecalho={["Medida", "Aplicação"]} linhas={resiliencia} />
+        </Secao>
+      )}
+      <p className="nota">
+        As diretrizes são referências para a subzona climática e devem ser compatibilizadas com
+        implantação, orientação real dos vãos, ventilação, uso e requisitos do projeto.
+      </p>
+    </>,
+    "ABNT NBR 15220-3:2024 e INMET",
+  );
+
+  /* ── Ano e umidade ── */
+  let ano: ReactNode = null;
+  let umidade: ReactNode = null;
+  if (p.clima && p.risco) {
+    const est = p.clima.estacao;
+    const meses = est.meses;
+    const quente = meses.reduce((a, m) => (m.tempMax > a.tempMax ? m : a), meses[0]);
+    const frio = meses.reduce((a, m) => (m.tempMin < a.tempMin ? m : a), meses[0]);
+    const chuvosos = meses.filter((m) => m.chuvaMm != null);
+    const chuvoso = chuvosos.length
+      ? chuvosos.reduce((a, m) => ((m.chuvaMm ?? 0) > (a.chuvaMm ?? 0) ? m : a), chuvosos[0])
+      : null;
+    const aviso = avaliarRepresentatividadeEstacao(p.clima.distanciaKm, undefined, est.altitude).aviso;
+    const rotulos = meses.map((m) => m.mesCurto);
+    ano = pagina(
+      "laudo-ano",
+      "O ano mês a mês",
+      `${quente.mesNome} tem as máximas mais altas e ${frio.mesNome.toLowerCase()} tem as mínimas mais baixas.${
+        chuvoso ? ` O mês que mais chove é ${chuvoso.mesNome.toLowerCase()}.` : ""
+      }`,
+      <>
+        <Numeros
+          itens={[
+            ["Pico de calor", `${n1(quente.tempMax)} °C`, quente.mesNome.toLowerCase()],
+            ["Mês mais frio", `${n1(frio.tempMin)} °C`, frio.mesNome.toLowerCase()],
+            ["Chuva no ano", `${formatarChuvaAnual(est)} mm`, "acumulada"],
+            [
+              "Mês mais chuvoso",
+              chuvoso ? `${formatarNumeroBr(chuvoso.chuvaMm, 1)} mm` : "Sem dado",
+              chuvoso?.mesNome.toLowerCase(),
+            ],
+          ]}
+        />
+        {aviso && (
+          <p className="aviso">
+            <b>Atenção:</b> {aviso}
+          </p>
+        )}
+        <Secao titulo="Temperatura (°C)">
+          <GraficoTemperatura meses={meses} />
+        </Secao>
+        <Secao titulo="Chuva (mm)">
+          <GraficoBarras
+            valores={meses.map((m) => m.chuvaMm)}
+            rotulos={rotulos}
+            cor="#2F6DB5"
+            destaques={chuvoso ? [meses.indexOf(chuvoso)] : []}
+            descricao="Chuva média por mês, em milímetros"
+          />
+        </Secao>
+        <div className="rolar">
+          <Tabela
+            className="mes"
+            cabecalho={["", ...meses.map((m) => `${m.mesCurto}${m.temperaturaEstimada ? "*" : ""}`)]}
+            linhas={[
+              ["Máxima (°C)", ...meses.map((m) => n1(m.tempMax))],
+              ["Média (°C)", ...meses.map((m) => n1(m.tempMedia))],
+              ["Mínima (°C)", ...meses.map((m) => n1(m.tempMin))],
+              ["Umidade (%)", ...meses.map((m) => formatarNumeroBr(m.umidadePct, 0))],
+              [
+                "Chuva (mm)",
+                ...meses.map((m) => `${formatarNumeroBr(m.chuvaMm, 1)}${m.chuvaEstimada ? "†" : ""}`),
+              ],
+            ]}
+          />
+        </div>
+        <p className="nota">
+          {descreverFonteDados(est)} Estação {est.nome} ({est.codigoWmo}),{" "}
+          {p.clima.distanciaKm < 1 ? "no município" : `a ${formatarDistanciaKm(p.clima.distanciaKm)}`}
+          {est.altitude != null ? `, altitude de ${n0(est.altitude)} m` : ""}.{" "}
+          {notasDadosEstimados(est).join(" ")}
+        </p>
+      </>,
+      `${periodoDadosEstacao(est)}. Vento e orvalho: INMET 2021–2025`,
+    );
+
+    const r = p.risco;
+    const mes = r.mesMaisFrio.mesNome.toLowerCase();
+    umidade = pagina(
+      "laudo-umidade",
+      "Umidade e mofo",
+      r.nivel === "alto"
+        ? `O risco é alto. Em ${mes}, um canto de parede sem isolamento pode ficar frio o bastante para ${
+            r.tempCantoFrioC < r.pontoOrvalhoC ? "o ar deixar água nele" : "criar bolor"
+          }.`
+        : r.nivel === "moderado"
+          ? `O risco é moderado. Em ${mes}, cantos frios sem isolamento ficam abaixo do limite para bolor${
+              r.tempCantoFrioC > r.pontoOrvalhoC ? ", mesmo sem a parede suar" : ""
+            }.`
+          : `${
+              r.paredeNaoEsfria
+                ? `A parede não esfria o bastante para mofar, nem em ${mes}.`
+                : "O risco de bolor por parede fria é baixo."
+            } O cuidado principal é ventilar para a umidade do ar não ficar parada.`,
+      <>
+        <Numeros
+          itens={[
+            ["Canto sem isolante", `${n1(r.tempCantoFrioC)} °C`, `em ${mes}, com mínima média de ${n1(r.mesMaisFrio.tempMin)} °C`],
+            ["Ponto de orvalho", `${n1(r.pontoOrvalhoC)} °C`, "abaixo disso, a água condensa"],
+            ["Limite para bolor", `${n1(r.tempCriticaMofoC)} °C`, "com 80% de umidade na superfície"],
+            ["Meses com risco de bolor", `${r.mesesRiscoMofo} de 12`, "no ano"],
+          ]}
+        />
+        <Secao titulo="O canto da parede comparado aos limites">
+          <ReguaUmidade canto={r.tempCantoFrioC} orvalho={r.pontoOrvalhoC} bolor={r.tempCriticaMofoC} />
+        </Secao>
+        <Secao titulo="Como prevenir">
+          <Lista itens={MEDIDAS_UMIDADE[r.nivel]} />
+        </Secao>
+        <Secao titulo="Premissas do cálculo">
+          <p>
+            Simulação higrotérmica conforme ISO 13788:2012 (limiar de mofo a 80% UR) e Magnus-Tetens
+            (orvalho a 100% UR). Considera dormitório fechado a 20 °C e 72% UR interna, em parede
+            externa de concreto sem isolamento (U = 3,70 W/m²·K, Rsi = 0,25 m²·K/W), frente às mínimas
+            mensais da estação INMET{" "}
+            {est.normal9120?.temperatura
+              ? `${est.normal9120.codigo} (Normal 1991–2020)`
+              : `${est.codigoWmo} (2021–2025)`}
+            .
+          </p>
+        </Secao>
+      </>,
+      `ISO 13788:2012 e ${periodoDadosEstacao(est)}`,
+    );
+  }
+
+  /* ── Carta solar ── */
+  const temSolar = estacoes.some((e) => e.horas.length > 0);
+  const nomeObst = p.obstrucao?.direcao.toLowerCase();
+  const carta = pagina(
+    "laudo-carta",
+    "O caminho do sol",
+    temSolar
+      ? `${
+          turno === "nenhum"
+            ? "Nenhum dos horários avaliados tem sol direto na fachada."
+            : `${
+                turno === "manhã"
+                  ? "O sol direto chega de manhã"
+                  : turno === "tarde"
+                    ? "O sol direto chega à tarde"
+                    : "O sol direto aparece em vários momentos do dia"
+              }${
+                semSol.length
+                  ? `, mas não ${listar(semSol.map((s) => (s === "primavera" ? "na primavera" : `no ${s}`)))}.`
+                  : " em todas as estações."
+              }`
+        }${
+          valido(p.percentualSol)
+            ? ` No ano, ${n0(p.percentualSol)}% dos horários diurnos avaliados têm sol direto.`
+            : ""
+        }`
+      : "Dados solares indisponíveis para esta análise.",
+    temSolar && (
+      <>
+        {Math.abs(((p.azimuteFachada - p.azimuteInformado + 540) % 360) - 180) >= 5 && (
+          <p className="base">
+            Orientação informada: {p.fachadaInformada}. O contorno do prédio indica{" "}
+            <b>{Math.round(p.azimuteFachada)}°</b>, valor usado nos cálculos.
+          </p>
+        )}
+        <div className="cs">
+          <CartaSolar estacoes={estacoes} azimuteFachada={p.azimuteFachada} perfil={p.perfil} />
+          <div>
+            <h3>Como ler</h3>
+            <p>
+              O centro é o céu acima da casa e a borda é o horizonte. A parte verde é o que a janela
+              enxerga. A faixa cinza é o céu tapado por prédios ou árvores.
+            </p>
+            {(
+              [
+                [COR_ESTACAO.Verao, "Verão"],
+                [
+                  COR_ESTACAO.Outono,
+                  equinociosCoincidem(estacoes)
+                    ? "Outono e primavera (mesmo caminho)"
+                    : "Outono (linha cheia) e primavera (tracejada)",
+                ],
+                [COR_ESTACAO.Inverno, "Inverno"],
+              ] as const
+            ).map(([cor, t]) => (
+              <p key={t} className="lg">
+                <i style={{ background: cor }} />
+                {t}
+              </p>
+            ))}
+            <p className="lg">
+              <i style={{ background: COR_BLOQUEIO, borderRadius: 0 }} />
+              Bloqueado por vizinho
+            </p>
+            <p className="lg">
+              <i style={{ border: "0.5mm solid #7A8883" }} />
+              Atrás da fachada
+            </p>
+          </div>
+        </div>
+        <Numeros
+          itens={estacoes.map((e, i) => [e.nome, horarios(porEstacao[i]), "com sol direto"])}
+        />
+        {p.obstrucao ? (
+          <Secao titulo={`Maior obstrução solar: ${nomeObst}`}>
+            <p>
+              {p.obstrucao.distanciaMetros != null && `Obstáculo a ${n0(p.obstrucao.distanciaMetros)} m`}
+              {p.obstrucao.alturaMetros != null &&
+                `, com ${n1(p.obstrucao.alturaMetros)} m de altura sobre o terreno`}
+              {p.obstrucao.distanciaMetros != null && ". "}
+              {p.obstrucao.anguloObstrucaoGraus != null &&
+                `Ângulo de obstrução: ${n1(p.obstrucao.anguloObstrucaoGraus)}°.`}
+            </p>
+          </Secao>
+        ) : (
+          <p className="nota">Nenhum obstáculo bloqueia o sol desta fachada nos horários avaliados.</p>
+        )}
+      </>
+    ),
+    `Geometria solar estereográfica${p.relevoReal ? " e máscara de obstrução do relevo (DSM)" : ""}`,
+  );
+
+  /* ── Hora a hora ── */
+  const faixa = (e: EstacaoSolar, de: number, ate: number) => {
+    const l = e.horas.filter((h) => h.hora >= de && h.hora <= ate);
+    const s = l.filter((h) => h.estado === "sol").map((h) => h.hora);
+    const b = l.filter((h) => h.estado === "bloqueado").map((h) => `${h.hora}h`);
+    if (s.length) return s.length === 1 ? `${s[0]}h` : `${s[0]}h–${s[s.length - 1]}h`;
+    return b.length ? `Bloqueado (${b.join(", ")})` : "Luz difusa";
+  };
+  const horas = pagina(
+    "laudo-horas",
+    "Quando o sol entra",
+    primeira == null
+      ? `A fachada ${fachadaCurta} não recebe sol direto nos horários avaliados: a luz é difusa o dia todo.`
+      : primeira === ultima
+        ? `O sol bate na fachada ${fachadaCurta} por volta das ${primeira}h.`
+        : `O sol bate na fachada ${fachadaCurta} entre ${primeira}h e ${ultima}h, conforme a estação.`,
+    <>
+      <Secao titulo={`Sol direto na fachada, janela a ${n1(p.alturaJanelaM)} m`}>
+        <HorasDeSol estacoes={estacoes} />
+      </Secao>
+      <Secao titulo="Por turno do dia">
+        <div className="rolar">
+          <Tabela
+            cabecalho={["Estação", "Manhã (6h–10h)", "Meio-dia (11h–14h)", "Tarde (15h–18h)", "Resumo"]}
+            linhas={estacoes.map((e) => {
+              const s = horasSol(e).map((h) => h.hora);
+              return [
+                e.nome,
+                faixa(e, 6, 10),
+                faixa(e, 11, 14),
+                faixa(e, 15, 18),
+                s.length
+                  ? `${s.length === 1 ? `${s[0]}h` : `${s[0]}h a ${s[s.length - 1]}h`} (${horarios(s.length)})`
+                  : "Só luz difusa",
+              ];
+            })}
+          />
+        </div>
+      </Secao>
+      <Duo
+        itens={[
+          [
+            "O que bloqueia o sol",
+            maxBloqueadas === 0
+              ? "Nenhum vizinho bloqueia o sol desta fachada nos horários avaliados."
+              : `${
+                  p.obstrucao?.distanciaMetros != null
+                    ? `O principal obstáculo está a ${n0(p.obstrucao.distanciaMetros)} m, na direção ${nomeObst}. `
+                    : ""
+                }Os vizinhos tiram ${
+                  minBloqueadas === maxBloqueadas ? horarios(maxBloqueadas) : `de ${minBloqueadas} a ${horarios(maxBloqueadas)}`
+                } de sol por dia.`,
+          ],
+          ["O que isso muda", perfil.perfil],
+        ]}
+      />
+    </>,
+    p.relevoReal ? "Trajetória solar e relevo por satélite (DSM)" : "Trajetória solar calculada",
+  );
+
+  /* ── Entorno ── */
+  const lidos = p.setores.filter((s) => s.pico || s.bloqueio?.horas?.length);
+  const afetam = lidos.filter((s) => s.afetaFachada).length;
+  const livres = lidos.filter((s) => !s.afetaFachada && !s.atrasDaFachada).length;
+  const principal = p.setores.find((s) => p.direcaoPrincipal && s.direcao === p.direcaoPrincipal);
+  const semLeitura = p.setores.filter((s) => !lidos.includes(s)).map((s) => s.direcao.toLowerCase());
+  const maiorTexto = principal?.pico
+    ? `${principal.direcao}, ${n1(principal.pico.anguloObstrucaoGraus)}°`
+    : afetam
+      ? `${lidos.find((s) => s.afetaFachada)!.direcao}, confirmado`
+      : "Sem bloqueio";
+  // "às 06h (Verão)" → "verão 6h"
+  const horasBloqueio = (lista: string[]) => {
+    const porEst = new Map<string, string[]>();
+    for (const h of lista) {
+      const m = h.match(/(\d+)h\s*\((.+)\)/);
+      if (m) porEst.set(m[2].toLowerCase(), [...(porEst.get(m[2].toLowerCase()) ?? []), `${Number(m[1])}h`]);
+    }
+    return [...porEst].map(([e, h]) => `${e} ${h.join(", ")}`).join("; ");
+  };
+  const numerosEntorno: [string, ReactNode][] = [
+    ["Com obstrução solar", `${afetam} de ${lidos.length}`],
+    ["Sem interferência", `${livres} de ${lidos.length}`],
+    ["Maior obstrução", maiorTexto],
+  ];
+  const coord = valido(p.lat) && valido(p.lng);
+  const entorno = pagina(
+    "laudo-entorno",
+    "O que existe em volta",
+    `${
+      afetam === 0
+        ? `Das ${lidos.length} direções com leitura, nenhuma bloqueia o sol da fachada.`
+        : `Das ${lidos.length} direções com leitura, ${afetam} ${afetam === 1 ? "interfere" : "interferem"} no sol.`
+    }${
+      principal?.pico?.distanciaObstaculoMetros != null
+        ? ` O obstáculo que mais pesa está na direção ${principal.direcao.toLowerCase()}, a ${n0(principal.pico.distanciaObstaculoMetros)} m.`
+        : ""
+    }`,
+    <>
+      {p.mapaAereo ? (
+        <>
+          <div className="mapa">{p.mapaAereo}</div>
+          <Numeros itens={numerosEntorno} />
+        </>
+      ) : (
+        coord && (
+          <div className="cs">
+            <PlantaEntorno
+              entorno={p.entornoPlanta}
+              lat={Number(p.lat)}
+              lng={Number(p.lng)}
+              raioM={p.raioEntornoM}
+              poligonoXY={p.mapaBruto?.poligonoXY}
+              observador={p.mapaBruto?.observador}
+              predios={p.prediosSimulados}
+              alvos={lidos
+                .filter((s) => s.pico?.distanciaObstaculoMetros != null)
+                .map((s) => ({
+                  azimute: s.pico.azimute,
+                  distancia: s.pico.distanciaObstaculoMetros,
+                  x: s.pico.ponto?.x,
+                  y: s.pico.ponto?.y,
+                  cor: s === principal ? "#A83246" : s.afetaFachada ? "#B4690E" : "#52605B",
+                }))}
+            />
+            <div>
+              <h3>Raio de {n0(p.raioEntornoM)} m</h3>
+              <p>
+                Em laranja, o imóvel. As linhas apontam o obstáculo mais alto em cada direção; em
+                vermelho, o que mais pesa no sol.
+              </p>
+              <div className="mini">
+                {numerosEntorno.map(([t, v]) => (
+                  <div key={t}>
+                    <h3>{t}</h3>
+                    <strong>{v}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )
+      )}
+      <div className="rolar">
+        <Tabela
+          cabecalho={["Direção", "Ângulo", "Distância", "Altura", "Tipo", "Efeito no sol"]}
+          linhas={[
+            ...lidos.map((s) => {
+              const forte = (x: ReactNode) => (s === principal ? <b>{x}</b> : x);
+              const m = s.pico?.ponto?.mascara;
+              return [
+                forte(s.direcao),
+                forte(s.pico ? `${n1(s.pico.anguloObstrucaoGraus)}°` : "–"),
+                forte(s.pico?.distanciaObstaculoMetros != null ? `${n0(s.pico.distanciaObstaculoMetros)}\u00a0m` : "–"),
+                forte(
+                  s.pico?.alturaObstaculoAcimaDoSoloMetros != null
+                    ? `${n1(s.pico.alturaObstaculoAcimaDoSoloMetros)}\u00a0m`
+                    : "–",
+                ),
+                m === 1 ? "Edificação" : m === 0 ? "Vegetação ou entorno" : "–",
+                forte(
+                  s.bloqueio?.horas?.length && s.afetaFachada
+                    ? `Bloqueia: ${horasBloqueio(s.bloqueio.horas)}`
+                    : s === principal
+                      ? "Bloqueia o sol"
+                      : s.afetaFachada
+                        ? "Intercepta a trajetória"
+                        : "Sem interferência",
+                ),
+              ];
+            }),
+            ...(semLeitura.length
+              ? [[maiuscula(listar(semLeitura)), "Sem dado", "–", "–", "–", "Sem leitura válida"]]
+              : []),
+          ]}
+        />
+      </div>
+      <p className="nota">
+        O destaque é o maior obstáculo que bloqueia o sol na fachada; outras direções podem ter
+        ângulos maiores sem cruzar a trajetória solar. A altura é medida acima do terreno; sem essa
+        medição, o relatório não usa a cota de elevação no lugar.
+        {p.relevoAntigo &&
+          ` Edificações ou árvores alteradas desde ${p.anoRelevo} não aparecem: confira no Simulador 3D Real e em vistoria.`}
+        {!p.mapaAereo && p.entornoPlanta && " © OpenStreetMap contributors."}
+      </p>
+    </>,
+    `Relevo por satélite (DSM)${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, raio de ${n0(p.raioEntornoM)} m a partir da fachada`,
+  );
+
+  /* ── Vista 3D ── */
+  const v = p.vista3D;
+  const vista = v
+    ? pagina(
+        "laudo-3d",
+        "Vista 3D do imóvel",
+        v.modoVisual === "dsm"
+          ? v.mapaFluxoSolar
+            ? "Relevo em 3D com o mapa de fluxo solar anual."
+            : v.texturaSatelite
+              ? "Relevo em 3D com foto aérea."
+              : "Relevo em 3D (modelo digital de superfície)."
+          : v.fonteMaquete === "dsm"
+            ? "Maquete simplificada a partir do relevo."
+            : "Maquete do entorno com mapa aberto e alturas do relevo.",
+        <>
+          <img className="foto" src={v.dataUrl} alt="Vista capturada do Simulador Solar 3D" />
+          <Numeros
+            itens={[
+              ["Estação e horário", `${v.estacao}, ${String(v.hora).replace(/:00$/, "")}h`],
+              ["Fachada e janela", `${v.azimute}°, ${n1(v.alturaJanelaM)} m`],
+              [
+                "Posição do sol",
+                v.azimuteSolar != null ? `Az. ${n0(v.azimuteSolar)}°` : "Sem dado",
+                v.elevacaoSolar != null ? `elevação de ${n1(v.elevacaoSolar)}°` : undefined,
+              ],
+              ["Na janela", v.statusLabel],
+            ]}
+          />
+          {v.entornoParcial && (
+            <p className="aviso">
+              <b>Entorno parcial:</b> nem todos os prédios vizinhos aparecem nesta imagem. Confira no
+              local.
+            </p>
+          )}
+          <Secao titulo="Sobre esta imagem">
+            <p>
+              Registro do Estúdio Solar 3D para a fachada {v.orientacao.toLowerCase()} ({v.azimute}
+              °), com janela simulada a {n1(v.alturaJanelaM)} m do solo.{" "}
+              {v.modoVisual === "maquete"
+                ? v.fonteMaquete === "dsm"
+                  ? "Os volumes representam pontos de obstáculo do relevo, com geometria simplificada. A condição da janela segue o cálculo solar do relevo, não a imagem."
+                  : "Os volumes usam contornos do OpenStreetMap e alturas do relevo quando há amostras; alturas sem medição são estimadas. A condição da janela segue o cálculo solar do relevo, não a imagem. © OpenStreetMap contributors."
+                : "A projeção de sombra reflete a posição solar calculada e os obstáculos mapeados no modelo digital de superfície (DSM)."}
+            </p>
+          </Secao>
+        </>,
+        "Estúdio Solar 3D Vector-X",
+      )
+    : null;
+
+  /* ── Cômodos e materiais ── */
+  const comodos = pagina(
+    "laudo-comodos",
+    "Cômodos e materiais",
+    perfil.perfil,
+    <>
+      <div className="num largo" style={{ ["--n" as string]: 3 }}>
+        {(
+          [
+            ["Combinam com a fachada", perfil.ideais, perfil.motivoIdeais],
+            ["Pedem proteção solar", perfil.ressalva, perfil.motivoRessalva],
+            ["Exigem controle térmico", perfil.evitar, perfil.motivoEvitar],
+          ] as const
+        ).map(([t, itens, motivo]) => (
+          <div key={t}>
+            <h3>{t}</h3>
+            <Lista itens={itens} />
+            <p>{motivo}</p>
+          </div>
+        ))}
+      </div>
+      <Secao titulo={`Materiais recomendados para a Zona ${p.zona}, fachada ${fachadaCurta}`}>
+        <div className="rolar">
+          <Tabela
+            className="ma"
+            cabecalho={["Elemento", "Especificação", "Desempenho", "Por quê"]}
+            linhas={montarMateriais(p.dados, p.azimuteFachada).map((m) => [
+              <b key="c">{m.categoria}</b>,
+              m.nome,
+              m.especificacao,
+              m.beneficio,
+            ])}
+          />
+        </div>
+      </Secao>
+      <p className="nota">
+        Orientações preliminares baseadas na orientação da fachada e nos dados climáticos
+        disponíveis. Confirme dimensões, desempenho e especificações no projeto arquitetônico e em
+        avaliação técnica do imóvel.
+      </p>
+    </>,
+    "NBR 15575 e NBR 15220",
+  );
+
+  /* ── Interiores ── */
+  const interiores = p.ambientes.map((a) => {
+    const c = a.config;
+    const d = calcularDiagnosticoWellnessInterno({
+      config: c,
+      fachada: p.rotuloFachada,
+      zonaCodigo: p.zonaCodigo,
+      anguloObstrucaoDsmGraus: p.obstrucao?.anguloObstrucaoGraus ?? null,
+      pontoOrvalhoC: p.risco?.pontoOrvalhoC,
+      chuvaAnualMm: estacao?.chuvaAnualMm ?? null,
+      estacaoInmetNome: estacao?.nome ?? null,
+      extremosClima: p.extremos,
+    });
+    const luz = d.cenariosLuzNatural;
+    const base = (
+      <p className="base">
+        {c.modoBase === "projeto"
+          ? "Dimensões informadas do projeto"
+          : "Cômodo-tipo de referência, a confirmar com a planta executiva"}
+        : {n1(c.comprimentoM)} × {n1(c.larguraM)} × {n1(c.peDireitoM)} m ({n1(d.volumeM3)} m³),{" "}
+        {n1(d.areaVidroM2)} m² de vidro ({c.percentualVidro}%), {c.ocupantes}{" "}
+        {c.ocupantes === 1 ? "ocupante" : "ocupantes"}.
+      </p>
+    );
+    const dec = (x: number) => formatarNumero(x, 2);
+    return [
+      pagina(
+        `laudo-ar-${a.id}`,
+        `${a.nome}: vidro e ar`,
+        `${
+          d.vidroCondensaInverno
+            ? "O vidro previsto pode suar no inverno"
+            : "O vidro previsto não deve suar nas noites de projeto"
+        }${d.vidroCondensaInverno === (d.statusCo2 !== "otimo") ? ", e" : ", mas"} ${
+          d.statusCo2 === "otimo"
+            ? "a ventilação prevista mantém o ar em boa faixa."
+            : d.statusCo2 === "atencao"
+              ? "o ar passa da meta de conforto após 8 horas de uso."
+              : "o ar fica carregado após 8 horas de uso."
+        }`,
+        <>
+          {base}
+          <Secao titulo="Vidro previsto e alternativa">
+            <div className="rolar">
+              <Tabela
+                className="vi"
+                cabecalho={["", `${d.vidroAtual.nome} (previsto)`, "Insulado Low-E SKN 165 (alto padrão)"]}
+                linhas={[
+                  [
+                    "Perda de calor no inverno",
+                    `${n0(d.perdaInvernoAtualW)} W`,
+                    <>
+                      <b>{n0(d.perdaInvernoLowEW)} W</b>
+                      {d.reducaoPerdaInvernoPct > 0 && ` (${d.reducaoPerdaInvernoPct}% menor)`}
+                    </>,
+                  ],
+                  [
+                    "Pico de calor no verão",
+                    `${n0(d.ganhoVeraoAtualW)} W`,
+                    <>
+                      <b>{n0(d.ganhoVeraoLowEW)} W</b>
+                      {d.reducaoGanhoVeraoPct > 0 && ` (${d.reducaoGanhoVeraoPct}% menor)`}
+                    </>,
+                  ],
+                  ["Face interna do vidro", `${n1(d.tempSupVidroAtualC)} °C`, <b key="f">{n1(d.tempSupVidroLowEC)} °C</b>],
+                  ["Transmitância U (W/m²·K)", n1(d.vidroAtual.u), n1(d.vidroRefLowE.u)],
+                  ["Fator solar (FS)", dec(d.vidroAtual.fs), dec(d.vidroRefLowE.fs)],
+                  ["Transmissão de luz (Tv)", dec(d.vidroAtual.tv), dec(d.vidroRefLowE.tv)],
+                ]}
+              />
+            </div>
+            <p className="base">
+              {d.vidroCondensaInverno
+                ? `A face interna estimada (${n1(d.tempSupVidroAtualC)} °C) cai abaixo do ponto de orvalho (${n1(d.pontoOrvalhoC)} °C) em noites de projeto: o vidro condensa e causa desconforto radiante. O vidro duplo insulado elimina o fenômeno.`
+                : d.reducaoGanhoVeraoPct > 0
+                  ? `No verão, o ganho de pico pela abertura (${n0(d.ganhoVeraoAtualW)} W) pode ser reduzido em ${d.reducaoGanhoVeraoPct}% com vidro Low-E seletivo combinado a proteção solar externa (brise ou beiral).`
+                  : "O vidro previsto já está no nível da alternativa. Proteção solar externa (brise ou beiral) reduz ainda mais o ganho no verão."}
+            </p>
+          </Secao>
+          <Secao titulo="Qualidade do ar">
+            <Numeros
+              itens={[
+                [
+                  "CO₂ após 8 horas",
+                  `${n0(d.co2FinalPpm)} ppm`,
+                  d.statusCo2 === "otimo"
+                    ? "dentro da meta WELL v2 (até 800 ppm)"
+                    : d.statusCo2 === "atencao"
+                      ? "dentro da NBR 17037, acima da meta WELL"
+                      : "acima do limite da NBR 17037 (Δ acima de 700 ppm)",
+                ],
+                ["Renovação adotada", `${dec(d.achAtual)} ACH`, "trocas de ar por hora"],
+                [
+                  "Vazão recomendada",
+                  `${d.vazaoRecomendadaM3h} m³/h`,
+                  `${dec(d.achRecomendado)} ACH, para a meta WELL de 800 ppm`,
+                ],
+              ]}
+            />
+          </Secao>
+          <p className="base">
+            <b>Na prática:</b>{" "}
+            {d.deltaTInv >= 8 || c.ventilacao === "fechado"
+              ? `prever ERV entálpico silencioso (menos de 25 dBA), com filtragem MERV 13 / F7, para renovar ${d.vazaoRecomendadaM3h} m³/h sem perda térmica.`
+              : `garantir ventilação cruzada efetiva ou renovação dedicada de ${d.vazaoRecomendadaM3h} m³/h durante uso prolongado.`}{" "}
+            Geração adotada: {d.geracaoLh} L/h por pessoa.
+          </p>
+        </>,
+        `EN 410, EN 673, NBR 17037:2023, WELL v2. Projeto: ${n1(d.tempProjInvernoC)} °C e ${n1(d.tempProjVeraoC)} °C (${d.fonteTemperaturas})`,
+      ),
+      pagina(
+        `laudo-luz-${a.id}`,
+        `${a.nome}: luz natural`,
+        `${
+          luz.complementoArtificialLux > 0
+            ? "Em dia nublado, o cômodo precisa de luz artificial para chegar à meta."
+            : "O cômodo atinge a meta de luz mesmo em dia nublado."
+        }${luz.alertaOfuscamentoDireto ? " Com sol direto, precisa de brise ou persiana." : ""}`,
+        <>
+          {base}
+          <Numeros
+            itens={[
+              [
+                "Dia nublado",
+                `${n0(luz.luxNublado)} lux`,
+                luz.complementoArtificialLux > 0
+                  ? `meta de ${luz.metaLuxNbr8995} lux: faltam ${n0(luz.complementoArtificialLux)}`
+                  : `atende à meta de ${luz.metaLuxNbr8995} lux`,
+              ],
+              ["Dia ensolarado", `${n0(luz.luxCeuClaroDifuso)} lux`, "de luz difusa"],
+              ["Autonomia natural", `~${luz.autonomiaAlne300Pct}%`, "das horas úteis com 300 lux ou mais"],
+            ]}
+          />
+          <Secao titulo="Desempenho">
+            <Tabela
+              className="d2"
+              cabecalho={["Indicador", "Resultado"]}
+              linhas={[
+                ["Fator de luz diurna (FLD)", `${dec(d.fldPct)}%`],
+                ["Nível na NBR 15575", d.nivelNbr15575],
+                ["Risco de ofuscamento", d.ofuscamento.nivel],
+                [
+                  "Sol direto na janela",
+                  luz.luxSolDiretoPico
+                    ? `Cerca de ${n0(luz.luxSolDiretoPico)} lux. ${luz.alertaOfuscamentoDireto ? "Acima de 1.000 lux, usar brise ou persiana." : "Sem ofuscamento."}`
+                    : "Sem sol direto prolongado; luz difusa confortável.",
+                ],
+                [
+                  "Céu visível considerado",
+                  d.usouObstrucaoDsm
+                    ? `${Math.round(d.anguloCeuUsado)}°, conforme o relevo do entorno`
+                    : "90°, sem obstrução",
+                ],
+              ]}
+            />
+          </Secao>
+          <Secao titulo="Luz e sono">
+            <Duo
+              itens={[
+                ["Durante o dia", d.prescricaoCircadiana.diurna],
+                ["À noite", d.prescricaoCircadiana.noturna],
+              ]}
+            />
+          </Secao>
+          <Secao titulo="Como calculamos">
+            <p>
+              EN 410 e 673 para o vidro, balanço de massa de CO₂ (ABNT NBR 17037:2023), BRE/Lynes
+              (1979) para céu encoberto (CIE Overcast, 10 klux, NBR 15215), estimativa solar direta
+              (INI-C / IES LM-83) e série INMET local.
+            </p>
+          </Secao>
+        </>,
+        "NBR 15215, NBR 15575 e WELL v2 (L03)",
+      ),
+    ];
+  });
+
+  /* ── Energia e água ── */
+  const f = p.fotovoltaico;
+  const kwhAno = positivo(f?.geracaoAnualMaximaKwh);
+  const kwhMes = positivo(f?.geracaoMensalMediaKwh);
+  const reaisSolar = positivo(p.economiaSolar?.economiaAnualEstimada);
+  const reaisAgua = positivo(p.economiaAgua?.economiaAnualEstimada);
+  const soma = (reaisSolar ?? 0) + (reaisAgua ?? 0);
+  const m3 = valido(p.economiaAgua?.m3Ano) ? p.economiaAgua.m3Ano : null;
+  const captavel = valido(p.economiaAgua?.volumeCaptavelM3Ano) ? p.economiaAgua.volumeCaptavelM3Ano : null;
+  const cobertura = p.economiaAgua?.coberturaDemandaPct;
+  const fluxo: number[] | null =
+    Array.isArray(p.fluxoSolar?.fluxoMensalKwhKw) &&
+    p.fluxoSolar.fluxoMensalKwhKw.length === 12 &&
+    p.fluxoSolar.fluxoMensalKwhKw.some((x: unknown) => positivo(x))
+      ? p.fluxoSolar.fluxoMensalKwhKw.map((x: unknown) => positivo(x) ?? 0)
+      : null;
+  const sazonalidade = fluxo && (
+    <Secao
+      titulo={`Sazonalidade solar (kWh/kW por mês${
+        valido(p.fluxoSolar?.mediaAnualKwhKw) ? `; ${n0(p.fluxoSolar.mediaAnualKwhKw)} no ano` : ""
+      })`}
+    >
+      <GraficoBarras
+        valores={fluxo}
+        rotulos={MESES}
+        cor="#D0762A"
+        destaques={[fluxo.indexOf(Math.max(...fluxo)), fluxo.indexOf(Math.min(...fluxo))]}
+        descricao="Energia solar disponível por mês"
+      />
+    </Secao>
+  );
+  const linhasSolar: ReactNode[][] = [
+    ["Potência", positivo(f?.potenciaInstaladaKwp) ? `${n1(f.potenciaInstaladaKwp)} kWp` : "Sem estimativa"],
+    [
+      "Painéis",
+      positivo(f?.maxPaineis)
+        ? `Até ${f.maxPaineis}${positivo(f?.areaDisponivelM2) ? `, em ${n0(f.areaDisponivelM2)} m² úteis` : ""}`
+        : "Sem estimativa",
+    ],
+    ...(positivo(f?.rendimentoEspecificoKwhKwp)
+      ? [["Rendimento", `${n0(f.rendimentoEspecificoKwhKwp)} kWh/kWp por ano`]]
+      : []),
+  ];
+  const notaSolar = f
+    ? `Energia: base líquida AC (PR de ${Math.round((f.fatorDcParaAcAplicado ?? 0.85) * 100)}% sobre ${f.baseOriginalFonte || "DC"}).`
+    : "";
+  const premissas = (e: any, de: number, ate: number) =>
+    Array.isArray(e?.premissas) && e.premissas.length
+      ? `${e.premissas.slice(de, ate).join("; ").replace(/\s*·\s*/g, ", ")}.`
+      : "";
+  const recursos = p.telhadoCompartilhado
+    ? pagina(
+        "laudo-recursos",
+        "Telhado do prédio: área comum",
+        "Energia solar e captação de chuva na cobertura dependem de decisão do condomínio. Por isso, este relatório não atribui essa economia à unidade analisada.",
+        <>
+          {f && kwhAno && (
+            <>
+              <Secao titulo="Referência para o condomínio">
+                <p>
+                  A cobertura inteira tem potencial de até {n0(kwhAno)} kWh por ano
+                  {kwhMes ? `, cerca de ${n0(kwhMes)} kWh por mês` : ""}.
+                </p>
+              </Secao>
+              <Tabela className="d2" cabecalho={["Energia solar", ""]} linhas={linhasSolar} />
+            </>
+          )}
+          {sazonalidade}
+          {p.chuvaMm ? (
+            <Secao titulo="Chuva na região">
+              <p>{n0(p.chuvaMm)} mm por ano.</p>
+            </Secao>
+          ) : null}
+          <p className="nota">{notaSolar}</p>
+        </>,
+        f ? "Google Solar e Lei 14.300" : "Área comum do condomínio",
+      )
+    : pagina(
+        "laudo-recursos",
+        "Energia e água do telhado",
+        soma > 0
+          ? reaisSolar && reaisAgua
+            ? `O telhado pode gerar energia e guardar chuva. Juntos, representam cerca de R$ ${n0(soma)} por ano.`
+            : reaisSolar
+              ? `O telhado pode gerar energia solar, o que representa cerca de R$ ${n0(soma)} por ano.`
+              : `O telhado pode guardar água da chuva, o que representa cerca de R$ ${n0(soma)} por ano.`
+          : "Não há dados suficientes para estimar economia neste ponto.",
+        <>
+          <Numeros
+            itens={[
+              [
+                "Energia solar",
+                kwhAno ? `${n0(kwhAno)} kWh/ano` : "Sem dado",
+                kwhMes ? `cerca de ${n0(kwhMes)} kWh por mês` : undefined,
+              ],
+              [
+                "Água da chuva",
+                m3 != null ? `${n0(m3)} m³/ano` : "Sem dado",
+                cobertura != null ? `cobre ${cobertura}% do uso não potável` : undefined,
+              ],
+              ["Economia estimada", soma > 0 ? formatarMoeda(soma) : "Sem dado", soma > 0 ? "por ano" : undefined],
+            ]}
+          />
+          {sazonalidade}
+          <div className="duo">
+            <Tabela
+              className="d2"
+              cabecalho={["Energia solar", ""]}
+              linhas={[
+                ...linhasSolar,
+                [
+                  "Economia",
+                  reaisSolar ? (
+                    <>
+                      {formatarMoeda(reaisSolar)} por ano
+                      <br />
+                      {formatarMoeda(positivo(p.economiaSolar?.economiaMensalEstimada) ?? reaisSolar / 12)} por mês
+                    </>
+                  ) : (
+                    "Indisponível neste ponto"
+                  ),
+                ],
+              ]}
+            />
+            <Tabela
+              className="d2"
+              cabecalho={["Água da chuva", ""]}
+              linhas={[
+                ["Captação", captavel != null ? `${n0(captavel)} m³ por ano` : "Sem série de chuva"],
+                [
+                  "Aproveitável",
+                  m3 != null
+                    ? `${n0(m3)} m³${p.economiaAgua?.limitadoPelaDemanda ? "; o excedente transborda" : ""}`
+                    : "Sem estimativa",
+                ],
+                ["Chuva", p.chuvaMm ? `${n0(p.chuvaMm)} mm por ano` : "Sem dado"],
+                [
+                  "Telhado",
+                  valido(p.areaTelhado?.areaM2)
+                    ? `${n0(p.areaTelhado.areaM2)} m² (${p.areaTelhado.origem === "medida" ? "medido" : "referência"})`
+                    : "Sem dado",
+                ],
+                ["Economia", reaisAgua ? `${formatarMoeda(reaisAgua)} por ano` : "Sem estimativa"],
+              ]}
+            />
+          </div>
+          {p.economiaAgua?.alertaChuva && <p className="aviso">{p.economiaAgua.alertaChuva}</p>}
+          {soma > 0 && (
+            <Secao titulo={`Em 10 anos: ${formatarMoeda(soma * 10)}`}>
+              <p>
+                Projeção linear com tarifa constante, sem inflação nem reajuste. Não desconta o custo
+                de instalação e manutenção.
+              </p>
+            </Secao>
+          )}
+          <p className="nota">
+            {notaSolar} {premissas(p.economiaSolar, 1, 3)}{" "}
+            {p.economiaAgua && `Água: ${premissas(p.economiaAgua, 0, 5)}`}
+          </p>
+        </>,
+        "Google Solar, Lei 14.300 e ABNT NBR 15527",
+      );
+
+  /* ── Plano de ação ── */
+  const plano = pagina(
+    "laudo-plano",
+    "Plano de ação",
+    `${["", "Uma medida", "Duas medidas", "Três medidas", "Quatro medidas"][acoes.length] ?? `${acoes.length} medidas`}, em ordem de prioridade.`,
+    acoes.map((a, i) => (
+      <div key={a.titulo} className="acao">
+        <strong>{i + 1}</strong>
+        <div>
+          <h3>{a.titulo}</h3>
+          <p>{a.detalhe}</p>
+          <p className="fo">{a.base}</p>
+        </div>
+      </div>
+    )),
+    p.resumoPredios
+      ? "Com base nesta análise, com prédio simulado"
+      : "Com base nos dados desta análise",
+  );
+
+  /* ── Normas ── */
+  const checklist = [
+    p.relevoAntigo && p.anoRelevo
+      ? `Se houve novas construções ou crescimento de árvores no entorno após ${p.anoRelevo}, data do relevo.`
+      : "A altura real de edificações vizinhas e árvores no lado da fachada analisada.",
+    p.obstrucao
+      ? `O impacto visual e de sombra do obstáculo predominante (${nomeObst}, ${n0(p.obstrucao.anguloObstrucaoGraus ?? 0)}° de obstrução).`
+      : `O alinhamento exato da fachada (${fachada}), com bússola ou levantamento planialtimétrico.`,
+    "O tipo de vidro e esquadria previstos: fator solar, vedação à chuva dirigida e área efetiva de ventilação.",
+    p.risco && p.risco.nivel !== "baixo"
+      ? "Sinais de umidade em cantos de teto e paredes externas, ou tratamento contra pontes térmicas."
+      : "Os caminhos de ventilação cruzada e a exaustão independente em banheiros e cozinhas.",
+    "A compatibilização das premissas deste pré-diagnóstico com os projetos arquitetônico e de instalações antes da execução.",
+  ];
+  const urlClima = `vector.ecomindsx.com.br/clima${p.municipioSlug ? `/${p.municipioSlug}` : ""}`;
+  const normas = pagina(
+    "laudo-normas",
+    "Normas e checklist",
+    "O que conferir na visita e onde este estudo pode apoiar o projeto.",
+    <>
+      <Secao titulo="Para conferir na vistoria ou no anteprojeto">
+        <ul className="ck">
+          {checklist.map((x) => (
+            <li key={x}>
+              <i />
+              {x}
+            </li>
+          ))}
+        </ul>
+      </Secao>
+      <Secao titulo="Aderência preliminar a normas e certificações">
+        <Tabela
+          className="d2"
+          cabecalho={["Referência", "Como este estudo ajuda"]}
+          linhas={[
+            [
+              <b key="1">ABNT NBR 15220-3:2024 e NBR 15575</b>,
+              `Enquadramento na Zona Bioclimática ${p.zona} e base climática para decisões de envoltória e desempenho térmico.`,
+            ],
+            [
+              <b key="2">Selo Casa Azul + CAIXA</b>,
+              "Evidências iniciais de Projeto e Conforto (orientação solar, sombreamento) e Gestão Eficiente da Água (NBR 15527).",
+            ],
+            [
+              <b key="3">EDGE (IFC / Banco Mundial)</b>,
+              "Insumos preliminares de envoltória, solar e água. A certificação exige 20% ou mais de redução auditada no EDGE App.",
+            ],
+            [
+              <b key="4">AQUA-HQE, LEED e WELL</b>,
+              "Subsídio ao pré-projeto em conforto higrotérmico, insolação e qualidade ambiental interna para auditoria futura.",
+            ],
+          ]}
+        />
+      </Secao>
+      <p className="nota">Apoio ao pré-projeto. Não substitui auditoria formal.</p>
+      <div className="ct">
+        {propria ? (
+          <>
+            <div>
+              <h3>{nomeMarca || "Estudo bioclimático"}</h3>
+              {registro && <p>Registro profissional: {registro}</p>}
+              <p>
+                {p.cidade && p.uf ? `${p.cidade}, ${p.uf}. ` : ""}
+                {data}
+              </p>
+            </div>
+            <p>Clima da cidade: {urlClima}</p>
+          </>
+        ) : (
+          <>
+            <div>
+              <h3>Precisa aprofundar o estudo?</h3>
+              <p>
+                Apoiamos projeto executivo, simulação térmica horária e certificação (Casa Azul, EDGE,
+                AQUA-HQE, LEED ou WELL).
+              </p>
+            </div>
+            <p>
+              WhatsApp (51) 98015-3991
+              <br />
+              pamella@ecomindsx.com.br
+              <br />
+              {urlClima}
+            </p>
+          </>
+        )}
+      </div>
+    </>,
+    "Síntese preliminar, condicionada à validação em projeto e vistoria",
+  );
+
+  return (
+    <div ref={p.containerRef} className={`vxr ${p.modoA4 ? "vxr-a4" : ""}`}>
+      {capa}
+      {zona}
+      {ano}
+      {umidade}
+      {carta}
+      {horas}
+      {entorno}
+      {vista}
+      {comodos}
+      {interiores}
+      {recursos}
+      {plano}
+      {normas}
+    </div>
+  );
+}

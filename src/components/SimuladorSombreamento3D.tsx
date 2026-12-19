@@ -33,6 +33,7 @@ import {
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
 import { obterEstadoBloqueioSolarNaAltura } from "@/utils/estadoBloqueioSolar";
 import PalcoGoogle3D, {
+  type EstadoMapaPredios,
   type PalcoGoogle3DHandle,
   type VistaGoogle3D,
 } from "@/components/PalcoGoogle3D";
@@ -139,6 +140,9 @@ type ObstaculoMapa = {
   angulo: number;
 };
 
+/** Abaixo disso a maquete parece vazia e o usuário precisa ser avisado. */
+const MIN_PREDIOS_ENTORNO = 3;
+
 export type CapturaSimulador3D = {
   dataUrl: string;
   estacao: string;
@@ -146,6 +150,8 @@ export type CapturaSimulador3D = {
   alturaJanelaM: number;
   modoVisual: "dsm" | "maquete";
   fonteMaquete?: "osm" | "dsm";
+  /** A maquete foi capturada sem todos os prédios vizinhos. */
+  entornoParcial?: boolean;
   texturaSatelite: boolean;
   mapaFluxoSolar?: boolean;
   orientacao: string;
@@ -680,6 +686,8 @@ export default function SimuladorSombreamento3D({
   const [estadoEntornoMaquete, setEstadoEntornoMaquete] = useState<
     "inativo" | "carregando" | "pronto" | "erro"
   >(temGoogle3D ? "carregando" : "inativo");
+  const [mapaPredios, setMapaPredios] = useState<EstadoMapaPredios>("buscando");
+  const [tentativaEntorno, setTentativaEntorno] = useState(0);
   const [camada2D, setCamada2D] = useState<"satelite" | "fluxo" | "tecnico">(
     "satelite",
   );
@@ -791,7 +799,15 @@ export default function SimuladorSombreamento3D({
     }
 
     const raioConsulta = Math.max(80, Math.min(180, raioMapa * 2));
+    setMapaPredios("buscando");
+    const aguardar = (ms: number) => new Promise((r) => setTimeout(r, ms));
     carregarEntornoMaquete(latNum, lngNum, raioConsulta)
+      .catch(async (erro) => {
+        // Falhas dos servidores de mapa costumam ser passageiras: tenta mais uma vez sozinho
+        await aguardar(3000);
+        if (cancelado) throw erro;
+        return carregarEntornoMaquete(latNum, lngNum, raioConsulta);
+      })
       .then((entorno) => {
         if (cancelado) return;
         const perfilDSM = Array.isArray(perfilHorizonteRef.current)
@@ -852,9 +868,11 @@ export default function SimuladorSombreamento3D({
         }
         setEntornoMaquete(visual);
         setEstadoEntornoMaquete("pronto");
+        setMapaPredios(visual.predios.length < MIN_PREDIOS_ENTORNO ? "poucos" : "completo");
       })
       .catch(() => {
         if (cancelado) return;
+        setMapaPredios("falhou");
         const perfilDSM = Array.isArray(perfilHorizonteRef.current)
           ? perfilHorizonteRef.current
           : [];
@@ -878,7 +896,15 @@ export default function SimuladorSombreamento3D({
     return () => {
       cancelado = true;
     };
-  }, [modoMaquete, latNum, lngNum, raioMapa, Boolean(modelo3D), poligonoXYBruto.length]);
+  }, [
+    modoMaquete,
+    latNum,
+    lngNum,
+    raioMapa,
+    Boolean(modelo3D),
+    poligonoXYBruto.length,
+    tentativaEntorno,
+  ]);
 
   // Foto de satélite atual (Google Static Maps) alinhada metricamente ao ponto (lat, lng),
   // evitando divergência quando a ortofoto do DSM é antiga (ex: 2012), com fallback automático.
@@ -1535,6 +1561,7 @@ export default function SimuladorSombreamento3D({
             ? "osm"
             : "dsm"
           : undefined,
+        entornoParcial: modoMaquete && mapaPredios !== "completo",
         texturaSatelite:
           !modoMaquete &&
           (camadaEfetiva === "satelite" || camadaEfetiva === "google3d"),
@@ -1558,6 +1585,7 @@ export default function SimuladorSombreamento3D({
     tipoBloqueador,
     modoMaquete,
     entornoMaquete,
+    mapaPredios,
     estacao,
     horaSlider,
     alturaJanelaSim,
@@ -2117,6 +2145,8 @@ export default function SimuladorSombreamento3D({
                     modoMaquete={modoMaquete}
                     entornoMaquete={entornoMaquete}
                     estadoEntornoMaquete={estadoEntornoMaquete}
+                    mapaPredios={mapaPredios}
+                    onTentarEntorno={() => setTentativaEntorno((n) => n + 1)}
                     poligonoImovel={poligonoImovelLL}
                     onFallbackSatelite={() => {
                       const prox = temSateliteRGB ? "satelite" : "tecnico";

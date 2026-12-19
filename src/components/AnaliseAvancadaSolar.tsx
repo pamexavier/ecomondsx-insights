@@ -422,7 +422,7 @@ export default function AnaliseAvancadaSolar({
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-[#DCE4DF] bg-white">
-          <table className="w-full text-left border-collapse min-w-[640px]">
+          <table className="tabela-cartoes w-full text-left border-collapse sm:min-w-[640px]">
             <thead>
               <tr className="bg-[#255841] text-[10px] font-black uppercase tracking-wider text-white">
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Pavimento / Cota</th>
@@ -461,13 +461,13 @@ export default function AnaliseAvancadaSolar({
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3.5 font-mono font-bold text-amber-700 whitespace-nowrap">
+                    <td data-rotulo="Sol no verão" className="py-2.5 px-3.5 font-mono font-bold text-amber-700 whitespace-nowrap">
                       {a.veraoSol} reg./dia
                     </td>
-                    <td className="py-2.5 px-3.5 font-mono font-bold text-sky-700 whitespace-nowrap">
+                    <td data-rotulo="Sol no inverno" className="py-2.5 px-3.5 font-mono font-bold text-sky-700 whitespace-nowrap">
                       {a.invernoSol} reg./dia
                     </td>
-                    <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <td data-rotulo="Bloqueios" className="py-2.5 px-3.5 whitespace-nowrap">
                       {a.totalBloq > 0 ? (
                         <span
                           title="Soma dos horários bloqueados nas 4 estações (Verão + Outono + Inverno + Primavera)."
@@ -481,8 +481,8 @@ export default function AnaliseAvancadaSolar({
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3.5">
-                      <div className="flex items-center gap-2">
+                    <td data-rotulo="Média de sol/dia" className="py-2.5 px-3.5">
+                      <div className="flex flex-1 items-center gap-2">
                         <div className="h-2.5 flex-1 rounded-full bg-[#EEF2EF] overflow-hidden">
                           <div
                             className="h-full rounded-full bg-gradient-to-r from-[#255841] to-amber-500"
@@ -592,7 +592,9 @@ export default function AnaliseAvancadaSolar({
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-700 flex items-center gap-1.5">
-                  <Ruler className="size-3.5" /> 3. Dimensionamento de Brise & Beiral (
+                  <Ruler className="size-3.5 shrink-0" />
+                  <span>
+                  3. Dimensionamento de Brise & Beiral (
                   <abbr
                     title="Ângulo de Sombra Vertical (Vertical Shadow Angle): ângulo geométrico real perpendicular à fachada usado para dimensionar beirais e brises horizontais."
                     className="underline decoration-dotted cursor-help"
@@ -600,6 +602,7 @@ export default function AnaliseAvancadaSolar({
                     VSA
                   </abbr>
                   )
+                  </span>
                 </p>
                 <h4 className="text-base font-black text-[#18221F] mt-0.5">
                   {dimensionamentoBrise.tipo}
@@ -634,15 +637,15 @@ export default function AnaliseAvancadaSolar({
             {/* Esquema técnico em corte (SVG limpo) */}
             <div className="rounded-xl border border-[#DCE4DF] bg-gradient-to-b from-[#F7FAF8] to-white p-3">
               <svg
-                viewBox="0 0 360 155"
-                className="w-full h-36 block"
+                viewBox="62 2 284 140"
+                className="w-full h-auto max-h-56 block"
                 role="img"
                 aria-label="Esquema em corte do dimensionamento de brise pelo ângulo de sombra vertical (VSA)"
               >
                 <rect x="245" y="18" width="22" height="120" fill="#CBD5E1" rx="2" />
                 <rect x="245" y="54" width="22" height="58" fill="#BAE6FD" stroke="#0284C7" strokeWidth="1.5" />
                 <line x1="278" y1="54" x2="278" y2="112" stroke="#255841" strokeWidth="1.2" />
-                <text x="285" y="86" fontSize="9.5" fontWeight="700" fill="#255841" fontFamily="monospace">
+                <text x="285" y="86" fontSize="11.5" fontWeight="700" fill="#255841" fontFamily="monospace">
                   H={formatarNumero(alturaVaoM, 1)}m
                 </text>
 
@@ -658,7 +661,7 @@ export default function AnaliseAvancadaSolar({
                   x={245 - Math.min(115, Math.max(36, dimensionamentoBrise.profundidadeM * 78)) / 2}
                   y="38"
                   textAnchor="middle"
-                  fontSize="9.5"
+                  fontSize="11.5"
                   fontWeight="800"
                   fill="#255841"
                   fontFamily="monospace"
@@ -676,9 +679,6 @@ export default function AnaliseAvancadaSolar({
                   strokeDasharray="4 3"
                 />
                 <circle cx="105" cy="14" r="6" fill="#F59E0B" />
-                <text x="16" y="20" fontSize="9" fontWeight="700" fill="#C2410C">
-                  VSA Verão ({dimensionamentoBrise.anguloCorteVerao}°) · Barrado
-                </text>
 
                 <line
                   x1="78"
@@ -689,15 +689,21 @@ export default function AnaliseAvancadaSolar({
                   strokeWidth="2.2"
                 />
                 <circle cx="74" cy="51" r="5" fill="#38BDF8" />
-                <text x="14" y="74" fontSize="9" fontWeight="700" fill="#0369A1">
-                  VSA Inverno ({dimensionamentoBrise.angInverno}°) · Entra {dimensionamentoBrise.solInvernoPct}%
-                </text>
 
                 <line x1="20" y1="138" x2="340" y2="138" stroke="#94A3B8" strokeWidth="1.5" />
-                <text x="275" y="132" fontSize="8.5" fill="#64748B" fontWeight="700">
+                <text x="275" y="132" fontSize="10.5" fill="#64748B" fontWeight="700">
                   INTERIOR
                 </text>
               </svg>
+              <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold">
+                <span className="text-[#C2410C]">
+                  Sol de verão ({dimensionamentoBrise.anguloCorteVerao}°): barrado
+                </span>
+                <span className="text-[#0369A1]">
+                  Sol de inverno ({dimensionamentoBrise.angInverno}°): entra{" "}
+                  {dimensionamentoBrise.solInvernoPct}%
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 text-center">
