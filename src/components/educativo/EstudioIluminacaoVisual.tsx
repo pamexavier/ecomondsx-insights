@@ -251,7 +251,7 @@ const AMBIENTES_LUZ: Record<
     imagens: {
       spots: "/images/educativo/living-luz-spots.jpeg",
       plafon: "/images/educativo/living-luz-plafon.jpeg",
-      camadas: "/images/educativo/living-luz-camadas.jpg",
+      camadas: "/images/educativo/living-luz-camadas.jpeg",
     },
     alt: "Estudo de caso ilustrativo: living à noite comparando 9 spots (30°), 2 painéis embutidos de 36 W e iluminação em camadas",
     descricaoBase:
