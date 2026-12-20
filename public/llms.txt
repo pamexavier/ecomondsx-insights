@@ -1,6 +1,6 @@
 # Vector-X by EcomindsX
 
-> Plataforma brasileira gratuita de consulta ao Zoneamento Bioclimático oficial (ABNT NBR 15220-3:2024), climogramas reais do INMET (2021–2025) para todos os 5.570 municípios do Brasil, laboratórios interativos de física construtiva e diagnóstico solar 3D com modelo digital de superfície (DSM).
+> Plataforma brasileira gratuita de consulta ao Zoneamento Bioclimático oficial (ABNT NBR 15220-3:2024), climogramas mensais (Normais INMET 1991–2020 onde há estação oficial; nas demais, INMET 2021–2025, com chuva da grade BR-DWGD 1991–2020) para todos os 5.570 municípios do Brasil, laboratórios interativos de física construtiva e diagnóstico solar 3D com modelo digital de superfície (DSM).
 
 ## Sobre a EcomindsX
 - Site oficial: https://vector.ecomindsx.com.br
@@ -23,7 +23,7 @@
     - Fortaleza (CE): https://vector.ecomindsx.com.br/clima/fortaleza-ce
 - Páginas por Estado (27 UFs): `https://vector.ecomindsx.com.br/clima/estado/{uf}` (ex.: https://vector.ecomindsx.com.br/clima/estado/rs, https://vector.ecomindsx.com.br/clima/estado/sp)
 - Páginas por Subzona Bioclimática NBR 15220-3:2024 (12 subzonas: 1R, 1M, 2R, 2M, 3A, 3B, 4A, 4B, 5A, 5B, 6A, 6B): `https://vector.ecomindsx.com.br/clima/zona/{codigo}` (ex.: https://vector.ecomindsx.com.br/clima/zona/2r, https://vector.ecomindsx.com.br/clima/zona/3a)
-- Cada página municipal inclui: classificação oficial NBR 15220-3:2024, climograma mensal real da estação INMET mais próxima (521 estações), risco de mofo/condensação pela ISO 13788, cálculo de captação de chuva (NBR 15527), diretrizes construtivas oficiais e download gratuito da Ficha Bioclimática em PDF A4.
+- Cada página municipal inclui: classificação oficial NBR 15220-3:2024, climograma mensal real da estação INMET mais próxima (521 estações), risco de mofo/condensação pela ISO 13788 (ajustado pela altitude da cidade), cálculo de captação de chuva (NBR 15527), diretrizes construtivas da subzona (Guia de Diretrizes para Construções Resilientes, Ministério da Saúde, 2025, e ABNT NBR 15220-3:2024) e download gratuito da Ficha Bioclimática em PDF A4.
 
 ## Guias Técnicos
 - Índice de Guias: https://vector.ecomindsx.com.br/guias

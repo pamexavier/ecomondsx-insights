@@ -792,12 +792,12 @@ export function TabelaComparativaZonas() {
               <tr className="hover:bg-[#F7FAF8]/70">
                 <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-[#18221F]">
                   <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-rose-500" />
-                  ZB 5 e 6 (5A · 5B · 6A · 6B)
+                  ZB 5A e 6A
                   <br />
-                  <span className="text-xs font-normal text-[#6B7570]">Quente e Muito quente</span>
+                  <span className="text-xs font-normal text-[#6B7570]">Quente e Muito quente, úmidas</span>
                 </td>
                 <td className="px-4 py-3.5">
-                  Radiação solar intensa o ano inteiro e temperatura média anual a partir de 25 °C.
+                  Radiação solar intensa o ano inteiro, média anual a partir de 25 °C e ar úmido.
                 </td>
                 <td className="px-4 py-3.5 text-rose-700">
                   Lajes e paredes pesadas sem sombreamento acumulando calor interno.
@@ -805,6 +805,26 @@ export function TabelaComparativaZonas() {
                 <td className="px-4 py-3.5">
                   Sombreamento integral, vedações leves e reflexivas, ventilação cruzada permanente
                   e beirais largos.
+                </td>
+              </tr>
+              <tr className="bg-[#EBF3EE]/40 hover:bg-[#EBF3EE]/70">
+                <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-[#18221F]">
+                  <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-amber-500" />
+                  ZB 5B e 6B
+                  <br />
+                  <span className="text-xs font-normal text-[#6B7570]">Quente e Muito quente, secas</span>
+                </td>
+                <td className="px-4 py-3.5">
+                  Radiação solar intensa, média anual a partir de 25 °C e ar seco, com meses de pouca
+                  chuva.
+                </td>
+                <td className="px-4 py-3.5 text-rose-700">
+                  Janelas abertas na hora mais quente e paredes finas expostas ao sol: o ar escaldante
+                  entra e fica.
+                </td>
+                <td className="px-4 py-3.5">
+                  Paredes de <strong>alta inércia térmica</strong> sombreadas, poucas aberturas ao sol
+                  direto, cobertura dupla e ventilação noturna.
                 </td>
               </tr>
             </tbody>

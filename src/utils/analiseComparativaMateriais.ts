@@ -193,6 +193,8 @@ export type DossieComparativoCompleto = {
     umidadeMediaPct: number | null;
     chuvaAnualMm: number;
     riscoMofoNivel: string;
+    /** °C somados às temperaturas da estação pela diferença de altitude (0 = sem ajuste). */
+    ajusteAltitudeC: number;
   } | null;
 };
 
@@ -294,6 +296,7 @@ function resolverClimaInmet(cidade: MunicipioSelecionado | null): {
   tempMaxVerao: number;
   tempMinInverno: number;
   riscoMofoNivel: string;
+  ajusteAltitudeC: number;
 } | null {
   if (!cidade) return null;
   const mun = buscarMunicipioPorNomeUf(cidade.nome, cidade.uf);
@@ -301,15 +304,17 @@ function resolverClimaInmet(cidade: MunicipioSelecionado | null): {
   const estacao = obterEstacaoDoMunicipio(mun);
   const meses = estacao.meses ?? [];
   if (meses.length === 0) return null;
-  const tempMaxVerao = Math.max(...meses.map((m) => m.tempMax));
-  const tempMinInverno = Math.min(...meses.map((m) => m.tempMin));
-  const riscoMofo = calcularRiscoCondensacao(estacao);
+  const riscoMofo = calcularRiscoCondensacao(estacao, mun.altitude);
+  const { ajusteAltitudeC } = riscoMofo;
+  const tempMaxVerao = Math.max(...meses.map((m) => m.tempMax)) + ajusteAltitudeC;
+  const tempMinInverno = riscoMofo.mesMaisFrio.tempMin;
   return {
     municipioClima: mun,
     estacao,
     tempMaxVerao,
     tempMinInverno,
     riscoMofoNivel: riscoMofo.nivel,
+    ajusteAltitudeC,
   };
 }
 
@@ -488,7 +493,7 @@ export function gerarDossieComparativo(
       impactosFisicos.push({
         id: "parede-fria-mofo",
         titulo: `Temperatura interna da superfície no inverno (ISO 13788${codigoZona ? ` · Zona ${codigoZona}` : ""})`,
-        subtitulo: `T_int = 20 °C · T_ext mínima = ${formatarNumeroBr(tExtSim, 1)} °C${clima ? ` (${clima.estacao.nome})` : refZona ? ` (mediana INMET Zona ${codigoZona})` : " (referência genérica)"}`,
+        subtitulo: `T_int = 20 °C · T_ext mínima = ${formatarNumeroBr(tExtSim, 1)} °C${clima ? ` (${clima.estacao.nome}${clima.ajusteAltitudeC ? ", ajustada à altitude" : ""})` : refZona ? ` (mediana INMET Zona ${codigoZona})` : " (referência genérica)"}`,
         valorA: `${formatarNumeroBr(tsiA, 1)} °C`,
         valorB: `${formatarNumeroBr(tsiB, 1)} °C`,
         destaque:
@@ -698,7 +703,7 @@ export function gerarDossieComparativo(
       : `${nomeVencedor} entrega melhor desempenho técnico para este cenário`;
 
   const contextoLocal = cidade
-    ? `${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}${clima ? ` · T_máx ${formatarNumeroBr(clima.tempMaxVerao, 1)} °C / T_mín ${formatarNumeroBr(clima.tempMinInverno, 1)} °C INMET` : ""})`
+    ? `${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}${clima ? ` · T_máx ${formatarNumeroBr(clima.tempMaxVerao, 1)} °C / T_mín ${formatarNumeroBr(clima.tempMinInverno, 1)} °C INMET${clima.ajusteAltitudeC ? " ajustado à altitude" : ""}` : ""})`
     : "cenário bioclimático brasileiro padrão (selecione uma cidade para personalizar)";
 
   const resumoExecutivo =
@@ -801,6 +806,7 @@ export function gerarDossieComparativo(
           umidadeMediaPct: clima.municipioClima.umidadeMediaAnual,
           chuvaAnualMm: Math.round(clima.estacao.chuvaAnualMm),
           riscoMofoNivel: clima.riscoMofoNivel,
+          ajusteAltitudeC: clima.ajusteAltitudeC,
         }
       : null,
   };
@@ -890,9 +896,9 @@ export function exportarDossiePdfAvancado(
   pdf.text(subHeader, margin, 32);
   if (dossie.climaInmet) {
     pdf.setTextColor(216, 230, 220);
-    pdf.setFontSize(7.5);
+    pdf.setFontSize(dossie.climaInmet.ajusteAltitudeC ? 6.8 : 7.5);
     pdf.text(
-      `Estação INMET: ${dossie.climaInmet.estacaoNome} (${dossie.climaInmet.distanciaKm} km) · T_máx ${formatarNumeroBr(dossie.climaInmet.tempMaxVerao, 1)} °C · T_mín ${formatarNumeroBr(dossie.climaInmet.tempMinInverno, 1)} °C · Chuva ${dossie.climaInmet.chuvaAnualMm} mm/ano`,
+      `Estação INMET: ${dossie.climaInmet.estacaoNome} (${dossie.climaInmet.distanciaKm} km) · T_máx ${formatarNumeroBr(dossie.climaInmet.tempMaxVerao, 1)} °C · T_mín ${formatarNumeroBr(dossie.climaInmet.tempMinInverno, 1)} °C${dossie.climaInmet.ajusteAltitudeC ? " (ajustadas à altitude)" : ""} · Chuva ${dossie.climaInmet.chuvaAnualMm} mm/ano`,
       margin,
       39,
     );

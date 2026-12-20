@@ -3497,7 +3497,13 @@ export default function VectorZoneamento() {
   ]);
 
   const riscoCondensacaoLaudo = useMemo(
-    () => (climaInmetLaudo ? calcularRiscoCondensacao(climaInmetLaudo.estacao) : null),
+    () =>
+      climaInmetLaudo
+        ? calcularRiscoCondensacao(
+            climaInmetLaudo.estacao,
+            climaInmetLaudo.municipioMatch?.altitude,
+          )
+        : null,
     [climaInmetLaudo],
   );
   // Extremos médios medidos na estação (substituem as "temperaturas de projeto" sem fonte).
@@ -6333,6 +6339,7 @@ export default function VectorZoneamento() {
                                     form.cidade ||
                                     climaInmetLaudo.estacao.nome
                                   }
+                                  altitudeLocalM={climaInmetLaudo.municipioMatch?.altitude}
                                 />
 
                                 <div className="rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-4 sm:p-5 space-y-3">
@@ -6528,6 +6535,7 @@ export default function VectorZoneamento() {
                 cidade={dadosBioclimaticos.municipio || form.cidade}
                 uf={dadosBioclimaticos.uf || form.uf}
                 municipioSlug={climaInmetLaudo?.municipioMatch?.slug}
+                altitudeMunicipioM={climaInmetLaudo?.municipioMatch?.altitude}
                 codigoLaudo={codigoLaudo}
                 marca={marcaLaudo}
                 dados={dadosBioclimaticos}

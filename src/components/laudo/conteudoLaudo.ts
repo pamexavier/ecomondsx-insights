@@ -155,6 +155,7 @@ export function montarMateriais(dados: any, azimute: number): MaterialLaudo[] {
 }
 
 export type RiscoUmidade = {
+  ajusteAltitudeC: number;
   nivel: "alto" | "moderado" | "baixo";
   /** Meses em que o canto fica abaixo do limite de bolor. */
   mesesRiscoMofo: number;

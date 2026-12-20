@@ -103,6 +103,7 @@ export type RelatorioLaudoProps = {
   cidade: string;
   uf: string;
   municipioSlug?: string | null;
+  altitudeMunicipioM?: number | null;
   codigoLaudo: string;
   marca?: MarcaLaudoConfig;
   dados: any;
@@ -604,7 +605,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     const chuvoso = chuvosos.length
       ? chuvosos.reduce((a, m) => ((m.chuvaMm ?? 0) > (a.chuvaMm ?? 0) ? m : a), chuvosos[0])
       : null;
-    const aviso = avaliarRepresentatividadeEstacao(p.clima.distanciaKm, undefined, est.altitude).aviso;
+    const aviso = avaliarRepresentatividadeEstacao(
+      p.clima.distanciaKm,
+      p.altitudeMunicipioM,
+      est.altitude,
+    ).aviso;
     const rotulos = meses.map((m) => m.mesCurto);
     ano = pagina(
       "laudo-ano",
@@ -689,7 +694,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       <>
         <Numeros
           itens={[
-            ["Canto sem isolante", `${n1(r.tempCantoFrioC)} °C`, `em ${mes}, com mínima média de ${n1(r.mesMaisFrio.tempMin)} °C`],
+            ["Canto sem isolante", `${n1(r.tempCantoFrioC)} °C`, `em ${mes}, com mínima média ${r.ajusteAltitudeC ? "estimada " : ""}de ${n1(r.mesMaisFrio.tempMin)} °C`],
             ["Ponto de orvalho", `${n1(r.pontoOrvalhoC)} °C`, "abaixo disso, a água condensa"],
             ["Limite para bolor", `${n1(r.tempCriticaMofoC)} °C`, "com 80% de umidade na superfície"],
             ["Meses com risco de bolor", `${r.mesesRiscoMofo} de 12`, "no ano"],
@@ -710,6 +715,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             {est.normal9120?.temperatura
               ? `${est.normal9120.codigo} (Normal 1991–2020)`
               : `${est.codigoWmo} (2021–2025)`}
+            {r.ajusteAltitudeC
+              ? `, ajustadas em ${r.ajusteAltitudeC > 0 ? "+" : "−"}${n1(Math.abs(r.ajusteAltitudeC))} °C pela diferença de altitude entre o município e a estação (0,6 °C a cada 100 m)`
+              : ""}
             .
           </p>
         </Secao>

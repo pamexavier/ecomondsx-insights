@@ -191,12 +191,16 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
 
   doc.setTextColor(...DARK);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.text(
-    pdfSafe(`Climograma Mensal Real (INMET ${est.nome} - ${est.codigoWmo})`),
-    M + 4,
-    y + 6.5,
-  );
+  const tituloClimograma = pdfSafe(`Climograma Mensal Real (INMET ${est.nome} - ${est.codigoWmo})`);
+  // Nomes longos de estação reduzem a fonte para não encostar na legenda à direita.
+  const larguraTitulo = W - M - 76 - 3 - (M + 4);
+  let tamTitulo = 9.5;
+  doc.setFontSize(tamTitulo);
+  while (tamTitulo > 6 && doc.getTextWidth(tituloClimograma) > larguraTitulo) {
+    tamTitulo -= 0.25;
+    doc.setFontSize(tamTitulo);
+  }
+  doc.text(tituloClimograma, M + 4, y + 6.5);
 
   // Legenda do gráfico
   doc.setFillColor(186, 211, 224);

@@ -3,6 +3,7 @@
  * Tudo sai dos dados do município, da estação INMET de referência e das diretrizes da zona.
  */
 import {
+  ajusteAltitudeDaEstacao,
   avaliarRepresentatividadeEstacao,
   calcularCaptacaoChuva,
   FONTE_BRDWGD,
@@ -169,10 +170,11 @@ interface Indicadores extends Record<Motivo, number> {
 function indicadores(m: MunicipioClima): Indicadores {
   const est = obterEstacaoDoMunicipio(m);
   const chuva = calcularCaptacaoChuva(est, 100);
+  const ajuste = ajusteAltitudeDaEstacao(est.altitude, m.altitude);
   return {
     temperatura: m.tempMediaAnual ?? 0,
-    frio: -Math.min(...est.meses.map((x) => x.tempMin)),
-    calor: Math.max(...est.meses.map((x) => x.tempMax)),
+    frio: -(Math.min(...est.meses.map((x) => x.tempMin)) + ajuste),
+    calor: Math.max(...est.meses.map((x) => x.tempMax)) + ajuste,
     sol: m.radiacaoDiariaWhM2 ?? 0,
     umidade: m.umidadeMediaAnual ?? 0,
     amplitude: m.amplitudeTermicaC ?? 0,
@@ -302,9 +304,10 @@ export function resumoCidade(m: MunicipioClima): ResumoCidade {
   );
   if (aviso) frases.push(aviso);
 
+  const estimada = ajusteAltitudeDaEstacao(est.altitude, m.altitude) ? " estimada" : "";
   const porque: Record<Motivo, string> = {
-    frio: `a mínima média de ${mes(maisFrio)} é de ${formatarTempC(maisFrio.tempMin)}`,
-    calor: `a máxima média de ${mes(maisQuente)} chega a ${formatarTempC(maisQuente.tempMax)}`,
+    frio: `a mínima média${estimada} de ${mes(maisFrio)} é de ${formatarTempC(-local.frio)}`,
+    calor: `a máxima média${estimada} de ${mes(maisQuente)} chega a ${formatarTempC(local.calor)}`,
     sol: `a radiação solar média é de ${formatarNumeroBr(local.sol / 1000, 2)} kWh/m² por dia`,
     umidade: `a umidade relativa média é de ${formatarNumeroBr(local.umidade, 0)}%`,
     amplitude: `a amplitude térmica média é de ${formatarTempC(local.amplitude)}`,
@@ -346,7 +349,8 @@ export interface TextosZonaNaCidade {
 
 /**
  * Textos da subzona com os números da própria cidade onde a regra geral não vale para todas:
- * época de chuva (5A e 6A), variação entre dia e noite (5A) e volume de chuva (6B).
+ * calor do verão (2R), estação seca (3B e 4B), época de chuva (5A e 6A), variação entre dia e
+ * noite (5A) e volume de chuva (6B).
  */
 export function textosZonaNaCidade(m: MunicipioClima): TextosZonaNaCidade {
   const zona = obterZonaDoMunicipio(m);
@@ -358,6 +362,38 @@ export function textosZonaNaCidade(m: MunicipioClima): TextosZonaNaCidade {
   const est = obterEstacaoDoMunicipio(m);
   const chuvaCompleta = est.chuvaMesesSemDado === 0 && est.chuvaAnualMm > 0;
   const n = (v: number, casas = 0) => formatarNumeroBr(v, casas);
+
+  const ajuste = ajusteAltitudeDaEstacao(est.altitude, m.altitude);
+  const media = ajuste ? "média estimada" : "média";
+
+  if (m.zonaCodigo === "2R") {
+    const quente = est.meses.reduce((a, b) => (b.tempMax > a.tempMax ? b : a));
+    textos.verao = `A máxima ${media} de ${quente.mesNome.toLowerCase()} chega a ${formatarTempC(quente.tempMax + ajuste)}. Com a umidade alta, pede sombreamento eficaz (brises que barrem o sol de verão sem bloquear o sol de inverno) e ventilação cruzada seletiva.`;
+  }
+
+  if (
+    (m.zonaCodigo === "3B" || m.zonaCodigo === "4B") &&
+    chuvaCompleta &&
+    m.tempMediaAnual != null &&
+    m.umidadeMediaAnual != null &&
+    m.amplitudeTermicaC != null
+  ) {
+    const { mesesSecos } = calcularCaptacaoChuva(est, 100);
+    const chuva =
+      mesesSecos === 0
+        ? "nenhum mês tem menos de 40 mm de chuva"
+        : `${mesesSecos} ${mesesSecos === 1 ? "mês tem" : "meses têm"} menos de 40 mm de chuva`;
+    textos.resumo = `Clima ${m.zonaCodigo === "3B" ? "misto" : "levemente quente"} e seco pela classificação da norma, com média anual de ${formatarTempC(m.tempMediaAnual)} e umidade relativa média de ${n(m.umidadeMediaAnual)}%. A variação média entre dia e noite é de ${formatarTempC(m.amplitudeTermicaC)}. Na estação de referência, ${chuva}.`;
+    if (mesesSecos === 0) {
+      const frio = est.meses.reduce((a, b) => (b.tempMin < a.tempMin ? b : a));
+      const minima = `A mínima ${media} de ${frio.mesNome.toLowerCase()} é de ${formatarTempC(frio.tempMin + ajuste)}`;
+      textos.inverno = `${minima}, sem estação seca marcada. A inércia térmica da envoltória ajuda a liberar à noite o calor acumulado durante o dia.`;
+      if (m.zonaCodigo === "3B") {
+        textos.verao =
+          "Insolação intensa. Exige sombreamento rigoroso das aberturas, coberturas isoladas e ventilação nas horas mais frescas. Como chove o ano todo, umidificar o ar não é prioridade.";
+      }
+    }
+  }
 
   if (m.zonaCodigo === "5A" && m.umidadeMediaAnual != null && m.amplitudeTermicaC != null) {
     textos.resumo = `Clima quente e úmido (Intervalo 2 da NBR 15575), com temperaturas elevadas e umidade relativa média de ${n(m.umidadeMediaAnual)}% no ano. A variação média entre dia e noite é de ${formatarTempC(m.amplitudeTermicaC)}.`;

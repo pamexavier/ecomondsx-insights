@@ -805,6 +805,14 @@ function ComparadorMateriaisPage() {
                       <span>
                         Risco de mofo: <strong className="uppercase">{dossieCompleto.climaInmet.riscoMofoNivel}</strong>
                       </span>
+                      {dossieCompleto.climaInmet.ajusteAltitudeC !== 0 && (
+                        <span className="basis-full">
+                          A estação fica em outra altitude: as temperaturas foram ajustadas em{" "}
+                          {dossieCompleto.climaInmet.ajusteAltitudeC > 0 ? "+" : "−"}
+                          {formatarNumeroBr(Math.abs(dossieCompleto.climaInmet.ajusteAltitudeC), 1)} °C
+                          para a cidade.
+                        </span>
+                      )}
                     </div>
                   )}
                   {dossieCompleto.zonaResumo && (

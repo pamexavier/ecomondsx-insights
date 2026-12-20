@@ -328,6 +328,17 @@ export const LIMITE_ESTACAO_DISTANTE_KM = 50;
 export const LIMITE_DIF_ALTITUDE_M = 150;
 const GRADIENTE_TERMICO_C_POR_M = 0.006;
 
+/** °C a somar às temperaturas da estação para estimar as da cidade (0 = altitudes parecidas). */
+export function ajusteAltitudeDaEstacao(
+  altitudeEstacaoM?: number | null,
+  altitudeLocalM?: number | null,
+): number {
+  if (altitudeEstacaoM == null || altitudeLocalM == null) return 0;
+  const difM = altitudeEstacaoM - altitudeLocalM;
+  if (Math.round(Math.abs(difM)) < LIMITE_DIF_ALTITUDE_M) return 0;
+  return Math.round(difM * GRADIENTE_TERMICO_C_POR_M * 10) / 10;
+}
+
 /**
  * Avalia se a estação INMET representa bem o município (distância e altitude).
  * Retorna um aviso em texto quando os dados devem ser lidos como referência regional.
@@ -423,6 +434,18 @@ const TEXTOS_ZONA_CORRIGIDOS: Record<string, Partial<ZonaBioclimaticaInfo>> = {
   "1M": {
     desafio_inverno:
       "Elevado. Exige envoltória com boa resistência térmica (baixa transmitância U), inércia térmica moderada a alta e captação solar passiva através de aberturas orientadas ao sol de inverno, além de vedação contra infiltração de ar frio noturno.",
+  },
+  "2R": {
+    desafio_verao:
+      "Quente e abafado, sobretudo nas áreas baixas, como Porto Alegre. A umidade alta exige sombreamento eficaz (brises que barrem o sol de verão sem bloquear o sol de inverno) e ventilação cruzada seletiva.",
+  },
+  "3B": {
+    resumo_climatico:
+      "Clima misto e seco de planalto, com expressiva variação de temperatura entre dia e noite (dias quentes com noites frescas ou frias). No Brasil Central há estação seca marcada; no Paraná, chove o ano todo.",
+  },
+  "4B": {
+    resumo_climatico:
+      "Clima levemente quente e seco, típico do interior continental. Apresenta forte radiação solar anual, calor diurno acentuado e variação relevante entre dia e noite. Na maior parte da zona há meses seguidos de ar seco; em parte do Paraná e do Mato Grosso do Sul, chove o ano todo.",
   },
   "5A": {
     resumo_climatico:
@@ -1044,12 +1067,7 @@ export function calcularRiscoCondensacao(
   let mesesCriticos = 0;
   let mesesRiscoMofo = 0;
 
-  const difAltitudeM =
-    altitudeLocalM != null && estacao.altitude != null ? estacao.altitude - altitudeLocalM : 0;
-  const ajusteAltitudeC =
-    Math.round(Math.abs(difAltitudeM)) >= LIMITE_DIF_ALTITUDE_M
-      ? umaCasa(difAltitudeM * GRADIENTE_TERMICO_C_POR_M)
-      : 0;
+  const ajusteAltitudeC = ajusteAltitudeDaEstacao(estacao.altitude, altitudeLocalM);
   const meses = ajusteAltitudeC
     ? estacao.meses.map((m) => ({ ...m, tempMin: umaCasa(m.tempMin + ajusteAltitudeC) }))
     : estacao.meses;
