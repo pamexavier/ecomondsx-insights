@@ -326,6 +326,7 @@ export function periodoDadosEstacao(est: FonteEstacao): string {
 export const LIMITE_ESTACAO_DISTANTE_KM = 50;
 /** Diferença de altitude que já altera as temperaturas em ~1 °C (gradiente ~0,6 °C/100 m). */
 export const LIMITE_DIF_ALTITUDE_M = 150;
+const GRADIENTE_TERMICO_C_POR_M = 0.006;
 
 /**
  * Avalia se a estação INMET representa bem o município (distância e altitude).
@@ -350,7 +351,7 @@ export function avaliarRepresentatividadeEstacao(
     );
   }
   if (altitudeRelevante && difAltitudeM != null) {
-    const deltaT = Math.abs(difAltitudeM) * 0.006;
+    const deltaT = Math.abs(difAltitudeM) * GRADIENTE_TERMICO_C_POR_M;
     partes.push(
       `O município está ${formatarNumeroBr(Math.abs(difAltitudeM), 0)} m ${difAltitudeM > 0 ? "acima" : "abaixo"} da estação; as temperaturas locais tendem a ser ~${formatarNumeroBr(deltaT, 1)} °C ${difAltitudeM > 0 ? "mais baixas" : "mais altas"}.`,
     );
@@ -414,7 +415,40 @@ const zonasData = zonasDiretrizesRaw as unknown as {
   >;
 };
 
-export const ZONAS_BIOCLIMATICAS: Record<string, ZonaBioclimaticaInfo> = zonasData.zonas;
+/**
+ * Textos da base que generalizavam demais, conferidos contra a chuva e a amplitude dos
+ * municípios de cada subzona. Ficam aqui para sobreviver à regeração de zonasDiretrizes.json.
+ */
+const TEXTOS_ZONA_CORRIGIDOS: Record<string, Partial<ZonaBioclimaticaInfo>> = {
+  "1M": {
+    desafio_inverno:
+      "Elevado. Exige envoltória com boa resistência térmica (baixa transmitância U), inércia térmica moderada a alta e captação solar passiva através de aberturas orientadas ao sol de inverno, além de vedação contra infiltração de ar frio noturno.",
+  },
+  "5A": {
+    resumo_climatico:
+      "Clima quente e úmido tropical/equatorial (Intervalo 2 da NBR 15575). Combina temperaturas elevadas e alta umidade relativa média ao longo do ano; a variação entre dia e noite é pequena no litoral e maior no interior.",
+    desafio_inverno:
+      "Sem exigência de aquecimento. A chuva muda conforme a região: em parte do litoral do Nordeste, junho a agosto é chuvoso; no sul da Amazônia e no Centro-Oeste, é a época mais seca. A drenagem deve ser robusta, com aberturas protegidas da chuva dirigida e materiais resistentes a fungos.",
+    amplitude_termica: "Baixa no litoral, maior no interior",
+  },
+  "6A": {
+    desafio_inverno:
+      "Sem exigência de aquecimento. Na maior parte da zona, junho a agosto tem menos chuva, e as chuvas intensas vêm no verão e no outono. Elas pedem escoamento superficial rápido e proteção contra umidade ascendente e chuva de vento.",
+    amplitude_termica: "Baixa no litoral, maior no interior",
+  },
+  "6B": {
+    resumo_climatico:
+      "Clima muito quente e seco (Intervalo 3 da NBR 15575), com média anual acima de 27 °C, radiação solar intensa e umidade média baixa. Reúne o semiárido do Nordeste, com pouca chuva, e áreas de cerrado como as do Tocantins, onde chove mais, mas quase tudo em uma só estação.",
+    amplitude_termica: "Moderada a alta diária",
+  },
+};
+
+export const ZONAS_BIOCLIMATICAS: Record<string, ZonaBioclimaticaInfo> = Object.fromEntries(
+  Object.entries(zonasData.zonas).map(([codigo, z]) => [
+    codigo,
+    { ...z, ...TEXTOS_ZONA_CORRIGIDOS[codigo] },
+  ]),
+);
 
 export const CODIGOS_ZONA_ORDENADOS = [
   "1R",
@@ -848,16 +882,38 @@ export function referenciaClimaticaDaZona(zonaCodigo: string): ExtremosMediosCli
   return cacheReferenciaZona.get(zonaCodigo.toUpperCase()) ?? null;
 }
 
-/** Diretrizes comuns da zona mais as exclusivas da subzona (ex.: "5A" não recebe as da 5B). */
-export function obterDiretrizesDaSubzona(zonaCodigo: string): {
+const UFS_DO_SUL = new Set(["PR", "SC", "RS"]);
+/** Granizo e tornado: a base os descreve como riscos da região Sul. */
+const DIRETRIZES_SO_DO_SUL = new Set([
+  "Proteção contra granizo com telhas metálicas ou cerâmicas reforçadas",
+  'Construção de um ambiente seguro ("safe room")',
+]);
+
+/**
+ * Diretrizes comuns da zona mais as exclusivas da subzona (ex.: "5A" não recebe as da 5B).
+ * Com `uf`, tira as que só valem para a região Sul quando a cidade fica fora dela.
+ */
+export function obterDiretrizesDaSubzona(
+  zonaCodigo: string,
+  uf?: string,
+): {
   conforto: DiretrizItem[];
   resiliencia: DiretrizItem[];
   fontes: string[];
 } {
   const codigo = zonaCodigo.trim().toUpperCase();
   const bucket = zonasData.diretrizes[codigo.slice(0, 1)];
-  const daSubzona = (d: DiretrizItem) => d.subzona === "TODAS" || d.subzona === codigo.slice(1);
-  const conforto = (bucket?.conforto_termico ?? []).filter(daSubzona);
+  // A 6B inclui o cerrado do Tocantins, que não é semiárido.
+  const ajustarTexto = (d: DiretrizItem): DiretrizItem => ({
+    ...d,
+    detalhamento:
+      d.detalhamento?.replace("do semiárido muito quente", "do clima muito quente") ?? null,
+  });
+  const foraDoSul = uf != null && !UFS_DO_SUL.has(uf);
+  const daSubzona = (d: DiretrizItem) =>
+    (d.subzona === "TODAS" || d.subzona === codigo.slice(1)) &&
+    !(foraDoSul && DIRETRIZES_SO_DO_SUL.has(d.diretriz));
+  const conforto = (bucket?.conforto_termico ?? []).filter(daSubzona).map(ajustarTexto);
   const resiliencia = (bucket?.estrutural_resiliencia ?? []).filter(daSubzona);
   const fontes = [...new Set([...conforto, ...resiliencia].flatMap((d) => d.fonte ?? []))];
   return { conforto, resiliencia, fontes };
@@ -941,8 +997,13 @@ export function corBadgeZona(zonaNumero: number): string {
 /**
  * Avaliação higrotérmica de estresse noturno (condensação a 100% UR + limiar de mofo a 80% UR — ISO 13788:2012)
  * usando as mínimas médias mensais da estação INMET e Rsi = 0,25 m²·K/W (cantos/pontes térmicas).
+ * Com `altitudeLocalM`, corrige as mínimas quando a cidade está em altitude bem diferente da
+ * estação (ex.: Magé-RJ, a 9 m, usa a estação de Teresópolis, a 981 m).
  */
-export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
+export function calcularRiscoCondensacao(
+  estacao: EstacaoInmetResumo,
+  altitudeLocalM?: number | null,
+): {
   nivel: "alto" | "moderado" | "baixo";
   mesesCriticos: number;
   mesesRiscoMofo: number;
@@ -951,6 +1012,8 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
   pontoOrvalhoC: number;
   tempCriticaMofoC: number;
   margemC: number;
+  /** °C somados às mínimas da estação pela diferença de altitude (0 = sem ajuste). */
+  ajusteAltitudeC: number;
   metodologia: string;
   /** Verdadeiro quando o mês mais frio já é tão quente quanto o quarto do cenário: a parede não esfria. */
   paredeNaoEsfria: boolean;
@@ -980,9 +1043,19 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
 
   let mesesCriticos = 0;
   let mesesRiscoMofo = 0;
-  let mesMaisFrio = estacao.meses[0];
 
-  for (const m of estacao.meses) {
+  const difAltitudeM =
+    altitudeLocalM != null && estacao.altitude != null ? estacao.altitude - altitudeLocalM : 0;
+  const ajusteAltitudeC =
+    Math.round(Math.abs(difAltitudeM)) >= LIMITE_DIF_ALTITUDE_M
+      ? umaCasa(difAltitudeM * GRADIENTE_TERMICO_C_POR_M)
+      : 0;
+  const meses = ajusteAltitudeC
+    ? estacao.meses.map((m) => ({ ...m, tempMin: umaCasa(m.tempMin + ajusteAltitudeC) }))
+    : estacao.meses;
+  let mesMaisFrio = meses[0];
+
+  for (const m of meses) {
     if (m.tempMin < mesMaisFrio.tempMin) mesMaisFrio = m;
     const tCanto = tInt - (0.25 / rTotalCanto) * (tInt - m.tempMin);
     if (tCanto <= pontoOrvalhoC + 0.5) {
@@ -1025,6 +1098,7 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
   const orvalho = umaCasa(pontoOrvalhoC);
   const limiteMofo = umaCasa(tempCriticaMofoC);
   const mes = mesMaisFrio.mesNome.toLowerCase();
+  const minima = `mínima média ${ajusteAltitudeC ? "estimada " : ""}de ${g(mesMaisFrio.tempMin)}`;
   const paredeNaoEsfria = mesMaisFrio.tempMin >= tInt;
   const condensa = canto < orvalho;
   const mesesTexto = `${mesesRiscoMofo} ${mesesRiscoMofo === 1 ? "mês" : "meses"} do ano`;
@@ -1045,13 +1119,13 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
 
   const resumo =
     nivel === "alto"
-      ? `Em ${mes} (mínima média de ${g(mesMaisFrio.tempMin)}), um canto sem isolante pode cair a cerca de ${g(canto)}, abaixo do limite de bolor (${g(limiteMofo)}) e ${
+      ? `Em ${mes} (${minima}), um canto sem isolante pode cair a cerca de ${g(canto)}, abaixo do limite de bolor (${g(limiteMofo)}) e ${
           condensa
             ? `do ponto de orvalho (${g(orvalho)}), quando o ar deixa água na parede`
             : `praticamente no ponto de orvalho (${g(orvalho)})`
         }. Pede isolamento nos cantos e pontes térmicas, e controle da umidade interna.`
       : nivel === "moderado"
-        ? `Em ${mes} (mínima média de ${g(mesMaisFrio.tempMin)}), um canto sem isolante pode cair a cerca de ${g(canto)}, abaixo do limite de bolor (${g(limiteMofo)})${
+        ? `Em ${mes} (${minima}), um canto sem isolante pode cair a cerca de ${g(canto)}, abaixo do limite de bolor (${g(limiteMofo)})${
             condensa
               ? ` e também do ponto de orvalho (${g(orvalho)})`
               : canto === orvalho
@@ -1059,10 +1133,10 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
                 : `, mas acima do ponto de orvalho (${g(orvalho)}): pode mofar mesmo sem a parede suar`
           }. Isso acontece em ${mesesTexto}.`
         : paredeNaoEsfria
-          ? `Mesmo em ${mes}, o mês mais frio, a mínima média é de ${g(mesMaisFrio.tempMin)}, ${
+          ? `Mesmo em ${mes}, o mês mais frio, a mínima média ${ajusteAltitudeC ? "estimada " : ""}é de ${g(mesMaisFrio.tempMin)}, ${
               umaCasa(mesMaisFrio.tempMin) > tInt ? "mais que os" : "igual aos"
             } 20 °C do quarto neste cenário. O canto da parede fica em ${g(canto)}, acima do limite de bolor (${g(limiteMofo)}) o ano todo. ${avisoUmidade}`
-          : `Em ${mes}, o mês mais frio (mínima média de ${g(mesMaisFrio.tempMin)}), o canto da parede fica em ${g(canto)}, ${
+          : `Em ${mes}, o mês mais frio (${minima}), o canto da parede fica em ${g(canto)}, ${
               canto > limiteMofo ? "acima do" : "no"
             } limite de bolor (${g(limiteMofo)}), e não passa dele em nenhum mês. ${avisoUmidade}`;
 
@@ -1075,6 +1149,7 @@ export function calcularRiscoCondensacao(estacao: EstacaoInmetResumo): {
     pontoOrvalhoC: Number(pontoOrvalhoC.toFixed(1)),
     tempCriticaMofoC: Number(tempCriticaMofoC.toFixed(1)),
     margemC: Number(margemC.toFixed(1)),
+    ajusteAltitudeC,
     metodologia,
     paredeNaoEsfria,
     titulo,

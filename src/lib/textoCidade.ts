@@ -328,7 +328,7 @@ export function resumoCidade(m: MunicipioClima): ResumoCidade {
       ]
     : [];
 
-  const { conforto, resiliencia } = obterDiretrizesDaSubzona(m.zonaCodigo);
+  const { conforto, resiliencia } = obterDiretrizesDaSubzona(m.zonaCodigo, m.uf);
   const catalogo = new Map([...conforto, ...resiliencia].map((d) => [d.diretriz, d]));
   const recomendacoes = escolhidas.flatMap((c) => {
     const d = catalogo.get(c.diretriz);
@@ -336,4 +336,54 @@ export function resumoCidade(m: MunicipioClima): ResumoCidade {
   });
 
   return { paragrafo: frases.join(" "), recomendacoes };
+}
+
+export interface TextosZonaNaCidade {
+  resumo: string | null;
+  verao: string | null;
+  inverno: string | null;
+}
+
+/**
+ * Textos da subzona com os números da própria cidade onde a regra geral não vale para todas:
+ * época de chuva (5A e 6A), variação entre dia e noite (5A) e volume de chuva (6B).
+ */
+export function textosZonaNaCidade(m: MunicipioClima): TextosZonaNaCidade {
+  const zona = obterZonaDoMunicipio(m);
+  const textos: TextosZonaNaCidade = {
+    resumo: zona?.resumo_climatico ?? null,
+    verao: zona?.desafio_verao ?? null,
+    inverno: zona?.desafio_inverno ?? null,
+  };
+  const est = obterEstacaoDoMunicipio(m);
+  const chuvaCompleta = est.chuvaMesesSemDado === 0 && est.chuvaAnualMm > 0;
+  const n = (v: number, casas = 0) => formatarNumeroBr(v, casas);
+
+  if (m.zonaCodigo === "5A" && m.umidadeMediaAnual != null && m.amplitudeTermicaC != null) {
+    textos.resumo = `Clima quente e úmido (Intervalo 2 da NBR 15575), com temperaturas elevadas e umidade relativa média de ${n(m.umidadeMediaAnual)}% no ano. A variação média entre dia e noite é de ${formatarTempC(m.amplitudeTermicaC)}.`;
+  }
+
+  if (m.zonaCodigo === "6B" && m.tempMediaAnual != null && m.umidadeMediaAnual != null) {
+    const { mesesSecos } = calcularCaptacaoChuva(est, 100);
+    const chuva = chuvaCompleta
+      ? ` Na estação de referência, a chuva soma ${n(est.chuvaAnualMm)} mm por ano, com ${mesesSecos} ${mesesSecos === 1 ? "mês" : "meses"} abaixo de 40 mm.`
+      : "";
+    textos.resumo = `Clima muito quente e seco (Intervalo 3 da NBR 15575), com radiação solar intensa, média anual de ${formatarTempC(m.tempMediaAnual)} e umidade relativa média de ${n(m.umidadeMediaAnual)}%.${chuva}`;
+  }
+
+  if ((m.zonaCodigo === "5A" || m.zonaCodigo === "6A") && chuvaCompleta) {
+    const junAgo = est.meses.slice(5, 8).reduce((soma, x) => soma + (x.chuvaMm ?? 0), 0);
+    const pct = Math.round((junAgo / est.chuvaAnualMm) * 100);
+    const pico = calcularCaptacaoChuva(est, 100).mesMaisChuvoso;
+    // Três meses com chuva igual à média do ano somariam 25%.
+    const epoca =
+      pct < 20
+        ? `Junho a agosto tem pouca chuva para a região: ${pct}% do total do ano.`
+        : pct > 30
+          ? `Junho a agosto é chuvoso: concentra ${pct}% do total do ano.`
+          : `Junho a agosto tem chuva próxima da média: ${pct}% do total do ano.`;
+    textos.inverno = `Sem exigência de aquecimento. ${epoca} O mês mais chuvoso é ${pico.mesNome.toLowerCase()} (${n(pico.chuvaMm ?? 0)} mm): é ele que define a drenagem e a proteção das aberturas contra chuva dirigida. Prefira materiais resistentes a fungos.`;
+  }
+
+  return textos;
 }

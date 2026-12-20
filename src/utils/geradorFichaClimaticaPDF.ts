@@ -14,6 +14,7 @@ import {
   type MunicipioClima,
 } from "@/lib/climaBrasil";
 import { CONTACT_EMAIL, CONTACT_WHATSAPP_DISPLAY } from "@/components/FloatingContact";
+import { textosZonaNaCidade } from "@/lib/textoCidade";
 
 /** Normaliza símbolos que fontes padrão PDF (Helvetica) não renderizam nativamente */
 function pdfSafe(texto: string): string {
@@ -40,8 +41,9 @@ function fmtNum(n: number | null | undefined, dec = 1): string {
 export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   const zona = obterZonaDoMunicipio(m);
   const est = obterEstacaoDoMunicipio(m);
-  const diretrizes = obterDiretrizesDaSubzona(m.zonaCodigo);
-  const cond = calcularRiscoCondensacao(est);
+  const diretrizes = obterDiretrizesDaSubzona(m.zonaCodigo, m.uf);
+  const cond = calcularRiscoCondensacao(est, m.altitude);
+  const textosZona = textosZonaNaCidade(m);
   const chuva = calcularCaptacaoChuva(est, 120);
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -108,11 +110,11 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   let y = 43;
 
   // Resumo climático da subzona
-  if (zona?.resumo_climatico) {
+  if (textosZona.resumo) {
     doc.setFillColor(255, 255, 255);
     doc.setDrawColor(...BORDER);
     doc.setLineWidth(0.3);
-    const resumoLinhas = doc.splitTextToSize(pdfSafe(zona.resumo_climatico), CW - 8);
+    const resumoLinhas = doc.splitTextToSize(pdfSafe(textosZona.resumo), CW - 8);
     const boxH = Math.max(13, resumoLinhas.length * 4.2 + 6);
     doc.roundedRect(M, y, CW, boxH, 2.5, 2.5, "FD");
     doc.setTextColor(...DARK);
@@ -137,7 +139,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
       // Valores da própria estação (verificáveis no climograma abaixo): mínima média do mês
       // mais frio e máxima média do mês mais quente. Não são temperaturas de projeto normativas.
       label: "MIN. x MAX. MEDIAS",
-      val: `${fmtNum(cond.mesMaisFrio.tempMin)} / ${fmtNum(Math.max(...est.meses.map((x) => x.tempMax)))} C`,
+      val: `${fmtNum(Math.min(...est.meses.map((x) => x.tempMin)))} / ${fmtNum(Math.max(...est.meses.map((x) => x.tempMax)))} C`,
       sub: `Umidade media: ${m.umidadeMediaAnual != null ? `${fmtNum(m.umidadeMediaAnual, 0)}% UR` : "-"}`,
       color: GREEN,
     },
@@ -312,15 +314,15 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   }
 
   // Desafios Sazonais (Verão x Inverno)
-  if (zona?.desafio_verao || zona?.desafio_inverno) {
+  if (textosZona.verao || textosZona.inverno) {
     const halfW = (CW - 3) / 2;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.8);
     // Use uma largura interna conservadora para preservar a margem mesmo
     // quando o PDF for renderizado com pequenas diferenças de fonte.
     const desafioTextW = halfW - 14;
-    const vText = doc.splitTextToSize(pdfSafe(zona?.desafio_verao || "-"), desafioTextW);
-    const iText = doc.splitTextToSize(pdfSafe(zona?.desafio_inverno || "-"), desafioTextW);
+    const vText = doc.splitTextToSize(pdfSafe(textosZona.verao || "-"), desafioTextW);
+    const iText = doc.splitTextToSize(pdfSafe(textosZona.inverno || "-"), desafioTextW);
     const sBoxH = Math.max(vText.length, iText.length) * 3.8 + 10;
 
     // Verão
@@ -439,7 +441,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   // Texto curto de propósito: as hipóteses do card "MOFO (CENARIO SIMPLIF.)" precisam caber.
   const itemMofo = {
     diretriz: `Mofo, cenario simplificado (risco ${cond.nivel})`,
-    detalhamento: `quarto a 20 C e 72% UR, parede de concreto sem isolante: canto a ${fmtNum(cond.tempCantoFrioC)} C em ${cond.mesMaisFrio.mesCurto} (bolor abaixo de ${fmtNum(cond.tempCriticaMofoC)} C, ISO 13788). Nao avalia o imovel.`,
+    detalhamento: `quarto a 20 C e 72% UR, parede de concreto sem isolante: canto a ${fmtNum(cond.tempCantoFrioC)} C em ${cond.mesMaisFrio.mesCurto} (bolor abaixo de ${fmtNum(cond.tempCriticaMofoC)} C, ISO 13788).${cond.ajusteAltitudeC ? ` Minima ajustada em ${cond.ajusteAltitudeC > 0 ? "+" : "-"}${fmtNum(Math.abs(cond.ajusteAltitudeC))} C pela altitude.` : ""} Nao avalia o imovel.`,
   };
   // O item de mofo vai para a coluna com menos diretrizes, para nenhuma coluna transbordar.
   const mofoNaEsquerda = diretrizes.conforto.length < diretrizes.resiliencia.length;

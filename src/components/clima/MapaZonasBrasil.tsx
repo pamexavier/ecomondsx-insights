@@ -333,9 +333,9 @@ const ZB_PROFILES: Record<ZoneKey, ZoneProfile> = {
     radExplain: "Radiação muito alta e ar seco: sombreamento integral e alto potencial fotovoltaico.",
     ampExplain:
       "Calor intenso e ar seco: pátios sombreados e vegetação ajudam a umidificar o ambiente.",
-    inerciaTitle: "Sombreamento + Elementos vazados",
+    inerciaTitle: "Inércia alta + Sombreamento",
     inerciaExplain:
-      "Cobogós, pátios internos sombreados e coberturas isoladas ou refletivas, com ventilação noturna.",
+      "Paredes pesadas e sombreadas, cobertura dupla e refletiva, poucas aberturas ao sol direto e pátios sombreados.",
     contrast:
       "Na <strong>ZB 6B (Muito quente e seca)</strong>, o calor é intenso e o ar é seco. Petrolina e Palmas estão aqui.",
   },

@@ -43,7 +43,7 @@ import {
   notaChuvaIncompleta,
 } from "@/lib/climaBrasil";
 import { LIBERAR_ANALISES } from "@/lib/flags";
-import { descricaoCidade, resumoCidade, tituloCidade } from "@/lib/textoCidade";
+import { descricaoCidade, resumoCidade, textosZonaNaCidade, tituloCidade } from "@/lib/textoCidade";
 
 const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
 
@@ -110,8 +110,9 @@ function CidadeClimaPage() {
 
   const zona = obterZonaDoMunicipio(m);
   const estacao = obterEstacaoDoMunicipio(m);
-  const diretrizes = obterDiretrizesDaSubzona(m.zonaCodigo);
-  const condensacao = calcularRiscoCondensacao(estacao);
+  const diretrizes = obterDiretrizesDaSubzona(m.zonaCodigo, m.uf);
+  const condensacao = calcularRiscoCondensacao(estacao, m.altitude);
+  const textosZona = textosZonaNaCidade(m);
   const chuva = calcularCaptacaoChuva(estacao, areaTelhadoM2);
   const resumo = resumoCidade(m);
   const vizinhas = listarVizinhasDoEstado(m, 12);
@@ -244,7 +245,7 @@ function CidadeClimaPage() {
                   <strong className="font-semibold text-[#18221F]">
                     Zona {zona.codigo} — {zona.nome}:
                   </strong>{" "}
-                  {zona.resumo_climatico ||
+                  {textosZona.resumo ||
                     `Classificação oficial segundo a ABNT NBR 15220-3:2024, combinada com os dados mensais da estação INMET ${estacao.nome} (${periodoDadosEstacao(estacao)}).`}
                 </p>
               )}
@@ -412,6 +413,14 @@ function CidadeClimaPage() {
                 Hipóteses do cenário: {condensacao.metodologia} Não é avaliação de um imóvel
                 específico.
               </p>
+              {condensacao.ajusteAltitudeC !== 0 && (
+                <p className="text-xs leading-relaxed text-[#55635D]">
+                  A estação de referência fica em outra altitude. Por isso, as mínimas dela foram
+                  ajustadas em {condensacao.ajusteAltitudeC > 0 ? "+" : "−"}
+                  {formatarTempC(Math.abs(condensacao.ajusteAltitudeC))} para estimar o frio em{" "}
+                  {m.nome} (0,6 °C a cada 100 m).
+                </p>
+              )}
 
               <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] p-3 text-center sm:grid-cols-4">
                 <div>
@@ -430,7 +439,9 @@ function CidadeClimaPage() {
                   </strong>
                 </div>
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">Meses com risco de bolor</span>
+                  <span className="block font-mono text-[10px] text-[#55635D]">
+                    Meses com risco de bolor
+                  </span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F]">
                     {condensacao.mesesRiscoMofo}/12 meses
                   </strong>
@@ -551,25 +562,25 @@ function CidadeClimaPage() {
             </h2>
           </div>
 
-          {(zona?.desafio_verao || zona?.desafio_inverno) && (
+          {(textosZona.verao || textosZona.inverno) && (
             <div className="grid gap-3 md:grid-cols-2">
-              {zona.desafio_verao && (
+              {textosZona.verao && (
                 <div className="rounded-xl border border-[#E3D2AE] border-l-4 border-l-[#B89352] bg-[#FBF7EE] p-4">
                   <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#7A5414]">
                     <Sun className="size-3.5" /> Desafio de verão
                   </span>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#2E3532]">
-                    {zona.desafio_verao}
+                    {textosZona.verao}
                   </p>
                 </div>
               )}
-              {zona.desafio_inverno && (
+              {textosZona.inverno && (
                 <div className="rounded-xl border border-[#C8D9E2] border-l-4 border-l-[#2E5A72] bg-[#F2F7FA] p-4">
                   <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#1E4458]">
                     <Wind className="size-3.5" /> Desafio de inverno
                   </span>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#2E3532]">
-                    {zona.desafio_inverno}
+                    {textosZona.inverno}
                   </p>
                 </div>
               )}
