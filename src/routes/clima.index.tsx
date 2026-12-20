@@ -9,6 +9,7 @@ import {
   corBadgeZona,
   ESTACOES_INMET,
   listarCapitais,
+  listarPorSlugs,
   MUNICIPIOS_BRASIL,
   NOMES_UFS,
   obterEstacaoDoMunicipio,
@@ -21,10 +22,22 @@ import {
   LIMITE_ESTACAO_DISTANTE_KM,
 } from "@/lib/climaBrasil";
 import { LIBERAR_ANALISES } from "@/lib/flags";
+import { SLUGS_MAIORES_CIDADES } from "@/data/clima/maioresCidades";
 
 const UFS_ORDENADAS = Object.keys(NOMES_UFS).sort();
 
 const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
+const LICENCA_URL = "https://creativecommons.org/licenses/by/4.0/";
+
+const TITULO = "Mapa do Zoneamento Bioclimático Brasileiro (NBR 15220-3:2024)";
+const DESCRICAO =
+  "Veja o mapa das 12 zonas bioclimáticas do Brasil (NBR 15220-3:2024) com dados climáticos do INMET. Consulte grátis a zona e o clima da sua cidade.";
+
+/** Capital primeiro, depois as maiores cidades de cada estado, em ordem de população. */
+const CIDADES_POR_ESTADO = (() => {
+  const cidades = [...listarCapitais(), ...listarPorSlugs(SLUGS_MAIORES_CIDADES)];
+  return UFS_ORDENADAS.map((uf) => ({ uf, cidades: cidades.filter((m) => m.uf === uf) }));
+})();
 
 const FAQ_ZONEAMENTO = [
   {
@@ -52,15 +65,8 @@ const FAQ_ZONEAMENTO = [
 export const Route = createFileRoute("/clima/")({
   head: () => ({
     meta: [
-      {
-        title:
-          "Zoneamento Bioclimático do Brasil (NBR 15220-3:2024) e Clima por Cidade | Vector-X EcomindsX",
-      },
-      {
-        name: "description",
-        content:
-          "Consulte gratuitamente o zoneamento bioclimático brasileiro (ABNT NBR 15220-3:2024), mapa bioclimático, climograma de 12 meses (Normais INMET 1991–2020 e estações automáticas 2021–2025), conforto térmico, risco de mofo e diretrizes construtivas para todos os 5.570 municípios do Brasil.",
-      },
+      { title: TITULO },
+      { name: "description", content: DESCRICAO },
       {
         name: "keywords",
         content:
@@ -72,12 +78,11 @@ export const Route = createFileRoute("/clima/")({
       },
       {
         property: "og:title",
-        content: "Zoneamento Bioclimático do Brasil · 5.570 Municípios (NBR 15220-3:2024 & INMET)",
+        content: TITULO,
       },
       {
         property: "og:description",
-        content:
-          "Mapa interativo do zoneamento bioclimático NBR 15220-3:2024, climograma mensal real do INMET, captação de chuva e estratégias passivas para cada cidade brasileira.",
+        content: DESCRICAO,
       },
     ],
     links: [{ rel: "canonical", href: `${SITE_ORIGIN}/clima` }],
@@ -114,7 +119,7 @@ function ExploradorClimaticoPage() {
           "@type": "Dataset",
           name: "Zoneamento Bioclimático do Brasil (NBR 15220-3:2024) e Normais Climáticas INMET",
           description:
-            "Base interativa com o zoneamento bioclimático oficial (ABNT NBR 15220-3:2024), climogramas mensais do INMET (Normais 1991–2020 e estações automáticas 2021–2025) e diretrizes construtivas para todos os 5.570 municípios brasileiros.",
+            "Compilação da EcomindsX com o zoneamento bioclimático oficial (ABNT NBR 15220-3:2024), climogramas mensais do INMET (Normais 1991–2020 e estações automáticas 2021–2025) e diretrizes construtivas para todos os 5.570 municípios brasileiros.",
           url: `${SITE_ORIGIN}/clima`,
           inLanguage: "pt-BR",
           keywords: [
@@ -125,8 +130,24 @@ function ExploradorClimaticoPage() {
             "conforto térmico",
             "arquitetura bioclimática",
           ],
+          license: LICENCA_URL,
+          isAccessibleForFree: true,
+          creditText:
+            "EcomindsX, com dados de INMET, LabEEE/UFSC e BR-DWGD (Xavier et al., 2022; Saldanha et al., doi:10.5281/zenodo.7824920)",
+          isBasedOn: [
+            "https://portal.inmet.gov.br/normais",
+            "https://labeee.ufsc.br/zoneamento/",
+            "https://doi.org/10.5281/zenodo.7824920",
+          ],
+          temporalCoverage: "1991/2025",
+          spatialCoverage: {
+            "@type": "Place",
+            name: "Brasil",
+            geo: { "@type": "GeoShape", box: "-33.75 -73.99 5.27 -28.84" },
+          },
           creator: {
             "@type": "Organization",
+            "@id": `${SITE_ORIGIN}/#organization`,
             name: "EcomindsX",
             url: SITE_ORIGIN,
             email: "pamella@ecomindsx.com.br",
@@ -164,7 +185,7 @@ function ExploradorClimaticoPage() {
                 ABNT NBR 15220-3:2024 · Normais INMET 1991–2020 + INMET 2021–2025
               </p>
               <h1 className="mt-2 text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
-                Zoneamento bioclimático e clima real do Brasil
+                Mapa do Zoneamento Bioclimático Brasileiro e clima por cidade
               </h1>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#4A5853] sm:text-base">
                 Consulte o mapa e o{" "}
@@ -492,6 +513,56 @@ function ExploradorClimaticoPage() {
           </div>
         </section>
 
+        {/* Links em HTML para as capitais e as 50 maiores cidades, por estado */}
+        <section
+          aria-labelledby="cidades-por-estado-titulo"
+          className="border-t border-[#DCE2DD] pt-8 space-y-6"
+        >
+          <div>
+            <h2
+              id="cidades-por-estado-titulo"
+              className="text-display text-2xl font-medium text-[#18221F] sm:text-3xl"
+            >
+              Zona bioclimática das capitais e maiores cidades
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
+              As 27 capitais e os 50 municípios mais populosos fora delas (IBGE, Censo 2022). Para
+              ver todos os municípios, abra a página do estado.
+            </p>
+          </div>
+          <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+            {CIDADES_POR_ESTADO.map(({ uf, cidades }) => (
+              <div key={uf} className="border-t border-[#DCE2DD] pt-3">
+                <h3 className="text-sm font-semibold text-[#18221F]">
+                  <Link
+                    to="/clima/estado/$uf"
+                    params={{ uf: uf.toLowerCase() }}
+                    className="hover:text-[#255841] hover:underline"
+                  >
+                    {NOMES_UFS[uf]}
+                  </Link>
+                </h3>
+                <ul className="mt-1.5 text-sm text-[#4A5853]">
+                  {cidades.map((m) => (
+                    <li key={m.slug}>
+                      <Link
+                        to="/clima/$slug"
+                        params={{ slug: m.slug }}
+                        className="flex items-baseline justify-between gap-3 py-1 hover:text-[#255841] hover:underline"
+                      >
+                        <span>{m.nome}</span>
+                        <span className="shrink-0 font-mono text-xs text-[#55635D]">
+                          Zona {m.zonaCodigo}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* FAQ Editorial para Busca Orgânica (Zoneamento Bioclimático / NBR 15220) */}
         <section
           aria-labelledby="faq-zoneamento-titulo"
@@ -519,6 +590,34 @@ function ExploradorClimaticoPage() {
               </div>
             ))}
           </div>
+        </section>
+
+        {/* Crédito exigido pela licença dos dados */}
+        <section
+          aria-label="Fontes e licença dos dados"
+          className="border-t border-[#DCE2DD] pt-5 text-xs leading-relaxed text-[#55635D]"
+        >
+          <p>
+            <strong className="font-semibold text-[#18221F]">Fontes e licença.</strong> Compilação
+            da EcomindsX sob{" "}
+            <a href={LICENCA_URL} rel="license noopener" target="_blank" className="underline">
+              CC BY 4.0
+            </a>
+            : pode ser reutilizada com crédito à EcomindsX e às fontes. Clima: INMET (Normais
+            1991–2020 e estações automáticas 2021–2025). Zona e médias anuais dos municípios:
+            LabEEE/UFSC. Chuva onde não há normal do INMET: BR-DWGD (Xavier et al., 2022), com
+            médias municipais de{" "}
+            <a
+              href="https://doi.org/10.5281/zenodo.7824920"
+              rel="noopener"
+              target="_blank"
+              className="underline"
+            >
+              Saldanha et al.
+            </a>
+            , também CC BY 4.0. A licença não cobre os dados originais do INMET e do LabEEE nem o
+            texto da ABNT NBR 15220-3.
+          </p>
         </section>
 
         {/* Ponte Editorial Macro (Cidade) → Micro (Endereço 3D) */}

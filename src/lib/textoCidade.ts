@@ -1,0 +1,339 @@
+/**
+ * Título, descrição e resumo em texto das páginas /clima/<cidade>-<uf>.
+ * Tudo sai dos dados do município, da estação INMET de referência e das diretrizes da zona.
+ */
+import {
+  avaliarRepresentatividadeEstacao,
+  calcularCaptacaoChuva,
+  FONTE_BRDWGD,
+  FONTE_NORMAL_9120,
+  fonteDaGrandeza,
+  formatarDistanciaKm,
+  formatarNumeroBr,
+  formatarTempC,
+  MUNICIPIOS_BRASIL,
+  obterDiretrizesDaSubzona,
+  obterEstacaoDoMunicipio,
+  obterZonaDoMunicipio,
+  type DiretrizItem,
+  type EstacaoInmetResumo,
+  type MunicipioClima,
+} from "@/lib/climaBrasil";
+
+const LIMITE_TITULO = 65;
+const LIMITE_DESCRICAO = 155;
+
+type Motivo = "frio" | "calor" | "sol" | "umidade" | "amplitude" | "seca" | "picoChuva";
+
+interface Candidata {
+  /** Igual ao campo `diretriz` de zonasDiretrizes.json. */
+  diretriz: string;
+  motivo: Motivo;
+}
+
+/**
+ * Diretrizes de cada subzona que podem ser justificadas por um dado climático da cidade.
+ * A primeira é a estratégia central da subzona e sempre aparece; as demais disputam as outras
+ * duas vagas conforme o dado que mais se destaca na cidade em relação à sua subzona.
+ */
+const ZONA_1_COMUNS: Candidata[] = [
+  { diretriz: "Isolamento térmico reforçado na cobertura e nas paredes", motivo: "frio" },
+  {
+    diretriz: "Aquecimento solar passivo nas fachadas Norte, Nordeste e Noroeste",
+    motivo: "sol",
+  },
+  {
+    diretriz: "Paredes internas e pisos com inércia térmica para retenção de calor",
+    motivo: "amplitude",
+  },
+];
+const ZONA_2: Candidata[] = [
+  {
+    diretriz: "Aproveitamento do ganho solar de inverno com sombreamento seletivo de verão",
+    motivo: "frio",
+  },
+  {
+    diretriz: "Isolamento térmico na cobertura e envoltória com inércia térmica moderada a alta",
+    motivo: "amplitude",
+  },
+  { diretriz: "Ventilação cruzada controlada", motivo: "calor" },
+  {
+    diretriz: "Prevenção de pontes térmicas para controle de umidade e condensação",
+    motivo: "umidade",
+  },
+];
+
+export const CANDIDATAS_POR_SUBZONA: Record<string, Candidata[]> = {
+  "1R": [
+    ...ZONA_1_COMUNS,
+    {
+      diretriz: "Esquadrias de alta estanqueidade ao ar e vidros duplos/insulados",
+      motivo: "umidade",
+    },
+  ],
+  "1M": [
+    ...ZONA_1_COMUNS,
+    {
+      diretriz: "Controle de infiltração de ar frio e ventilação seletiva no verão",
+      motivo: "calor",
+    },
+  ],
+  "2R": ZONA_2,
+  "2M": ZONA_2,
+  "3A": [
+    {
+      diretriz: "Ventilação cruzada desobstruída para desumidificação e alívio térmico",
+      motivo: "umidade",
+    },
+    {
+      diretriz: "Brises horizontais, verticais ou mistos, dependendo da orientação solar",
+      motivo: "sol",
+    },
+    { diretriz: "Fachadas ventiladas e beirais ampliados", motivo: "calor" },
+    { diretriz: "Insolação controlada nos ambientes de permanência no inverno", motivo: "frio" },
+  ],
+  "3B": [
+    {
+      diretriz: "Envoltória com alta inércia térmica e estímulo ao microclima vegetado",
+      motivo: "amplitude",
+    },
+    {
+      diretriz: "Brises horizontais, verticais ou mistos, dependendo da orientação solar",
+      motivo: "sol",
+    },
+    { diretriz: "Fachadas ventiladas e beirais ampliados", motivo: "calor" },
+    { diretriz: "Insolação controlada nos ambientes de permanência no inverno", motivo: "frio" },
+  ],
+  "4A": [
+    { diretriz: "Cobertura com isolamento térmico robusto", motivo: "sol" },
+    { diretriz: "Fachadas de alta refletância e sombreamento profundo", motivo: "calor" },
+    { diretriz: "Fachadas ventiladas e beirais ampliados", motivo: "umidade" },
+    {
+      diretriz: "Drenagem de alta capacidade e reservatórios de detenção",
+      motivo: "picoChuva",
+    },
+  ],
+  "4B": [
+    { diretriz: "Cobertura com isolamento térmico robusto", motivo: "sol" },
+    { diretriz: "Ventilação noturna voltada para alívio térmico", motivo: "amplitude" },
+    { diretriz: "Fachadas de alta refletância e sombreamento profundo", motivo: "calor" },
+    { diretriz: "Captação de água pluvial destinada ao reuso", motivo: "seca" },
+  ],
+  "5A": [
+    {
+      diretriz: "Ventilação natural abundante combinada com fachadas ventiladas",
+      motivo: "umidade",
+    },
+    { diretriz: "Sombras profundas utilizando marquises e brises", motivo: "sol" },
+    { diretriz: "Telhados duplos ventilados", motivo: "calor" },
+    {
+      diretriz:
+        "Drenagem rápida com declividade mínima elevada, drenagem ampliada e calhas superdimensionadas",
+      motivo: "picoChuva",
+    },
+  ],
+  "5B": [
+    { diretriz: "Paredes com alta inércia térmica", motivo: "amplitude" },
+    { diretriz: "Telhados duplos ventilados", motivo: "calor" },
+    { diretriz: "Sombras profundas utilizando marquises e brises", motivo: "sol" },
+    {
+      diretriz: "Espelhos d'água ou pátios sombreados para gerar microclima",
+      motivo: "seca",
+    },
+  ],
+  "6A": [
+    {
+      diretriz: "Permeabilidade máxima aos ventos predominantes e envoltória leve/sombreada",
+      motivo: "umidade",
+    },
+    { diretriz: "Telhados duplos ventilados", motivo: "calor" },
+    { diretriz: "Sombras profundas formadas por marquises e brises", motivo: "sol" },
+    { diretriz: "Drenagem rápida com declividade mínima elevada", motivo: "picoChuva" },
+  ],
+  "6B": [
+    { diretriz: "Paredes de alta inércia térmica", motivo: "amplitude" },
+    { diretriz: "Telhados duplos ventilados", motivo: "calor" },
+    { diretriz: "Sombras profundas formadas por marquises e brises", motivo: "sol" },
+    {
+      diretriz: "Espelhos d'água ou pátios sombreados para melhoria do microclima",
+      motivo: "seca",
+    },
+  ],
+};
+
+interface Indicadores extends Record<Motivo, number> {
+  temperatura: number;
+}
+
+/** Valores em que "maior" significa "mais motivo para adotar a diretriz". */
+function indicadores(m: MunicipioClima): Indicadores {
+  const est = obterEstacaoDoMunicipio(m);
+  const chuva = calcularCaptacaoChuva(est, 100);
+  return {
+    temperatura: m.tempMediaAnual ?? 0,
+    frio: -Math.min(...est.meses.map((x) => x.tempMin)),
+    calor: Math.max(...est.meses.map((x) => x.tempMax)),
+    sol: m.radiacaoDiariaWhM2 ?? 0,
+    umidade: m.umidadeMediaAnual ?? 0,
+    amplitude: m.amplitudeTermicaC ?? 0,
+    seca: chuva.mesesSecos,
+    picoChuva: chuva.mesMaisChuvoso.chuvaMm ?? 0,
+  };
+}
+
+const cacheSubzona = new Map<string, Indicadores[]>();
+
+function indicadoresDaSubzona(codigo: string): Indicadores[] {
+  let lista = cacheSubzona.get(codigo);
+  if (!lista) {
+    lista = MUNICIPIOS_BRASIL.filter((x) => x.zonaCodigo === codigo).map(indicadores);
+    cacheSubzona.set(codigo, lista);
+  }
+  return lista;
+}
+
+function mediana(valores: number[]): number {
+  const s = [...valores].sort((a, b) => a - b);
+  const meio = Math.floor(s.length / 2);
+  return s.length % 2 ? s[meio] : (s[meio - 1] + s[meio]) / 2;
+}
+
+function minuscula(s: string): string {
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}
+
+/** "1.495 mm", ou "pelo menos 1.400 mm" quando faltam meses de leitura. */
+function chuvaAnualTexto(est: { chuvaAnualMm: number; chuvaMesesSemDado: number }): string {
+  const valor = `${formatarNumeroBr(est.chuvaAnualMm, 0)} mm`;
+  return est.chuvaMesesSemDado > 0 ? `pelo menos ${valor}` : valor;
+}
+
+function fonteChuvaTexto(est: EstacaoInmetResumo): string {
+  const fonte = fonteDaGrandeza(est, "chuva");
+  if (fonte === FONTE_NORMAL_9120) return "a Normal INMET 1991–2020";
+  if (fonte === FONTE_BRDWGD) return "a grade BR-DWGD 1991–2020";
+  return "medições do INMET de 2021–2025";
+}
+
+export function tituloCidade(m: MunicipioClima): string {
+  const base = `Clima e Zona Bioclimática de ${m.nome}-${m.uf}`;
+  const completo = `${base} | NBR 15220-3`;
+  return completo.length <= LIMITE_TITULO ? completo : base;
+}
+
+export function descricaoCidade(m: MunicipioClima): string {
+  const zona = obterZonaDoMunicipio(m);
+  const est = obterEstacaoDoMunicipio(m);
+  const dados = `Média de ${formatarTempC(m.tempMediaAnual)}, umidade de ${formatarNumeroBr(m.umidadeMediaAnual, 0)}% e ${chuvaAnualTexto(est)} de chuva por ano.`;
+  const nomeZona = zona ? ` (${minuscula(zona.nome)})` : "";
+  const base = `${m.nome}-${m.uf} fica na Zona ${m.zonaCodigo}${nomeZona}. ${dados}`;
+  const completa = `${base} Veja o climograma.`;
+  return completa.length <= LIMITE_DESCRICAO ? completa : base;
+}
+
+export interface RecomendacaoCidade extends DiretrizItem {
+  /** Dado da cidade que justifica a diretriz, pronto para entrar numa frase. */
+  porque: string;
+}
+
+export interface ResumoCidade {
+  paragrafo: string;
+  recomendacoes: RecomendacaoCidade[];
+}
+
+export function resumoCidade(m: MunicipioClima): ResumoCidade {
+  const zona = obterZonaDoMunicipio(m);
+  const est = obterEstacaoDoMunicipio(m);
+  const chuva = calcularCaptacaoChuva(est, 100);
+  const subzona = indicadoresDaSubzona(m.zonaCodigo);
+  const local = indicadores(m);
+
+  const maisFrio = est.meses.reduce((a, b) => (b.tempMin < a.tempMin ? b : a));
+  const maisQuente = est.meses.reduce((a, b) => (b.tempMax > a.tempMax ? b : a));
+  const mes = (x: { mesNome: string }) => x.mesNome.toLowerCase();
+
+  const frases: string[] = [];
+
+  const naUf = MUNICIPIOS_BRASIL.filter(
+    (x) => x.zonaCodigo === m.zonaCodigo && x.uf === m.uf,
+  ).length;
+  const altitude =
+    m.altitude != null ? `, a ${formatarNumeroBr(m.altitude, 0)} m de altitude,` : "";
+  const companhia =
+    naUf > 1
+      ? `, a mesma de outros ${subzona.length - 1} municípios do país (${naUf - 1} em ${m.uf})`
+      : `, a mesma de outros ${subzona.length - 1} municípios do país`;
+  frases.push(
+    `${m.nome} (${m.uf})${altitude} fica na Zona Bioclimática ${m.zonaCodigo}${zona ? `, ${minuscula(zona.nome)}` : ""}${companhia}.`,
+  );
+
+  const dif =
+    Math.round((local.temperatura - mediana(subzona.map((x) => x.temperatura))) * 10) / 10;
+  const comparacao =
+    dif === 0
+      ? "igual à mediana da zona"
+      : `${formatarTempC(Math.abs(dif))} ${dif > 0 ? "acima" : "abaixo"} da mediana da zona`;
+  frases.push(
+    `A temperatura média anual é de ${formatarTempC(m.tempMediaAnual)}, ${comparacao}, e a umidade relativa média é de ${formatarNumeroBr(m.umidadeMediaAnual, 0)}%.`,
+  );
+
+  const distancia =
+    m.distanciaEstacaoKm < 1 ? "" : `, a ${formatarDistanciaKm(m.distanciaEstacaoKm)}`;
+  frases.push(
+    `Na estação INMET de referência (${est.nome}${distancia}), a mínima média de ${mes(maisFrio)} é de ${formatarTempC(maisFrio.tempMin)} e a máxima média de ${mes(maisQuente)} chega a ${formatarTempC(maisQuente.tempMax)}.`,
+  );
+
+  const pico = chuva.mesMaisChuvoso;
+  const seco = chuva.mesMaisSeco;
+  if (pico.chuvaMm != null && seco.chuvaMm != null) {
+    const estiagem =
+      chuva.mesesSecos > 0
+        ? `, com ${chuva.mesesSecos} ${chuva.mesesSecos === 1 ? "mês" : "meses"} abaixo de 40 mm`
+        : ", sem nenhum mês abaixo de 40 mm";
+    frases.push(
+      `A chuva soma ${chuvaAnualTexto(est)} por ano, segundo ${fonteChuvaTexto(est)}, de ${formatarNumeroBr(seco.chuvaMm, 0)} mm em ${mes(seco)} a ${formatarNumeroBr(pico.chuvaMm, 0)} mm em ${mes(pico)}${estiagem}.`,
+    );
+  }
+
+  const { aviso } = avaliarRepresentatividadeEstacao(
+    m.distanciaEstacaoKm,
+    m.altitude,
+    est.altitude,
+  );
+  if (aviso) frases.push(aviso);
+
+  const porque: Record<Motivo, string> = {
+    frio: `a mínima média de ${mes(maisFrio)} é de ${formatarTempC(maisFrio.tempMin)}`,
+    calor: `a máxima média de ${mes(maisQuente)} chega a ${formatarTempC(maisQuente.tempMax)}`,
+    sol: `a radiação solar média é de ${formatarNumeroBr(local.sol / 1000, 2)} kWh/m² por dia`,
+    umidade: `a umidade relativa média é de ${formatarNumeroBr(local.umidade, 0)}%`,
+    amplitude: `a amplitude térmica média é de ${formatarTempC(local.amplitude)}`,
+    seca: `${chuva.mesesSecos} ${chuva.mesesSecos === 1 ? "mês tem" : "meses têm"} menos de 40 mm de chuva`,
+    picoChuva: `${mes(pico)} tem média de ${formatarNumeroBr(local.picoChuva, 0)} mm de chuva`,
+  };
+
+  // Fração da subzona com valor menor que o da cidade: mede o quanto o dado se destaca.
+  const destaque = (motivo: Motivo) =>
+    subzona.filter((x) => x[motivo] < local[motivo]).length / subzona.length;
+  const [central, ...demais] = CANDIDATAS_POR_SUBZONA[m.zonaCodigo] ?? [];
+  const escolhidas = central
+    ? [
+        central,
+        ...demais
+          .filter((c) => c.motivo !== "seca" || chuva.mesesSecos > 0)
+          .map((c) => ({ c, peso: destaque(c.motivo) }))
+          .sort((a, b) => b.peso - a.peso)
+          .slice(0, 2)
+          .map((x) => x.c),
+      ]
+    : [];
+
+  const { conforto, resiliencia } = obterDiretrizesDaSubzona(m.zonaCodigo);
+  const catalogo = new Map([...conforto, ...resiliencia].map((d) => [d.diretriz, d]));
+  const recomendacoes = escolhidas.flatMap((c) => {
+    const d = catalogo.get(c.diretriz);
+    return d ? [{ ...d, porque: porque[c.motivo] }] : [];
+  });
+
+  return { paragrafo: frases.join(" "), recomendacoes };
+}

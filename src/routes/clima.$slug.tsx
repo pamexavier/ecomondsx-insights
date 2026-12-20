@@ -24,9 +24,10 @@ import {
   calcularCaptacaoChuva,
   calcularRiscoCondensacao,
   corBadgeZona,
-  listarCidadesDoEstado,
+  listarMesmaZonaOutrosEstados,
+  listarVizinhasDoEstado,
   NOMES_UFS,
-  obterDiretrizesDaZona,
+  obterDiretrizesDaSubzona,
   obterEstacaoDoMunicipio,
   obterZonaDoMunicipio,
   FONTE_LABEEE,
@@ -42,6 +43,7 @@ import {
   notaChuvaIncompleta,
 } from "@/lib/climaBrasil";
 import { LIBERAR_ANALISES } from "@/lib/flags";
+import { descricaoCidade, resumoCidade, tituloCidade } from "@/lib/textoCidade";
 
 const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
 
@@ -56,11 +58,9 @@ export const Route = createFileRoute("/clima/$slug")({
         ],
       };
     }
-    const zona = obterZonaDoMunicipio(m);
-    const est = obterEstacaoDoMunicipio(m);
     const canonicalUrl = `${SITE_ORIGIN}/clima/${m.slug}`;
-    const title = `Zoneamento Bioclimático de ${m.nome} (${m.uf}) — Zona ${m.zonaCodigo} · NBR 15220-3:2024 e Clima | EcomindsX`;
-    const description = `Qual é a Zona Bioclimática de ${m.nome} - ${m.uf}? Classificação oficial Zona ${m.zonaCodigo} (${zona?.nome ?? "ABNT NBR 15220-3:2024"}), climograma real de 12 meses do INMET (${est.codigoWmo}, ${formatarChuvaAnual(est)} mm/ano), conforto térmico, risco de mofo e diretrizes construtivas.`;
+    const title = tituloCidade(m);
+    const description = descricaoCidade(m);
     return {
       meta: [
         { title },
@@ -110,10 +110,12 @@ function CidadeClimaPage() {
 
   const zona = obterZonaDoMunicipio(m);
   const estacao = obterEstacaoDoMunicipio(m);
-  const diretrizes = obterDiretrizesDaZona(m.zonaNumero);
+  const diretrizes = obterDiretrizesDaSubzona(m.zonaCodigo);
   const condensacao = calcularRiscoCondensacao(estacao);
   const chuva = calcularCaptacaoChuva(estacao, areaTelhadoM2);
-  const vizinhas = listarCidadesDoEstado(m.uf, m.slug, 12);
+  const resumo = resumoCidade(m);
+  const vizinhas = listarVizinhasDoEstado(m, 12);
+  const mesmaZona = listarMesmaZonaOutrosEstados(m, 8);
 
   const canonicalUrl = `${SITE_ORIGIN}/clima/${m.slug}`;
   const jsonLd = {
@@ -342,6 +344,33 @@ function CidadeClimaPage() {
           </div>
         </section>
 
+        {/* Resumo em texto, gerado dos dados da cidade */}
+        <section aria-labelledby="resumo-cidade-titulo" className="max-w-3xl space-y-4">
+          <h2
+            id="resumo-cidade-titulo"
+            className="text-display text-2xl font-medium text-[#18221F] sm:text-3xl"
+          >
+            O clima de {m.nome} e o que ele pede no projeto
+          </h2>
+          <p className="text-base leading-relaxed text-[#4A5853]">{resumo.paragrafo}</p>
+          {resumo.recomendacoes.length > 0 && (
+            <>
+              <p className="text-base leading-relaxed text-[#4A5853]">
+                Das diretrizes recomendadas para a Zona {m.zonaCodigo}, estas respondem mais
+                diretamente aos dados de {m.nome}:
+              </p>
+              <ul className="list-disc space-y-2 pl-5 text-base leading-relaxed text-[#4A5853] marker:text-[#255841]">
+                {resumo.recomendacoes.map((r) => (
+                  <li key={r.diretriz}>
+                    <strong className="font-semibold text-[#18221F]">{r.diretriz}</strong>, porque{" "}
+                    {r.porque}.
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+
         {/* Climograma Interativo 12 Meses */}
         <ClimogramaInmet
           estacao={estacao}
@@ -511,11 +540,11 @@ function CidadeClimaPage() {
           </div>
         </div>
 
-        {/* Desafios Sazonais & Diretrizes Oficiais NBR 15220-3:2024 */}
+        {/* Desafios sazonais e diretrizes da subzona */}
         <section className="rounded-2xl border border-[#DCE2DD] bg-white p-6 sm:p-7 space-y-5">
           <div>
             <p className="font-mono text-[11px] font-medium text-[#255841]">
-              Recomendações oficiais · ABNT NBR 15220-3:2024 (Zona {m.zonaCodigo})
+              Recomendações para a Zona {m.zonaCodigo}
             </p>
             <h2 className="mt-1 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
               Estratégias construtivas para projetar melhor em {m.nome}
@@ -582,6 +611,10 @@ function CidadeClimaPage() {
               </ul>
             </div>
           </div>
+          <p className="text-xs leading-relaxed text-[#55635D]">
+            {diretrizes.fontes.length > 1 ? "Fontes" : "Fonte"} das diretrizes:{" "}
+            {diretrizes.fontes.join("; ")}.
+          </p>
         </section>
 
         {/* CTA de Conversão Editorial (Macro → Micro: o Terreno Exato) */}
@@ -646,7 +679,7 @@ function CidadeClimaPage() {
           <section className="space-y-3 border-t border-[#DCE2DD] pt-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-mono text-[11px] font-medium text-[#255841]">
-                Outros municípios em {NOMES_UFS[m.uf]} ({m.uf})
+                Municípios próximos em {NOMES_UFS[m.uf]} ({m.uf})
               </h2>
               <Link
                 to="/clima/estado/$uf"
@@ -667,6 +700,37 @@ function CidadeClimaPage() {
                 >
                   <span>{v.nome}</span>
                   <span className="font-mono text-[10px] text-[#55635D]">({v.zonaCodigo})</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Cidades da mesma subzona em outros estados */}
+        {mesmaZona.length > 0 && (
+          <section className="space-y-3 border-t border-[#DCE2DD] pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-mono text-[11px] font-medium text-[#255841]">
+                Cidades da Zona {m.zonaCodigo} em outros estados
+              </h2>
+              <Link
+                to="/clima"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#255841] hover:underline"
+              >
+                Mapa do Zoneamento Bioclimático Brasileiro
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {mesmaZona.map((v) => (
+                <Link
+                  key={v.slug}
+                  to="/clima/$slug"
+                  params={{ slug: v.slug }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-medium text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841]"
+                >
+                  <span>{v.nome}</span>
+                  <span className="font-mono text-[10px] text-[#55635D]">({v.uf})</span>
                 </Link>
               ))}
             </div>

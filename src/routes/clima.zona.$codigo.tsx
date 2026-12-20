@@ -19,7 +19,7 @@ import {
   MUNICIPIOS_BRASIL,
   NOMES_UFS,
   normalizarTexto,
-  obterDiretrizesDaZona,
+  obterDiretrizesDaSubzona,
   ZONAS_BIOCLIMATICAS,
 } from "@/lib/climaBrasil";
 
@@ -111,7 +111,7 @@ function ZonaBioclimaticaPage() {
     );
   }
 
-  const diretrizes = obterDiretrizesDaZona(zona.zona);
+  const diretrizes = obterDiretrizesDaSubzona(zona.codigo);
   const canonicalUrl = `${SITE_ORIGIN}/clima/zona/${codigoUpper.toLowerCase()}`;
   const whatsappUrl = buildWhatsAppUrl(
     `Olá! Estava consultando as diretrizes da Zona Bioclimática ${zona.codigo} (${zona.nome}) no Vector-X e gostaria de conversar sobre um projeto nessa região.`,
@@ -251,11 +251,11 @@ function ZonaBioclimaticaPage() {
           </div>
         </section>
 
-        {/* Desafios e Diretrizes Oficiais */}
+        {/* Desafios e diretrizes da subzona */}
         <section className="rounded-2xl border border-[#DCE2DD] bg-white p-6 sm:p-7 space-y-5">
           <div>
             <p className="font-mono text-[11px] font-medium text-[#255841]">
-              Estratégias recomendadas · ABNT NBR 15220-3:2024
+              Estratégias recomendadas para a Zona {zona.codigo}
             </p>
             <h2 className="mt-1 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
               Diretrizes construtivas para a Zona Bioclimática {zona.codigo}
@@ -322,6 +322,10 @@ function ZonaBioclimaticaPage() {
               </ul>
             </div>
           </div>
+          <p className="text-xs leading-relaxed text-[#55635D]">
+            {diretrizes.fontes.length > 1 ? "Fontes" : "Fonte"} das diretrizes:{" "}
+            {diretrizes.fontes.join("; ")}.
+          </p>
         </section>
 
         {/* Lista de municípios nessa subzona */}

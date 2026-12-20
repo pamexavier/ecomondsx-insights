@@ -26,6 +26,9 @@ export interface ZonaBioclimaticaInfo {
 export interface DiretrizItem {
   diretriz: string;
   detalhamento: string | null;
+  /** "TODAS" vale para a zona inteira; "A", "B", "R" ou "M" só para aquela subzona. */
+  subzona: string;
+  fonte: string | null;
 }
 
 export interface NormalMensal {
@@ -845,15 +848,19 @@ export function referenciaClimaticaDaZona(zonaCodigo: string): ExtremosMediosCli
   return cacheReferenciaZona.get(zonaCodigo.toUpperCase()) ?? null;
 }
 
-export function obterDiretrizesDaZona(zonaNumero: number): {
+/** Diretrizes comuns da zona mais as exclusivas da subzona (ex.: "5A" não recebe as da 5B). */
+export function obterDiretrizesDaSubzona(zonaCodigo: string): {
   conforto: DiretrizItem[];
   resiliencia: DiretrizItem[];
+  fontes: string[];
 } {
-  const bucket = zonasData.diretrizes[String(zonaNumero)];
-  return {
-    conforto: bucket?.conforto_termico ?? [],
-    resiliencia: bucket?.estrutural_resiliencia ?? [],
-  };
+  const codigo = zonaCodigo.trim().toUpperCase();
+  const bucket = zonasData.diretrizes[codigo.slice(0, 1)];
+  const daSubzona = (d: DiretrizItem) => d.subzona === "TODAS" || d.subzona === codigo.slice(1);
+  const conforto = (bucket?.conforto_termico ?? []).filter(daSubzona);
+  const resiliencia = (bucket?.estrutural_resiliencia ?? []).filter(daSubzona);
+  const fontes = [...new Set([...conforto, ...resiliencia].flatMap((d) => d.fonte ?? []))];
+  return { conforto, resiliencia, fontes };
 }
 
 export function listarCapitais(): MunicipioClima[] {
@@ -883,14 +890,42 @@ export function buscarMunicipios(opts: {
   return out;
 }
 
-export function listarCidadesDoEstado(
-  uf: string,
-  excluirSlug: string,
-  limite = 12,
+function maisProximas(
+  m: MunicipioClima,
+  candidatas: MunicipioClima[],
+  limite: number,
 ): MunicipioClima[] {
-  return MUNICIPIOS_BRASIL.filter((m) => m.uf === uf && m.slug !== excluirSlug)
-    .sort((a, b) => a.distanciaEstacaoKm - b.distanciaEstacaoKm)
-    .slice(0, limite);
+  return candidatas
+    .map((c) => ({
+      c,
+      d: distanciaHaversineKm(m.latitude, m.longitude, c.latitude, c.longitude),
+    }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, limite)
+    .map((x) => x.c);
+}
+
+/** Municípios do mesmo estado mais próximos em linha reta. */
+export function listarVizinhasDoEstado(m: MunicipioClima, limite = 12): MunicipioClima[] {
+  return maisProximas(
+    m,
+    MUNICIPIOS_BRASIL.filter((x) => x.uf === m.uf && x.slug !== m.slug),
+    limite,
+  );
+}
+
+/** Municípios da mesma subzona em outros estados, dos mais próximos aos mais distantes. */
+export function listarMesmaZonaOutrosEstados(m: MunicipioClima, limite = 8): MunicipioClima[] {
+  return maisProximas(
+    m,
+    MUNICIPIOS_BRASIL.filter((x) => x.zonaCodigo === m.zonaCodigo && x.uf !== m.uf),
+    limite,
+  );
+}
+
+/** Municípios na ordem dos slugs informados; slugs inexistentes são ignorados. */
+export function listarPorSlugs(slugs: readonly string[]): MunicipioClima[] {
+  return slugs.flatMap((s) => buscarMunicipioPorSlug(s) ?? []);
 }
 
 /** Cor visual da subzona bioclimática (frio azul/índigo → ameno esmeralda → quente âmbar/coral) */

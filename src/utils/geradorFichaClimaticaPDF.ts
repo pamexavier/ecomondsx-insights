@@ -7,7 +7,7 @@ import {
   formatarDistanciaKm,
   formatarNumeroBr,
   notasDadosEstimados,
-  obterDiretrizesDaZona,
+  obterDiretrizesDaSubzona,
   obterEstacaoDoMunicipio,
   obterZonaDoMunicipio,
   periodoDadosEstacao,
@@ -40,7 +40,7 @@ function fmtNum(n: number | null | undefined, dec = 1): string {
 export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   const zona = obterZonaDoMunicipio(m);
   const est = obterEstacaoDoMunicipio(m);
-  const diretrizes = obterDiretrizesDaZona(m.zonaNumero);
+  const diretrizes = obterDiretrizesDaSubzona(m.zonaCodigo);
   const cond = calcularRiscoCondensacao(est);
   const chuva = calcularCaptacaoChuva(est, 120);
 
@@ -352,7 +352,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     y += sBoxH + 5;
   }
 
-  // Diretrizes Oficiais ABNT NBR 15220-3:2024 (2 colunas)
+  // Diretrizes da subzona (2 colunas)
   const footerReserve = 34;
   const maxDirY = H - footerReserve - 4;
   const dirBoxH = Math.max(40, maxDirY - y);
@@ -363,6 +363,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     itens: Array<{ diretriz: string; detalhamento: string | null }>,
     x0: number,
     bulletColor: [number, number, number],
+    nota: string,
   ) => {
     doc.setFillColor(255, 255, 255);
     doc.setDrawColor(...BORDER);
@@ -422,7 +423,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
       pdfSafe(
         omitidos > 0
           ? `+ ${omitidos} ${omitidos === 1 ? "item" : "itens"} e detalhes na pagina online da cidade`
-          : "Detalhamento de cada diretriz na pagina online da cidade",
+          : nota,
       ),
       x0 + 4,
       limitY,
@@ -430,7 +431,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     );
   };
 
-  // Todas as diretrizes da zona entram pelo título; o detalhamento fica na página online
+  // Todas as diretrizes da subzona entram pelo título; o detalhamento fica na página online
   // (a página A4 não comporta os textos completos sem cortar diretrizes).
   const soTitulo = (itens: Array<{ diretriz: string }>) =>
     itens.map((d) => ({ diretriz: d.diretriz, detalhamento: null }));
@@ -449,12 +450,14 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     [...soTitulo(diretrizes.conforto), ...(mofoNaEsquerda ? [itemMofo] : [])],
     M,
     GREEN,
+    "Detalhamento de cada diretriz na pagina online da cidade",
   );
   renderDirColumn(
     mofoNaEsquerda ? "RESILIENCIA E ENVOLTORIA" : "RESILIENCIA, ENVOLTORIA E MOFO",
     [...soTitulo(diretrizes.resiliencia), ...(mofoNaEsquerda ? [] : [itemMofo])],
     M + colW + 3,
     GOLD,
+    "Fontes: Guia do Min. da Saude (2025) e ABNT NBR 15220-3:2024",
   );
 
   // Rodapé comercial / institucional Vector-X

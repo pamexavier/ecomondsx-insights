@@ -6,10 +6,14 @@ import {
   buscarMunicipios,
   corBadgeZona,
   ESTACOES_INMET,
+  listarPorSlugs,
   MUNICIPIOS_BRASIL,
   NOMES_UFS,
 } from "@/lib/climaBrasil";
 import { LIBERAR_ANALISES } from "@/lib/flags";
+import { SLUGS_CAPITAIS_HOME } from "@/data/clima/maioresCidades";
+
+const CAPITAIS_HOME = listarPorSlugs(SLUGS_CAPITAIS_HOME);
 
 const ROTA_ANALISE = "/wellness-analise-solar";
 
@@ -309,6 +313,23 @@ export default function Home() {
                   Explorar o mapa das 12 zonas bioclimáticas
                 </Link>
               </div>
+
+              <nav aria-label="Clima das capitais" className="mt-5">
+                <p className="text-sm text-[#55635D]">Ou vá direto para uma capital:</p>
+                <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  {CAPITAIS_HOME.map((m) => (
+                    <li key={m.slug}>
+                      <Link
+                        to="/clima/$slug"
+                        params={{ slug: m.slug }}
+                        className="inline-block py-1 font-medium text-[#18221F] underline decoration-[#C6D3C9] underline-offset-4 transition-colors hover:text-[#234B3A] hover:decoration-[#234B3A]"
+                      >
+                        {m.nome}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
             </div>
 
             {/* Laboratório Educativo */}

@@ -6,7 +6,7 @@ e o sitemap.xml para indexação orgânica (SEO) no Google.
 Fontes:
   - Supabase schema `normas`:
       * zonas_bioclimaticas (12 subzonas NBR 15220-3:2024)
-      * diretrizes_bioclimaticas (56 diretrizes oficiais)
+      * diretrizes_bioclimaticas (56 diretrizes, com subzona e fonte)
       * estacoes_meteorologicas (521 estações INMET nas 27 UFs)
       * clima_normais_mensais (6.252 médias mensais INMET 2021–2025)
       * clima_vento_direcao_mensal (frequências mensais por setor do vento)
@@ -256,6 +256,9 @@ def main() -> int:
         item = {
             "diretriz": d.get("diretriz"),
             "detalhamento": d.get("detalhamento") or d.get("descricao") or d.get("explicacao") or None,
+            # Sem a subzona, o site mistura diretrizes de A e B (ou R e M) na mesma cidade.
+            "subzona": d.get("subzona") or "TODAS",
+            "fonte": d.get("fonte") or None,
         }
         if item["diretriz"]:
             diretrizes_por_zona[z_key].setdefault(cat, []).append(item)
