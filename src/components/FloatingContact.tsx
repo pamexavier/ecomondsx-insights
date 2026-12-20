@@ -27,7 +27,7 @@ export function WhatsAppIcon({ className = "size-5" }: { className?: string }) {
 export function FloatingContact() {
   return (
     <div
-      className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2 sm:right-5 sm:bottom-5 print:hidden"
+      className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2 sm:right-5 sm:bottom-5 print:hidden [body[data-ocultar-contato]_&]:hidden"
       aria-label="Canais de contato rápido"
     >
       <a

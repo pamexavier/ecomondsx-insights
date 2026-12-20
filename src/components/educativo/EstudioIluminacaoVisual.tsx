@@ -15,6 +15,8 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   Flame,
   Info,
@@ -935,6 +937,7 @@ export default function EstudioIluminacaoVisual() {
   const [focoMobile, setFocoMobile] = useState<FocoMobileId>("inteira");
   const [modoTelaCheia, setModoTelaCheia] = useState<boolean>(false);
   const [modalEmpilhado, setModalEmpilhado] = useState<boolean>(true);
+  const [ajustesRecolhidos, setAjustesRecolhidos] = useState<boolean>(false);
   const palcoRef = useRef<HTMLDivElement | null>(null);
   const arrastandoRef = useRef(false);
 
@@ -973,6 +976,15 @@ export default function EstudioIluminacaoVisual() {
     };
   }, [modoTelaCheia]);
 
+  // Com os ajustes recolhidos, os botões flutuantes de contato somem (ver FloatingContact)
+  useEffect(() => {
+    if (!ajustesRecolhidos) return;
+    document.body.dataset.ocultarContato = "true";
+    return () => {
+      delete document.body.dataset.ocultarContato;
+    };
+  }, [ajustesRecolhidos]);
+
   function atualizarDivisorPorClientX(clientX: number) {
     const el = palcoRef.current;
     if (!el) return;
@@ -981,14 +993,12 @@ export default function EstudioIluminacaoVisual() {
     setDivisorPct(Math.max(5, Math.min(95, pct)));
   }
 
-  function alternarIrc() {
-    setIrc((atual) => (atual === 70 ? 80 : atual === 80 ? 97 : 70));
-  }
-
   // Simulação ilustrativa de IRC e Kelvin sobre a foto e as amostras
   const saturacaoPorIrc = irc === 70 ? 0.52 : irc === 80 ? 0.8 : 1.06;
   const contrastePorIrc = irc === 70 ? 0.88 : irc === 80 ? 0.96 : 1.02;
-  const huePorIrc = irc === 70 ? "hue-rotate(11deg)" : irc === 80 ? "hue-rotate(4deg)" : "";
+  // Sempre a mesma lista de funções: sem o hue-rotate(0deg) o navegador não anima a troca para IRC 97
+  const huePorIrc =
+    irc === 70 ? "hue-rotate(11deg)" : irc === 80 ? "hue-rotate(4deg)" : "hue-rotate(0deg)";
   const sepiaPorKelvin = kelvin < 3400 ? Number((((3400 - kelvin) / 1200) * 0.22).toFixed(3)) : 0;
   const filtroIrcAmostra =
     `saturate(${saturacaoPorIrc}) contrast(${contrastePorIrc}) ${huePorIrc}`.trim();
@@ -1244,7 +1254,7 @@ export default function EstudioIluminacaoVisual() {
                     src={amb.imagens[id]}
                     alt={amb.alt}
                     draggable={false}
-                    className="absolute inset-0 z-0 h-full w-full object-cover"
+                    className="absolute inset-0 z-0 h-full w-full object-cover transition-[filter] duration-500 ease-out motion-reduce:transition-none"
                     style={{ filter: filtroFoto }}
                   />
                   <div
@@ -1330,7 +1340,7 @@ export default function EstudioIluminacaoVisual() {
                     src={amb.imagens[estrategiaDepoisComparador]}
                     alt={amb.alt}
                     draggable={false}
-                    className="absolute inset-0 z-0 h-full w-full object-cover"
+                    className="absolute inset-0 z-0 h-full w-full object-cover transition-[filter] duration-500 ease-out motion-reduce:transition-none"
                     style={{ filter: filtroFoto }}
                   />
 
@@ -1342,7 +1352,7 @@ export default function EstudioIluminacaoVisual() {
                       src={amb.imagens.spots}
                       alt={amb.alt}
                       draggable={false}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition-[filter] duration-500 ease-out motion-reduce:transition-none"
                       style={{ filter: filtroFoto }}
                     />
                   </div>
@@ -1521,7 +1531,75 @@ export default function EstudioIluminacaoVisual() {
 
         {/* PAINEL INTERATIVO: KELVIN + IRC */}
         <div className="space-y-5 p-3.5 sm:space-y-6 sm:p-8">
-          <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+          {/* Recolher ajustes: foto e controles cabem juntos na tela (gravação de vídeo) */}
+          <div
+            className={
+              ajustesRecolhidos
+                ? "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-2"
+                : "flex justify-end"
+            }
+          >
+            {ajustesRecolhidos && (
+              <>
+                <div className="flex w-full items-center gap-2 sm:w-auto sm:flex-1">
+                  <Sun className="size-3.5 shrink-0 text-amber-600" />
+                  <input
+                    type="range"
+                    min={2200}
+                    max={6500}
+                    step={100}
+                    value={kelvin}
+                    onChange={(e) => setKelvin(Number(e.currentTarget.value))}
+                    aria-label="Ajustar temperatura de cor em Kelvin"
+                    className="h-2 min-w-0 flex-1 cursor-pointer accent-[#255841]"
+                  />
+                  <span className="w-14 text-right font-mono text-[11px] font-semibold tabular-nums text-[#18221F]">
+                    {kelvin} K
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Índice de reprodução de cor (IRC)"
+                  className="inline-flex rounded-xl border border-[#DCE4DF] bg-white p-0.5"
+                >
+                  {([70, 80, 97] as IrcNivel[]).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setIrc(v)}
+                      aria-pressed={irc === v}
+                      className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                        irc === v
+                          ? "bg-[#EBF3EE] text-[#255841]"
+                          : "text-[#52605B] hover:bg-[#F7FAF8]"
+                      }`}
+                    >
+                      IRC {v}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setAjustesRecolhidos((v) => !v)}
+              aria-expanded={!ajustesRecolhidos}
+              aria-controls="ajustes-iluminacao"
+              className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[#DCE4DF] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#2E3532] transition-colors hover:border-[#3A7D5E]/35 hover:bg-[#F7FAF8] cursor-pointer"
+            >
+              {ajustesRecolhidos ? (
+                <ChevronDown className="size-3.5 shrink-0" />
+              ) : (
+                <ChevronUp className="size-3.5 shrink-0" />
+              )}
+              {ajustesRecolhidos ? "Expandir" : "Recolher ajustes"}
+            </button>
+          </div>
+
+          <div
+            id="ajustes-iluminacao"
+            className={ajustesRecolhidos ? "hidden" : "grid gap-4 lg:grid-cols-[1.35fr_1fr]"}
+          >
             {/* Slider Temperatura de Cor */}
             <div className="space-y-3.5 rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-3.5 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1954,7 +2032,7 @@ export default function EstudioIluminacaoVisual() {
                       src={amb.imagens[id]}
                       alt={amb.alt}
                       draggable={false}
-                      className="absolute inset-0 z-0 h-full w-full object-cover"
+                      className="absolute inset-0 z-0 h-full w-full object-cover transition-[filter] duration-500 ease-out motion-reduce:transition-none"
                       style={{ filter: filtroFoto }}
                     />
                     <div
@@ -2009,7 +2087,7 @@ export default function EstudioIluminacaoVisual() {
                       src={amb.imagens[estrategia]}
                       alt={amb.alt}
                       draggable={false}
-                      className="absolute inset-0 z-0 h-full w-full object-cover"
+                      className="absolute inset-0 z-0 h-full w-full object-cover transition-[filter] duration-500 ease-out motion-reduce:transition-none"
                       style={{ filter: filtroFoto }}
                     />
                     <div
@@ -2099,31 +2177,45 @@ export default function EstudioIluminacaoVisual() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
-              <input
-                type="range"
-                min={2200}
-                max={6500}
-                step={100}
-                value={kelvin}
-                onChange={(e) => setKelvin(Number(e.currentTarget.value))}
-                aria-label="Temperatura de cor em Kelvin"
-                className="h-2 flex-1 accent-[#255841]"
-              />
-              <span className="w-12 text-right font-mono text-[11px] font-semibold tabular-nums text-[#18221F]">
-                {kelvin}K
-              </span>
-              <button
-                type="button"
-                onClick={alternarIrc}
-                className="rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] px-2 py-1 font-mono text-[10.5px] font-semibold text-[#2E3532] cursor-pointer"
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full items-center gap-2 sm:w-auto sm:flex-1">
+                <input
+                  type="range"
+                  min={2200}
+                  max={6500}
+                  step={100}
+                  value={kelvin}
+                  onChange={(e) => setKelvin(Number(e.currentTarget.value))}
+                  aria-label="Temperatura de cor em Kelvin"
+                  className="h-2 min-w-0 flex-1 accent-[#255841]"
+                />
+                <span className="w-12 text-right font-mono text-[11px] font-semibold tabular-nums text-[#18221F]">
+                  {kelvin}K
+                </span>
+              </div>
+              <div
+                role="group"
+                aria-label="Índice de reprodução de cor (IRC)"
+                className="inline-flex rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] p-0.5"
               >
-                IRC {irc}
-              </button>
+                {([70, 80, 97] as IrcNivel[]).map((v) => (
+                  <button
+                    key={`modal-irc-${v}`}
+                    type="button"
+                    onClick={() => setIrc(v)}
+                    aria-pressed={irc === v}
+                    className={`rounded-md px-2 py-1 font-mono text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                      irc === v ? "bg-[#DDEBE2] text-[#255841]" : "text-[#52605B] hover:bg-white"
+                    }`}
+                  >
+                    IRC {v}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => setMapaFotonico((p) => !p)}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                className={`ml-auto rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer sm:ml-0 ${
                   mapaFotonico
                     ? "border-amber-300 bg-amber-50 text-amber-900"
                     : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B]"
