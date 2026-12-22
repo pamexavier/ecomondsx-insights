@@ -1,4 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  ERRO_LIMITE,
+  extrairIp,
+  limiteCodigoAcesso,
+} from "@/lib/limite-requisicoes";
 
 const SUPABASE_URL_FALLBACK = "https://grcayroeyqsmoahaagbh.supabase.co";
 const CODIGO_REGEX = /^[A-Z0-9@._#$!+-]{3,64}$/;
@@ -157,6 +162,7 @@ export type ResultadoValidacaoAcesso =
       autorizado: false;
       status: number;
       erro: string;
+      retryAfterSec?: number;
     };
 
 export async function validarCodigoAcesso(
@@ -285,6 +291,40 @@ export async function validarCodigoAcesso(
       erro: "Erro ao validar acesso. Tente novamente.",
     };
   }
+}
+
+// Toda rota que recebe código de acesso deve usar esta função, e não
+// validarCodigoAcesso direto: ela bloqueia quem fica tentando adivinhar códigos.
+export async function validarCodigoComLimite(
+  request: Request,
+  env: RuntimeEnv,
+  codigoBruto: unknown,
+  opcoes?: { registrarUso?: boolean; atualizarUltimoAcesso?: boolean },
+): Promise<ResultadoValidacaoAcesso> {
+  const ip = extrairIp(request);
+  // Reserva antes de validar, para que tentativas simultâneas também contem
+  const limite = limiteCodigoAcesso.consumir(ip);
+  if (limite.bloqueado) {
+    return {
+      autorizado: false,
+      status: 429,
+      erro: ERRO_LIMITE,
+      retryAfterSec: limite.retryAfterSec,
+    };
+  }
+
+  const resultado = await validarCodigoAcesso(env, codigoBruto, opcoes);
+  // Acertos e falhas do próprio servidor não contam como tentativa
+  if (resultado.autorizado || resultado.status >= 500) {
+    limiteCodigoAcesso.devolver(ip);
+  }
+  return resultado;
+}
+
+export function cabecalhoRetryAfter(
+  retryAfterSec?: number,
+): Record<string, string> {
+  return retryAfterSec ? { "Retry-After": String(retryAfterSec) } : {};
 }
 
 export async function registrarConsumoCodigo(

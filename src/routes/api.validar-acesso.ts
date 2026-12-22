@@ -1,49 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  cabecalhoRetryAfter,
   montarRuntimeConfig,
   runtimeEnv,
-  validarCodigoAcesso,
+  validarCodigoComLimite,
   verificarGateAtivo,
 } from "@/lib/acesso-servidor";
-
-// Rate limit em memória por IP (mitiga força bruta dentro da instância do Worker)
-const JANELA_RATE_MS = 5 * 60 * 1000;
-const MAX_TENTATIVAS_IP = 15;
-const tentativasPorIp = new Map<string, { count: number; resetAt: number }>();
-
-function extrairIp(request: Request): string {
-  const cfIp = request.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim();
-  return "desconhecido";
-}
-
-function verificarRateLimit(ip: string): { bloqueado: boolean; retryAfterSec: number } {
-  const agora = Date.now();
-  // Limpeza oportunista para evitar crescimento infinito do Map
-  if (tentativasPorIp.size > 500) {
-    for (const [k, v] of tentativasPorIp.entries()) {
-      if (v.resetAt <= agora) tentativasPorIp.delete(k);
-    }
-  }
-
-  const registro = tentativasPorIp.get(ip);
-  if (!registro || registro.resetAt <= agora) {
-    tentativasPorIp.set(ip, { count: 1, resetAt: agora + JANELA_RATE_MS });
-    return { bloqueado: false, retryAfterSec: 0 };
-  }
-
-  if (registro.count >= MAX_TENTATIVAS_IP) {
-    return {
-      bloqueado: true,
-      retryAfterSec: Math.max(1, Math.ceil((registro.resetAt - agora) / 1000)),
-    };
-  }
-
-  registro.count += 1;
-  return { bloqueado: false, retryAfterSec: 0 };
-}
 
 function jsonResponse(
   body: object,
@@ -78,19 +40,6 @@ export const Route = createFileRoute("/api/validar-acesso")({
 
       // POST valida um código de acesso (com igualdade exata e rate limit por IP)
       POST: async ({ request }) => {
-        const ip = extrairIp(request);
-        const rl = verificarRateLimit(ip);
-        if (rl.bloqueado) {
-          return jsonResponse(
-            {
-              autorizado: false,
-              erro: "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.",
-            },
-            429,
-            { "Retry-After": String(rl.retryAfterSec) },
-          );
-        }
-
         const env = runtimeEnv();
         let body: { codigo?: string; registrarUso?: boolean } = {};
         try {
@@ -105,7 +54,7 @@ export const Route = createFileRoute("/api/validar-acesso")({
           );
         }
 
-        const resultado = await validarCodigoAcesso(env, body.codigo, {
+        const resultado = await validarCodigoComLimite(request, env, body.codigo, {
           registrarUso: Boolean(body.registrarUso),
           atualizarUltimoAcesso: true,
         });
@@ -114,11 +63,9 @@ export const Route = createFileRoute("/api/validar-acesso")({
           return jsonResponse(
             { autorizado: false, erro: resultado.erro },
             resultado.status,
+            cabecalhoRetryAfter(resultado.retryAfterSec),
           );
         }
-
-        // Sucesso limpa o contador de tentativas do IP
-        tentativasPorIp.delete(ip);
 
         return jsonResponse({
           autorizado: true,

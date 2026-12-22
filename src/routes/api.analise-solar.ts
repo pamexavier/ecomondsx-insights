@@ -1,21 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   acessoServicoHorizonte,
+  cabecalhoRetryAfter,
   limparEnv,
   registrarConsumoCodigo,
   runtimeEnv,
-  validarCodigoAcesso,
+  validarCodigoComLimite,
   verificarGateAtivo,
 } from "@/lib/acesso-servidor";
 
 const N8N_FALLBACK_URL = "https://n8n.ecomindsx.com.br/webhook/analise-solar";
 
-function jsonResponse(body: object, status = 200): Response {
+function jsonResponse(
+  body: object,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 }
@@ -41,9 +47,17 @@ export const Route = createFileRoute("/api/analise-solar")({
             );
           }
 
-          const validacao = await validarCodigoAcesso(env, codigoHeader);
+          const validacao = await validarCodigoComLimite(
+            request,
+            env,
+            codigoHeader,
+          );
           if (!validacao.autorizado) {
-            return jsonResponse({ erro: validacao.erro }, validacao.status);
+            return jsonResponse(
+              { erro: validacao.erro },
+              validacao.status,
+              cabecalhoRetryAfter(validacao.retryAfterSec),
+            );
           }
 
           if (validacao.origem === "supabase" && validacao.registroId) {
@@ -89,10 +103,14 @@ export const Route = createFileRoute("/api/analise-solar")({
 
           const text = await upstream.text();
           if (!upstream.ok) {
+            console.error(
+              "[api/analise-solar] n8n retornou HTTP",
+              upstream.status,
+              text.slice(0, 300),
+            );
             return jsonResponse(
               {
-                erro: `Servidor de análise retornou HTTP ${upstream.status}`,
-                detalhe: text.slice(0, 300),
+                erro: "Não foi possível concluir a análise agora. Tente novamente em instantes.",
               },
               upstream.status >= 400 && upstream.status < 600
                 ? upstream.status
@@ -147,8 +165,7 @@ export const Route = createFileRoute("/api/analise-solar")({
           console.error("[api/analise-solar] Falha ao chamar n8n:", msg);
           return jsonResponse(
             {
-              erro: "Falha de conexão do servidor com o motor de análise (n8n).",
-              detalhe: msg.slice(0, 200),
+              erro: "Não foi possível conectar ao serviço de análise. Tente novamente em instantes.",
             },
             502,
           );

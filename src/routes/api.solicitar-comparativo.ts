@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ERRO_LIMITE, extrairIp, limitePedidos } from "@/lib/limite-requisicoes";
 import {
   criarClienteSupabaseAdmin,
   limparEnv,
@@ -13,12 +14,17 @@ interface EvolutionEnv extends RuntimeEnv {
   ALERTA_WHATSAPP_DESTINO?: string;
 }
 
-function jsonResponse(body: object, status = 200): Response {
+function jsonResponse(
+  body: object,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 }
@@ -36,6 +42,13 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const limite = limitePedidos.consumir(extrairIp(request));
+        if (limite.bloqueado) {
+          return jsonResponse({ ok: false, salvo: false, erro: ERRO_LIMITE }, 429, {
+            "Retry-After": String(limite.retryAfterSec),
+          });
+        }
+
         let body: Record<string, unknown> = {};
         try {
           body = (await request.json()) as Record<string, unknown>;

@@ -1,19 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   acessoServicoHorizonte,
+  cabecalhoRetryAfter,
   runtimeEnv,
-  validarCodigoAcesso,
+  validarCodigoComLimite,
   verificarGateAtivo,
 } from "@/lib/acesso-servidor";
 
 const TEMPO_LIMITE_MS = 60_000;
 
-function jsonResponse(body: object, status = 200): Response {
+function jsonResponse(
+  body: object,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 }
@@ -27,12 +33,17 @@ export const Route = createFileRoute("/api/paredes")({
         const env = runtimeEnv();
 
         if (await verificarGateAtivo(env)) {
-          const validacao = await validarCodigoAcesso(
+          const validacao = await validarCodigoComLimite(
+            request,
             env,
             request.headers.get("x-vectorx-codigo"),
           );
           if (!validacao.autorizado) {
-            return jsonResponse({ erro: validacao.erro }, validacao.status);
+            return jsonResponse(
+              { erro: validacao.erro },
+              validacao.status,
+              cabecalhoRetryAfter(validacao.retryAfterSec),
+            );
           }
         }
 
