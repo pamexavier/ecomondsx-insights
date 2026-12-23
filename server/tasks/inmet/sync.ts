@@ -63,11 +63,16 @@ export default defineTask({
       }),
     ]);
 
+    // Uma fonte que falhou não pode apagar os alertas já salvos dela.
+    let inmetOk = false;
+    let defesaCivilOk = false;
+
     let alertasInmet: AlertaInmet[] = [];
     if (inmetRes.status === "fulfilled" && inmetRes.value.ok) {
       try {
         const xml = await inmetRes.value.text();
         alertasInmet = parsearFeedInmet(xml, agora);
+        inmetOk = true;
       } catch (err) {
         console.error("Aviso: falha ao interpretar XML do Inmet:", err);
       }
@@ -79,7 +84,11 @@ export default defineTask({
     if (dcRes.status === "fulfilled" && dcRes.value.ok) {
       try {
         const html = await dcRes.value.text();
+        if (!/artigo__titulo|media-heading/i.test(html)) {
+          throw new Error("A resposta não parece ser a página de alertas da Defesa Civil RS.");
+        }
         alertasDefesaCivil = parsearAlertasDefesaCivilRs(html, agora);
+        defesaCivilOk = true;
       } catch (err) {
         console.error("Aviso: falha ao interpretar HTML da Defesa Civil RS:", err);
       }
@@ -97,18 +106,32 @@ export default defineTask({
       if (upsertError) {
         throw new Error(`Falha ao gravar alertas no Supabase: ${upsertError.message}`);
       }
-
-      const idsAtivos = alertas.map((a) => `"${a.id.replace(/"/g, '\\"')}"`).join(",");
-      await database.from("alertas_inmet").delete().not("id", "in", `(${idsAtivos})`);
-    } else {
-      await database.from("alertas_inmet").delete().neq("id", "__nenhum__");
     }
 
-    const { error: statusError } = await database
-      .from("inmet_sync_status")
-      .upsert({ id: "rs", atualizado_em: agoraIso }, { onConflict: "id" });
-    if (statusError) {
-      throw new Error(`Falha ao atualizar status no Supabase: ${statusError.message}`);
+    // Remove só o que saiu do ar em cada fonte consultada com sucesso.
+    const removerInativos = async (ativos: AlertaInmet[], daDefesaCivil: boolean) => {
+      const base = database.from("alertas_inmet").delete();
+      let consulta = daDefesaCivil
+        ? base.like("id", "dcrs-%")
+        : base.not("id", "like", "dcrs-%");
+      if (ativos.length > 0) {
+        const ids = ativos.map((a) => `"${a.id.replace(/"/g, '\\"')}"`).join(",");
+        consulta = consulta.not("id", "in", `(${ids})`);
+      }
+      const { error } = await consulta;
+      if (error) throw new Error(`Falha ao remover alertas inativos: ${error.message}`);
+    };
+    if (inmetOk) await removerInativos(alertasInmet, false);
+    if (defesaCivilOk) await removerInativos(alertasDefesaCivil, true);
+
+    // O horário só avança com as duas fontes em dia; assim a página avisa se os dados envelhecerem.
+    if (inmetOk && defesaCivilOk) {
+      const { error: statusError } = await database
+        .from("inmet_sync_status")
+        .upsert({ id: "rs", atualizado_em: agoraIso }, { onConflict: "id" });
+      if (statusError) {
+        throw new Error(`Falha ao atualizar status no Supabase: ${statusError.message}`);
+      }
     }
 
     const botToken = env.TELEGRAM_BOT_TOKEN;
