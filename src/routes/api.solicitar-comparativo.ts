@@ -121,8 +121,9 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
             cep,
             endereco,
             consentimento_em: new Date().toISOString(),
-            valor: 9.9,
-            status_pagamento: "pendente",
+            // Comparador gratuito: nada a cobrar (a coluna só aceita pendente, pago ou cancelado)
+            valor: 0,
+            status_pagamento: "pago",
           })
           .select("id")
           .maybeSingle();
@@ -146,7 +147,7 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
 
           const linkPronto = `https://vector.ecomindsx.com.br/comparador-materiais?a=${encodeURIComponent(materialAId)}&b=${encodeURIComponent(materialBId)}`;
           const linhas = [
-            `🧱 *Novo pedido — Comparador de Materiais (R$ 9,90)*`,
+            `🧱 *Novo contato — PDF gratuito do Comparador*`,
             inserted?.id ? `🆔 *Pedido:* #${inserted.id}` : null,
             `👤 *Cliente:* ${nome}`,
             `📱 *Contato:* ${contato}`,
@@ -154,7 +155,7 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
             `📍 *Local:* ${cidadeNome}/${uf} (Zona ${zona}${subzona})${orientacaoFachada ? ` · Fachada ${orientacaoFachada}` : ""}`,
             endereco ? `🏠 *Endereço:* ${endereco}${cep ? ` (CEP ${cep})` : ""}` : null,
             ``,
-            `📄 *Abrir pronto para gerar PDF:*`,
+            `📄 *Ver a comparação:*`,
             linkPronto,
           ].filter((l): l is string => l !== null);
 

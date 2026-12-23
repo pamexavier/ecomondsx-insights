@@ -10,13 +10,9 @@ import {
   ClipboardCheck,
   Compass,
   FileDown,
-  FileText,
   Flame,
-  KeyRound,
   Leaf,
   LoaderCircle,
-  LockKeyhole,
-  LogOut,
   MapPin,
   Search,
   Share2,
@@ -44,7 +40,6 @@ import {
 type Zona = Record<string, unknown>;
 type Diretriz = Record<string, unknown>;
 
-const STORAGE_KEY_ACESSO = "vectorx_codigo_acesso_v1";
 
 type DueloPreset = {
   id: string;
@@ -90,9 +85,8 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
   },
 ];
 
-// Somente metadados públicos do catálogo (nunca trafega os dados técnicos pagos no navegador sem código)
 const CAMPOS_CATALOGO_PUBLICO =
-  "id, categoria, nome_simples, nome_material, fabricante, linha_modelo, status_revisao";
+  "id, codigo_material, categoria, subcategoria, nome_simples, nome_material, fabricante, linha_modelo, composicao_exata, espessura_mm, u_w_m2k, ct_kj_m2k, fs_fator_solar, tl_luz_visivel_pct, rw_acustico_db, faixa_custo, onde_brilha, onde_pega, norma_referencia, fonte_documento, pagina_ou_tabela, status_revisao";
 
 function ComparadorMateriaisPage() {
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -101,18 +95,6 @@ function ComparadorMateriaisPage() {
   const [selectedA, setSelectedA] = useState("");
   const [selectedB, setSelectedB] = useState("");
   const [linkCopiado, setLinkCopiado] = useState(false);
-
-  // Estado de desbloqueio por Código de Acesso
-  const [mostrarInputCodigo, setMostrarInputCodigo] = useState(false);
-  const [codigoInput, setCodigoInput] = useState("");
-  const [codigoAtivo, setCodigoAtivo] = useState("");
-  const [clienteAutorizado, setClienteAutorizado] = useState("");
-  const [validandoCodigo, setValidandoCodigo] = useState(false);
-  const [erroCodigo, setErroCodigo] = useState("");
-  const [detalhesDesbloqueados, setDetalhesDesbloqueados] = useState<{
-    a: Material;
-    b: Material;
-  } | null>(null);
 
   const [cityQuery, setCityQuery] = useState("");
   const [cities, setCities] = useState<MunicipioSelecionado[]>([]);
@@ -125,9 +107,6 @@ function ComparadorMateriaisPage() {
     nome: "",
     contato: "",
     orientacao: "",
-    cep: "",
-    logradouro: "",
-    bairro: "",
     consentimento: false,
   });
   const [submitting, setSubmitting] = useState(false);
@@ -139,27 +118,6 @@ function ComparadorMateriaisPage() {
     let active = true;
 
     const params = new URLSearchParams(window.location.search);
-    const codigoUrl = params.get("acesso")?.trim() || "";
-    if (codigoUrl) {
-      params.delete("acesso");
-      const q = params.toString();
-      window.history.replaceState(
-        {},
-        "",
-        `${window.location.pathname}${q ? `?${q}` : ""}${window.location.hash}`,
-      );
-    }
-    let codigoSalvo = "";
-    try {
-      codigoSalvo = window.localStorage.getItem(STORAGE_KEY_ACESSO) || "";
-    } catch {
-      // ignore
-    }
-    const candidatoCodigo = (codigoUrl || codigoSalvo).trim().toUpperCase();
-    if (candidatoCodigo) {
-      setCodigoAtivo(candidatoCodigo);
-    }
-
     supabase
       .schema("normas")
       .from("materiais_construtivos")
@@ -212,71 +170,6 @@ function ComparadorMateriaisPage() {
     };
   }, []);
 
-  const buscarDetalhesComCodigo = async (
-    codigo: string,
-    idA: string,
-    idB: string,
-    silencioso = false,
-  ) => {
-    if (!codigo || !idA || !idB || idA === idB) return false;
-    setValidandoCodigo(true);
-    if (!silencioso) setErroCodigo("");
-    try {
-      const resp = await fetch("/api/comparativo-materiais", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-vectorx-codigo": codigo,
-        },
-        body: JSON.stringify({ codigo, materialAId: idA, materialBId: idB }),
-      });
-      const data = (await resp.json()) as {
-        autorizado?: boolean;
-        cliente?: string;
-        materialA?: Material;
-        materialB?: Material;
-        erro?: string;
-      };
-      if (resp.ok && data.autorizado && data.materialA && data.materialB) {
-        setDetalhesDesbloqueados({ a: data.materialA, b: data.materialB });
-        setClienteAutorizado(data.cliente || "Acesso autorizado");
-        setCodigoAtivo(codigo);
-        setMostrarInputCodigo(false);
-        setErroCodigo("");
-        try {
-          window.localStorage.setItem(STORAGE_KEY_ACESSO, codigo);
-        } catch {
-          // ignore
-        }
-        return true;
-      }
-      setDetalhesDesbloqueados(null);
-      if (!silencioso) {
-        setErroCodigo(data.erro || "Código não reconhecido. Confira e tente novamente.");
-      } else {
-        setCodigoAtivo("");
-        setClienteAutorizado("");
-      }
-      return false;
-    } catch {
-      if (!silencioso) {
-        setErroCodigo("Falha de conexão ao validar código. Tente novamente.");
-      }
-      return false;
-    } finally {
-      setValidandoCodigo(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!codigoAtivo || !selectedA || !selectedB || selectedA === selectedB) {
-      setDetalhesDesbloqueados(null);
-      return;
-    }
-    void buscarDetalhesComCodigo(codigoAtivo, selectedA, selectedB, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [codigoAtivo, selectedA, selectedB]);
-
   useEffect(() => {
     if (!selectedA || !selectedB) return;
     try {
@@ -311,55 +204,6 @@ function ComparadorMateriaisPage() {
       window.clearTimeout(timer);
     };
   }, [cityQuery, selectedCity]);
-
-  useEffect(() => {
-    const cep = form.cep.replace(/\D/g, "");
-    if (cep.length !== 8) return;
-    const controller = new AbortController();
-    let active = true;
-
-    (async () => {
-      try {
-        const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, {
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error("CEP indisponível");
-        const endereco = await response.json();
-        if (!active || endereco.erro) throw new Error("CEP não encontrado");
-
-        setForm((atual) => ({
-          ...atual,
-          logradouro: endereco.logradouro || "",
-          bairro: endereco.bairro || "",
-        }));
-
-        const { data } = await supabase.schema("normas").rpc("buscar_municipios", {
-          termo: endereco.localidade,
-        });
-        const municipio = ((data ?? []) as MunicipioSelecionado[]).find(
-          (item) => item.uf?.toUpperCase() === String(endereco.uf).toUpperCase(),
-        );
-        if (municipio) {
-          setSelectedCity(municipio);
-          setCityQuery("");
-          setCities([]);
-          cityRequestRef.current += 1;
-        } else {
-          setSubmitError(
-            "CEP encontrado, mas o município não foi localizado na base. Use a busca manual.",
-          );
-        }
-      } catch (error) {
-        if (!active || (error instanceof DOMException && error.name === "AbortError")) return;
-        setSubmitError("Não foi possível consultar o CEP. Use a busca manual por cidade.");
-      }
-    })();
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [form.cep]);
 
   useEffect(() => {
     let active = true;
@@ -412,6 +256,10 @@ function ComparadorMateriaisPage() {
     [materials, selectedB],
   );
   const materiaisDisponiveis = materials.length > 0;
+  const detalhes = useMemo(
+    () => (materialA && materialB ? { a: materialA, b: materialB } : null),
+    [materialA, materialB],
+  );
 
   const duelosResolvidos = useMemo(() => {
     return DUELOS_POPULARES.map((duelo) => {
@@ -427,27 +275,16 @@ function ComparadorMateriaisPage() {
   }, [materials]);
 
   const dossieCompleto = useMemo(() => {
-    if (!detalhesDesbloqueados) return null;
+    if (!detalhes) return null;
     return gerarDossieComparativo(
-      detalhesDesbloqueados.a,
-      detalhesDesbloqueados.b,
+      detalhes.a,
+      detalhes.b,
       selectedCity,
       form.orientacao,
       guidelines,
       zone as ZonaBioclimaticaInfo | null,
     );
-  }, [detalhesDesbloqueados, selectedCity, form.orientacao, guidelines, zone]);
-
-  const mensagemWhatsApp = useMemo(() => {
-    if (!materialA || !materialB) {
-      return "Olá! Quero contratar um Comparativo Técnico de Materiais (R$ 9,90 - lançamento) no Vector-X.";
-    }
-    const cidadeTxt = selectedCity
-      ? ` para ${selectedCity.nome}/${selectedCity.uf} (Zona ${selectedCity.zona}${selectedCity.subzona})`
-      : "";
-    const fachadaTxt = form.orientacao ? ` — fachada ${form.orientacao}` : "";
-    return `Olá! Quero contratar o Comparativo Técnico de Materiais (R$ 9,90 - preço de lançamento): "${nomeMaterial(materialA)}" vs "${nomeMaterial(materialB)}"${cidadeTxt}${fachadaTxt}.`;
-  }, [materialA, materialB, selectedCity, form.orientacao]);
+  }, [detalhes, selectedCity, form.orientacao, guidelines, zone]);
 
   const copiarLinkComparacao = async () => {
     try {
@@ -459,30 +296,25 @@ function ComparadorMateriaisPage() {
     }
   };
 
+  const exportarPdf = () => {
+    if (!detalhes || !dossieCompleto) return;
+    exportarDossiePdfAvancado(
+      detalhes.a,
+      detalhes.b,
+      dossieCompleto,
+      selectedCity,
+      form.orientacao,
+    );
+  };
+
+  // O contato é pedido uma vez por visita; depois disso o PDF sai direto.
+  const baixarPdf = () => {
+    if (submitted) exportarPdf();
+    else rolarParaPedido();
+  };
+
   const rolarParaPedido = () => {
     document.getElementById("solicitar-comparativo")?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const handleDesbloquearCodigo = async (e: FormEvent) => {
-    e.preventDefault();
-    const limpo = codigoInput.trim().toUpperCase().replace(/\s+/g, "");
-    if (!limpo) {
-      setErroCodigo("Digite seu código de acesso.");
-      return;
-    }
-    await buscarDetalhesComCodigo(limpo, selectedA, selectedB, false);
-  };
-
-  const handleSairCodigo = () => {
-    setCodigoAtivo("");
-    setClienteAutorizado("");
-    setDetalhesDesbloqueados(null);
-    setCodigoInput("");
-    try {
-      window.localStorage.removeItem(STORAGE_KEY_ACESSO);
-    } catch {
-      // ignore
-    }
   };
 
   const enviarSolicitacao = async (event: FormEvent<HTMLFormElement>) => {
@@ -490,10 +322,6 @@ function ComparadorMateriaisPage() {
     if (!materialA || !materialB || !selectedCity || !form.consentimento) return;
     setSubmitting(true);
     setSubmitError("");
-    const endereco = [form.logradouro, form.bairro, `${selectedCity.nome}/${selectedCity.uf}`]
-      .map((parte) => parte.trim())
-      .filter(Boolean)
-      .join(", ");
     try {
       const resp = await fetch("/api/solicitar-comparativo", {
         method: "POST",
@@ -511,40 +339,22 @@ function ComparadorMateriaisPage() {
           material_b_id: String(materialB.id),
           material_b_nome: nomeMaterial(materialB),
           orientacao_fachada: form.orientacao || null,
-          cep: form.cep.replace(/\D/g, "") || null,
-          endereco: endereco || null,
         }),
       });
       const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; erro?: string };
-      if (!resp.ok || !data.ok) {
-        setSubmitError(
-          data.erro ||
-            "Não foi possível registrar a solicitação. Confira a conexão e tente novamente.",
-        );
+      if ((!resp.ok || !data.ok) && resp.status < 500) {
+        setSubmitError(data.erro || "Confira os dados e tente novamente.");
       } else {
+        // Falha nossa ao gravar o contato não impede a pessoa de receber o PDF.
         setSubmitted(true);
+        exportarPdf();
       }
     } catch {
-      setSubmitError("Falha de conexão ao registrar o pedido. Tente novamente ou fale pelo WhatsApp.");
+      setSubmitError("Falha de conexão. Confira sua internet e tente novamente.");
     } finally {
       setSubmitting(false);
     }
   };
-
-  const categoriaAtual = materialA ? textoCampo(materialA, "categoria").toLowerCase() : "";
-  const ehVidro = /vidro|esquadria/.test(categoriaAtual);
-
-  const criteriosPreview = ehVidro
-    ? [
-        { label: "Isolamento térmico (U)", dica: "Menor = barra mais calor/frio", wA: "78%", wB: "34%" },
-        { label: "Proteção solar (Fator Solar)", dica: "Menor = menos calor entrando", wA: "66%", wB: "42%" },
-        { label: "Entrada de luz natural (TL)", dica: "Maior = ambiente mais claro", wA: "54%", wB: "74%" },
-      ]
-    : [
-        { label: "Isolamento térmico (U)", dica: "Menor = barra mais calor/frio", wA: "74%", wB: "28%" },
-        { label: "Inércia térmica (CT)", dica: "Maior = estabiliza a temperatura", wA: "82%", wB: "46%" },
-        { label: "Aderência à Zona Bioclimática", dica: "Cruzamento NBR 15220-3:2024", wA: "58%", wB: "90%" },
-      ];
 
   const badgeStatusNorma = (status: "Atende" | "Atenção" | "Crítico" | "N/A") => {
     if (status === "Atende") return "bg-[#edf4ee] text-[#1b4332]";
@@ -556,25 +366,6 @@ function ComparadorMateriaisPage() {
     <main className="material-page min-h-screen px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
       <style>{`.material-page,.material-page *{box-sizing:border-box}.material-page{--mp-green:#1b4332;--mp-green-2:#256a4a;--mp-sage:#749c82;--mp-pale:#d8e6dc;--mp-cream:#f8f6f1;--mp-ink:#26342c;--mp-muted:#68756d;--mp-line:#dce5dd;color:var(--mp-ink);background:var(--mp-cream);width:100%;max-width:100%;overflow-x:clip}.material-page *{min-width:0}.material-page p,.material-page span,.material-page h1,.material-page h2,.material-page h3,.material-page li,.material-page label,.material-page button{overflow-wrap:anywhere;word-break:break-word;white-space:normal}.material-page button:focus-visible,.material-page input:focus-visible,.material-page select:focus-visible{outline:3px solid #749c82;outline-offset:2px}@media(max-width:380px){.material-page{padding-left:12px;padding-right:12px}.material-page .material-page-panel{padding:16px}}`}</style>
       <div className="mx-auto max-w-6xl">
-        {/* Barra discreta quando o usuário está com código de acesso ativo */}
-        {detalhesDesbloqueados && clienteAutorizado && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#14261E] px-4 py-2.5 text-xs text-white">
-            <div className="flex items-center gap-2">
-              <span className="inline-block size-2 rounded-full bg-[#4ADE80]" />
-              <span className="font-semibold">{clienteAutorizado}</span>
-              <span className="text-emerald-200">· Dossiê técnico completo desbloqueado</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleSairCodigo}
-              className="inline-flex items-center gap-1 rounded-md border border-white/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 hover:bg-white/10 cursor-pointer"
-            >
-              <LogOut size={12} />
-              Sair do código
-            </button>
-          </div>
-        )}
-
         <header className="grid gap-8 border-b border-[#dce5dd] pb-9 md:grid-cols-[1.05fr_.95fr] md:items-end">
           <div>
             <div className="mb-4 inline-flex max-w-full items-center gap-2 rounded-full border border-[#d8e6dc] bg-white px-3 py-1.5 text-xs font-semibold text-[#1b4332]">
@@ -586,9 +377,9 @@ function ComparadorMateriaisPage() {
               <span className="italic text-[#749c82]">Decida com critério.</span>
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-[#526157]">
-              {detalhesDesbloqueados
-                ? "Selecione dois materiais, informe a cidade e a fachada da obra para simular em tempo real (Watts/BTU, risco de mofo ISO 13788, conformidade NBR e checklist de obra) e exportar o dossiê em PDF A4."
-                : "Escolha dois materiais abaixo e solicite o dossiê comparativo completo em PDF A4 — com nota de adequação 0–10, simulação física em Watts/BTU, risco de mofo (ISO 13788), conformidade NBR, checklist de obra e cruzamento com a estação INMET da sua cidade."}
+              Escolha dois materiais e a cidade da obra. A comparação completa aparece na hora, de
+              graça: nota de 0 a 10, calor estimado em Watts/BTU, risco de mofo (ISO 13788),
+              verificação pela NBR 15575 e checklist de obra.
             </p>
           </div>
           <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6 shadow-2xs">
@@ -667,15 +458,13 @@ function ComparadorMateriaisPage() {
           </section>
         )}
 
-        {/* Área do Duelo: Dossiê Avançado (com código) OU Teaser + Paywall R$ 9,90 (público) */}
+        {/* Comparação completa, aberta ao público */}
         {materialA && materialB && (
           <section className="py-9" aria-label="Comparativo de materiais">
             <div className="mb-5 flex min-w-0 flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-end">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#749c82]">
-                  {detalhesDesbloqueados
-                    ? "Dossiê técnico completo · Modo consultivo"
-                    : "Duelo selecionado · Dossiê exclusivo"}
+                  Comparação completa · gratuita
                 </p>
                 <h2 className="mt-1 font-display text-3xl text-[#1b4332]">
                   {nomeMaterial(materialA)}{" "}
@@ -700,18 +489,10 @@ function ComparadorMateriaisPage() {
                     </>
                   )}
                 </button>
-                {detalhesDesbloqueados && dossieCompleto && (
+                {detalhes && dossieCompleto && (
                   <button
                     type="button"
-                    onClick={() =>
-                      exportarDossiePdfAvancado(
-                        detalhesDesbloqueados.a,
-                        detalhesDesbloqueados.b,
-                        dossieCompleto,
-                        selectedCity,
-                        form.orientacao,
-                      )
-                    }
+                    onClick={baixarPdf}
                     className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1b4332] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#256a4a] cursor-pointer sm:text-sm"
                   >
                     <FileDown size={16} />
@@ -721,7 +502,7 @@ function ComparadorMateriaisPage() {
               </div>
             </div>
 
-            {detalhesDesbloqueados && dossieCompleto ? (
+            {detalhes && dossieCompleto ? (
               <div className="space-y-6">
                 {/* Seletor rápido de Cidade + Fachada no topo do dossiê desbloqueado */}
                 <div className="rounded-2xl border border-[#dce5dd] bg-white p-4 sm:p-5">
@@ -858,13 +639,13 @@ function ComparadorMateriaisPage() {
                       {[
                         {
                           sigla: "Material A",
-                          nome: nomeMaterial(detalhesDesbloqueados.a),
+                          nome: nomeMaterial(detalhes.a),
                           score: dossieCompleto.scoreA,
                           vence: dossieCompleto.vencedorGeral === "A",
                         },
                         {
                           sigla: "Material B",
-                          nome: nomeMaterial(detalhesDesbloqueados.b),
+                          nome: nomeMaterial(detalhes.b),
                           score: dossieCompleto.scoreB,
                           vence: dossieCompleto.vencedorGeral === "B",
                         },
@@ -981,11 +762,11 @@ function ComparadorMateriaisPage() {
                       <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#526157]">
                         <span className="inline-flex items-center gap-1.5">
                           <span className="size-2.5 rounded-full bg-[#1b4332]" />
-                          A: {nomeMaterial(detalhesDesbloqueados.a)}
+                          A: {nomeMaterial(detalhes.a)}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <span className="size-2.5 rounded-full bg-[#749c82]" />
-                          B: {nomeMaterial(detalhesDesbloqueados.b)}
+                          B: {nomeMaterial(detalhes.b)}
                         </span>
                       </div>
                     </div>
@@ -1093,7 +874,7 @@ function ComparadorMateriaisPage() {
                     <div className="mt-4 space-y-4">
                       <div className="rounded-xl bg-[#edf4ee] p-4">
                         <p className="text-xs font-bold uppercase tracking-wide text-[#1b4332]">
-                          Escolha A · {nomeMaterial(detalhesDesbloqueados.a)}
+                          Escolha A · {nomeMaterial(detalhes.a)}
                         </p>
                         <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#35473F]">
                           {dossieCompleto.quandoEscolherA.slice(0, 4).map((txt) => (
@@ -1106,7 +887,7 @@ function ComparadorMateriaisPage() {
                       </div>
                       <div className="rounded-xl bg-[#f8f6f1] p-4">
                         <p className="text-xs font-bold uppercase tracking-wide text-[#1b4332]">
-                          Escolha B · {nomeMaterial(detalhesDesbloqueados.b)}
+                          Escolha B · {nomeMaterial(detalhes.b)}
                         </p>
                         <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#35473F]">
                           {dossieCompleto.quandoEscolherB.slice(0, 4).map((txt) => (
@@ -1145,7 +926,7 @@ function ComparadorMateriaisPage() {
 
                 {/* 6. Fichas Técnicas Completas */}
                 <div className="grid gap-4 lg:grid-cols-2">
-                  {[detalhesDesbloqueados.a, detalhesDesbloqueados.b].map((material, index) => (
+                  {[detalhes.a, detalhes.b].map((material, index) => (
                     <article
                       key={String(material.id)}
                       className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-7"
@@ -1228,177 +1009,11 @@ function ComparadorMateriaisPage() {
                   ))}
                 </div>
               </div>
-            ) : (
-              <>
-                {/* Cards de identificação dos 2 materiais (sem dados técnicos pagos) */}
-                <div className="mb-6 grid gap-4 sm:grid-cols-2">
-                  {[materialA, materialB].map((material, index) => (
-                    <div
-                      key={String(material.id)}
-                      className="flex items-start justify-between gap-3 rounded-2xl border border-[#dce5dd] bg-white p-5"
-                    >
-                      <div>
-                        <p className="text-xs font-semibold text-[#749c82]">
-                          Material {index === 0 ? "A" : "B"} · {textoCampo(material, "categoria")}
-                        </p>
-                        <h3 className="mt-1 text-lg font-bold text-[#1b4332]">
-                          {nomeMaterial(material)}
-                        </h3>
-                        <p className="mt-1 text-xs text-[#68756d]">
-                          {[textoCampo(material, "fabricante"), textoCampo(material, "linha_modelo")]
-                            .filter(Boolean)
-                            .join(" · ") || "Fonte não informada"}
-                        </p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-[#edf4ee] px-3 py-1 text-xs font-semibold text-[#256a4a]">
-                        Validado
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Paywall visual com prévia desfocada do placar + dossiê */}
-                <div className="relative overflow-hidden rounded-3xl border border-[#dce5dd] bg-white p-5 sm:p-8 shadow-2xs">
-                  <div
-                    className="pointer-events-none select-none blur-[5px] opacity-65"
-                    aria-hidden="true"
-                  >
-                    <div className="flex items-center gap-2 border-b border-[#e8eee8] pb-3">
-                      <Trophy size={16} className="text-[#1b4332]" />
-                      <p className="text-sm font-bold text-[#1b4332]">
-                        Dossiê Completo: Notas 0–10, Simulação Física (Watts/BTU) &amp; Placar Técnico
-                      </p>
-                    </div>
-
-                    <div className="mt-4 grid gap-4 md:grid-cols-2">
-                      {criteriosPreview.map((item) => (
-                        <div
-                          key={item.label}
-                          className="rounded-xl border border-[#e8eee8] bg-[#fafbf9] p-4"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-bold text-[#1b4332]">{item.label}</p>
-                            <span className="rounded-full bg-[#edf4ee] px-2.5 py-0.5 text-[11px] font-semibold text-[#1b4332]">
-                              Vencedor calculado
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[11px] text-[#68756d]">{item.dica}</p>
-                          <div className="mt-3 space-y-2">
-                            <div className="h-2.5 overflow-hidden rounded-full bg-[#e6ece7]">
-                              <div className="h-full rounded-full bg-[#1b4332]" style={{ width: item.wA }} />
-                            </div>
-                            <div className="h-2.5 overflow-hidden rounded-full bg-[#e6ece7]">
-                              <div className="h-full rounded-full bg-[#749c82]" style={{ width: item.wB }} />
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-5 grid gap-4 md:grid-cols-3">
-                      {[
-                        "Simulação em Watts/BTU & Mofo ISO 13788",
-                        "Conformidade NBR 15220 & NBR 15575",
-                        "Checklist de Obra + Fichas Técnicas",
-                      ].map((titulo) => (
-                        <div key={titulo} className="rounded-xl bg-[#f8f6f1] p-4">
-                          <p className="text-xs font-bold text-[#1b4332]">{titulo}</p>
-                          <div className="mt-2.5 h-2.5 w-4/5 rounded bg-[#d8e6dc]" />
-                          <div className="mt-2 h-2.5 w-full rounded bg-[#e7eee8]" />
-                          <div className="mt-2 h-2.5 w-2/3 rounded bg-[#e7eee8]" />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Cartão central de desbloqueio comercial (R$ 9,90 lançamento) */}
-                  <div className="absolute inset-0 flex items-center justify-center bg-[#f8f6f1]/75 p-4 backdrop-blur-[2px]">
-                    <div className="w-full max-w-xl rounded-2xl border border-[#1b4332]/20 bg-white p-6 text-center shadow-xl sm:p-8">
-                      <span className="mx-auto inline-flex size-11 items-center justify-center rounded-2xl bg-[#edf4ee] text-[#1b4332]">
-                        <LockKeyhole size={20} />
-                      </span>
-                      <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#C86D51]">
-                        Preço de Lançamento · Dossiê PDF A4 Multipágina
-                      </p>
-                      <h3 className="mt-1.5 font-display text-2xl font-medium text-[#1b4332] sm:text-3xl">
-                        De <span className="line-through opacity-55">R$ 19,90</span> por{" "}
-                        <span className="font-bold text-[#256a4a]">R$ 9,90</span>
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-[#526157]">
-                        Veredito com notas 0–10, simulação estimada em Watts/BTU, risco de mofo (ISO
-                        13788), quadro NBR 15220/15575 e checklist de obra em PDF.
-                      </p>
-
-                      <div className="mt-5 flex flex-col justify-center gap-2.5 sm:flex-row">
-                        <button
-                          type="button"
-                          onClick={rolarParaPedido}
-                          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1b4332] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#256a4a] cursor-pointer"
-                        >
-                          <FileText size={16} />
-                          <span>Solicitar dossiê (R$ 9,90)</span>
-                        </button>
-                        <a
-                          href={buildWhatsAppUrl(mensagemWhatsApp)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-2 rounded-full border border-[#25D366]/40 bg-[#EBFBF1] px-5 py-3 text-sm font-semibold text-[#156936] transition hover:bg-[#DCF6E6]"
-                        >
-                          <WhatsAppIcon className="size-4 text-[#1FA855]" />
-                          <span>Pedir via WhatsApp</span>
-                        </a>
-                      </div>
-
-                      {/* Desbloqueio discreto por Código de Acesso */}
-                      <div className="mt-4 border-t border-[#e8eee8] pt-3.5">
-                        {!mostrarInputCodigo ? (
-                          <button
-                            type="button"
-                            onClick={() => setMostrarInputCodigo(true)}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#256a4a] underline underline-offset-4 hover:opacity-80 cursor-pointer"
-                          >
-                            <KeyRound size={13} />
-                            Já tem código de acesso? Desbloquear na hora
-                          </button>
-                        ) : (
-                          <form
-                            onSubmit={handleDesbloquearCodigo}
-                            className="mx-auto mt-1 flex max-w-sm flex-col gap-2 sm:flex-row"
-                          >
-                            <input
-                              type="text"
-                              value={codigoInput}
-                              onChange={(e) => setCodigoInput(e.target.value.toUpperCase())}
-                              placeholder="Digite seu código"
-                              autoComplete="off"
-                              className="flex-1 rounded-xl border border-[#c6d3c9] bg-[#fafbf8] px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#18221f]"
-                            />
-                            <button
-                              type="submit"
-                              disabled={validandoCodigo}
-                              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1b4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#256a4a] disabled:opacity-60 cursor-pointer"
-                            >
-                              {validandoCodigo ? (
-                                <LoaderCircle size={14} className="animate-spin" />
-                              ) : (
-                                "Liberar"
-                              )}
-                            </button>
-                          </form>
-                        )}
-                        {erroCodigo && (
-                          <p className="mt-2 text-xs font-medium text-[#8C3122]">{erroCodigo}</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
+            ) : null}
           </section>
         )}
 
-        {detalhesDesbloqueados && dossieCompleto ? (
+        {detalhes && dossieCompleto ? (
           <section className="rounded-[1.75rem] border border-[#dce5dd] bg-[#edf3ed] p-6 sm:p-8 text-[#26342c]">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl">
@@ -1416,15 +1031,7 @@ function ComparadorMateriaisPage() {
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() =>
-                    exportarDossiePdfAvancado(
-                      detalhesDesbloqueados.a,
-                      detalhesDesbloqueados.b,
-                      dossieCompleto,
-                      selectedCity,
-                      form.orientacao,
-                    )
-                  }
+                  onClick={baixarPdf}
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-[#1b4332]/25 bg-white px-5 py-3 text-xs font-semibold text-[#1b4332] transition hover:border-[#1b4332] cursor-pointer sm:text-sm"
                 >
                   <FileDown size={16} />
@@ -1441,37 +1048,30 @@ function ComparadorMateriaisPage() {
               </div>
             </div>
           </section>
-        ) : (
+        ) : null}
         <section
           id="solicitar-comparativo"
-          className="scroll-mt-20 overflow-hidden rounded-[1.75rem] border border-[#dce5dd] bg-[#edf3ed] text-[#26342c]"
+          className="mt-6 scroll-mt-20 overflow-hidden rounded-[1.75rem] border border-[#dce5dd] bg-[#edf3ed] text-[#26342c]"
         >
           <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-[1fr_.85fr] lg:p-10">
             <div className="flex flex-col justify-between gap-6">
               <div>
                 <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#d8e6dc] bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#256a4a]">
                   <Sparkles size={14} className="shrink-0" />
-                  Dossiê Comparativo + Cruzamento INMET &amp; NBR 15220
+                  PDF gratuito da comparação
                 </span>
                 <h2 className="mt-5 max-w-xl font-display text-3xl leading-tight text-[#1b4332] sm:text-4xl">
-                  Qual desses dois funciona melhor no clima da sua obra?
+                  Leve a comparação em PDF para a sua obra.
                 </h2>
                 <p className="mt-4 max-w-2xl text-sm leading-6 text-[#526157]">
-                  Informe a cidade (ou CEP) e a orientação da fachada para receber o dossiê completo
-                  em PDF A4 — com simulação física em Watts/BTU, risco de mofo no inverno, quadro
-                  normativo e checklist de obra.
-                </p>
-                <p className="mt-3 rounded-xl bg-white/85 px-4 py-2.5 text-sm font-bold text-[#1b4332]">
-                  Preço de lançamento:{" "}
-                  <span className="line-through font-normal text-[#68756d]">R$ 19,90</span>{" "}
-                  <span className="text-[#256a4a]">R$ 9,90</span>{" "}
-                  <span className="font-normal text-xs text-[#526157]">(via PIX na confirmação)</span>
+                  Tudo o que está na tela, em um PDF A4 com as fontes de cada dado. É gratuito: pedimos
+                  só o seu contato.
                 </p>
                 <div className="mt-6 grid gap-2 sm:grid-cols-2">
                   {[
                     "Veredito executivo com notas 0–10 para sua cidade",
                     "Simulação física: calor (Watts/BTU) e mofo",
-                    "Quadro de conformidade ABNT NBR 15220 e NBR 15575",
+                    "Verificação pela NBR 15575, com a zona da sua cidade",
                     "Checklist de execução em obra + fichas técnicas em PDF",
                   ].map((x) => (
                     <p key={x} className="flex items-start gap-2 text-sm text-[#405047]">
@@ -1510,31 +1110,38 @@ function ComparadorMateriaisPage() {
                     <Check />
                   </span>
                   <h3 className="mt-4 text-xl font-bold text-[#1b4332]">
-                    Pedido registrado com sucesso!
+                    Seu PDF está pronto!
                   </h3>
                   <p className="mt-2 text-sm text-[#68756d]">
-                    Recebemos os dois materiais e a localização da sua obra. Se quiser agilizar o
-                    PIX de lançamento (R$ 9,90) e receber o PDF mais rápido, fale agora no WhatsApp:
+                    O download começou. Se trocar os materiais ou a cidade, é só baixar de novo.
                   </p>
+                  <button
+                    type="button"
+                    onClick={exportarPdf}
+                    className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[#1b4332] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#256a4a] cursor-pointer"
+                  >
+                    <FileDown size={16} />
+                    <span>Baixar PDF</span>
+                  </button>
                   <a
-                    href={buildWhatsAppUrl(mensagemWhatsApp)}
+                    href={buildWhatsAppUrl("Olá! Usei o Comparador de Materiais do Vector-X e quero tirar uma dúvida.")}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#1EBE5D]"
+                    className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#156936]"
                   >
                     <WhatsAppIcon className="size-4" />
-                    <span>Finalizar via WhatsApp</span>
+                    <span>Tirar uma dúvida no WhatsApp</span>
                   </a>
                 </div>
               ) : (
                 <form onSubmit={enviarSolicitacao} className="grid gap-3">
                   <h3 className="text-lg font-bold text-[#1b4332]">
-                    Solicite seu comparativo (R$ 9,90)
+                    Baixar o PDF gratuito
                   </h3>
                   <p className="text-sm text-[#68756d]">
                     {materialA && materialB
                       ? `Selecionados: ${nomeMaterial(materialA)} vs ${nomeMaterial(materialB)}`
-                      : "Escolha os dois materiais acima para vincular ao pedido."}
+                      : "Escolha os dois materiais acima."}
                   </p>
                   <label className="text-xs font-semibold">
                     Nome
@@ -1556,30 +1163,6 @@ function ComparadorMateriaisPage() {
                       autoComplete="email"
                     />
                   </label>
-                  <label className="text-xs font-semibold">
-                    CEP (opcional)
-                    <input
-                      value={form.cep}
-                      onChange={(e) =>
-                        setForm({ ...form, cep: e.target.value.replace(/\D/g, "").slice(0, 8) })
-                      }
-                      placeholder="00000-000"
-                      inputMode="numeric"
-                      maxLength={9}
-                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-sm"
-                      autoComplete="postal-code"
-                    />
-                  </label>
-                  {form.logradouro && (
-                    <div className="grid gap-2 rounded-xl bg-[#f8f6f1] p-3 text-xs text-[#526157]">
-                      <p>
-                        <strong>Logradouro:</strong> {form.logradouro}
-                      </p>
-                      <p>
-                        <strong>Bairro:</strong> {form.bairro || "Não informado"}
-                      </p>
-                    </div>
-                  )}
                   <label className="text-xs font-semibold">
                     Cidade/UF da obra
                     <div className="relative mt-1.5">
@@ -1676,8 +1259,8 @@ function ComparadorMateriaisPage() {
                       className="mt-0.5 size-4 shrink-0 accent-[#256a4a]"
                     />
                     <span>
-                      Autorizo o uso do meu contato e endereço para atendimento do comparativo. Leia
-                      a{" "}
+                      Autorizo a EcomindsX a guardar meu contato e falar comigo sobre este
+                      comparativo. Leia a{" "}
                       <Link
                         to="/privacidade"
                         target="_blank"
@@ -1699,7 +1282,7 @@ function ComparadorMateriaisPage() {
                     className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#256a4a] px-5 py-3.5 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting ? <LoaderCircle size={17} className="animate-spin" /> : null}
-                    {submitting ? "Enviando pedido…" : "Solicitar comparativo (R$ 9,90)"}
+                    {submitting ? "Preparando o PDF…" : "Baixar PDF gratuito"}
                     <ArrowRight size={16} />
                   </button>
                   {(!materialA || !materialB) && (
@@ -1707,16 +1290,11 @@ function ComparadorMateriaisPage() {
                       Escolha os materiais no comparador acima para continuar.
                     </p>
                   )}
-                  <p className="text-xs leading-5 text-[#68756d]">
-                    Nada é cobrado automaticamente aqui. Enviamos o PIX (R$ 9,90) e o PDF pelo seu
-                    contato.
-                  </p>
                 </form>
               )}
             </div>
           </div>
         </section>
-        )}
         <a
           href="#topo"
           onClick={(e) => {
@@ -1740,7 +1318,7 @@ export const Route = createFileRoute("/comparador-materiais")({
       {
         name: "description",
         content:
-          "Solicite o dossiê comparativo técnico de paredes, vidros e coberturas com notas 0–10, simulação física em Watts/BTU, risco de mofo ISO 13788 e PDF A4.",
+          "Compare de graça paredes, vidros e coberturas no clima da sua cidade: nota de 0 a 10, calor em Watts/BTU, risco de mofo e verificação pela NBR 15575.",
       },
     ],
   }),
