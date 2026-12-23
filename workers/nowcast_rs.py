@@ -139,6 +139,7 @@ def _leituras_open_meteo(est, agora_utc):
                 "pressao": _num(pres),
                 "chuva": _num(chuva),
                 "wcode": int(wcode) if wcode is not None else None,
+                "fonte": "open-meteo",
             })
     return out
 
@@ -166,6 +167,7 @@ def leituras(est, agora_utc):
                     "pressao": _num(d.get("PRE_INS")),
                     "chuva": _num(d.get("CHUVA")),
                     "wcode": None,
+                    "fonte": "inmet",
                 })
         except Exception as exc:
             print(
@@ -240,6 +242,7 @@ def avaliar(est, agora_utc, cfg):
         "severo": severo,
         "idade_min": round(idade),
         "hora_brt": ult["dt"].astimezone(BRT).strftime("%H:%M"),
+        "fonte": ult.get("fonte"),
     }
 
 
@@ -309,14 +312,29 @@ def enviar_auditoria_ntfy(cfg, cidade_nome, topico_origem, titulo, mensagem):
 
 def montar(cidade, est, res, aviso, urgente):
     if urgente:
-        cab = f"ABRIGUE-SE AGORA: tempestade severa se aproximando de {cidade['nome']}"
+        cab = (
+            f"ABRIGUE-SE AGORA: tempestade severa se aproximando de {cidade['nome']}"
+            if res.get("fonte") == "inmet"
+            else f"ABRIGUE-SE AGORA: possivel tempestade severa se aproximando de {cidade['nome']}"
+        )
     else:
-        cab = f"ATENCAO: tempo severo detectado a oeste de {cidade['nome']}"
-    linhas = [
-        cab, "",
-        f"Estacao {est['nome']} ({est['dist_km']} km a montante, leitura das {res['hora_brt']} BRT): "
-        + "; ".join(res["motivos"]) + ".",
-    ]
+        cab = (
+            f"ATENCAO: tempo severo detectado a oeste de {cidade['nome']}"
+            if res.get("fonte") == "inmet"
+            else f"ATENCAO: possivel tempo severo a oeste de {cidade['nome']}"
+        )
+    # So chama de leitura de estacao o que foi medido pelo INMET
+    if res.get("fonte") == "inmet":
+        origem = (
+            f"Estacao {est['nome']} ({est['dist_km']} km a montante, "
+            f"leitura das {res['hora_brt']} BRT)"
+        )
+    else:
+        origem = (
+            f"Estimativa do modelo Open-Meteo para a regiao de {est['nome']} "
+            f"({est['dist_km']} km a montante, {res['hora_brt']} BRT)"
+        )
+    linhas = [cab, "", f"{origem}: " + "; ".join(res["motivos"]) + "."]
     if aviso:
         linhas.append(f"Aviso INMET em vigor: {aviso['evento']} ({aviso['severidade']}).")
     else:
