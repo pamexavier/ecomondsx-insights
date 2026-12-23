@@ -50,7 +50,7 @@ CFG_PADRAO = {
 def carregar_cfg():
     cfg = dict(CFG_PADRAO)
     if CFG_PATH.exists():
-        cfg.update(json.loads(CFG_PATH.read_text(encoding="utf-8")))
+        cfg.update(json.loads(CFG_PATH.read_text(encoding="utf-8-sig")))
     return cfg
 
 
@@ -435,7 +435,7 @@ def main():
                 print(f"  {e['codigo']}  {e['nome']:<28} {e['dist_km']} km, azimute {e['azim']}")
         return
 
-    estado = json.loads(STATE_PATH.read_text(encoding="utf-8")) if STATE_PATH.exists() else {}
+    estado = json.loads(STATE_PATH.read_text(encoding="utf-8-sig")) if STATE_PATH.exists() else {}
     if a.simular:
         checar(cfg, estado, simular=True)
         return
