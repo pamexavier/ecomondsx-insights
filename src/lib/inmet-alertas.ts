@@ -367,7 +367,8 @@ export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): A
       ? [...new Set(encontrados.map((m) => m.mesorregiao))]
       : TODAS_MESORREGIOES_RS;
     const { severidade, nivel } = classificarSeveridadeDefesaCivil(titulo);
-    const slug = linkMatch[1].replace(/^\/+/, "").slice(0, 90);
+    // Endereço inteiro: avisos do mesmo tipo só diferem no fim, no nome do município.
+    const slug = linkMatch[1].replace(/^\/+/, "");
 
     alertas.push({
       id: `dcrs-${slug}`,
