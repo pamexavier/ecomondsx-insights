@@ -105,11 +105,11 @@ export const Route = createFileRoute("/api/entorno-osm")({
           }
 
           return response;
-        } catch (err: any) {
+        } catch (err) {
+          console.error("[api/entorno-osm] Falha no Overpass:", err);
           return new Response(
             JSON.stringify({
-              erro: "Overpass temporariamente indisponível",
-              detalhe: String(err?.message || err),
+              erro: "Dados do entorno temporariamente indisponíveis",
             }),
             {
               status: 502,

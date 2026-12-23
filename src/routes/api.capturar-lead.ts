@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
+import { ERRO_LIMITE, extrairIp, limiteLeads } from "@/lib/limite-requisicoes";
 
 const SUPABASE_URL_FALLBACK = "https://grcayroeyqsmoahaagbh.supabase.co";
 const PERFIS_VALIDOS = new Set([
@@ -23,12 +24,17 @@ function runtimeEnv(): RuntimeEnv {
   ).process?.env ?? {};
 }
 
-function jsonResponse(body: object, status = 200): Response {
+function jsonResponse(
+  body: object,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 }
@@ -44,6 +50,13 @@ export const Route = createFileRoute("/api/capturar-lead")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const limite = limiteLeads.consumir(extrairIp(request));
+        if (limite.bloqueado) {
+          return jsonResponse({ ok: false, salvo: false, erro: ERRO_LIMITE }, 429, {
+            "Retry-After": String(limite.retryAfterSec),
+          });
+        }
+
         let body: Record<string, unknown> = {};
         try {
           body = (await request.json()) as Record<string, unknown>;

@@ -1,16 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  cabecalhoRetryAfter,
   criarClienteSupabaseAdmin,
   runtimeEnv,
-  validarCodigoAcesso,
+  validarCodigoComLimite,
 } from "@/lib/acesso-servidor";
 
-function jsonResponse(body: object, status = 200): Response {
+function jsonResponse(
+  body: object,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 }
@@ -34,13 +40,14 @@ export const Route = createFileRoute("/api/comparativo-materiais")({
         const codigoHeader = request.headers.get("x-vectorx-codigo") ?? "";
         const codigo = body.codigo || codigoHeader;
 
-        const validacao = await validarCodigoAcesso(env, codigo, {
+        const validacao = await validarCodigoComLimite(request, env, codigo, {
           atualizarUltimoAcesso: true,
         });
         if (!validacao.autorizado) {
           return jsonResponse(
             { autorizado: false, erro: validacao.erro },
             validacao.status,
+            cabecalhoRetryAfter(validacao.retryAfterSec),
           );
         }
 
