@@ -13,7 +13,6 @@ import {
   Flame,
   Leaf,
   LoaderCircle,
-  MapPin,
   Search,
   Share2,
   ShieldCheck,
@@ -23,6 +22,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { SeletorMateriais, type Material } from "@/components/SeletorMateriais";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   exportarDossiePdfAvancado,
   formatarMetrica,
@@ -88,6 +88,14 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
 const CAMPOS_CATALOGO_PUBLICO =
   "id, codigo_material, categoria, subcategoria, nome_simples, nome_material, fabricante, linha_modelo, composicao_exata, espessura_mm, u_w_m2k, ct_kj_m2k, fs_fator_solar, tl_luz_visivel_pct, rw_acustico_db, faixa_custo, onde_brilha, onde_pega, norma_referencia, fonte_documento, pagina_ou_tabela, status_revisao";
 
+function formatarTelefone(valor: string): string {
+  const d = valor.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").slice(0, 11);
+  if (d.length <= 2) return d;
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  const corte = d.length === 11 ? 7 : 6;
+  return `(${d.slice(0, 2)}) ${d.slice(2, corte)}-${d.slice(corte)}`;
+}
+
 function ComparadorMateriaisPage() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,13 +113,15 @@ function ComparadorMateriaisPage() {
   const [climateError, setClimateError] = useState("");
   const [form, setForm] = useState({
     nome: "",
-    contato: "",
+    whatsapp: "",
+    email: "",
     orientacao: "",
     consentimento: false,
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [janelaPdf, setJanelaPdf] = useState(false);
   const cityRequestRef = useRef(0);
 
   useEffect(() => {
@@ -197,7 +207,7 @@ function ComparadorMateriaisPage() {
       if (requestId === cityRequestRef.current) {
         setCities(error ? [] : ((data ?? []) as MunicipioSelecionado[]));
         setCityLoading(false);
-        if (error) setSubmitError("Não foi possível buscar a cidade. Use o CEP ou tente novamente.");
+        if (error) setSubmitError("Não foi possível buscar a cidade. Tente novamente.");
       }
     }, 250);
     return () => {
@@ -310,16 +320,24 @@ function ComparadorMateriaisPage() {
   // O contato é pedido uma vez por visita; depois disso o PDF sai direto.
   const baixarPdf = () => {
     if (submitted) exportarPdf();
-    else rolarParaPedido();
-  };
-
-  const rolarParaPedido = () => {
-    document.getElementById("solicitar-comparativo")?.scrollIntoView({ behavior: "smooth" });
+    else {
+      setSubmitError("");
+      setJanelaPdf(true);
+    }
   };
 
   const enviarSolicitacao = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!materialA || !materialB || !selectedCity || !form.consentimento) return;
+    if (!materialA || !materialB || !form.consentimento) return;
+    if (!selectedCity) {
+      setSubmitError("Escolha a cidade na lista que aparece ao digitar.");
+      return;
+    }
+    const telefone = form.whatsapp.replace(/\D/g, "");
+    if (telefone.length < 10) {
+      setSubmitError("Informe o WhatsApp com DDD.");
+      return;
+    }
     setSubmitting(true);
     setSubmitError("");
     try {
@@ -328,7 +346,7 @@ function ComparadorMateriaisPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nome: form.nome.trim(),
-          contato: form.contato.trim(),
+          contato: [formatarTelefone(form.whatsapp), form.email.trim()].filter(Boolean).join(" · "),
           municipio_id: selectedCity.id,
           cidade_nome: selectedCity.nome,
           uf: selectedCity.uf,
@@ -566,6 +584,11 @@ function ComparadorMateriaisPage() {
                       </select>
                     </label>
                   </div>
+                  {climateError && (
+                    <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                      {climateError}
+                    </p>
+                  )}
                   {dossieCompleto.climaInmet && (
                     <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#e8eee8] pt-3 text-xs text-[#526157]">
                       <span className="font-semibold text-[#1b4332]">
@@ -1010,6 +1033,18 @@ function ComparadorMateriaisPage() {
                 </div>
               </div>
             ) : null}
+            {dossieCompleto && (
+              <div className="pointer-events-none sticky bottom-4 z-30 mt-5 flex pr-16 sm:justify-center sm:pr-0">
+                <button
+                  type="button"
+                  onClick={baixarPdf}
+                  className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-5 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:bg-[#256a4a] cursor-pointer"
+                >
+                  <FileDown size={17} />
+                  Baixar PDF gratuito
+                </button>
+              </div>
+            )}
           </section>
         )}
 
@@ -1103,15 +1138,44 @@ function ComparadorMateriaisPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white p-5 text-[#26342c] sm:p-6">
+            <div className="flex flex-col justify-center gap-3 rounded-2xl bg-white p-5 text-[#26342c] sm:p-6">
+              <p className="text-lg font-bold text-[#1b4332]">Baixar o PDF gratuito</p>
+              <p className="text-sm text-[#68756d]">
+                {materialA && materialB
+                  ? `${nomeMaterial(materialA)} vs ${nomeMaterial(materialB)}`
+                  : "Escolha os dois materiais no comparador acima."}
+              </p>
+              <button
+                type="button"
+                onClick={baixarPdf}
+                disabled={!dossieCompleto}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#256a4a] px-5 py-3.5 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FileDown size={17} />
+                Baixar PDF gratuito
+              </button>
+            </div>
+          </div>
+        </section>
+        <a
+          href="#topo"
+          onClick={(e) => {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          className="mx-auto mt-7 flex w-fit items-center gap-2 text-sm font-semibold text-[#256a4a]"
+        >
+          <ArrowDown size={15} className="rotate-180" />
+          Voltar ao comparador
+        </a>
+        <Dialog open={janelaPdf} onOpenChange={setJanelaPdf}>
+          <DialogContent className="block max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-2xl border-[#dce5dd] bg-white p-5 text-[#26342c] sm:p-6">
               {submitted ? (
                 <div className="flex min-h-64 flex-col items-center justify-center text-center">
                   <span className="flex size-12 items-center justify-center rounded-full bg-[#edf4ee] text-[#256a4a]">
                     <Check />
                   </span>
-                  <h3 className="mt-4 text-xl font-bold text-[#1b4332]">
-                    Seu PDF está pronto!
-                  </h3>
+                  <DialogTitle className="mt-4 text-xl font-bold text-[#1b4332]">Seu PDF está pronto!</DialogTitle>
                   <p className="mt-2 text-sm text-[#68756d]">
                     O download começou. Se trocar os materiais ou a cidade, é só baixar de novo.
                   </p>
@@ -1135,31 +1199,44 @@ function ComparadorMateriaisPage() {
                 </div>
               ) : (
                 <form onSubmit={enviarSolicitacao} className="grid gap-3">
-                  <h3 className="text-lg font-bold text-[#1b4332]">
-                    Baixar o PDF gratuito
-                  </h3>
-                  <p className="text-sm text-[#68756d]">
+                  <DialogTitle className="pr-8 text-lg font-bold text-[#1b4332]">Baixar o PDF gratuito</DialogTitle>
+                  <DialogDescription className="text-sm text-[#68756d]">
                     {materialA && materialB
-                      ? `Selecionados: ${nomeMaterial(materialA)} vs ${nomeMaterial(materialB)}`
-                      : "Escolha os dois materiais acima."}
-                  </p>
+                      ? `${nomeMaterial(materialA)} vs ${nomeMaterial(materialB)}`
+                      : "Escolha os dois materiais no comparador."}
+                  </DialogDescription>
                   <label className="text-xs font-semibold">
                     Nome
                     <input
                       required
                       value={form.nome}
                       onChange={(e) => setForm({ ...form, nome: e.target.value })}
-                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-sm"
+                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-base sm:text-sm"
                       autoComplete="name"
                     />
                   </label>
                   <label className="text-xs font-semibold">
-                    WhatsApp ou e-mail
+                    WhatsApp com DDD
                     <input
                       required
-                      value={form.contato}
-                      onChange={(e) => setForm({ ...form, contato: e.target.value })}
-                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-sm"
+                      type="tel"
+                      inputMode="tel"
+                      value={form.whatsapp}
+                      onChange={(e) =>
+                        setForm({ ...form, whatsapp: formatarTelefone(e.target.value) })
+                      }
+                      placeholder="(51) 99999-9999"
+                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-base sm:text-sm"
+                      autoComplete="tel-national"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold">
+                    E-mail <span className="font-normal text-[#68756d]">(opcional)</span>
+                    <input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-base sm:text-sm"
                       autoComplete="email"
                     />
                   </label>
@@ -1178,7 +1255,7 @@ function ComparadorMateriaisPage() {
                           setCityQuery(e.target.value);
                         }}
                         placeholder="Digite o nome da cidade"
-                        className="w-full rounded-xl border border-[#dce5dd] py-3 pl-9 pr-3 text-sm"
+                        className="w-full rounded-xl border border-[#dce5dd] py-3 pl-9 pr-3 text-base sm:text-sm"
                         autoComplete="off"
                       />
                     </div>
@@ -1208,48 +1285,6 @@ function ComparadorMateriaisPage() {
                       ))}
                     </div>
                   )}
-                  {selectedCity && (
-                    <div className="rounded-xl bg-[#edf4ee] p-3 text-sm">
-                      <p className="flex items-center gap-2 font-semibold text-[#1b4332]">
-                        <MapPin size={15} />
-                        Zona {selectedCity.zona}
-                        {selectedCity.subzona} · {selectedCity.nome}/{selectedCity.uf}
-                      </p>
-                      {zone && (
-                        <p className="mt-1 text-xs text-[#526157]">
-                          {textoCampo(zone as Material, "nome", "descricao", "resumo_climatico")}
-                        </p>
-                      )}
-                      {guidelines.length > 0 && (
-                        <ul className="mt-2 list-disc pl-5 text-xs text-[#526157]">
-                          {guidelines.slice(0, 2).map((g, i) => (
-                            <li key={String(g.id ?? i)}>
-                              {textoCampo(g as Material, "diretriz", "nome")}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                  {climateError && (
-                    <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                      {climateError}
-                    </p>
-                  )}
-                  <label className="text-xs font-semibold">
-                    Orientação principal da fachada{" "}
-                    <span className="font-normal text-[#68756d]">(opcional)</span>
-                    <select
-                      value={form.orientacao}
-                      onChange={(e) => setForm({ ...form, orientacao: e.target.value })}
-                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] bg-white px-3 py-3 text-sm"
-                    >
-                      <option value="">Ainda não sei</option>
-                      {["Norte", "Sul", "Leste", "Oeste"].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                  </label>
                   <label className="flex items-start gap-2 rounded-xl border border-[#dce5dd] p-3 text-xs leading-5 text-[#526157]">
                     <input
                       required
@@ -1278,34 +1313,17 @@ function ComparadorMateriaisPage() {
                   )}
                   <button
                     type="submit"
-                    disabled={!materialA || !materialB || !selectedCity || !form.consentimento || submitting}
+                    disabled={!form.consentimento || submitting}
                     className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#256a4a] px-5 py-3.5 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting ? <LoaderCircle size={17} className="animate-spin" /> : null}
                     {submitting ? "Preparando o PDF…" : "Baixar PDF gratuito"}
                     <ArrowRight size={16} />
                   </button>
-                  {(!materialA || !materialB) && (
-                    <p className="text-xs text-[#68756d]">
-                      Escolha os materiais no comparador acima para continuar.
-                    </p>
-                  )}
                 </form>
               )}
-            </div>
-          </div>
-        </section>
-        <a
-          href="#topo"
-          onClick={(e) => {
-            e.preventDefault();
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          className="mx-auto mt-7 flex w-fit items-center gap-2 text-sm font-semibold text-[#256a4a]"
-        >
-          <ArrowDown size={15} className="rotate-180" />
-          Voltar ao comparador
-        </a>
+          </DialogContent>
+        </Dialog>
       </div>
     </main>
   );
