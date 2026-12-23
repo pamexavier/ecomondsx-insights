@@ -834,7 +834,7 @@ export function exportarDossiePdfAvancado(
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   // A Helvetica embutida no jsPDF não tem estes sinais e imprime lixo no lugar deles.
   const paraPdf = (t: string) =>
-    t.replace(/≤ ?/g, "até ").replace(/≥ ?/g, "mínimo ").replace(/✓ ?/g, "- ").replace(/[−–—]/g, "-");
+    t.replace(/≤ ?/g, "até ").replace(/≥ ?/g, "mínimo ").replace(/✓ ?/g, "- ").replace(/ΔT/g, "dT").replace(/≈/g, "~").replace(/[−–—]/g, "-");
   const textoOriginal = pdf.text.bind(pdf);
   pdf.text = ((t: string | string[], ...resto: unknown[]) =>
     (textoOriginal as (...args: unknown[]) => unknown)(
@@ -890,7 +890,12 @@ export function exportarDossiePdfAvancado(
   pdf.text("ECOMINDSX  |  VECTOR-X  ·  DOSSIÊ TÉCNICO COMPARATIVO DE MATERIAIS", margin, 11);
   pdf.setTextColor(255, 255, 255);
   pdf.setFontSize(15.5);
-  pdf.text(`${nomeMaterial(a)}  vs  ${nomeMaterial(b)}`.slice(0, 76), margin, 22);
+  const titulo = `${nomeMaterial(a)}  vs  ${nomeMaterial(b)}`;
+  for (let corpo = 15.5; corpo > 7 && pdf.getTextWidth(titulo) > contentW; ) {
+    corpo -= 0.5;
+    pdf.setFontSize(corpo);
+  }
+  pdf.text(titulo, margin, 22);
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(8.2);
   const subHeader = [
