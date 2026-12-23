@@ -310,19 +310,10 @@ def enviar_auditoria_ntfy(cfg, cidade_nome, topico_origem, titulo, mensagem):
         print(f"Aviso: falha ao enviar copia de auditoria: {exc}")
 
 
-def montar(cidade, est, res, aviso, urgente):
-    if urgente:
-        cab = (
-            f"ABRIGUE-SE AGORA: tempestade severa se aproximando de {cidade['nome']}"
-            if res.get("fonte") == "inmet"
-            else f"ABRIGUE-SE AGORA: possivel tempestade severa se aproximando de {cidade['nome']}"
-        )
-    else:
-        cab = (
-            f"ATENCAO: tempo severo detectado a oeste de {cidade['nome']}"
-            if res.get("fonte") == "inmet"
-            else f"ATENCAO: possivel tempo severo a oeste de {cidade['nome']}"
-        )
+MAX_PONTOS_NO_ALERTA = 3
+
+
+def descrever_ponto(est, res):
     # So chama de leitura de estacao o que foi medido pelo INMET
     if res.get("fonte") == "inmet":
         origem = (
@@ -334,7 +325,29 @@ def montar(cidade, est, res, aviso, urgente):
             f"Estimativa do modelo Open-Meteo para a regiao de {est['nome']} "
             f"({est['dist_km']} km a montante, {res['hora_brt']} BRT)"
         )
-    linhas = [cab, "", f"{origem}: " + "; ".join(res["motivos"]) + "."]
+    return f"{origem}: " + "; ".join(res["motivos"]) + "."
+
+
+def montar(cidade, achados, aviso, urgente):
+    """achados: lista de (estacao, resultado), do mais grave/proximo ao menos."""
+    medido = any(
+        res.get("fonte") == "inmet" and (res["severo"] or not urgente)
+        for _, res in achados
+    )
+    if urgente:
+        cab = (
+            f"ABRIGUE-SE AGORA: {'' if medido else 'possivel '}"
+            f"tempestade severa se aproximando de {cidade['nome']}"
+        )
+    elif medido:
+        cab = f"ATENCAO: tempo severo detectado a oeste de {cidade['nome']}"
+    else:
+        cab = f"ATENCAO: possivel tempo severo a oeste de {cidade['nome']}"
+    linhas = [cab, ""]
+    linhas += [descrever_ponto(est, res) for est, res in achados[:MAX_PONTOS_NO_ALERTA]]
+    restantes = len(achados) - MAX_PONTOS_NO_ALERTA
+    if restantes > 0:
+        linhas.append(f"Mais {restantes} ponto(s) proximo(s) com sinal de tempo severo.")
     if aviso:
         linhas.append(f"Aviso INMET em vigor: {aviso['evento']} ({aviso['severidade']}).")
     else:
@@ -347,6 +360,19 @@ def montar(cidade, est, res, aviso, urgente):
         "Servico informativo e experimental: nao substitui a Defesa Civil (SMS 40199).",
     ]
     return "\n".join(linhas)
+
+
+def em_cooldown(estado, cidade_nome, urgente, agora_utc, minutos):
+    """Um alerta por cidade a cada intervalo; so um agravamento fura a espera."""
+    def recente(valor):
+        return bool(valor) and agora_utc - datetime.fromisoformat(valor) < timedelta(minutes=minutos)
+
+    # Chaves "Cidade@ESTACAO" sao do formato antigo, com um alerta por estacao
+    if any(k.startswith(f"{cidade_nome}@") and recente(v) for k, v in estado.items()):
+        return True
+    if recente(estado.get(f"{cidade_nome}#urgente")):
+        return True
+    return not urgente and recente(estado.get(cidade_nome))
 
 
 def checar(cfg, estado, simular=False):
@@ -364,70 +390,75 @@ def checar(cfg, estado, simular=False):
     disparos = 0
     cache = {}
     for cidade in cfg["cidades"]:
+        achados = []
         for est in estacoes_a_montante(cidade, estacoes, cfg):
             if simular:
-                res = {
+                achados.append((est, {
                     "motivos": ["TESTE: rajada de 95 km/h"],
                     "severo": True,
                     "idade_min": 0,
                     "hora_brt": agora_brt.strftime("%H:%M"),
-                }
-            else:
-                if est["codigo"] not in cache:
-                    try:
-                        cache[est["codigo"]] = avaliar(est, agora_utc, cfg)
-                    except Exception as e:
-                        print(f"  (falha na estacao {est['codigo']}: {e})", file=sys.stderr)
-                        cache[est["codigo"]] = None
-                res = cache[est["codigo"]]
-            if not res:
-                continue
+                }))
+                break
+            if est["codigo"] not in cache:
+                try:
+                    cache[est["codigo"]] = avaliar(est, agora_utc, cfg)
+                except Exception as e:
+                    print(f"  (falha na estacao {est['codigo']}: {e})", file=sys.stderr)
+                    cache[est["codigo"]] = None
+            if cache[est["codigo"]]:
+                achados.append((est, cache[est["codigo"]]))
+        if not achados:
+            continue
+        # Severos primeiro; em cada grupo, o ponto mais proximo
+        achados.sort(key=lambda x: (not x[1]["severo"], x[0]["dist_km"]))
 
-            chave = f"{cidade['nome']}@{est['codigo']}"
-            ultimo = estado.get(chave)
-            if ultimo and not simular:
-                if agora_utc - datetime.fromisoformat(ultimo) < timedelta(minutes=cfg["cooldown_minutos"]):
-                    continue
+        aviso = None if simular else aviso_inmet_vigente(cidade, cfg, agora_brt, itens, mapa)
+        urgente = simular or bool(aviso) or achados[0][1]["severo"]
+        if not simular and em_cooldown(
+            estado, cidade["nome"], urgente, agora_utc, cfg["cooldown_minutos"]
+        ):
+            continue
 
-            aviso = None if simular else aviso_inmet_vigente(cidade, cfg, agora_brt, itens, mapa)
-            urgente = simular or bool(aviso) or res["severo"]
-            msg = montar(cidade, est, res, aviso, urgente)
-            if simular:
-                msg = "[TESTE] " + msg
+        msg = montar(cidade, achados, aviso, urgente)
+        if simular:
+            msg = "[TESTE] " + msg
 
-            print("=" * 60)
-            print(f"CIDADE: {cidade['nome']}")
-            print(msg)
+        print("=" * 60)
+        print(f"CIDADE: {cidade['nome']}")
+        print(msg)
 
-            enviou_algum = False
-            titulo = ("ALERTA URGENTE: " if urgente else "ATENCAO: ") + cidade["nome"]
-            prioridade = "urgent" if urgente else "high"
-            tags = "rotating_light,warning" if urgente else "warning"
-            topico = cidade.get("ntfy_topic") or os.environ.get("NTFY_TOPIC")
+        enviou_algum = False
+        titulo = ("ALERTA URGENTE: " if urgente else "ATENCAO: ") + cidade["nome"]
+        prioridade = "urgent" if urgente else "high"
+        tags = "rotating_light,warning" if urgente else "warning"
+        topico = cidade.get("ntfy_topic") or os.environ.get("NTFY_TOPIC")
 
+        try:
+            if enviar_ntfy(titulo, msg, prioridade, tags, topico=topico):
+                print(f"(enviado ao ntfy: {topico or 'NTFY_TOPIC'})")
+                enviar_auditoria_ntfy(cfg, cidade["nome"], topico or "", titulo, msg)
+                enviou_algum = True
+        except Exception as e:
+            print(f"(falha no ntfy: {e})", file=sys.stderr)
+
+        canal_tg = cidade.get("telegram_canal")
+        if canal_tg and not simular:
             try:
-                if enviar_ntfy(titulo, msg, prioridade, tags, topico=topico):
-                    print(f"(enviado ao ntfy: {topico or 'NTFY_TOPIC'})")
-                    enviar_auditoria_ntfy(cfg, cidade["nome"], topico or "", titulo, msg)
+                if L1.enviar_telegram(msg, canal_tg):
+                    print(f"(enviado ao Telegram: {canal_tg})")
                     enviou_algum = True
             except Exception as e:
-                print(f"(falha no ntfy: {e})", file=sys.stderr)
+                print(f"(falha no Telegram {canal_tg}: {e})", file=sys.stderr)
 
-            canal_tg = cidade.get("telegram_canal")
-            if canal_tg and not simular:
-                try:
-                    if L1.enviar_telegram(msg, canal_tg):
-                        print(f"(enviado ao Telegram: {canal_tg})")
-                        enviou_algum = True
-                except Exception as e:
-                    print(f"(falha no Telegram {canal_tg}: {e})", file=sys.stderr)
-
-            if enviou_algum:
-                if not simular:
-                    estado[chave] = agora_utc.isoformat()
-                disparos += 1
-            if simular:
-                return disparos
+        if enviou_algum:
+            if not simular:
+                estado[cidade["nome"]] = agora_utc.isoformat()
+                if urgente:
+                    estado[f"{cidade['nome']}#urgente"] = agora_utc.isoformat()
+            disparos += 1
+        if simular:
+            return disparos
     return disparos
 
 
