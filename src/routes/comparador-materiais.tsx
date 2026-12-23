@@ -122,7 +122,6 @@ function ComparadorMateriaisPage() {
   const [submitError, setSubmitError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [janelaPdf, setJanelaPdf] = useState(false);
-  const [motivoAviso, setMotivoAviso] = useState("");
   const cityRequestRef = useRef(0);
 
   useEffect(() => {
@@ -360,13 +359,7 @@ function ComparadorMateriaisPage() {
           orientacao_fachada: form.orientacao || null,
         }),
       });
-      const data = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        erro?: string;
-        notificado?: boolean;
-        motivoAviso?: string | null;
-      };
-      setMotivoAviso(data.notificado ? "ok" : data.motivoAviso || "sem_resposta");
+      const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; erro?: string };
       if ((!resp.ok || !data.ok) && resp.status < 500) {
         setSubmitError(data.erro || "Confira os dados e tente novamente.");
       } else {
@@ -1186,7 +1179,6 @@ function ComparadorMateriaisPage() {
                   <p className="mt-2 text-sm text-[#68756d]">
                     O download começou. Se trocar os materiais ou a cidade, é só baixar de novo.
                   </p>
-                  {motivoAviso && <p className="mt-2 text-[11px] text-[#9aa49c]">cód. {motivoAviso}</p>}
                   <button
                     type="button"
                     onClick={exportarPdf}
