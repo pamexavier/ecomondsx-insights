@@ -575,7 +575,8 @@ export function gerarDossieComparativo(
   const labelZona = codigoZona ? `Zona ${codigoZona}` : "NBR 15220-3:2024";
 
   // Sem cidade escolhida não há zona, então não há limite a verificar.
-  const fonteLimites = "conforme projeto de emenda às zonas de 2024, LabEEE/UFSC";
+  const fonteLimites =
+    "valores da edição de 2021, zonas de 2024 conforme projeto de emenda do LabEEE/UFSC";
 
   if (cidade && categoria === "Paredes") {
     if (uA !== null && uB !== null) {
@@ -619,6 +620,24 @@ export function gerarDossieComparativo(
         : ehZonaMuitoQuente
           ? "\"Atenção\" = só atende com telhado claro. Ático ventilado pode ampliar o limite (fator FT), não considerado aqui."
           : "\"Atenção\" = só atende com telhado claro (absortância até 0,6).",
+    });
+  }
+
+  // Face externa metálica precisa de emitância comprovada nas zonas 3 a 6 (Tabela 13 da Parte 4 e Tabela 5 da Parte 5).
+  const faceMetalica = (m: Material) =>
+    /telha (met[aá]lica|de a[cç]o|a[cç]o)|chapa met[aá]lica/i.test(textoCampo(m, "composicao_exata"));
+  if (
+    cidade &&
+    zonaNum >= 3 &&
+    categoria !== "Vidros" &&
+    (faceMetalica(a) || faceMetalica(b))
+  ) {
+    conformidade.push({
+      criterio: `Emitância da face metálica externa · ${labelZona}`,
+      referencia: "> 0,7 nas zonas 3 a 6, comprovada por laudo (NBR 15575)",
+      statusA: faceMetalica(a) ? "Atenção" : "N/A",
+      statusB: faceMetalica(b) ? "Atenção" : "N/A",
+      nota: "Peça ao fabricante o laudo de emitância; sem ele, o limite de U não basta.",
     });
   }
 
@@ -813,6 +832,15 @@ export function exportarDossiePdfAvancado(
   orientacao: string,
 ) {
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  // A Helvetica embutida no jsPDF não tem estes sinais e imprime lixo no lugar deles.
+  const paraPdf = (t: string) =>
+    t.replace(/≤ ?/g, "até ").replace(/≥ ?/g, "mínimo ").replace(/✓ ?/g, "- ").replace(/[−–—]/g, "-");
+  const textoOriginal = pdf.text.bind(pdf);
+  pdf.text = ((t: string | string[], ...resto: unknown[]) =>
+    (textoOriginal as (...args: unknown[]) => unknown)(
+      Array.isArray(t) ? t.map(paraPdf) : paraPdf(t),
+      ...resto,
+    )) as typeof pdf.text;
   const pageW = 210;
   const margin = 14;
   const contentW = pageW - margin * 2;
