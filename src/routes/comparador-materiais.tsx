@@ -60,7 +60,7 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
     id: "alvenaria-vs-drywall-la",
     categoria: "Paredes",
     titulo: "Bloco cerâmico vs Drywall com lã de vidro",
-    destaque: "Isolamento térmico e acústico lado a lado",
+    destaque: "Isolamento e inércia térmica lado a lado",
     matchA: /bloco cer[aâ]mico/i,
     matchB: /drywall.*l[aã]/i,
   },
@@ -76,8 +76,8 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
     id: "controle-solar-vs-duplo-lowe",
     categoria: "Vidros",
     titulo: "Vidro controle solar vs Duplo Low-E",
-    destaque: "Equilíbrio entre calor, luz natural e silêncio",
-    matchA: /monol[ií]tico.*0,42/i,
+    destaque: "Equilíbrio entre calor e luz natural",
+    matchA: /laminado.*0,43/i,
     matchB: /duplo low-e.*0,37/i,
   },
   {
@@ -539,12 +539,10 @@ function ComparadorMateriaisPage() {
         { label: "Isolamento térmico (U)", dica: "Menor = barra mais calor/frio", wA: "78%", wB: "34%" },
         { label: "Proteção solar (Fator Solar)", dica: "Menor = menos calor entrando", wA: "66%", wB: "42%" },
         { label: "Entrada de luz natural (TL)", dica: "Maior = ambiente mais claro", wA: "54%", wB: "74%" },
-        { label: "Isolamento acústico (Rw)", dica: "Maior = mais silêncio interno", wA: "62%", wB: "86%" },
       ]
     : [
         { label: "Isolamento térmico (U)", dica: "Menor = barra mais calor/frio", wA: "74%", wB: "28%" },
         { label: "Inércia térmica (CT)", dica: "Maior = estabiliza a temperatura", wA: "82%", wB: "46%" },
-        { label: "Isolamento acústico (Rw)", dica: "Maior = mais silêncio interno", wA: "70%", wB: "84%" },
         { label: "Aderência à Zona Bioclimática", dica: "Cruzamento NBR 15220-3:2024", wA: "58%", wB: "90%" },
       ];
 
@@ -621,8 +619,8 @@ function ComparadorMateriaisPage() {
               />
             )}
             <p className="mt-3 flex items-center gap-2 text-xs text-[#68756d]">
-              <ShieldCheck size={14} className="shrink-0 text-[#256a4a]" /> Base técnica auditada (
-              {materials.length} soluções validadas com fontes normativas).
+              <ShieldCheck size={14} className="shrink-0 text-[#256a4a]" /> Base técnica com fonte (
+              {materials.length} soluções com documento de origem).
             </p>
           </div>
         </header>
@@ -911,11 +909,11 @@ function ComparadorMateriaisPage() {
                       </span>
                       <div>
                         <h3 className="text-sm font-bold text-[#1b4332]">
-                          Simulação Física no Dia a Dia (Impacto Real Estimado)
+                          Simulação Física no Dia a Dia (Impacto Estimado)
                         </h3>
                         <p className="text-xs text-[#68756d]">
-                          Tradução dos índices normativos em calor (Watts / BTU/h), parede fria (ISO
-                          13788) e percepção acústica
+                          Tradução dos índices normativos em calor (Watts / BTU/h), superfície fria (ISO
+                          13788)
                         </p>
                       </div>
                     </div>
@@ -1056,7 +1054,7 @@ function ComparadorMateriaisPage() {
                 {dossieCompleto.conformidade.length > 0 && (
                   <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6">
                     <h3 className="text-sm font-bold text-[#1b4332]">
-                      Quadro de Conformidade Normativa (ABNT NBR 15220-3 / NBR 15575)
+                      Verificação pela NBR 15575 (zonas da NBR 15220-3:2024)
                     </h3>
                     <div className="mt-4 divide-y divide-[#e8eee8]">
                       {dossieCompleto.conformidade.map((row) => (
@@ -1163,7 +1161,7 @@ function ComparadorMateriaisPage() {
                           <p className="mt-1 text-sm text-[#68756d]">
                             {[textoCampo(material, "fabricante"), textoCampo(material, "linha_modelo")]
                               .filter(Boolean)
-                              .join(" · ") || "Referência normativa auditada"}
+                              .join(" · ") || "Fonte não informada"}
                           </p>
                         </div>
                         <span className="rounded-full bg-[#edf4ee] px-3 py-1 text-xs font-semibold text-[#256a4a]">
@@ -1216,7 +1214,7 @@ function ComparadorMateriaisPage() {
                                 <strong>Normas técnicas:</strong> {ref.normas}
                               </p>
                               <p>
-                                <strong>Origem dos ensaios:</strong> {ref.origemEnsaio}
+                                <strong>Origem dos dados:</strong> {ref.origemEnsaio}
                               </p>
                               <p>
                                 <strong>Código no acervo:</strong>{" "}
@@ -1249,7 +1247,7 @@ function ComparadorMateriaisPage() {
                         <p className="mt-1 text-xs text-[#68756d]">
                           {[textoCampo(material, "fabricante"), textoCampo(material, "linha_modelo")]
                             .filter(Boolean)
-                            .join(" · ") || "Referência normativa auditada"}
+                            .join(" · ") || "Fonte não informada"}
                         </p>
                       </div>
                       <span className="shrink-0 rounded-full bg-[#edf4ee] px-3 py-1 text-xs font-semibold text-[#256a4a]">
@@ -1327,8 +1325,8 @@ function ComparadorMateriaisPage() {
                         <span className="font-bold text-[#256a4a]">R$ 9,90</span>
                       </h3>
                       <p className="mt-2 text-sm leading-relaxed text-[#526157]">
-                        Veredito com notas 0–10, simulação real em Watts/BTU, risco de mofo (ISO
-                        13788), conforto acústico, quadro NBR 15220/15575 e checklist de obra em PDF.
+                        Veredito com notas 0–10, simulação estimada em Watts/BTU, risco de mofo (ISO
+                        13788), quadro NBR 15220/15575 e checklist de obra em PDF.
                       </p>
 
                       <div className="mt-5 flex flex-col justify-center gap-2.5 sm:flex-row">
@@ -1472,7 +1470,7 @@ function ComparadorMateriaisPage() {
                 <div className="mt-6 grid gap-2 sm:grid-cols-2">
                   {[
                     "Veredito executivo com notas 0–10 para sua cidade",
-                    "Simulação física: calor (Watts/BTU), mofo e acústica",
+                    "Simulação física: calor (Watts/BTU) e mofo",
                     "Quadro de conformidade ABNT NBR 15220 e NBR 15575",
                     "Checklist de execução em obra + fichas técnicas em PDF",
                   ].map((x) => (

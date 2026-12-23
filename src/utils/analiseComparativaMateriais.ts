@@ -145,18 +145,20 @@ export function formatarReferenciasNormativas(material: Material): ReferenciaNor
   }
   adicionarNorma("ABNT NBR 15220-3:2024");
   adicionarNorma("ABNT NBR 15575");
-  if (cat === "Vidros") {
-    adicionarNorma("ISO 10456");
-  }
 
-  let origemEnsaio = "Base técnica normativa auditada (ABNT NBR 15220-2:2022)";
+  const fonteDoc = textoCampo(material, "fonte_documento");
+  const pagina = textoCampo(material, "pagina_ou_tabela");
+  let origemEnsaio = "Fonte não informada no cadastro";
   if (fabricante && fabricante.toLowerCase() !== "genérico" && fabricante.toLowerCase() !== "generico") {
     origemEnsaio = linha
-      ? `Ficha técnica oficial ${fabricante} · ${linha}`
-      : `Ficha técnica oficial ${fabricante}`;
-  } else if (linha) {
-    origemEnsaio = `Catálogo de componentes ABNT (${linha})`;
+      ? `Ficha técnica ${fabricante} · ${linha}`
+      : `Ficha técnica ${fabricante}`;
+  } else if (/RI 10-2022/.test(fonteDoc)) {
+    origemEnsaio = `Cálculo LabEEE/UFSC (RI 10-2022)${linha ? ` · ${linha}` : ""}`;
+  } else if (fonteDoc) {
+    origemEnsaio = fonteDoc;
   }
+  if (pagina) origemEnsaio += ` · ${pagina}`;
 
   return {
     normas: listaNormas.join(" · "),
@@ -318,6 +320,41 @@ function resolverClimaInmet(cidade: MunicipioSelecionado | null): {
   };
 }
 
+/**
+ * Temperatura da face interna no inverno. A ISO 13788 usa Rsi = 0,25 m²K/W em superfícies
+ * opacas (avaliação de mofo) e 0,13 em vidros. O U cadastrado embute outro Rsi (0,13 em
+ * paredes, 0,17 em coberturas), por isso a resistência total é refeita antes da conta.
+ */
+export function temperaturaSuperficialInverno(
+  u: number,
+  categoria: string,
+  tInt: number,
+  tExt: number,
+): number {
+  const rsiCadastro = categoria === "Coberturas" ? 0.17 : 0.13;
+  const rsi = categoria === "Vidros" ? 0.13 : 0.25;
+  const rTotal = 1 / u - rsiCadastro + rsi;
+  return tInt - (rsi / rTotal) * (tInt - tExt);
+}
+
+export type StatusConformidade = ItemConformidade["statusA"];
+
+/** Limites de U e CT da NBR 15575-4/-5 para as zonas da NBR 15220-3:2024. */
+export function avaliarUParede(u: number, zona: number): StatusConformidade {
+  if (zona <= 2) return u <= 2.7 ? "Atende" : "Crítico";
+  return u <= 2.5 ? "Atende" : u <= 3.7 ? "Atenção" : "Crítico";
+}
+
+export function avaliarCtParede(ct: number, zona: number): StatusConformidade {
+  if (zona >= 5) return "N/A";
+  return ct >= 130 ? "Atende" : "Atenção";
+}
+
+export function avaliarUCobertura(u: number, zona: number): StatusConformidade {
+  if (zona <= 2) return u <= 2.3 ? "Atende" : "Crítico";
+  return u <= 1.5 ? "Atende" : u <= 2.3 ? "Atenção" : "Crítico";
+}
+
 export function gerarDossieComparativo(
   a: Material,
   b: Material,
@@ -409,7 +446,7 @@ export function gerarDossieComparativo(
       impactosFisicos.push({
         id: "seletividade-lsg",
         titulo: "Índice de Seletividade (Luz vs Calor · LSG)",
-        subtitulo: "Padrão internacional LEED / WELL (ideal > 1,50)",
+        subtitulo: "Transmissão luminosa ÷ fator solar",
         valorA: `${formatarNumeroBr(lsgA, 2)}`,
         valorB: `${formatarNumeroBr(lsgB, 2)}`,
         destaque:
@@ -461,7 +498,8 @@ export function gerarDossieComparativo(
     if (ehZonaMuitoQuente && tempExtInverno >= 18) {
       // Em zonas 5 e 6 o inverno frio é inexistente; simulamos diferencial térmico com ar-condicionado (T_int 23 °C vs T_ext projeto)
       const tIntAc = 23;
-      const rsi = 0.13;
+      // Rsi da NBR 15220-2:2022, Tabela 7: fluxo descendente 0,17 (cobertura) e horizontal 0,13
+      const rsi = categoria === "Coberturas" ? 0.17 : 0.13;
       const tsiA = tIntAc + rsi * uA * Math.max(4, tempExtVerao - tIntAc);
       const tsiB = tIntAc + rsi * uB * Math.max(4, tempExtVerao - tIntAc);
       const diffTsi = Math.abs(tsiA - tsiB);
@@ -483,10 +521,9 @@ export function gerarDossieComparativo(
       });
     } else {
       const tInt = 20;
-      const rsi = 0.13;
       const tExtSim = Math.min(17, tempExtInverno);
-      const tsiA = tInt - rsi * uA * (tInt - tExtSim);
-      const tsiB = tInt - rsi * uB * (tInt - tExtSim);
+      const tsiA = temperaturaSuperficialInverno(uA, categoria, tInt, tExtSim);
+      const tsiB = temperaturaSuperficialInverno(uB, categoria, tInt, tExtSim);
       const diffTsi = Math.abs(tsiA - tsiB);
       const vencInverno = diffTsi < 0.2 ? "empate" : tsiA > tsiB ? "A" : "B";
 
@@ -537,109 +574,51 @@ export function gerarDossieComparativo(
   const conformidade: ItemConformidade[] = [];
   const labelZona = codigoZona ? `Zona ${codigoZona}` : "NBR 15220-3:2024";
 
-  if (categoria === "Paredes" && uA !== null && uB !== null) {
-    const limiteU = 2.5;
-    const limiteUClaro = ehZonaFria ? 2.5 : 3.7;
-    const evalU = (u: number): "Atende" | "Atenção" | "Crítico" =>
-      u <= limiteU ? "Atende" : u <= limiteUClaro ? "Atenção" : "Crítico";
-    conformidade.push({
-      criterio: `Transmitância térmica de parede (U) · ${labelZona}`,
-      referencia: ehZonaFria
-        ? "≤ 2,5 W/m²K (ABNT NBR 15575-4 / NBR 15220-3:2024 para zonas frias)"
-        : "≤ 2,5 W/m²K (geral) ou ≤ 3,7 W/m²K com pintura clara α ≤ 0,6 (NBR 15575-4)",
-      statusA: evalU(uA),
-      statusB: evalU(uB),
-      nota: ehZonaFria
-        ? `Na ${labelZona}, o isolamento térmico contínuo (U ≤ 2,5) é essencial para conter perdas de calor e condensação no inverno.`
-        : `Na ${labelZona}, paredes acima de 2,5 W/m²K exigem fachada clara (α ≤ 0,6) ou isolamento adicional para cumprir a NBR 15575.`,
-    });
-    if (ctA !== null && ctB !== null) {
-      if (ehZonaQuenteUmida || (zonaNum === 3 && ehSubzonaUmida)) {
-        // Subzona A úmida (3A, 4A, 5A, 6A): paredes leves evitam reter calor noturno
-        const evalCTUmida = (ct: number): "Atende" | "Atenção" => (ct <= 180 ? "Atende" : "Atenção");
-        conformidade.push({
-          criterio: `Capacidade térmica / Inércia (CT) · ${labelZona} (Úmida)`,
-          referencia: "Parede leve / baixa retenção noturna (ABNT NBR 15220-3:2024)",
-          statusA: evalCTUmida(ctA),
-          statusB: evalCTUmida(ctB),
-          nota: `Na ${labelZona} (clima úmido de baixa amplitude), sistemas leves dissipam calor mais rápido à noite; paredes pesadas tendem a irradiar calor acumulado.`,
-        });
-      } else {
-        // Zonas frias (1, 2) e subzonas secas (3B, 4B, 5B, 6B): alta inércia valorizada
-        const evalCTInercia = (ct: number): "Atende" | "Atenção" => (ct >= 130 ? "Atende" : "Atenção");
-        conformidade.push({
-          criterio: `Capacidade térmica / Inércia (CT) · ${labelZona}`,
-          referencia: "≥ 130 kJ/m²K (ABNT NBR 15575-4 / NBR 15220-3:2024)",
-          statusA: evalCTInercia(ctA),
-          statusB: evalCTInercia(ctB),
-          nota: ehSubzonaSeca
-            ? `Na ${labelZona} (alta amplitude térmica diária), inércia ≥ 130 kJ/m²K gera atraso térmico e suaviza os picos de calor da tarde.`
-            : `Na ${labelZona} (inverno frio), inércia ≥ 130 kJ/m²K ajuda a reter calor interno; sistemas leves compensam com U bem baixo.`,
-        });
-      }
-    }
-  } else if (categoria === "Coberturas" && uA !== null && uB !== null) {
-    const limiteUIdeal = ehZonaMuitoQuente ? 1.0 : 1.5;
-    const limiteUMax = ehZonaFria ? 2.3 : ehZonaMuitoQuente ? 1.5 : 2.3;
-    const evalUCob = (u: number): "Atende" | "Atenção" | "Crítico" =>
-      u <= limiteUIdeal ? "Atende" : u <= limiteUMax ? "Atenção" : "Crítico";
-    conformidade.push({
-      criterio: `Transmitância térmica de cobertura (U) · ${labelZona}`,
-      referencia: ehZonaMuitoQuente
-        ? "≤ 1,0 W/m²K (alto desempenho) · ≤ 1,5 W/m²K (NBR 15575-5 / NBR 15220-3:2024)"
-        : "≤ 1,5 W/m²K (recomendado) · ≤ 2,3 W/m²K (limite NBR 15575-5)",
-      statusA: evalUCob(uA),
-      statusB: evalUCob(uB),
-      nota: ehZonaMuitoQuente
-        ? `Na ${labelZona}, a cobertura recebe radiação intensa o ano todo — exige isolamento robusto (U baixo) e alta refletância solar.`
-        : `Na ${labelZona}, a cobertura influencia tanto o ganho solar no verão quanto a perda de calor nas noites frias.`,
-    });
-  } else if (categoria === "Vidros" && uA !== null && uB !== null) {
-    const limiteUVidro = ehZonaFria ? 2.8 : 4.2;
-    const evalUVidro = (u: number): "Atende" | "Atenção" => (u <= limiteUVidro ? "Atende" : "Atenção");
-    conformidade.push({
-      criterio: `Isolamento térmico do vidro (U) · ${labelZona}`,
-      referencia: ehZonaFria
-        ? "≤ 2,8 W/m²K — vidro duplo/insulado recomendado (ABNT NBR 15220-3:2024)"
-        : "≤ 4,2 W/m²K (ideal ≤ 2,8 W/m²K com vidro duplo Low-E)",
-      statusA: evalUVidro(uA),
-      statusB: evalUVidro(uB),
-      nota: ehZonaFria
-        ? `Na ${labelZona}, vidros duplos (U ≤ 2,8) reduzem pela metade a perda de calor e evitam condensação na face interna do vidro.`
-        : "Vidros monolíticos têm U ~5,6 W/m²K; vidros duplos Low-E cortam a troca térmica por condução pela metade.",
-    });
-    if (fsA !== null && fsB !== null) {
-      const limiteFS =
-        orientacao === "Oeste" || zonaNum >= 6
-          ? 0.38
-          : zonaNum >= 4
-            ? 0.42
-            : ehZonaFria && orientacao === "Norte"
-              ? 0.65
-              : 0.52;
-      const evalFS = (fs: number): "Atende" | "Atenção" => (fs <= limiteFS ? "Atende" : "Atenção");
+  // Sem cidade escolhida não há zona, então não há limite a verificar.
+  const fonteLimites = "conforme projeto de emenda às zonas de 2024, LabEEE/UFSC";
+
+  if (cidade && categoria === "Paredes") {
+    if (uA !== null && uB !== null) {
       conformidade.push({
-        criterio: `Controle de ganho solar (Fator Solar) · ${labelZona}`,
-        referencia: `≤ ${formatarNumeroBr(limiteFS, 2)} para ${labelZona}${orientacao ? ` · Fachada ${orientacao}` : ""}`,
-        statusA: evalFS(fsA),
-        statusB: evalFS(fsB),
-        nota:
-          ehZonaFria && orientacao === "Norte"
-            ? `Na ${labelZona} (fachada Norte), um FS moderado permite aquecimento solar passivo no inverno, desde que haja beiral/brise para o verão.`
-            : `Para ${labelZona}${orientacao ? ` (fachada ${orientacao})` : ""}, FS acima de ${formatarNumeroBr(limiteFS, 2)} pede sombreamento externo complementar.`,
+        criterio: `Transmitância térmica de parede externa (U) · ${labelZona}`,
+        referencia: ehZonaFria
+          ? `≤ 2,7 W/m²K (NBR 15575-4, ${fonteLimites})`
+          : `≤ 3,7 W/m²K com absortância até 0,6; ≤ 2,5 acima disso (NBR 15575-4, ${fonteLimites})`,
+        statusA: avaliarUParede(uA, zonaNum),
+        statusB: avaliarUParede(uB, zonaNum),
+        nota: ehZonaFria
+          ? "Acima do limite, a norma pede avaliação por simulação computacional."
+          : "\"Atenção\" = só atende com pintura externa clara (absortância até 0,6).",
       });
     }
-  }
-
-  if (rwA !== null && rwB !== null) {
-    const limiteRw = categoria === "Vidros" ? 35 : 40;
-    const evalRw = (rw: number): "Atende" | "Atenção" => (rw >= limiteRw ? "Atende" : "Atenção");
+    if (ctA !== null && ctB !== null) {
+      conformidade.push({
+        criterio: `Capacidade térmica de parede externa (CT) · ${labelZona}`,
+        referencia:
+          zonaNum >= 5
+            ? `Sem exigência nas zonas 5 e 6 (NBR 15575-4, ${fonteLimites})`
+            : `≥ 130 kJ/m²K nas zonas 1 a 4 (NBR 15575-4, ${fonteLimites})`,
+        statusA: avaliarCtParede(ctA, zonaNum),
+        statusB: avaliarCtParede(ctB, zonaNum),
+        nota:
+          zonaNum >= 5
+            ? "O critério não se aplica a esta zona."
+            : "Abaixo de 130, a parede externa precisa ser avaliada por simulação computacional.",
+      });
+    }
+  } else if (cidade && categoria === "Coberturas" && uA !== null && uB !== null) {
     conformidade.push({
-      criterio: "Desempenho acústico (Rw)",
-      referencia: `≥ ${limiteRw} dB (referência de conforto ABNT NBR 15575)`,
-      statusA: evalRw(rwA),
-      statusB: evalRw(rwB),
-      nota: "Considere sempre o conjunto completo (vedação de esquadrias, encontros e frestas).",
+      criterio: `Transmitância térmica de cobertura (U) · ${labelZona}`,
+      referencia: ehZonaFria
+        ? `≤ 2,3 W/m²K (NBR 15575-5, ${fonteLimites})`
+        : `≤ 2,3 W/m²K com absortância até ${ehZonaMuitoQuente ? "0,4" : "0,6"}; ≤ 1,5 acima disso (NBR 15575-5, ${fonteLimites})`,
+      statusA: avaliarUCobertura(uA, zonaNum),
+      statusB: avaliarUCobertura(uB, zonaNum),
+      nota: ehZonaFria
+        ? "Acima do limite, a norma pede avaliação por simulação computacional."
+        : ehZonaMuitoQuente
+          ? "\"Atenção\" = só atende com telhado claro. Ático ventilado pode ampliar o limite (fator FT), não considerado aqui."
+          : "\"Atenção\" = só atende com telhado claro (absortância até 0,6).",
     });
   }
 
@@ -709,7 +688,7 @@ export function gerarDossieComparativo(
   const resumoExecutivo =
     vencedorGeral === "empate"
       ? `Avaliando ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeA} (${formatarNumeroBr(scoreA, 1)}/10) e ${nomeB} (${formatarNumeroBr(scoreB, 1)}/10) apresentam desempenho equilibrado, cada um vencendo em critérios distintos.`
-      : `Para ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeVencedor} atingiu ${formatarNumeroBr(Math.max(scoreA, scoreB), 1)}/10 contra ${formatarNumeroBr(Math.min(scoreA, scoreB), 1)}/10 do concorrente, destacando-se nos indicadores críticos de conforto térmico e acústico.`;
+      : `Para ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeVencedor} atingiu ${formatarNumeroBr(Math.max(scoreA, scoreB), 1)}/10 contra ${formatarNumeroBr(Math.min(scoreA, scoreB), 1)}/10 do concorrente, pelos critérios de pontuação do Vector-X, que não substituem a verificação de norma.`;
 
   // ── 4. Quando escolher A vs Quando escolher B ──
   const quandoEscolherA: string[] = [];
@@ -731,7 +710,7 @@ export function gerarDossieComparativo(
   const checklistObra: string[] = [];
   if (categoria === "Paredes") {
     checklistObra.push(
-      "Use cores claras na face externa (absortância α ≤ 0,5) em fachadas ensolaradas para reduzir em até 10 °C a temperatura superficial da parede.",
+      "Use cores claras na face externa (absortância α ≤ 0,5) em fachadas ensolaradas para reduzir o aquecimento da parede pelo sol.",
     );
     checklistObra.push(
       "Em paredes de drywall ou leves, garanta banda acústica perimetral, vedação de tomadas opostas e preenchimento contínuo da lã mineral sem frestas.",
@@ -771,7 +750,7 @@ export function gerarDossieComparativo(
   }
   for (const g of diretrizes.slice(0, 3)) {
     const txt = textoCampo(g as Material, "diretriz", "nome");
-    if (txt) checklistObra.push(`Diretriz oficial ABNT NBR 15220-3:2024 (Zona ${codigoZona}): ${txt}`);
+    if (txt) checklistObra.push(`Diretriz para a Zona ${codigoZona}: ${txt}`);
   }
 
   return {
@@ -1035,7 +1014,7 @@ export function exportarDossiePdfAvancado(
     pdf.setTextColor(...green);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
-    pdf.text("3. Quadro de Conformidade Normativa (NBR 15220 / NBR 15575)", margin, y);
+    pdf.text("3. Verificação pela NBR 15575 (zonas da NBR 15220-3:2024)", margin, y);
     y += 6;
 
     pdf.setFillColor(245, 246, 242);
@@ -1164,7 +1143,7 @@ export function exportarDossiePdfAvancado(
   pdf.setTextColor(...muted);
   escreverParagrafo(
     pdf,
-    "Nota técnica: estudo orientativo gerado com base na ABNT NBR 15220-3:2024, ISO 13788, séries climatológicas oficiais do INMET e fichas técnicas auditadas. Recomenda-se compatibilização pelo responsável técnico em projeto executivo.",
+    "Nota técnica: estudo orientativo gerado com base na ABNT NBR 15220-3:2024, NBR 15575, ISO 13788, séries climatológicas do INMET e fichas técnicas. Limites da NBR 15575 conforme projeto de emenda; confira a edição publicada antes de usar em laudo. Recomenda-se compatibilização pelo responsável técnico em projeto executivo.",
     margin,
     y,
     contentW,
