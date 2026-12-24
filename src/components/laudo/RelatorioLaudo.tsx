@@ -540,12 +540,25 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       ? `${n1(Math.min(durOutono, durPrimavera))} a ${formatarDuracaoHorasBr(Math.max(durOutono, durPrimavera))}`
       : formatarDuracaoHorasBr(durOutono);
 
+  const sulComSolVerao = grupo === "sul" && durVerao >= 1.5;
+  const perfilTextoDinamico = sulComSolVerao
+    ? `Sol direto nas manhãs de verão (cerca de ${formatarDuracaoHorasBr(durVerao)}), quase nenhum em março e setembro e nenhum no inverno.`
+    : perfil.perfil;
+  const ideaisDinamico = sulComSolVerao
+    ? ["Home office ou estúdio (com proteção nas manhãs de verão)", "Cozinha e área técnica", "Closet, banheiros e lavabo"]
+    : perfil.ideais;
+  const motivoIdeaisDinamico = sulComSolVerao
+    ? "Luz difusa na maior parte do ano; nas manhãs de verão, prever proteção contra ofuscamento em telas e ganho térmico."
+    : perfil.motivoIdeais;
+
   const resumoCapa = [
     `Imóvel na Zona Bioclimática ${p.zona}, fachada ${fachada}.`,
     maxDur >= 0.1
       ? solCurtoNoVerao
         ? `Recebe cerca de ${formatarDuracaoHorasBr(durInverno)} de sol direto no inverno e cerca de ${textoEquinocios} nos equinócios, mas apenas ${formatarDuracaoHorasBr(durVerao)} no verão (sol alto e rasante pelo critério de ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°).`
-        : `Duração estimada de sol direto entre ${textoDuracaoFaixa} por dia, conforme a estação.`
+        : sulComSolVerao
+          ? `Recebe cerca de ${formatarDuracaoHorasBr(durVerao)} de sol direto nas manhãs de verão, quase nenhum nos equinócios (${formatarDuracaoHorasBr(Math.max(durOutono, durPrimavera))}) e nenhum no inverno.`
+          : `Duração estimada de sol direto entre ${textoDuracaoFaixa} por dia, conforme a estação.`
       : "A fachada recebe luz difusa ao longo do ano, sem incidência solar direta prolongada.",
     p.risco
       ? p.risco.mesesRiscoMofo > 0
@@ -556,17 +569,35 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     .filter(Boolean)
     .join(" ");
 
-  const resumoFachadaDinamico: [string, string, string][] = [
-    [
-      "Sol",
-      maxDur >= 0.1 ? `${textoDuracaoFaixa}/dia` : "Luz difusa",
-      solCurtoNoVerao
-        ? "Mais longo no outono, inverno e primavera; mais alto e rasante no verão."
-        : perfil.resumo[0][2],
-    ],
-    perfil.resumo[1],
-    perfil.resumo[2],
-  ];
+  const resumoFachadaDinamico: [string, string, string][] = sulComSolVerao
+    ? [
+        [
+          "Sol",
+          `${textoDuracaoFaixa}/dia`,
+          "Sol direto nas manhãs de verão; quase nenhum nos equinócios e nenhum no inverno.",
+        ],
+        [
+          "Ambientes",
+          "Trabalho e apoio",
+          "Home office ou estúdio (com proteção nas manhãs de verão), cozinha, closet e lavabo.",
+        ],
+        [
+          "Proteção",
+          "Isolamento e controle",
+          "Parede de baixa transmitância (EPS ou bloco celular), esquadria estanque e cortina ou brise para o verão.",
+        ],
+      ]
+    : [
+        [
+          "Sol",
+          maxDur >= 0.1 ? `${textoDuracaoFaixa}/dia` : "Luz difusa",
+          solCurtoNoVerao
+            ? "Mais longo no outono, inverno e primavera; mais alto e rasante no verão."
+            : perfil.resumo[0][2],
+        ],
+        perfil.resumo[1],
+        perfil.resumo[2],
+      ];
 
   const acoes = montarPlanoAcao({
     azimute: p.azimuteFachada,
@@ -1075,16 +1106,29 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     if (r.length) return "Sol rasante";
     return "Luz difusa";
   };
+  const intervalosVisiveisTodos = todosIntervalos.filter((iv) => iv.fimMin - iv.inicioMin >= 5);
+  const manhaVisiveis = intervalosVisiveisTodos.filter((iv) => iv.fimMin <= 12 * 60 + 30);
+  const tardeVisiveis = intervalosVisiveisTodos.filter((iv) => iv.inicioMin >= 15 * 60);
+  const meioDiaVisiveis = intervalosVisiveisTodos.filter(
+    (iv) => iv.fimMin > 12 * 60 + 30 && iv.inicioMin < 15 * 60,
+  );
+  const doisPeriodosSeparados =
+    manhaVisiveis.length > 0 && tardeVisiveis.length > 0 && meioDiaVisiveis.length === 0;
+  const leadHoras = doisPeriodosSeparados
+    ? `O sol direto entra na fachada ${fachadaCurta} em dois períodos, de manhã (${formatarMinutosHHMM(Math.min(...manhaVisiveis.map((i) => i.inicioMin)))}–${formatarMinutosHHMM(Math.max(...manhaVisiveis.map((i) => i.fimMin)))}) e no fim da tarde (${formatarMinutosHHMM(Math.min(...tardeVisiveis.map((i) => i.inicioMin)))}–${formatarMinutosHHMM(Math.max(...tardeVisiveis.map((i) => i.fimMin)))}), conforme a estação.`
+    : intervalosVisiveisTodos.length > 0
+      ? `O sol direto entra na fachada ${fachadaCurta} entre ${formatarMinutosHHMM(Math.min(...intervalosVisiveisTodos.map((i) => i.inicioMin)))} e ${formatarMinutosHHMM(Math.max(...intervalosVisiveisTodos.map((i) => i.fimMin)))}, conforme a estação.`
+      : primeiraMinReal != null && ultimaMinReal != null
+        ? `O sol direto entra na fachada ${fachadaCurta} entre ${formatarMinutosHHMM(primeiraMinReal)} e ${formatarMinutosHHMM(ultimaMinReal)}, conforme a estação.`
+        : primeira == null
+          ? `A fachada ${fachadaCurta} não recebe sol direto nos horários avaliados: a luz é difusa o dia todo.`
+          : primeira === ultima
+            ? `O sol bate na fachada ${fachadaCurta} por volta das ${primeira}h.`
+            : `O sol bate na fachada ${fachadaCurta} entre ${primeira}h e ${ultima}h, conforme a estação.`;
   const horas = pagina(
     "laudo-horas",
     "Quando o sol entra",
-    primeiraMinReal != null && ultimaMinReal != null
-      ? `O sol direto entra na fachada ${fachadaCurta} entre ${formatarMinutosHHMM(primeiraMinReal)} e ${formatarMinutosHHMM(ultimaMinReal)}, conforme a estação.`
-      : primeira == null
-        ? `A fachada ${fachadaCurta} não recebe sol direto nos horários avaliados: a luz é difusa o dia todo.`
-        : primeira === ultima
-          ? `O sol bate na fachada ${fachadaCurta} por volta das ${primeira}h.`
-          : `O sol bate na fachada ${fachadaCurta} entre ${primeira}h e ${ultima}h, conforme a estação.`,
+    leadHoras,
     <>
       <Secao titulo={`Sol direto na fachada, janela a ${n1(p.alturaJanelaM)} m`}>
         <HorasDeSol estacoes={estacoes} />
@@ -1098,9 +1142,12 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               const durEst = duracoesEstacoes?.[e.chave as keyof typeof duracoesEstacoes];
               const durTexto =
                 e.duracaoHoras != null ? formatarDuracaoHorasBr(e.duracaoHoras) : horarios(s.length);
+              const ivsTexto = durEst
+                ? durEst.intervalosComVizinhos.filter((iv) => iv.fimMin - iv.inicioMin >= 5)
+                : [];
               const resumoEstacao =
-                durEst && durEst.intervalosComVizinhos.length > 0
-                  ? `${durEst.intervalosComVizinhos.map((iv) => `${iv.inicioTexto}–${iv.fimTexto}`).join(", ")} (${durTexto})`
+                ivsTexto.length > 0
+                  ? `${ivsTexto.map((iv) => `${iv.inicioTexto}–${iv.fimTexto}`).join(", ")} (${durTexto})`
                   : s.length
                     ? `${s.length === 1 ? `${s[0]}h` : `${s[0]}h a ${s[s.length - 1]}h`} (${durTexto})`
                     : e.duracaoHoras && e.duracaoHoras >= 0.1
@@ -1155,7 +1202,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               } de sol por dia, conforme a estação.`;
             })(),
           ],
-          ["O que isso muda", perfil.perfil],
+          ["O que isso muda", perfilTextoDinamico],
         ]}
       />
     </>,
@@ -1379,12 +1426,12 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const comodos = pagina(
     "laudo-comodos",
     "Cômodos e materiais",
-    perfil.perfil,
+    perfilTextoDinamico,
     <>
       <div className="num largo" style={{ ["--n" as string]: 3 }}>
         {(
           [
-            ["Combinam com a fachada", perfil.ideais, perfil.motivoIdeais],
+            ["Combinam com a fachada", ideaisDinamico, motivoIdeaisDinamico],
             ["Pedem proteção solar", perfil.ressalva, perfil.motivoRessalva],
             ["Exigem controle térmico", perfil.evitar, perfil.motivoEvitar],
           ] as const
@@ -1401,7 +1448,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           <Tabela
             className="ma"
             cabecalho={["Elemento", "Especificação", "Desempenho", "Por quê"]}
-            linhas={montarMateriais(p.dados, p.azimuteFachada).map((m) => [
+            linhas={montarMateriais(p.dados, p.azimuteFachada, { temSolVerao: sulComSolVerao }).map((m) => [
               <b key="c">{m.categoria}</b>,
               m.nome,
               m.especificacao,

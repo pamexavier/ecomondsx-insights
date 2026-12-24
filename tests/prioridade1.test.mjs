@@ -273,19 +273,73 @@ test("Prioridade 1 · Revisão 07: obstáculo dentro do polígono nunca aparece 
   assert.equal(semClass.rotulo, "Não identificado");
 });
 
-test("Prioridade 1 · Revisão 07: cobertura angular incompleta em 347,2° avisa direções faltantes", () => {
-  // Perfil salvo cobrindo apenas 270°..90° (a cada 10°)
+test("Prioridade 1 · Revisão 10: cobertura angular ±85° sem falso aviso em 0° e 347,2° e com aviso quando faltar leitura real", () => {
+  // Perfil salvo de cc947684 cobrindo 270°..80° (90° = null)
   const perfil = [];
   for (let az = 270; az < 360; az += 10) perfil.push({ azimute: az, anguloObstrucaoGraus: 5 });
-  for (let az = 0; az <= 90; az += 10) perfil.push({ azimute: az, anguloObstrucaoGraus: 5 });
+  for (let az = 0; az <= 80; az += 10) perfil.push({ azimute: az, anguloObstrucaoGraus: 5 });
 
+  // Em 0° (extremos 275° e 85°) e em 347.2° (extremos 262.2° e 72.2°), tolerância 8.5° cobre tudo -> sem falso aviso!
   const cob0 = duracaoSolar.verificarCoberturaAngularPerfil(perfil, 0);
   assert.equal(cob0.completa, true);
+  assert.equal(cob0.aviso, null);
 
   const cob347 = duracaoSolar.verificarCoberturaAngularPerfil(perfil, 347.2);
-  assert.equal(cob347.completa, false);
-  assert.ok(cob347.azimutesFaltantes.length > 0);
-  assert.match(cob347.aviso, /Parte do campo de visão não tem leitura de obstáculos/);
+  assert.equal(cob347.completa, true);
+  assert.equal(cob347.aviso, null);
+
+  // Quando faltar leitura real dentro de ±85° (ex.: sem 270° nem 280° em 347.2°), deve avisar!
+  const perfilComBuraco = perfil.filter((p) => p.azimute !== 270 && p.azimute !== 280);
+  const cobBuraco = duracaoSolar.verificarCoberturaAngularPerfil(perfilComBuraco, 347.2);
+  assert.equal(cobBuraco.completa, false);
+  assert.ok(cobBuraco.azimutesFaltantes.length > 0);
+  assert.match(cobBuraco.aviso, /Parte do campo de visão não tem leitura de obstáculos/);
+});
+
+test("Prioridade 1 · Revisão 10: perda atribuída ao ponto do perfil que bloqueia (252° -> Oeste, não Sudoeste)", () => {
+  // Cenário c4ac2d05: fachada Sul 162°, ponto em 252° (3.3° -> Oeste) e ponto em 242° (1.1° -> Sudoeste)
+  const perfilSul = [
+    { azimute: 242, anguloObstrucaoGraus: 1.1 },
+    { azimute: 252, anguloObstrucaoGraus: 3.3 },
+  ];
+  const perdas = duracaoSolar.calcularPerdaPorSetor({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 162,
+    perfilHorizonte: perfilSul,
+    passoMin: 1,
+  });
+  // Entre 19h05 e 19h14 (elev 3,1°..1,3°), quem bloqueia é 252° (Oeste), não 242° (Sudoeste)
+  assert.ok(perdas.Oeste && perdas.Oeste.totalMinutos >= 9, `Esperado >= 9 min em Oeste (ponto 252°), obtido ${JSON.stringify(perdas)}`);
+  // Com 242° zerado, todo o bloqueio fica em Oeste e Sudoeste não aparece
+  const perdasSo252 = duracaoSolar.calcularPerdaPorSetor({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 162,
+    perfilHorizonte: [
+      { azimute: 242, anguloObstrucaoGraus: 0 },
+      { azimute: 252, anguloObstrucaoGraus: 3.3 },
+    ],
+    passoMin: 1,
+  });
+  assert.ok(perdasSo252.Oeste && perdasSo252.Oeste.totalMinutos >= 9);
+  assert.equal(perdasSo252.Sudoeste, undefined);
+});
+
+test("Prioridade 1 · Revisão 10: fachada sul com sol no verão adapta proteção solar e não usa texto de luz difusa o dia inteiro", () => {
+  const matsSemSol = conteudoLaudo.montarMateriais(null, 162, { temSolVerao: false });
+  const matsComSol = conteudoLaudo.montarMateriais(null, 162, { temSolVerao: true });
+  const protSem = matsSemSol.find((m) => /proteção solar/i.test(m.categoria));
+  const protCom = matsComSol.find((m) => /proteção solar/i.test(m.categoria));
+  assert.ok(protSem && protCom);
+  assert.notEqual(protCom.nome, protSem.nome);
+  assert.match(protCom.beneficio, /manhãs de verão/i);
+
+  const relatorio = fs.readFileSync(path.join(ROOT, "src/components/laudo/RelatorioLaudo.tsx"), "utf8");
+  assert.match(relatorio, /const sulComSolVerao/);
+  assert.match(relatorio, /dois períodos, de manhã/);
 });
 
 test("Prioridade 1 · Revisão 07: perda por setor detecta Oeste em 347,2° e soma das categorias fecha o total", () => {

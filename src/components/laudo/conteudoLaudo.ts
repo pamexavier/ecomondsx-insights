@@ -95,8 +95,13 @@ export type MaterialLaudo = {
   beneficio: string;
 };
 
-export function montarMateriais(dados: any, azimute: number): MaterialLaudo[] {
+export function montarMateriais(
+  dados: any,
+  azimute: number,
+  opcoes?: { temSolVerao?: boolean },
+): MaterialLaudo[] {
   const g = grupoFachada(azimute);
+  const sulComSolVerao = g === "sul" && Boolean(opcoes?.temSolVerao);
   const padrao: MaterialLaudo[] = [
     {
       categoria: "Parede externa",
@@ -132,16 +137,20 @@ export function montarMateriais(dados: any, azimute: number): MaterialLaudo[] {
       nome:
         g === "norte"
           ? "Brise horizontal fixo ou beiral dimensionado"
-          : g === "sul"
-            ? "Peitoril claro reflexivo e cortina translúcida interna"
-            : "Brise vertical móvel ou veneziana externa regulável",
+          : sulComSolVerao
+            ? "Cortina tela solar, veneziana ou brise móvel"
+            : g === "sul"
+              ? "Peitoril claro reflexivo e cortina translúcida interna"
+              : "Brise vertical móvel ou veneziana externa regulável",
       especificacao: `Ajustado para o azimute ${Math.round(azimute)}°`,
       beneficio:
         g === "norte"
           ? "Barra o sol alto de verão e permite a entrada do sol baixo de inverno."
-          : g === "sul"
-            ? "Reforça e distribui a luz difusa sem criar reflexo."
-            : "Controla o sol baixo do nascente ou do poente sem escurecer o cômodo.",
+          : sulComSolVerao
+            ? "Controla o sol direto e o ofuscamento nas manhãs de verão sem escurecer o cômodo no resto do ano."
+            : g === "sul"
+              ? "Reforça e distribui a luz difusa sem criar reflexo."
+              : "Controla o sol baixo do nascente ou do poente sem escurecer o cômodo.",
     },
   ];
   const recebidos = Array.isArray(dados?.cards_materiais) ? dados.cards_materiais.slice(0, 3) : [];

@@ -171,14 +171,14 @@ export function calcularIncidenciaFachada(
   };
 }
 
-function obstruidoPeloPerfil(
+function encontrarPontoBloqueador(
   azimuteSol: number,
   elevacaoSol: number,
   perfil: PerfilHorizonteBasico[] | null | undefined,
   alturaJanelaM?: number | null,
   alturaBaseM?: number | null,
-): boolean {
-  if (!perfil || perfil.length === 0) return false;
+): PerfilHorizonteBasico | null {
+  if (!perfil || perfil.length === 0) return null;
   const candidatos = perfil.filter(
     (p) =>
       p &&
@@ -186,16 +186,17 @@ function obstruidoPeloPerfil(
       typeof p.azimute === "number" &&
       typeof p.anguloObstrucaoGraus === "number",
   );
-  if (candidatos.length === 0) return false;
+  if (candidatos.length === 0) return null;
 
   const comDiff = candidatos.map((p) => ({
     p,
     diff: diferencaAngularGraus(p.azimute as number, azimuteSol),
   }));
   const relevantes = comDiff.filter((x) => x.diff <= 8.5);
-  if (relevantes.length === 0) return false;
+  if (relevantes.length === 0) return null;
 
   let maxAng = 0;
+  let bloqueador: PerfilHorizonteBasico | null = null;
   const ajustarAltura =
     typeof alturaJanelaM === "number" &&
     typeof alturaBaseM === "number" &&
@@ -220,10 +221,25 @@ function obstruidoPeloPerfil(
         ang = diffH > 0 ? Math.atan(diffH / dist) * DEG : 0;
       }
     }
-    if (ang > maxAng) maxAng = ang;
+    if (ang > maxAng) {
+      maxAng = ang;
+      bloqueador = p;
+    }
   }
 
-  return elevacaoSol <= maxAng;
+  return elevacaoSol <= maxAng ? bloqueador : null;
+}
+
+function obstruidoPeloPerfil(
+  azimuteSol: number,
+  elevacaoSol: number,
+  perfil: PerfilHorizonteBasico[] | null | undefined,
+  alturaJanelaM?: number | null,
+  alturaBaseM?: number | null,
+): boolean {
+  return (
+    encontrarPontoBloqueador(azimuteSol, elevacaoSol, perfil, alturaJanelaM, alturaBaseM) !== null
+  );
 }
 
 const DATAS_CHAVE: Array<{
@@ -575,11 +591,12 @@ export function verificarCoberturaAngularPerfil(
 
   const azimutesFaltantes: number[] = [];
   const direcoesSet = new Set<string>();
-  for (let delta = -90; delta <= 90; delta += 10) {
+  for (let delta = -85; delta <= 85; delta += 5) {
     const az = (((azimuteFachada + delta) % 360) + 360) % 360;
     const coberto = validos.some((v) => diferencaAngularGraus(v, az) <= 8.5);
     if (!coberto) {
-      azimutesFaltantes.push(Math.round(az));
+      const azArred = Math.round(az);
+      if (!azimutesFaltantes.includes(azArred)) azimutesFaltantes.push(azArred);
       direcoesSet.add(direcaoCardinalDeAzimute(az));
     }
   }
@@ -649,8 +666,15 @@ export function calcularPerdaPorSetor(params: {
       if (elevacao <= 0) continue;
       const inc = calcularIncidenciaFachada(elevacao, azimute, azimuteFachada);
       if (!inc.direto) continue;
-      if (obstruidoPeloPerfil(azimute, elevacao, perfilHorizonte, alturaJanelaM, alturaBaseM)) {
-        const dir = direcaoCardinalDeAzimute(azimute);
+      const bloqueador = encontrarPontoBloqueador(
+        azimute,
+        elevacao,
+        perfilHorizonte,
+        alturaJanelaM,
+        alturaBaseM,
+      );
+      if (bloqueador && typeof bloqueador.azimute === "number") {
+        const dir = direcaoCardinalDeAzimute(bloqueador.azimute);
         if (!saida[dir]) {
           saida[dir] = { direcao: dir, totalMinutos: 0, porEstacao: {} };
         }
