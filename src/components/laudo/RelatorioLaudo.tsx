@@ -547,7 +547,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     azimute: p.azimuteFachada,
     rotuloFachada: fachada,
     zona: p.zona,
-    percentualInsolacao: p.percentualSol,
+    percentualInsolacao: percentualSolContinuo ?? p.percentualSol,
     risco: p.risco,
     desafioInverno: p.dados?.desafio_inverno,
     desafioVerao: p.dados?.desafio_verao,
@@ -1171,7 +1171,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               entorno={p.entornoPlanta}
               lat={Number(p.lat)}
               lng={Number(p.lng)}
-              raioM={p.raioEntornoM}
+              raioM={alcanceSombraM}
               poligonoXY={p.mapaBruto?.poligonoXY}
               observador={p.mapaBruto?.observador}
               predios={p.prediosSimulados}
