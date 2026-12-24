@@ -197,29 +197,36 @@ def avaliar(est, agora_utc, cfg):
         return None
 
     motivos, severo = [], False
+
+    def hora(leitura):
+        return leitura["dt"].astimezone(BRT).strftime("%H:%M")
+
     recentes = [
         r for r in lt
         if (agora_utc - r["dt"]).total_seconds() / 60 <= cfg["dados_max_idade_min"]
     ]
 
-    rajadas = [r["rajada_ms"] for r in recentes if r["rajada_ms"] is not None]
+    rajadas = [r for r in recentes if r["rajada_ms"] is not None]
     if rajadas:
-        kmh = max(rajadas) * 3.6
+        pico = max(rajadas, key=lambda r: r["rajada_ms"])
+        kmh = pico["rajada_ms"] * 3.6
         if kmh >= cfg["rajada_atencao_kmh"]:
-            motivos.append(f"rajada de {kmh:.0f} km/h")
+            motivos.append(f"rajada de {kmh:.0f} km/h as {hora(pico)}")
             if kmh >= cfg["rajada_severa_kmh"]:
                 severo = True
 
-    chuvas = [r["chuva"] for r in recentes if r["chuva"] is not None]
+    chuvas = [r for r in recentes if r["chuva"] is not None]
     if chuvas:
-        mmh = max(chuvas)
+        pico = max(chuvas, key=lambda r: r["chuva"])
+        mmh = pico["chuva"]
         if mmh >= cfg.get("chuva_atencao_mmh", 25.0):
-            motivos.append(f"chuva intensa de {mmh:.0f} mm/h")
+            motivos.append(f"chuva intensa de {mmh:.0f} mm/h as {hora(pico)}")
             if mmh >= cfg.get("chuva_severa_mmh", 45.0):
                 severo = True
 
-    if any(r.get("wcode") in (96, 99) for r in recentes):
-        motivos.append("tempestade severa com risco de granizo")
+    granizo = [r for r in recentes if r.get("wcode") in (96, 99)]
+    if granizo:
+        motivos.append(f"possivel trovoada com granizo as {hora(granizo[-1])}")
         severo = True
 
     lp = [
@@ -233,7 +240,7 @@ def avaliar(est, agora_utc, cfg):
         if idade_lp <= cfg["dados_max_idade_min"] and 0 < gap_h <= 2:
             queda = lp[-2]["pressao"] - lp[-1]["pressao"]
             if queda >= cfg["queda_pressao_hpa"]:
-                motivos.append(f"queda de pressao de {queda:.1f} hPa em {gap_h:.0f}h")
+                motivos.append(f"queda de pressao de {queda:.1f} hPa em {gap_h:.0f}h, ate {hora(lp[-1])}")
 
     if not motivos:
         return None
@@ -318,31 +325,32 @@ def descrever_ponto(est, res):
     if res.get("fonte") == "inmet":
         origem = (
             f"Estacao {est['nome']} ({est['dist_km']} km a montante, "
-            f"leitura das {res['hora_brt']} BRT)"
+            f"ultima leitura {res['hora_brt']} BRT)"
         )
     else:
         origem = (
             f"Estimativa do modelo Open-Meteo para a regiao de {est['nome']} "
-            f"({est['dist_km']} km a montante, {res['hora_brt']} BRT)"
+            f"({est['dist_km']} km a montante, previsao, nao medicao)"
         )
     return f"{origem}: " + "; ".join(res["motivos"]) + "."
 
 
+def severo_medido(res):
+    """So medicao de estacao INMET justifica mandar as pessoas se abrigarem."""
+    return bool(res["severo"]) and res.get("fonte") == "inmet"
+
+
 def montar(cidade, achados, aviso, urgente):
     """achados: lista de (estacao, resultado), do mais grave/proximo ao menos."""
-    medido = any(
-        res.get("fonte") == "inmet" and (res["severo"] or not urgente)
-        for _, res in achados
-    )
+    medido = any(res.get("fonte") == "inmet" for _, res in achados)
     if urgente:
         cab = (
-            f"ABRIGUE-SE AGORA: {'' if medido else 'possivel '}"
-            f"tempestade severa se aproximando de {cidade['nome']}"
+            f"ABRIGUE-SE AGORA: tempo severo medido a oeste de {cidade['nome']}"
         )
     elif medido:
         cab = f"ATENCAO: tempo severo detectado a oeste de {cidade['nome']}"
     else:
-        cab = f"ATENCAO: possivel tempo severo a oeste de {cidade['nome']}"
+        cab = f"ATENCAO: possivel tempestade a oeste de {cidade['nome']} (previsao, sem confirmacao)"
     linhas = [cab, ""]
     linhas += [descrever_ponto(est, res) for est, res in achados[:MAX_PONTOS_NO_ALERTA]]
     restantes = len(achados) - MAX_PONTOS_NO_ALERTA
@@ -352,9 +360,16 @@ def montar(cidade, achados, aviso, urgente):
         linhas.append(f"Aviso INMET em vigor: {aviso['evento']} ({aviso['severidade']}).")
     else:
         linhas.append("Ainda sem aviso INMET Laranja/Vermelho em vigor para a regiao.")
+    if urgente:
+        orientacao = "Se estiver na rua, entre em construcao solida. Afaste-se de janelas, arvores e postes."
+    else:
+        orientacao = (
+            "Acompanhe o radar e os avisos oficiais. Se ouvir trovao, o vento mudar "
+            "ou o ceu escurecer de repente, entre em construcao solida."
+        )
     linhas += [
         "",
-        "Se estiver na rua, entre em construcao solida. Afaste-se de janelas, arvores e postes.",
+        orientacao,
         "ANIMAIS: se houver animais acorrentados ou presos ao ar livre, e não puder levar com você, solte-os e coloque-os em abrigo seguro.",
         "Defesa Civil 199 | Bombeiros 193",
         "Servico informativo e experimental: nao substitui a Defesa Civil (SMS 40199).",
@@ -410,11 +425,11 @@ def checar(cfg, estado, simular=False):
                 achados.append((est, cache[est["codigo"]]))
         if not achados:
             continue
-        # Severos primeiro; em cada grupo, o ponto mais proximo
-        achados.sort(key=lambda x: (not x[1]["severo"], x[0]["dist_km"]))
+        # Severos medidos primeiro, depois severos do modelo; em cada grupo, o ponto mais proximo
+        achados.sort(key=lambda x: (not severo_medido(x[1]), not x[1]["severo"], x[0]["dist_km"]))
 
         aviso = None if simular else aviso_inmet_vigente(cidade, cfg, agora_brt, itens, mapa)
-        urgente = simular or bool(aviso) or achados[0][1]["severo"]
+        urgente = simular or severo_medido(achados[0][1])
         if not simular and em_cooldown(
             estado, cidade["nome"], urgente, agora_utc, cfg["cooldown_minutos"]
         ):
