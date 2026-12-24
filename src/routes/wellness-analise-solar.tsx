@@ -6340,6 +6340,21 @@ export default function VectorZoneamento() {
                                     climaInmetLaudo.estacao.nome
                                   }
                                   altitudeLocalM={climaInmetLaudo.municipioMatch?.altitude}
+                                  referenciaDistancia={
+                                    typeof latAnalise === "number" &&
+                                    typeof lngAnalise === "number" &&
+                                    Number.isFinite(latAnalise) &&
+                                    Number.isFinite(lngAnalise) &&
+                                    (latAnalise !== 0 || lngAnalise !== 0)
+                                      ? { lat: latAnalise, lng: lngAnalise, alvo: "imovel" }
+                                      : climaInmetLaudo.municipioMatch
+                                        ? {
+                                            lat: climaInmetLaudo.municipioMatch.latitude,
+                                            lng: climaInmetLaudo.municipioMatch.longitude,
+                                            alvo: "cidade",
+                                          }
+                                        : null
+                                  }
                                 />
 
                                 <div className="rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-4 sm:p-5 space-y-3">

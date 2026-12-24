@@ -155,9 +155,10 @@ function PrivacidadePage() {
             </h2>
             <p>
               Os estudos gerados pelo Vector-X utilizam bases públicas e oficiais (ABNT NBR
-              15220-3:2024, séries climatológicas INMET 2021–2025, modelos digitais de superfície
-              DSM e equações normativas ISO 13788 e NBR 15527) como ferramenta de apoio à decisão em
-              fase preliminar de compra, reforma ou anteprojeto.
+              15220-3:2024 / LabEEE-UFSC, Normais Climatológicas INMET 1991–2020, grade
+              pluviométrica BR-DWGD 1991–2020, séries de estações automáticas INMET 2021–2025,
+              modelos digitais de superfície DSM e equações normativas ISO 13788 e NBR 15527) como
+              ferramenta de apoio à decisão em fase preliminar de compra, reforma ou anteprojeto.
             </p>
             <p>
               Resultados de insolação, sombreamento, risco higrotérmico e estimativas financeiras de

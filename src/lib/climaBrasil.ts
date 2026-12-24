@@ -87,6 +87,8 @@ export interface EstacaoInmetResumo {
     codigo: string;
     nome: string;
     distanciaKm: number;
+    latitude?: number;
+    longitude?: number;
     temperatura: boolean;
     umidade: boolean;
     chuva: boolean;
@@ -282,19 +284,98 @@ export function fonteDaGrandeza(
   return FONTE_INMET;
 }
 
-function descreverChuvaGrade(g: NonNullable<EstacaoInmetResumo["chuvaGrade"]>): string {
-  return `Chuva: média 1991–2020 da grade BR-DWGD (Xavier et al., 2022) no município de ${g.municipio}; estimativa interpolada, não medição local.`;
+function descreverChuvaGrade(
+  g: NonNullable<EstacaoInmetResumo["chuvaGrade"]>,
+  opcoes?: OpcoesFonteDados,
+): string {
+  const munGrade = buscarMunicipioPorNomeUf(g.municipio, opcoes?.ufEstacao);
+  let sufixoDist = "";
+  if (
+    munGrade &&
+    opcoes?.referencia &&
+    Number.isFinite(opcoes.referencia.lat) &&
+    Number.isFinite(opcoes.referencia.lng)
+  ) {
+    const d =
+      Math.round(
+        distanciaHaversineKm(
+          opcoes.referencia.lat,
+          opcoes.referencia.lng,
+          munGrade.latitude,
+          munGrade.longitude,
+        ) * 10,
+      ) / 10;
+    const alvo = opcoes.referencia.alvo === "imovel" ? "do imóvel" : "do centro da cidade";
+    sufixoDist = d < 1 ? ` (sede a < 1 km ${alvo})` : ` (sede a ${formatarDistanciaKm(d)} ${alvo})`;
+  }
+  return `Chuva: média 1991–2020 da grade BR-DWGD (Xavier et al., 2022) no município de ${g.municipio}${sufixoDist}; estimativa interpolada, não medição local.`;
+}
+
+export interface ReferenciaDistanciaClima {
+  lat: number;
+  lng: number;
+  alvo: "cidade" | "imovel";
+}
+
+interface OpcoesFonteDados {
+  referencia?: ReferenciaDistanciaClima | null;
+  ufEstacao?: string;
+}
+
+/** Formata distância calculada por coordenadas indicando explicitamente o ponto de referência. */
+export function formatarDistanciaComAlvo(
+  km: number,
+  alvo: "cidade" | "imovel" = "cidade",
+): string {
+  const sufixo = alvo === "imovel" ? "do imóvel" : "do centro da cidade";
+  return km < 1 ? `a < 1 km ${sufixo}` : `a ${formatarDistanciaKm(km)} ${sufixo}`;
+}
+
+/** Calcula a distância em linha reta (Haversine, em km, 1 casa) entre duas coordenadas. */
+export function calcularDistanciaCoordenadasKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
+  return Math.round(distanciaHaversineKm(lat1, lng1, lat2, lng2) * 10) / 10;
 }
 
 /**
  * Descrição completa da origem dos dados mensais da estação, para o climograma e o PDF.
- * Ex.: "Temperatura, umidade e chuva: Normal Climatológica INMET 1991–2020 (estação 82994
- * Maceió - AL, 0 km). Vento e ponto de orvalho: estação automática INMET 2021–2025."
+ * Quando `referencia` (coordenadas do centro da cidade ou do imóvel) é informada, calcula a
+ * distância real até cada estação (convencional 1991–2020 e automática 2021–2025) e explicita o alvo.
  */
-export function descreverFonteDados(est: FonteEstacao & { codigoWmo: string }): string {
+export function descreverFonteDados(
+  est: FonteEstacao & {
+    codigoWmo: string;
+    nome?: string;
+    uf?: string;
+    latitude?: number;
+    longitude?: number;
+  },
+  referencia?: ReferenciaDistanciaClima | null,
+): string {
   const nf = est.normal9120;
   const grade = !nf?.chuva ? est.chuvaGrade : null;
-  const automatica = `estação automática INMET ${est.codigoWmo}, média 2021–2025 (5 anos; não é normal de 30 anos)`;
+  const temRef =
+    referencia != null &&
+    Number.isFinite(referencia.lat) &&
+    Number.isFinite(referencia.lng);
+
+  let distAutoTxt = "";
+  if (temRef && typeof est.latitude === "number" && typeof est.longitude === "number") {
+    const dAuto = calcularDistanciaCoordenadasKm(
+      referencia.lat,
+      referencia.lng,
+      est.latitude,
+      est.longitude,
+    );
+    distAutoTxt = `, ${formatarDistanciaComAlvo(dAuto, referencia.alvo)}`;
+  }
+
+  const nomeAuto = est.nome ? ` ${est.nome}` : "";
+  const automatica = `estação automática INMET ${est.codigoWmo}${nomeAuto}${distAutoTxt}, média 2021–2025 (5 anos; não é normal de 30 anos)`;
   const todos = ["temperatura", "umidade", "chuva"] as const;
   const grupos = todos.filter((g) => nf?.[g]);
   const resto = todos.filter((g) => !nf?.[g] && !(g === "chuva" && grade));
@@ -303,11 +384,36 @@ export function descreverFonteDados(est: FonteEstacao & { codigoWmo: string }): 
   const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const partes: string[] = [];
   if (nf && grupos.length) {
+    let distNormalTxt: string;
+    if (temRef && typeof nf.latitude === "number" && typeof nf.longitude === "number") {
+      const dNf = calcularDistanciaCoordenadasKm(
+        referencia.lat,
+        referencia.lng,
+        nf.latitude,
+        nf.longitude,
+      );
+      distNormalTxt = formatarDistanciaComAlvo(dNf, referencia.alvo);
+    } else if (temRef && typeof est.latitude === "number" && typeof est.longitude === "number") {
+      const dEst = calcularDistanciaCoordenadasKm(
+        referencia.lat,
+        referencia.lng,
+        est.latitude,
+        est.longitude,
+      );
+      distNormalTxt = formatarDistanciaComAlvo(dEst, referencia.alvo);
+    } else {
+      distNormalTxt =
+        nf.distanciaKm < 1
+          ? "no mesmo local da estação automática"
+          : `a ${formatarNumeroBr(nf.distanciaKm, 1)} km da estação automática`;
+    }
     partes.push(
-      `${capital(lista(grupos))}: Normal Climatológica INMET 1991–2020 (estação ${nf.codigo} ${nf.nome}, ${formatarNumeroBr(nf.distanciaKm, 0)} km).`,
+      `${capital(lista(grupos))}: Normal Climatológica INMET 1991–2020 (estação convencional ${nf.codigo} ${nf.nome}, ${distNormalTxt}).`,
     );
   }
-  if (grade) partes.push(descreverChuvaGrade(grade));
+  if (grade) {
+    partes.push(descreverChuvaGrade(grade, { referencia, ufEstacao: est.uf }));
+  }
   partes.push(`${capital(lista([...resto, "vento", "ponto de orvalho"]))}: ${automatica}.`);
   return partes.join(" ");
 }
@@ -384,7 +490,7 @@ type RawEstacao = {
   al: number | null;
   ch: number | null;
   /** Normal INMET 1991-2020 aplicada (estação convencional no mesmo local). v: t/u/p trocados. */
-  nf?: { c: string; n: string; km: number; v: string };
+  nf?: { c: string; n: string; km: number; la?: number; lo?: number; v: string };
   gr?: { m: string; km: number };
   m: Array<
     [
@@ -508,10 +614,125 @@ const MIN_MESES_EM_COMUM = 6;
 const RAZAO_CHUVA_PLUVIOMETRO_FALHO = 0.4;
 const RAIO_CHECAGEM_PLUVIOMETRO_KM = 150;
 
+const MAPA_ACENTUACAO_MUNICIPIOS = (() => {
+  const mapa = new Map<string, string>();
+  const norm = (s: string) =>
+    (s || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+  for (const r of municipiosBrasilRaw as unknown as RawMunicipioTuple[]) {
+    const nome = r[1];
+    const uf = r[2];
+    const k = norm(nome);
+    mapa.set(`${k}|${uf}`, nome);
+    if (!mapa.has(k)) mapa.set(k, nome);
+  }
+  return mapa;
+})();
+
+const DICIONARIO_ACENTOS_ESTACOES: Record<string, string> = {
+  agricola: "Agrícola",
+  agua: "Água",
+  aguas: "Águas",
+  alianca: "Aliança",
+  araguacu: "Araguaçu",
+  araguaina: "Araguaína",
+  automatica: "Automática",
+  avare: "Avaré",
+  belem: "Belém",
+  botanico: "Botânico",
+  braganca: "Bragança",
+  capao: "Capão",
+  cassia: "Cássia",
+  chapadao: "Chapadão",
+  chui: "Chuí",
+  claudio: "Cláudio",
+  conceicao: "Conceição",
+  confusao: "Confusão",
+  dianopolis: "Dianópolis",
+  ecologia: "Ecologia",
+  ecologica: "Ecológica",
+  esperanca: "Esperança",
+  estacao: "Estação",
+  fe: "Fé",
+  felix: "Félix",
+  gaucha: "Gaúcha",
+  gloria: "Glória",
+  goias: "Goiás",
+  goncalo: "Gonçalo",
+  ibirite: "Ibirité",
+  indios: "Índios",
+  ipero: "Iperó",
+  jardim: "Jardim",
+  joao: "João",
+  jose: "José",
+  leao: "Leão",
+  luis: "Luís",
+  luiz: "Luiz",
+  magalhaes: "Magalhães",
+  marianopolis: "Marianópolis",
+  marilia: "Marília",
+  moca: "Moça",
+  monica: "Mônica",
+  paraiso: "Paraíso",
+  parana: "Paraná",
+  piaui: "Piauí",
+  pradopolis: "Pradópolis",
+  radio: "Rádio",
+  redencao: "Redenção",
+  ribeirao: "Ribeirão",
+  romao: "Romão",
+  sao: "São",
+  sebastiao: "Sebastião",
+  seropedica: "Seropédica",
+  sertao: "Sertão",
+  sertaozinho: "Sertãozinho",
+  simao: "Simão",
+  taubate: "Taubaté",
+  teresopolis: "Teresópolis",
+  tome: "Tomé",
+  tres: "Três",
+  tupa: "Tupã",
+  uniao: "União",
+  valenca: "Valença",
+  valparaiso: "Valparaíso",
+  vicosa: "Viçosa",
+  vitoria: "Vitória",
+};
+
+/** Restaura acentuação oficial em nomes de estações do cadastro INMET (ex.: "Jardim Botanico" → "Jardim Botânico"). */
+export function normalizarNomeEstacaoExibicao(nomeRaw: string, uf?: string): string {
+  const idx = nomeRaw.lastIndexOf(" - ");
+  const base = idx >= 0 ? nomeRaw.slice(0, idx).trim() : nomeRaw.trim();
+  const sufixo = idx >= 0 ? nomeRaw.slice(idx) : "";
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+  const chaveBase = norm(base);
+  const munExato =
+    (uf ? MAPA_ACENTUACAO_MUNICIPIOS.get(`${chaveBase}|${uf}`) : undefined) ??
+    MAPA_ACENTUACAO_MUNICIPIOS.get(chaveBase);
+  if (munExato) return `${munExato}${sufixo}`;
+
+  const corrigido = base.replace(/[A-Za-zÀ-ÿ]+/g, (palavra) => {
+    const nw = norm(palavra);
+    if (nw.length <= 2 && nw !== "fe") return palavra;
+    const munPalavra = uf ? MAPA_ACENTUACAO_MUNICIPIOS.get(`${nw}|${uf}`) : undefined;
+    if (munPalavra && !munPalavra.includes(" ")) return munPalavra;
+    return DICIONARIO_ACENTOS_ESTACOES[nw] ?? palavra;
+  });
+  return `${corrigido}${sufixo}`;
+}
+
 const ESTACOES_SANEADAS: EstacaoInmetResumo[] = (estacoesNormaisRaw as unknown as RawEstacao[]).map(
   (e) => ({
     codigoWmo: e.c,
-    nome: e.n,
+    nome: normalizarNomeEstacaoExibicao(e.n, e.u),
     uf: e.u,
     latitude: e.la,
     longitude: e.lo,
@@ -521,8 +742,10 @@ const ESTACOES_SANEADAS: EstacaoInmetResumo[] = (estacoesNormaisRaw as unknown a
     normal9120: e.nf
       ? {
           codigo: e.nf.c,
-          nome: e.nf.n,
+          nome: normalizarNomeEstacaoExibicao(e.nf.n, e.u),
           distanciaKm: e.nf.km,
+          latitude: e.nf.la,
+          longitude: e.nf.lo,
           temperatura: e.nf.v.includes("t"),
           umidade: e.nf.v.includes("u"),
           chuva: e.nf.v.includes("p"),
@@ -808,24 +1031,33 @@ export function notasDadosEstimados(estacao: EstacaoInmetResumo): string[] {
 
 export const MUNICIPIOS_BRASIL: MunicipioClima[] = (
   municipiosBrasilRaw as unknown as RawMunicipioTuple[]
-).map((r) => ({
-  slug: r[0],
-  nome: r[1],
-  uf: r[2],
-  zonaCodigo: r[3],
-  zonaNumero: Number(r[3].slice(0, 1)) || 1,
-  isCapital: r[4] === 1,
-  latitude: r[5],
-  longitude: r[6],
-  altitude: r[7],
-  tempMediaAnual: r[8],
-  umidadeMediaAnual: r[9],
-  radiacaoDiariaWhM2: r[10],
-  ventoMedioMs: r[11],
-  amplitudeTermicaC: r[12],
-  estacaoIdx: r[13],
-  distanciaEstacaoKm: r[14],
-}));
+).map((r) => {
+  const lat = r[5];
+  const lng = r[6];
+  const estIdx = r[13];
+  const est = ESTACOES_INMET[estIdx];
+  const distCalculada = est
+    ? Math.round(distanciaHaversineKm(lat, lng, est.latitude, est.longitude) * 10) / 10
+    : r[14];
+  return {
+    slug: r[0],
+    nome: r[1],
+    uf: r[2],
+    zonaCodigo: r[3],
+    zonaNumero: Number(r[3].slice(0, 1)) || 1,
+    isCapital: r[4] === 1,
+    latitude: lat,
+    longitude: lng,
+    altitude: r[7],
+    tempMediaAnual: r[8],
+    umidadeMediaAnual: r[9],
+    radiacaoDiariaWhM2: r[10],
+    ventoMedioMs: r[11],
+    amplitudeTermicaC: r[12],
+    estacaoIdx: estIdx,
+    distanciaEstacaoKm: distCalculada,
+  };
+});
 
 const MUNICIPIO_POR_SLUG = new Map<string, MunicipioClima>(
   MUNICIPIOS_BRASIL.map((m) => [m.slug, m]),

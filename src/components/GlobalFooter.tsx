@@ -70,7 +70,7 @@ export function GlobalFooter() {
               Sobre
             </Link>
             <Link to="/privacidade" className="hover:text-[#255841] transition-colors">
-              Privacidade (LGPD)
+              Privacidade e Termos de Uso
             </Link>
           </nav>
         </div>

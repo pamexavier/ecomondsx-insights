@@ -343,6 +343,8 @@ def main() -> int:
                     "c": normal["codigo"],
                     "n": f"{normal['nome'].title()} - {normal['uf']}",
                     "km": round(dist, 1),
+                    "la": round(float(normal["la"]), 4),
+                    "lo": round(float(normal["lo"]), 4),
                     "v": trocados,
                 }
                 relatorio_normais.append((e, normal, dist, trocados, antes_tmed, antes_ch, meses_arr))

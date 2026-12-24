@@ -2,6 +2,7 @@ import { jsPDF } from "jspdf";
 import {
   buscarMunicipioPorNomeUf,
   calcularRiscoCondensacao,
+  formatarDistanciaComAlvo,
   obterEstacaoDoMunicipio,
   referenciaClimaticaDaZona,
   type EstacaoInmetResumo,
@@ -164,8 +165,31 @@ export function formatarReferenciasNormativas(material: Material): ReferenciaNor
   };
 }
 
+export type UsoParede = "externa" | "interna" | "nao-parede";
+
+export type DetalheNotaCriterio = {
+  criterio: string;
+  regra: "Menor é melhor" | "Maior é melhor";
+  peso: number;
+  valorA: string;
+  valorB: string;
+  pontosA: number;
+  pontosB: number;
+  ativo: boolean;
+};
+
 export type DossieComparativoCompleto = {
   categoria: "Paredes" | "Coberturas" | "Vidros" | "Outro";
+  usoA: UsoParede;
+  usoB: UsoParede;
+  avisoUsoParede: string | null;
+  temParedeInterna: boolean;
+  metodologiaNota: {
+    formula: string;
+    contextoPesos: string;
+    pesoTotal: number;
+    criterios: DetalheNotaCriterio[];
+  };
   scoreA: number;
   scoreB: number;
   vencedorGeral: "A" | "B" | "empate";
@@ -188,6 +212,7 @@ export type DossieComparativoCompleto = {
   climaInmet: {
     estacaoNome: string;
     distanciaKm: number;
+    distanciaRotulo: string;
     tempMaxVerao: number;
     tempMinInverno: number;
     umidadeMediaPct: number | null;
@@ -246,6 +271,40 @@ function detectarCategoria(a: Material): "Paredes" | "Coberturas" | "Vidros" | "
   if (/cobertura|telha/.test(cat)) return "Coberturas";
   if (/parede|alvenaria|drywall/.test(cat)) return "Paredes";
   return "Outro";
+}
+
+/**
+ * Classifica uma parede como vedação interna (divisória a seco / chapas de gesso nas duas faces)
+ * ou vedação externa (fachada: alvenaria, concreto, placa cimentícia, etc.).
+ */
+export function classificarUsoParede(material: Material): UsoParede {
+  if (detectarCategoria(material) !== "Paredes") return "nao-parede";
+  const aplicacao = textoCampo(material, "aplicacao").toLowerCase();
+  const sub = textoCampo(material, "subcategoria").toLowerCase();
+  const nome = nomeMaterial(material).toLowerCase();
+  const comp = textoCampo(material, "composicao_exata").toLowerCase();
+  if (/\binternas?\b|divis[oó]ria/.test(aplicacao)) return "interna";
+  if ((/\bdrywall\b/.test(sub) || /\bdrywall\b/.test(nome)) && !/ciment[ií]cia/.test(nome) && !/ciment[ií]cia/.test(comp)) {
+    return "interna";
+  }
+  return "externa";
+}
+
+export function rotuloUsoMaterial(material: Material): string | null {
+  const uso = classificarUsoParede(material);
+  if (uso === "interna") return "Vedação interna (divisória)";
+  if (uso === "externa") return "Vedação externa (fachada)";
+  return null;
+}
+
+/** Remove alegações de desempenho acústico quando `rw_acustico_db` não está documentado na fonte. */
+export function sanearTextoSemRw(texto: string, material: Material): string {
+  if (!texto) return texto;
+  if (numeroCampo(material.rw_acustico_db) !== null) return texto;
+  return texto
+    .replace(/\s+e\s+ac[uú]stic[oa]s?/gi, "")
+    .replace(/\btermoac[uú]stic([oa]s?)\b/gi, "térmic$1")
+    .replace(/,\s*ac[uú]stic[oa]s?/gi, "");
 }
 
 export function calcularPlacar(a: Material, b: Material): ItemPlacar[] {
@@ -327,6 +386,16 @@ export function gerarDossieComparativo(
   zonaInfo: ZonaBioclimaticaInfo | null = null,
 ): DossieComparativoCompleto {
   const categoria = detectarCategoria(a);
+  const usoA = classificarUsoParede(a);
+  const usoB = classificarUsoParede(b);
+  const temParedeInterna = usoA === "interna" || usoB === "interna";
+  const misturaInternaExterna =
+    (usoA === "interna" && usoB === "externa") || (usoA === "externa" && usoB === "interna");
+  const avisoUsoParede = misturaInternaExterna
+    ? `Atenção de aplicação: ${usoA === "interna" ? nomeMaterial(a) : nomeMaterial(b)} é sistema de vedação interna (divisória seca em chapas de gesso, não exposta à chuva e ao sol de fachada), enquanto ${usoA === "externa" ? nomeMaterial(a) : nomeMaterial(b)} é vedação externa de fachada. Por isso, o cálculo de radiação solar direta na fachada não é aplicado a esta comparação.`
+    : temParedeInterna
+      ? "Ambos os sistemas selecionados são vedações internas (divisórias entre ambientes): não recebem sol direto nem intempéries de fachada, portanto o cálculo de sol na fachada não se aplica."
+      : null;
   const placar = calcularPlacar(a, b);
   const clima = resolverClimaInmet(cidade);
 
@@ -421,8 +490,8 @@ export function gerarDossieComparativo(
         vencedor: vencLsg,
       });
     }
-  } else if (uA !== null && uB !== null) {
-    // Envoltória opaca (Parede 20 m² ou Cobertura 40 m²): temperatura sol-ar no verão
+  } else if (uA !== null && uB !== null && !temParedeInterna) {
+    // Envoltória opaca externa (Parede de fachada 20 m² ou Cobertura 40 m²): temperatura sol-ar no verão
     const areaRef = categoria === "Coberturas" ? 40 : 20;
     const tempSolAr =
       categoria === "Coberturas"
@@ -442,8 +511,8 @@ export function gerarDossieComparativo(
 
     impactosFisicos.push({
       id: "fluxo-calor-verao",
-      titulo: `Calor atravessando ${areaRef} m² de ${categoria === "Coberturas" ? "telhado" : "parede"} no pico`,
-      subtitulo: `Estimativa física q = U × ΔT (T_ext ≈ ${formatarNumeroBr(tempExtVerao, 1)} °C + sol)`,
+      titulo: `Calor atravessando ${areaRef} m² de ${categoria === "Coberturas" ? "telhado" : "parede externa"} no pico`,
+      subtitulo: `Estimativa física q = U × ΔT (T_ext ≈ ${formatarNumeroBr(tempExtVerao, 1)} °C + sol na envoltória)`,
       valorA: `${formatarNumeroBr(wattsA, 0)} W`,
       valorB: `${formatarNumeroBr(wattsB, 0)} W`,
       destaque:
@@ -451,13 +520,38 @@ export function gerarDossieComparativo(
           ? "Fluxo térmico equivalente"
           : `Vence ${venc} · -${reducaoPct}% de calor (~${formatarNumeroBr(btuDiff, 0)} BTU/h economizados)`,
       explicacao:
-        "Simulação do ganho térmico por condução no horário mais quente. Reduzir essa carga diminui diretamente a conta de energia.",
+        "Simulação do ganho térmico por condução no horário mais quente com face externa exposta ao sol. Reduzir essa carga diminui a demanda de climatização.",
+      vencedor: venc,
+    });
+  } else if (uA !== null && uB !== null && temParedeInterna) {
+    // Em parede interna não há incidência de sol na fachada: compara apenas troca térmica entre ambientes (ΔT interno sem sol-ar)
+    const areaRef = 15;
+    const deltaTInterno = 6; // ex.: ambiente climatizado a 23 °C vizinho a área não climatizada a 29 °C
+    const wattsA = Math.round(uA * deltaTInterno * areaRef);
+    const wattsB = Math.round(uB * deltaTInterno * areaRef);
+    const venc = wattsA === wattsB ? "empate" : wattsA < wattsB ? "A" : "B";
+    const reducaoPct =
+      Math.max(wattsA, wattsB) > 0
+        ? Math.round((Math.abs(wattsA - wattsB) / Math.max(wattsA, wattsB)) * 100)
+        : 0;
+    impactosFisicos.push({
+      id: "troca-termica-divisoria",
+      titulo: `Troca de calor entre ambientes internos (${areaRef} m², sem sol direto)`,
+      subtitulo: `Condução pura q = U × ΔT (ΔT = ${deltaTInterno} °C entre cômodo climatizado e ambiente vizinho)`,
+      valorA: `${formatarNumeroBr(wattsA, 0)} W`,
+      valorB: `${formatarNumeroBr(wattsB, 0)} W`,
+      destaque:
+        venc === "empate"
+          ? "Isolamento entre cômodos equivalente"
+          : `Vence ${venc} · -${reducaoPct}% de troca térmica entre ambientes`,
+      explicacao:
+        "Como há parede interna na comparação, o cálculo de sol na fachada não é aplicado; avalia-se apenas a condução térmica entre ambientes adjacentes.",
       vencedor: venc,
     });
   }
 
-  // Temperatura superficial interna no inverno / risco de mofo (ISO 13788) — adaptado à Zona
-  if (uA !== null && uB !== null) {
+  // Temperatura superficial interna no inverno / risco de mofo (ISO 13788) — apenas para envoltória externa
+  if (uA !== null && uB !== null && !temParedeInterna) {
     if (ehZonaMuitoQuente && tempExtInverno >= 18) {
       // Em zonas 5 e 6 o inverno frio é inexistente; simulamos diferencial térmico com ar-condicionado (T_int 23 °C vs T_ext projeto)
       const tIntAc = 23;
@@ -537,7 +631,7 @@ export function gerarDossieComparativo(
   const conformidade: ItemConformidade[] = [];
   const labelZona = codigoZona ? `Zona ${codigoZona}` : "NBR 15220-3:2024";
 
-  if (categoria === "Paredes" && uA !== null && uB !== null) {
+  if (categoria === "Paredes" && uA !== null && uB !== null && !temParedeInterna) {
     const limiteU = 2.5;
     const limiteUClaro = ehZonaFria ? 2.5 : 3.7;
     const evalU = (u: number): "Atende" | "Atenção" | "Crítico" =>
@@ -669,27 +763,101 @@ export function gerarDossieComparativo(
   const pesoTL = categoria === "Vidros" ? 1.8 : 0;
   const pesoRw = rwA !== null && rwB !== null ? 2.5 : 0;
 
-  const pontuarMenorMelhor = (va: number | null, vb: number | null, peso: number) => {
-    if (va === null || vb === null || peso <= 0) return;
+  const criteriosNota: DetalheNotaCriterio[] = [];
+
+  const pontuarMenorMelhor = (
+    nomeCriterio: string,
+    unidade: string,
+    va: number | null,
+    vb: number | null,
+    peso: number,
+  ) => {
+    if (peso <= 0) return;
+    if (va === null || vb === null) {
+      criteriosNota.push({
+        criterio: nomeCriterio,
+        regra: "Menor é melhor",
+        peso,
+        valorA: formatarMetrica(va, unidade),
+        valorB: formatarMetrica(vb, unidade),
+        pontosA: 0,
+        pontosB: 0,
+        ativo: false,
+      });
+      return;
+    }
     pesoTotal += peso;
     const min = Math.min(va, vb);
-    ptsA += peso * Math.min(1, min / Math.max(va, 0.01));
-    ptsB += peso * Math.min(1, min / Math.max(vb, 0.01));
+    const pA = peso * Math.min(1, min / Math.max(va, 0.01));
+    const pB = peso * Math.min(1, min / Math.max(vb, 0.01));
+    ptsA += pA;
+    ptsB += pB;
+    criteriosNota.push({
+      criterio: nomeCriterio,
+      regra: "Menor é melhor",
+      peso,
+      valorA: formatarMetrica(va, unidade),
+      valorB: formatarMetrica(vb, unidade),
+      pontosA: Math.round(pA * 100) / 100,
+      pontosB: Math.round(pB * 100) / 100,
+      ativo: true,
+    });
   };
 
-  const pontuarMaiorMelhor = (va: number | null, vb: number | null, peso: number) => {
-    if (va === null || vb === null || peso <= 0) return;
+  const pontuarMaiorMelhor = (
+    nomeCriterio: string,
+    unidade: string,
+    va: number | null,
+    vb: number | null,
+    peso: number,
+  ) => {
+    if (peso <= 0) return;
+    if (va === null || vb === null) {
+      criteriosNota.push({
+        criterio: nomeCriterio,
+        regra: "Maior é melhor",
+        peso,
+        valorA: formatarMetrica(va, unidade),
+        valorB: formatarMetrica(vb, unidade),
+        pontosA: 0,
+        pontosB: 0,
+        ativo: false,
+      });
+      return;
+    }
     pesoTotal += peso;
     const max = Math.max(va, vb, 0.01);
-    ptsA += peso * (va / max);
-    ptsB += peso * (vb / max);
+    const pA = peso * (va / max);
+    const pB = peso * (vb / max);
+    ptsA += pA;
+    ptsB += pB;
+    criteriosNota.push({
+      criterio: nomeCriterio,
+      regra: "Maior é melhor",
+      peso,
+      valorA: formatarMetrica(va, unidade),
+      valorB: formatarMetrica(vb, unidade),
+      pontosA: Math.round(pA * 100) / 100,
+      pontosB: Math.round(pB * 100) / 100,
+      ativo: true,
+    });
   };
 
-  pontuarMenorMelhor(uA, uB, pesoU);
-  pontuarMenorMelhor(fsA, fsB, pesoFS);
-  pontuarMaiorMelhor(ctA, ctB, pesoCT);
-  pontuarMaiorMelhor(tlA, tlB, pesoTL);
-  pontuarMaiorMelhor(rwA, rwB, pesoRw);
+  const orientacaoEfetiva = temParedeInterna ? "" : orientacao;
+  const pesoUEfetivo =
+    ehZonaFria || ehZonaMuitoQuente || orientacaoEfetiva === "Oeste" ? 4.2 : 3.2;
+
+  pontuarMenorMelhor("Transmitância térmica (U)", "W/m²K", uA, uB, pesoUEfetivo);
+  pontuarMenorMelhor("Fator solar (FS)", "", fsA, fsB, pesoFS);
+  pontuarMaiorMelhor("Capacidade térmica (CT)", "kJ/m²K", ctA, ctB, pesoCT);
+  pontuarMaiorMelhor("Luz visível (TL)", "%", tlA, tlB, pesoTL);
+  pontuarMaiorMelhor(
+    "Desempenho acústico (Rw)",
+    "dB",
+    rwA,
+    rwB,
+    categoria === "Vidros" || categoria === "Paredes" || categoria === "Coberturas" ? 2.5 : pesoRw,
+  );
 
   const scoreA = pesoTotal > 0 ? Math.round((ptsA / pesoTotal) * 100) / 10 : 7.5;
   const scoreB = pesoTotal > 0 ? Math.round((ptsB / pesoTotal) * 100) / 10 : 7.5;
@@ -706,10 +874,12 @@ export function gerarDossieComparativo(
     ? `${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}${clima ? ` · T_máx ${formatarNumeroBr(clima.tempMaxVerao, 1)} °C / T_mín ${formatarNumeroBr(clima.tempMinInverno, 1)} °C INMET${clima.ajusteAltitudeC ? " ajustado à altitude" : ""}` : ""})`
     : "cenário bioclimático brasileiro padrão (selecione uma cidade para personalizar)";
 
+  const temRwComparado = rwA !== null && rwB !== null;
+  const sufixoFachadaTexto = orientacaoEfetiva ? ` na fachada ${orientacaoEfetiva}` : "";
   const resumoExecutivo =
     vencedorGeral === "empate"
-      ? `Avaliando ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeA} (${formatarNumeroBr(scoreA, 1)}/10) e ${nomeB} (${formatarNumeroBr(scoreB, 1)}/10) apresentam desempenho equilibrado, cada um vencendo em critérios distintos.`
-      : `Para ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeVencedor} atingiu ${formatarNumeroBr(Math.max(scoreA, scoreB), 1)}/10 contra ${formatarNumeroBr(Math.min(scoreA, scoreB), 1)}/10 do concorrente, destacando-se nos indicadores críticos de conforto térmico e acústico.`;
+      ? `Avaliando ${contextoLocal}${sufixoFachadaTexto}, ${nomeA} (${formatarNumeroBr(scoreA, 1)}/10) e ${nomeB} (${formatarNumeroBr(scoreB, 1)}/10) apresentam desempenho equilibrado, cada um vencendo em critérios distintos.`
+      : `Para ${contextoLocal}${sufixoFachadaTexto}, ${nomeVencedor} atingiu ${formatarNumeroBr(Math.max(scoreA, scoreB), 1)}/10 contra ${formatarNumeroBr(Math.min(scoreA, scoreB), 1)}/10 do concorrente, destacando-se nos indicadores de ${temRwComparado ? "conforto térmico e acústico" : "desempenho térmico"} avaliados.`;
 
   // ── 4. Quando escolher A vs Quando escolher B ──
   const quandoEscolherA: string[] = [];
@@ -718,8 +888,8 @@ export function gerarDossieComparativo(
     if (item.vencedor === "A") quandoEscolherA.push(`${item.labelCurto}: ${item.vantagemTexto}`);
     if (item.vencedor === "B") quandoEscolherB.push(`${item.labelCurto}: ${item.vantagemTexto}`);
   }
-  const brilhaA = textoCampo(a, "onde_brilha");
-  const brilhaB = textoCampo(b, "onde_brilha");
+  const brilhaA = sanearTextoSemRw(textoCampo(a, "onde_brilha"), a);
+  const brilhaB = sanearTextoSemRw(textoCampo(b, "onde_brilha"), b);
   if (brilhaA) quandoEscolherA.push(brilhaA);
   if (brilhaB) quandoEscolherB.push(brilhaB);
   const custoA = textoCampo(a, "faixa_custo");
@@ -776,6 +946,19 @@ export function gerarDossieComparativo(
 
   return {
     categoria,
+    usoA,
+    usoB,
+    avisoUsoParede,
+    temParedeInterna,
+    metodologiaNota: {
+      formula:
+        "Nota relativa comparativa (0 a 10): em cada critério com dado válido nos dois materiais, o melhor recebe 100% do peso e o outro recebe pontuação proporcional à razão entre os valores (menor/valor para U e FS; valor/maior para CT, TL e Rw). Critérios sem dado na fonte (N/D) não entram na soma de pesos. Empate técnico quando |Nota A − Nota B| < 0,3.",
+      contextoPesos: codigoZona
+        ? `Pesos calibrados para Zona ${codigoZona}${orientacaoEfetiva ? ` · Fachada ${orientacaoEfetiva}` : ""}`
+        : `Pesos calibrados para Zona 3 (padrão)${orientacaoEfetiva ? ` · Fachada ${orientacaoEfetiva}` : ""}`,
+      pesoTotal: Math.round(pesoTotal * 100) / 100,
+      criterios: criteriosNota,
+    },
     scoreA,
     scoreB,
     vencedorGeral,
@@ -799,8 +982,12 @@ export function gerarDossieComparativo(
       : null,
     climaInmet: clima
       ? {
-          estacaoNome: `${clima.estacao.nome} (${clima.estacao.uf})`,
-          distanciaKm: Math.round(clima.municipioClima.distanciaEstacaoKm),
+          estacaoNome: `${clima.estacao.nome} (${clima.estacao.codigoWmo})`,
+          distanciaKm: Math.round(clima.municipioClima.distanciaEstacaoKm * 10) / 10,
+          distanciaRotulo: formatarDistanciaComAlvo(
+            clima.municipioClima.distanciaEstacaoKm,
+            "cidade",
+          ),
           tempMaxVerao: clima.tempMaxVerao,
           tempMinInverno: clima.tempMinInverno,
           umidadeMediaPct: clima.municipioClima.umidadeMediaAnual,
@@ -898,7 +1085,7 @@ export function exportarDossiePdfAvancado(
     pdf.setTextColor(216, 230, 220);
     pdf.setFontSize(dossie.climaInmet.ajusteAltitudeC ? 6.8 : 7.5);
     pdf.text(
-      `Estação INMET: ${dossie.climaInmet.estacaoNome} (${dossie.climaInmet.distanciaKm} km) · T_máx ${formatarNumeroBr(dossie.climaInmet.tempMaxVerao, 1)} °C · T_mín ${formatarNumeroBr(dossie.climaInmet.tempMinInverno, 1)} °C${dossie.climaInmet.ajusteAltitudeC ? " (ajustadas à altitude)" : ""} · Chuva ${dossie.climaInmet.chuvaAnualMm} mm/ano`,
+      `Estação INMET: ${dossie.climaInmet.estacaoNome} (${dossie.climaInmet.distanciaRotulo}) · T_máx ${formatarNumeroBr(dossie.climaInmet.tempMaxVerao, 1)} °C · T_mín ${formatarNumeroBr(dossie.climaInmet.tempMinInverno, 1)} °C${dossie.climaInmet.ajusteAltitudeC ? " (ajustadas à altitude)" : ""} · Chuva ${dossie.climaInmet.chuvaAnualMm} mm/ano`,
       margin,
       39,
     );
@@ -1137,7 +1324,10 @@ export function exportarDossiePdfAvancado(
     const refLimpa = formatarReferenciasNormativas(material);
     const sections: Array<[string, string]> = [
       ["Composição exata", textoCampo(material, "composicao_exata") || "N/D na fonte"],
-      ["Onde brilha", textoCampo(material, "onde_brilha") || "N/D na fonte"],
+      [
+        "Onde brilha",
+        sanearTextoSemRw(textoCampo(material, "onde_brilha"), material) || "N/D na fonte",
+      ],
       ["Onde pega / pontos de atenção", textoCampo(material, "onde_pega") || "N/D na fonte"],
       ["Faixa de custo", textoCampo(material, "faixa_custo") || "N/D na fonte"],
       ["Normas técnicas de referência", refLimpa.normas],

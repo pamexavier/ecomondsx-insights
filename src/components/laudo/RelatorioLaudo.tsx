@@ -33,7 +33,7 @@ import {
   avaliarRepresentatividadeEstacao,
   descreverFonteDados,
   formatarChuvaAnual,
-  formatarDistanciaKm,
+  formatarDistanciaComAlvo,
   formatarNumeroBr,
   notasDadosEstimados,
   periodoDadosEstacao,
@@ -664,8 +664,27 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           />
         </div>
         <p className="nota">
-          {descreverFonteDados(est)} Estação {est.nome} ({est.codigoWmo}),{" "}
-          {p.clima.distanciaKm < 1 ? "no município" : `a ${formatarDistanciaKm(p.clima.distanciaKm)}`}
+          {descreverFonteDados(
+            est,
+            typeof p.lat === "number" &&
+              typeof p.lng === "number" &&
+              Number.isFinite(p.lat) &&
+              Number.isFinite(p.lng) &&
+              (p.lat !== 0 || p.lng !== 0)
+              ? { lat: p.lat, lng: p.lng, alvo: "imovel" }
+              : null,
+          )}{" "}
+          Estação automática de apoio: {est.nome} ({est.codigoWmo}),{" "}
+          {formatarDistanciaComAlvo(
+            p.clima.distanciaKm,
+            typeof p.lat === "number" &&
+              typeof p.lng === "number" &&
+              Number.isFinite(p.lat) &&
+              Number.isFinite(p.lng) &&
+              (p.lat !== 0 || p.lng !== 0)
+              ? "imovel"
+              : "cidade",
+          )}
           {est.altitude != null ? `, altitude de ${n0(est.altitude)} m` : ""}.{" "}
           {notasDadosEstimados(est).join(" ")}
         </p>

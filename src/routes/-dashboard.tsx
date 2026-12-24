@@ -27,8 +27,8 @@ const ENTREGAS_RELATORIO = [
   {
     id: "climograma",
     titulo: "Climograma real de 12 meses",
-    desc: "Temperaturas máximas e mínimas, umidade relativa e chuvas mês a mês da estação meteorológica oficial mais próxima do terreno.",
-    especificacao: "521 estações INMET (2021–2025)",
+    desc: "Temperaturas máximas e mínimas, umidade relativa e chuvas mês a mês: Normal Climatológica 1991–2020 onde há estação convencional local, grade BR-DWGD 1991–2020 para chuvas e série 2021–2025 das estações automáticas.",
+    especificacao: "Normais 1991–2020 + 521 estações INMET",
   },
   {
     id: "higrotermico",

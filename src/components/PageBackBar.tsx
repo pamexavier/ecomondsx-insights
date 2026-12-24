@@ -5,6 +5,8 @@ const ROTULOS_ROTAS: Array<{ prefixo: string; label: string; pai: { to: string; 
   { prefixo: "/comparador-materiais", label: "Comparador de Materiais", pai: { to: "/", label: "Início" } },
   { prefixo: "/clima/", label: "Município", pai: { to: "/clima", label: "Clima BR" } },
   { prefixo: "/clima", label: "Clima BR", pai: { to: "/", label: "Início" } },
+  { prefixo: "/guias/", label: "Guia Técnico", pai: { to: "/guias", label: "Guias Técnicos" } },
+  { prefixo: "/guias", label: "Guias Técnicos", pai: { to: "/", label: "Início" } },
   { prefixo: "/educativo", label: "Educativo & Laboratórios", pai: { to: "/", label: "Início" } },
   { prefixo: "/cases", label: "Estudo de Caso", pai: { to: "/", label: "Início" } },
   { prefixo: "/noticias", label: "Notícias & Sinais", pai: { to: "/", label: "Início" } },
@@ -18,7 +20,7 @@ const ROTULOS_ROTAS: Array<{ prefixo: string; label: string; pai: { to: string; 
     pai: { to: "/", label: "Início" },
   },
   { prefixo: "/wellness", label: "Wellness", pai: { to: "/", label: "Início" } },
-  { prefixo: "/privacidade", label: "Privacidade (LGPD)", pai: { to: "/", label: "Início" } },
+  { prefixo: "/privacidade", label: "Privacidade e Termos de Uso", pai: { to: "/", label: "Início" } },
   { prefixo: "/acervo", label: "Acervo", pai: { to: "/", label: "Início" } },
   { prefixo: "/radar", label: "Radar", pai: { to: "/", label: "Início" } },
   { prefixo: "/inteligencia", label: "Inteligência", pai: { to: "/", label: "Início" } },
@@ -35,6 +37,8 @@ export function PageBackBar() {
   );
   const pai = rotaAtual?.pai ?? { to: "/", label: "Início" };
   const ehPaginaCidade = pathname.startsWith("/clima/") && pathname.length > "/clima/".length;
+  const ehPaginaGuiaDetalhe = pathname.startsWith("/guias/") && pathname.length > "/guias/".length;
+  const temBreadcrumbProprio = ehPaginaCidade || ehPaginaGuiaDetalhe;
 
   const handleVoltar = () => {
     const state = router.history.location.state as { __TSR_index?: number } | undefined;
@@ -64,7 +68,7 @@ export function PageBackBar() {
             <span>Voltar</span>
           </button>
 
-          {!ehPaginaCidade && (
+          {!temBreadcrumbProprio && (
             <>
               <span className="text-[#C6D3C9]" aria-hidden="true">
                 |

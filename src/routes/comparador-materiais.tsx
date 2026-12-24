@@ -28,6 +28,7 @@ import { supabase } from "@/lib/supabase";
 import { SeletorMateriais, type Material } from "@/components/SeletorMateriais";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
+  classificarUsoParede,
   exportarDossiePdfAvancado,
   formatarMetrica,
   formatarNumeroBr,
@@ -36,6 +37,8 @@ import {
   METRICAS_COMPARADOR,
   naoSeAplica,
   nomeMaterial,
+  rotuloUsoMaterial,
+  sanearTextoSemRw,
   textoCampo,
   type MunicipioSelecionado,
   type ZonaBioclimaticaInfo,
@@ -55,14 +58,14 @@ type DueloPreset = {
   matchB: RegExp;
 };
 
-const DUELOS_POPULARES: readonly DueloPreset[] = [
+const DUELOS_SUGERIDOS: readonly DueloPreset[] = [
   {
-    id: "alvenaria-vs-drywall-la",
+    id: "alvenaria-14-vs-parede-dupla-la-rocha",
     categoria: "Paredes",
-    titulo: "Bloco cerâmico vs Drywall com lã de vidro",
-    destaque: "Isolamento térmico e acústico lado a lado",
-    matchA: /bloco cer[aâ]mico/i,
-    matchB: /drywall.*l[aã]/i,
+    titulo: "Alvenaria de bloco cerâmico 14 cm vs Parede dupla + lã de rocha 40 mm",
+    destaque: "Duas vedações externas de fachada: alvenaria tradicional vs parede dupla isolada",
+    matchA: /^alvenaria de bloco cer[aâ]mico 14 cm,\s*rebocada$/i,
+    matchB: /^parede dupla cer[aâ]mica \+ l[aã] de rocha 40 mm$/i,
   },
   {
     id: "ceramica-vs-sanduiche",
@@ -76,23 +79,23 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
     id: "controle-solar-vs-duplo-lowe",
     categoria: "Vidros",
     titulo: "Vidro controle solar vs Duplo Low-E",
-    destaque: "Equilíbrio entre calor, luz natural e silêncio",
-    matchA: /monol[ií]tico.*0,42/i,
+    destaque: "Equilíbrio entre controle de calor e entrada de luz natural",
+    matchA: /controle solar laminado 4\+4 \(fs 0,43\)/i,
     matchB: /duplo low-e.*0,37/i,
   },
   {
     id: "alvenaria-vs-concreto",
     categoria: "Paredes",
-    titulo: "Bloco cerâmico vs Concreto maciço 10 cm",
-    destaque: "Inércia térmica vs ganho de calor na fachada",
-    matchA: /bloco cer[aâ]mico/i,
+    titulo: "Alvenaria de bloco cerâmico 14 cm vs Concreto maciço 10 cm",
+    destaque: "Inércia térmica vs transmitância na fachada externa",
+    matchA: /^alvenaria de bloco cer[aâ]mico 14 cm,\s*rebocada$/i,
     matchB: /concreto maci[cç]o/i,
   },
 ];
 
 // Somente metadados públicos do catálogo (nunca trafega os dados técnicos pagos no navegador sem código)
 const CAMPOS_CATALOGO_PUBLICO =
-  "id, categoria, nome_simples, nome_material, fabricante, linha_modelo, status_revisao";
+  "id, categoria, subcategoria, aplicacao, nome_simples, nome_material, fabricante, linha_modelo, status_revisao";
 
 function ComparadorMateriaisPage() {
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -185,7 +188,7 @@ function ComparadorMateriaisPage() {
             setSelectedB(urlB);
           } else {
             let aplicouPreset = false;
-            for (const duelo of DUELOS_POPULARES) {
+            for (const duelo of DUELOS_SUGERIDOS) {
               const mA = lista.find((m) => duelo.matchA.test(nomeMaterial(m)));
               const mB = lista.find((m) => duelo.matchB.test(nomeMaterial(m)));
               if (mA && mB && String(mA.id) !== String(mB.id)) {
@@ -414,7 +417,7 @@ function ComparadorMateriaisPage() {
   const materiaisDisponiveis = materials.length > 0;
 
   const duelosResolvidos = useMemo(() => {
-    return DUELOS_POPULARES.map((duelo) => {
+    return DUELOS_SUGERIDOS.map((duelo) => {
       const mA = materials.find((m) => duelo.matchA.test(nomeMaterial(m)));
       const mB = materials.find((m) => duelo.matchB.test(nomeMaterial(m)));
       if (!mA || !mB || String(mA.id) === String(mB.id)) return null;
@@ -531,6 +534,24 @@ function ComparadorMateriaisPage() {
     }
   };
 
+  const usoParedeA = useMemo(() => (materialA ? classificarUsoParede(materialA) : "nao-parede"), [materialA]);
+  const usoParedeB = useMemo(() => (materialB ? classificarUsoParede(materialB) : "nao-parede"), [materialB]);
+  const envolveParedeInterna = usoParedeA === "interna" || usoParedeB === "interna";
+  const misturaParedeInternaExterna =
+    (usoParedeA === "interna" && usoParedeB === "externa") ||
+    (usoParedeA === "externa" && usoParedeB === "interna");
+  const avisoSelecaoParede = useMemo(() => {
+    if (!materialA || !materialB) return null;
+    if (misturaParedeInternaExterna) {
+      const matInt = usoParedeA === "interna" ? nomeMaterial(materialA) : nomeMaterial(materialB);
+      const matExt = usoParedeA === "externa" ? nomeMaterial(materialA) : nomeMaterial(materialB);
+      return `Comparação entre sistemas de usos diferentes: "${matInt}" é vedação interna (divisória seca entre cômodos, não dimensionada para chuva e sol de fachada), enquanto "${matExt}" é vedação externa de fachada. O cálculo de incidência solar na fachada fica desativado neste duelo.`;
+    }
+    if (envolveParedeInterna) {
+      return "Os sistemas selecionados são vedações internas (divisórias entre ambientes): o cálculo de sol na fachada não se aplica.";
+    }
+    return null;
+  }, [materialA, materialB, misturaParedeInternaExterna, envolveParedeInterna, usoParedeA]);
   const categoriaAtual = materialA ? textoCampo(materialA, "categoria").toLowerCase() : "";
   const ehVidro = /vidro|esquadria/.test(categoriaAtual);
 
@@ -620,19 +641,21 @@ function ComparadorMateriaisPage() {
                 }}
               />
             )}
-            <p className="mt-3 flex items-center gap-2 text-xs text-[#68756d]">
-              <ShieldCheck size={14} className="shrink-0 text-[#256a4a]" /> Base técnica auditada (
-              {materials.length} soluções validadas com fontes normativas).
-            </p>
+            {!loading && materiaisDisponiveis && (
+              <p className="mt-3 flex items-center gap-2 text-xs text-[#68756d]">
+                <ShieldCheck size={14} className="shrink-0 text-[#256a4a]" /> Base técnica com{" "}
+                {materials.length} soluções validadas com fontes normativas.
+              </p>
+            )}
           </div>
         </header>
 
-        {/* Comparações populares em 1 clique */}
+        {/* Comparações sugeridas em 1 clique */}
         {duelosResolvidos.length > 0 && (
-          <section className="pt-7" aria-label="Comparações populares">
+          <section className="pt-7" aria-label="Comparações sugeridas">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-[#526157]">
-                Comparações mais procuradas
+                Comparações sugeridas
               </p>
               <span className="text-xs text-[#68756d]">Clique para selecionar o duelo</span>
             </div>
@@ -723,6 +746,72 @@ function ComparadorMateriaisPage() {
               </div>
             </div>
 
+            {avisoSelecaoParede && (
+              <div
+                role="note"
+                className="mb-5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-xs leading-relaxed text-amber-950"
+              >
+                <CircleAlert size={16} className="mt-0.5 shrink-0 text-amber-700" />
+                <span>{avisoSelecaoParede}</span>
+              </div>
+            )}
+
+            {/* Explicação transparente da nota de 0 a 10 (acessível antes e depois do desbloqueio) */}
+            <details
+              id="como-calculamos-a-nota"
+              className="mb-6 rounded-2xl border border-[#dce5dd] bg-white px-4 py-3 text-xs text-[#526157]"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-[#1b4332]">
+                <span>Como calculamos a nota de 0 a 10? (critérios e pesos do código)</span>
+                <ChevronDown size={15} className="shrink-0 text-[#256a4a]" />
+              </summary>
+              <div className="mt-3 space-y-2.5 border-t border-[#e8eee8] pt-3 leading-relaxed">
+                <p>
+                  A nota de <strong>0 a 10</strong> é um índice <strong>comparativo ponderado</strong>{" "}
+                  entre os dois materiais escolhidos, calibrado pela{" "}
+                  <strong>Zona Bioclimática (ABNT NBR 15220-3:2024)</strong> e pela{" "}
+                  <strong>orientação da fachada</strong> (quando aplicável a vedações externas):
+                </p>
+                <ul className="list-disc space-y-1 pl-5">
+                  <li>
+                    <strong>Transmitância térmica (U — menor é melhor):</strong> peso{" "}
+                    <strong>4,2</strong> em zonas frias (Zonas 1 e 2), muito quentes (Zonas 5 e 6)
+                    ou fachada Oeste; peso <strong>3,2</strong> nos demais cenários.
+                  </li>
+                  <li>
+                    <strong>Capacidade térmica / Inércia (CT — maior é melhor):</strong> em paredes,
+                    peso <strong>2,4</strong> em zonas frias ou secas (subzona B),{" "}
+                    <strong>0,4</strong> em zonas quentes e úmidas (4A, 5A, 6A) e{" "}
+                    <strong>1,4</strong> nos demais casos; em coberturas, peso <strong>0,6</strong>.
+                  </li>
+                  <li>
+                    <strong>Fator solar (FS — menor é melhor, apenas vidros):</strong> peso{" "}
+                    <strong>4,4</strong> em fachada Oeste ou Zonas 4 a 6; peso <strong>2,0</strong>{" "}
+                    em fachada Norte de zonas frias (ganho solar passivo); peso <strong>3,0</strong>{" "}
+                    nos demais casos.
+                  </li>
+                  <li>
+                    <strong>Transmissão de luz visível (TL — maior é melhor, apenas vidros):</strong>{" "}
+                    peso <strong>1,8</strong>.
+                  </li>
+                  <li>
+                    <strong>Isolamento acústico (Rw — maior é melhor):</strong> peso{" "}
+                    <strong>2,5</strong> quando ambos os materiais possuem ensaio acústico
+                    documentado na fonte (quando Rw está como <em>N/D na fonte</em>, o peso é zero e
+                    não altera a nota).
+                  </li>
+                </ul>
+                <p>
+                  <strong>Fórmula no código:</strong> em cada critério ativo, o melhor valor entre A
+                  e B recebe <code>100%</code> do peso e o outro recebe{" "}
+                  <code>peso × (menor / valor)</code> (para U e FS) ou{" "}
+                  <code>peso × (valor / maior)</code> (para CT, TL e Rw). A nota final é{" "}
+                  <code>10 × (soma dos pontos ÷ soma dos pesos ativos)</code>, considerando empate
+                  técnico quando a diferença é menor que <code>0,3</code>.
+                </p>
+              </div>
+            </details>
+
             {detalhesDesbloqueados && dossieCompleto ? (
               <div className="space-y-6">
                 {/* Seletor rápido de Cidade + Fachada no topo do dossiê desbloqueado */}
@@ -773,25 +862,37 @@ function ComparadorMateriaisPage() {
                         </div>
                       )}
                     </div>
-                    <label className="block text-xs font-semibold text-[#1b4332]">
-                      Orientação da fachada
-                      <select
-                        value={form.orientacao}
-                        onChange={(e) => setForm({ ...form, orientacao: e.target.value })}
-                        className="mt-1.5 w-full rounded-xl border border-[#dce5dd] bg-[#fafbf9] px-3 py-2.5 text-sm"
-                      >
-                        <option value="">Geral (todas as fachadas)</option>
-                        {["Norte", "Sul", "Leste", "Oeste"].map((x) => (
-                          <option key={x}>{x}</option>
-                        ))}
-                      </select>
-                    </label>
+                    {!envolveParedeInterna ? (
+                      <label className="block text-xs font-semibold text-[#1b4332]">
+                        Orientação da fachada
+                        <select
+                          value={form.orientacao}
+                          onChange={(e) => setForm({ ...form, orientacao: e.target.value })}
+                          className="mt-1.5 w-full rounded-xl border border-[#dce5dd] bg-[#fafbf9] px-3 py-2.5 text-sm"
+                        >
+                          <option value="">Geral (todas as fachadas)</option>
+                          {["Norte", "Sul", "Leste", "Oeste"].map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
+                      <div className="rounded-xl border border-[#dce5dd] bg-[#fafbf9] px-3 py-2.5 text-xs text-[#526157]">
+                        <span className="block font-semibold text-[#1b4332]">
+                          Orientação da fachada
+                        </span>
+                        <span className="mt-1 block">
+                          Não aplicável (comparação inclui vedação interna, sem sol direto de
+                          fachada).
+                        </span>
+                      </div>
+                    )}
                   </div>
                   {dossieCompleto.climaInmet && (
                     <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#e8eee8] pt-3 text-xs text-[#526157]">
                       <span className="font-semibold text-[#1b4332]">
                         Estação INMET: {dossieCompleto.climaInmet.estacaoNome} (
-                        {dossieCompleto.climaInmet.distanciaKm} km)
+                        {dossieCompleto.climaInmet.distanciaRotulo})
                       </span>
                       <span>
                         Verão: <strong>{formatarNumeroBr(dossieCompleto.climaInmet.tempMaxVerao, 1)} °C</strong>
@@ -855,6 +956,22 @@ function ComparadorMateriaisPage() {
                       <p className="mt-2 text-sm leading-relaxed text-[#35473F]">
                         {dossieCompleto.resumoExecutivo}
                       </p>
+                      <a
+                        href="#como-calculamos-a-nota"
+                        onClick={(e) => {
+                          const el = document.getElementById(
+                            "como-calculamos-a-nota",
+                          ) as HTMLDetailsElement | null;
+                          if (el) {
+                            e.preventDefault();
+                            el.open = true;
+                            el.scrollIntoView({ behavior: "smooth", block: "center" });
+                          }
+                        }}
+                        className="mt-2.5 inline-block text-xs font-semibold text-[#1b4332] underline underline-offset-4 hover:text-[#256a4a]"
+                      >
+                        Como calculamos a nota ({dossieCompleto.metodologiaNota.contextoPesos})
+                      </a>
                     </div>
                     <div className="grid grid-cols-2 gap-3 sm:min-w-[260px]">
                       {[
@@ -1156,6 +1273,7 @@ function ComparadorMateriaisPage() {
                         <div>
                           <p className="text-xs font-semibold text-[#749c82]">
                             Material {index === 0 ? "A" : "B"} · {textoCampo(material, "categoria")}
+                            {rotuloUsoMaterial(material) ? ` · ${rotuloUsoMaterial(material)}` : ""}
                           </p>
                           <h3 className="mt-1 text-xl font-bold text-[#1b4332]">
                             {nomeMaterial(material)}
@@ -1190,7 +1308,8 @@ function ComparadorMateriaisPage() {
                         <div className="rounded-xl bg-[#edf4ee] p-4">
                           <p className="text-xs font-bold text-[#1b4332]">Onde brilha</p>
                           <p className="mt-2 text-sm leading-6">
-                            {textoCampo(material, "onde_brilha") || "N/D na fonte"}
+                            {sanearTextoSemRw(textoCampo(material, "onde_brilha"), material) ||
+                              "N/D na fonte"}
                           </p>
                         </div>
                         <div className="rounded-xl bg-[#f8f6f1] p-4">
@@ -1242,6 +1361,7 @@ function ComparadorMateriaisPage() {
                       <div>
                         <p className="text-xs font-semibold text-[#749c82]">
                           Material {index === 0 ? "A" : "B"} · {textoCampo(material, "categoria")}
+                          {rotuloUsoMaterial(material) ? ` · ${rotuloUsoMaterial(material)}` : ""}
                         </p>
                         <h3 className="mt-1 text-lg font-bold text-[#1b4332]">
                           {nomeMaterial(material)}
@@ -1655,20 +1775,22 @@ function ComparadorMateriaisPage() {
                       {climateError}
                     </p>
                   )}
-                  <label className="text-xs font-semibold">
-                    Orientação principal da fachada{" "}
-                    <span className="font-normal text-[#68756d]">(opcional)</span>
-                    <select
-                      value={form.orientacao}
-                      onChange={(e) => setForm({ ...form, orientacao: e.target.value })}
-                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] bg-white px-3 py-3 text-sm"
-                    >
-                      <option value="">Ainda não sei</option>
-                      {["Norte", "Sul", "Leste", "Oeste"].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                  </label>
+                  {!envolveParedeInterna && (
+                    <label className="text-xs font-semibold">
+                      Orientação principal da fachada{" "}
+                      <span className="font-normal text-[#68756d]">(opcional)</span>
+                      <select
+                        value={form.orientacao}
+                        onChange={(e) => setForm({ ...form, orientacao: e.target.value })}
+                        className="mt-1.5 w-full rounded-xl border border-[#dce5dd] bg-white px-3 py-3 text-sm"
+                      >
+                        <option value="">Ainda não sei</option>
+                        {["Norte", "Sul", "Leste", "Oeste"].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <label className="flex items-start gap-2 rounded-xl border border-[#dce5dd] p-3 text-xs leading-5 text-[#526157]">
                     <input
                       required
