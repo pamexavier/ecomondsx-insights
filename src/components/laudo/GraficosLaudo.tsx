@@ -12,9 +12,15 @@ export const COR_ESTACAO: Record<string, string> = {
 };
 export const COR_BLOQUEIO = "#4A5866";
 
-export type EstadoHora = "sol" | "bloqueado" | "sem" | "noite";
+export type EstadoHora = "sol" | "bloqueado" | "rasante" | "sem" | "noite";
 export type HoraSolar = { hora: number; estado: EstadoHora; azimute: number; elevacao: number };
-export type EstacaoSolar = { chave: string; nome: string; horas: HoraSolar[] };
+export type EstacaoSolar = {
+  chave: string;
+  nome: string;
+  horas: HoraSolar[];
+  /** Duração estimada de sol direto (integração em passo de 10 min, critério 85°). */
+  duracaoHoras?: number | null;
+};
 
 type MesClima = { mesCurto: string; tempMax: number; tempMedia: number; tempMin: number };
 
@@ -319,6 +325,20 @@ export function CartaSolar({
                   />
                 );
               }
+              if (h.estado === "rasante") {
+                return (
+                  <circle
+                    key={h.hora}
+                    cx={px}
+                    cy={py}
+                    r="4.2"
+                    fill="#FBE4B4"
+                    stroke={cor}
+                    strokeWidth="1.6"
+                    strokeDasharray="2 1.5"
+                  />
+                );
+              }
               return (
                 <circle key={h.hora} cx={px} cy={py} r="3.4" fill="#fff" stroke={cor} strokeWidth="1.5" />
               );
@@ -372,13 +392,20 @@ export function HorasDeSol({ estacoes }: { estacoes: EstacaoSolar[] }) {
   const estado = (e: EstacaoSolar, h: number) =>
     e.horas.find((x) => x.hora === h)?.estado ?? "noite";
   const legenda: [EstadoHora, string][] = [
-    ["sol", "Sol direto"],
+    ["sol", "Sol direto (≤ 85°)"],
+    ["rasante", "Sol rasante (> 85°)"],
     ["bloqueado", "Bloqueado por vizinho"],
-    ["sem", "Luz difusa, sem sol direto"],
+    ["sem", "Atrás da fachada"],
   ];
   if (estacoes.some((e) => horas.some((h) => estado(e, h) === "noite"))) {
     legenda.push(["noite", "Sol abaixo do horizonte"]);
   }
+  const formatarTotal = (e: EstacaoSolar) => {
+    if (typeof e.duracaoHoras === "number" && Number.isFinite(e.duracaoHoras)) {
+      return `${formatarNumero(e.duracaoHoras, 1)} h`;
+    }
+    return `${e.horas.filter((x) => x.estado === "sol").length} hor.`;
+  };
   return (
     <>
       <table className="calor">
@@ -388,7 +415,7 @@ export function HorasDeSol({ estacoes }: { estacoes: EstacaoSolar[] }) {
             {horas.map((h) => (
               <th key={h}>{`${h}h`}</th>
             ))}
-            <th className="r" />
+            <th className="r">Dur.</th>
           </tr>
         </thead>
         <tbody>
@@ -398,7 +425,7 @@ export function HorasDeSol({ estacoes }: { estacoes: EstacaoSolar[] }) {
               {horas.map((h) => (
                 <td key={h} className={estado(e, h)} />
               ))}
-              <th className="r">{`${e.horas.filter((x) => x.estado === "sol").length} h`}</th>
+              <th className="r">{formatarTotal(e)}</th>
             </tr>
           ))}
         </tbody>

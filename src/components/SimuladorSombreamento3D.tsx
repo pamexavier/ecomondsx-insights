@@ -1168,7 +1168,7 @@ export default function SimuladorSombreamento3D({
   // Avaliação física do estado solar na janela
   const avaliarEstadoNoInstante = useCallback(
     (azSol: number, elSol: number, amostraRef?: AmostraSolar | null): EstadoPonto => {
-      return obterEstadoBloqueioSolarNaAltura(
+      const estado = obterEstadoBloqueioSolarNaAltura(
         { ...amostraRef, azimute: azSol, elevacao: elSol },
         {
           azimuteFachada: azReal,
@@ -1179,6 +1179,7 @@ export default function SimuladorSombreamento3D({
             : [],
         },
       );
+      return estado === "rasante" ? "sem" : estado;
     },
     [azReal, perfilHorizonte, alturaJanelaSim, alturaBaseInicial],
   );

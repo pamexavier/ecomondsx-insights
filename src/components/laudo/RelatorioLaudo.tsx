@@ -40,7 +40,13 @@ import {
   type EstacaoInmetResumo,
   type ExtremosMediosClima,
 } from "@/lib/climaBrasil";
-import { formatarMoeda, formatarNumero } from "@/utils/calculosBioclimaticos";
+import { formatarMoedaEstimativa, formatarNumero } from "@/utils/calculosBioclimaticos";
+import {
+  calcularDuracaoSolarEstacoes,
+  calcularIncidenciaFachada,
+  formatarDuracaoHorasBr,
+  LIMITE_INCIDENCIA_VECTORX_GRAUS,
+} from "@/utils/duracaoSolar";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
 import "./relatorio-laudo.css";
 
@@ -60,7 +66,10 @@ export function listarPaginasLaudo(p: {
   temEntorno: boolean;
   temVista3D: boolean;
   ambientes: AmbienteWellnessConfigurado[];
+  telhadoCompartilhado?: boolean;
+  incluirPotencialCondominio?: boolean;
 }): PaginaListada[] {
+  const mostrarRecursos = !p.telhadoCompartilhado || Boolean(p.incluirPotencialCondominio);
   return [
     { id: "laudo-capa", nome: "Resumo" },
     { id: "laudo-zona", nome: "Clima e zona bioclimática" },
@@ -79,7 +88,14 @@ export function listarPaginasLaudo(p: {
       { id: `laudo-ar-${a.id}`, nome: `${a.nome}: vidro e ar` },
       { id: `laudo-luz-${a.id}`, nome: `${a.nome}: luz natural` },
     ]),
-    { id: "laudo-recursos", nome: "Energia e água" },
+    ...(mostrarRecursos
+      ? [
+          {
+            id: "laudo-recursos",
+            nome: p.telhadoCompartilhado ? "Potencial do condomínio" : "Energia e água",
+          },
+        ]
+      : []),
     { id: "laudo-plano", nome: "Plano de ação" },
     { id: "laudo-normas", nome: "Normas e checklist" },
   ];
@@ -149,8 +165,12 @@ export type RelatorioLaudoProps = {
   ambientes: AmbienteWellnessConfigurado[];
   resumoWellness?: ResumoWellnessParecer | null;
   telhadoCompartilhado: boolean;
+  incluirPotencialCondominio?: boolean;
   areaTelhado: any;
   chuvaMm?: number | null;
+  radiacaoDiariaWhM2?: number | null;
+  tempAnualLabeeeC?: number | null;
+  umidadeAnualLabeeePct?: number | null;
   fotovoltaico: any;
   economiaSolar: any;
   economiaAgua: any;
@@ -166,21 +186,34 @@ const listar = (l: string[]) =>
   l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`;
 const horarios = (n: number) => `${n} ${n === 1 ? "horário" : "horários"}`;
 
-function estadoHora(d: any): EstadoHora {
-  if (!(Number(d?.elevacao) > 0)) return "noite";
+function estadoHora(d: any, azimuteFachada: number): EstadoHora {
+  const elev = Number(d?.elevacao);
+  if (!(elev > 0)) return "noite";
   const s = String(d?.status || "").toLowerCase();
   if (s === "pleno sol" || s === "meia sombra") return "sol";
-  return s.includes("obstru") || s.includes("vegeta") ? "bloqueado" : "sem";
+  if (s.includes("obstru") || s.includes("vegeta")) return "bloqueado";
+  if (s.includes("rasante")) return "rasante";
+  const az = Number(d?.azimute);
+  if (Number.isFinite(az)) {
+    const inc = calcularIncidenciaFachada(elev, az, azimuteFachada);
+    if (inc.rasante) return "rasante";
+  }
+  return "sem";
 }
 
-const lerEstacoes = (calculo: any): EstacaoSolar[] =>
+const lerEstacoes = (
+  calculo: any,
+  azimuteFachada: number,
+  duracoesPorChave?: Map<string, number>,
+): EstacaoSolar[] =>
   ESTACOES.map(([chave, nome]) => ({
     chave,
     nome,
+    duracaoHoras: duracoesPorChave?.get(chave),
     horas: Object.entries(calculo?.[chave] ?? {})
       .map(([h, d]: [string, any]) => ({
         hora: parseFloat(h),
-        estado: estadoHora(d),
+        estado: estadoHora(d, azimuteFachada),
         azimute: Number(d?.azimute) || 0,
         elevacao: Number(d?.elevacao) || 0,
       }))
@@ -351,11 +384,35 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     );
 
   /* Sol */
-  const estacoes = lerEstacoes(p.calculoSolar);
+  const duracoesEstacoes =
+    valido(p.lat) && valido(p.lng)
+      ? calcularDuracaoSolarEstacoes({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+          passoMin: 10,
+        })
+      : null;
+  const duracoesPorChave = duracoesEstacoes
+    ? new Map(
+        Object.values(duracoesEstacoes).map((d) => [d.chave, d.horasSolComVizinhos]),
+      )
+    : undefined;
+  const estacoes = lerEstacoes(p.calculoSolar, p.azimuteFachada, duracoesPorChave);
   const horasSol = (e: EstacaoSolar) => e.horas.filter((h) => h.estado === "sol");
   const porEstacao = estacoes.map((e) => horasSol(e).length);
-  const minSol = Math.min(...porEstacao);
-  const maxSol = Math.max(...porEstacao);
+  const duracoesLista = duracoesEstacoes
+    ? Object.values(duracoesEstacoes).map((d) => d.horasSolComVizinhos)
+    : porEstacao;
+  const minDur = Math.min(...duracoesLista);
+  const maxDur = Math.max(...duracoesLista);
+  const temDuracaoContinua = Boolean(duracoesEstacoes);
+  const durVerao = duracoesPorChave?.get("Verao") ?? porEstacao[0] ?? 0;
+  const durOutono = duracoesPorChave?.get("Outono") ?? porEstacao[1] ?? 0;
+  const durInverno = duracoesPorChave?.get("Inverno") ?? porEstacao[2] ?? 0;
+  const durPrimavera = duracoesPorChave?.get("Primavera") ?? porEstacao[3] ?? 0;
   const todas = estacoes.flatMap((e) => horasSol(e).map((h) => h.hora));
   const primeira = todas.length ? Math.min(...todas) : null;
   const ultima = todas.length ? Math.max(...todas) : null;
@@ -367,34 +424,36 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         : primeira >= 12
           ? "tarde"
           : "dia";
-  const semSol = estacoes.filter((_, i) => porEstacao[i] === 0).map((e) => e.nome.toLowerCase());
+  const semSol = estacoes
+    .filter((e, i) => (duracoesEstacoes ? (e.duracaoHoras ?? 0) < 0.1 : porEstacao[i] === 0))
+    .map((e) => e.nome.toLowerCase());
   const bloqueadas = estacoes.map((e) => e.horas.filter((h) => h.estado === "bloqueado").length);
   const maxBloqueadas = Math.max(...bloqueadas);
   const minBloqueadas = Math.min(...bloqueadas);
+  const temRasante = estacoes.some((e) => e.horas.some((h) => h.estado === "rasante"));
   const fachada = p.rotuloFachada.toLowerCase();
   const fachadaCurta = fachada.replace(/\s*\(.*\)$/, "");
-  const perfil = PERFIL_FACHADA[grupoFachada(p.azimuteFachada)];
-
-  /* Nota */
-  const notaBruta = Number(String(p.dados?.score_bioclimatico?.nota ?? "").replace(",", "."));
-  const temNota =
-    String(p.dados?.score_bioclimatico?.nota ?? "").trim() !== "" &&
-    Number.isFinite(notaBruta) &&
-    notaBruta >= 0;
-  const escala = notaBruta <= 10 ? 10 : 100;
-  const pct = (notaBruta / escala) * 100;
-  const rotuloNota = pct >= 80 ? "alto potencial" : pct >= 60 ? "equilibrado" : "pede atenção";
-  const textoNota = `${formatarNumero(notaBruta, escala === 10 ? 1 : 0)} de ${escala}`;
+  const grupo = grupoFachada(p.azimuteFachada);
+  const perfil = PERFIL_FACHADA[grupo];
+  const solCurtoNoVerao =
+    grupo === "norte" && durVerao <= 4.5 && Math.max(durOutono, durInverno, durPrimavera) >= 6;
 
   const andarTexto =
     p.andar > 0
       ? `${p.andar}º andar (cerca de ${n1(p.alturaJanelaM)} m)`
       : `Térreo (cerca de ${n1(p.alturaJanelaM)} m)`;
 
+  const fraseSolManchete = solCurtoNoVerao
+    ? "Sol longo no outono, inverno e primavera; sol alto e rasante no verão"
+    : {
+        manhã: "Sol direto pela manhã",
+        tarde: "Sol direto à tarde",
+        dia: "Sol direto em vários períodos do dia",
+        nenhum: "Luz difusa, sem sol direto",
+      }[turno];
+
   const manchete = [
-    { manhã: "Sol direto pela manhã", tarde: "Sol direto à tarde", dia: "Sol direto ao longo do dia", nenhum: "Luz difusa, sem sol direto" }[
-      turno
-    ],
+    fraseSolManchete,
     p.risco
       ? { alto: "com atenção à umidade no inverno", moderado: "com cuidado com a umidade no inverno", baixo: "com baixo risco de parede fria" }[
           p.risco.nivel
@@ -403,6 +462,56 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   ]
     .filter(Boolean)
     .join(", ");
+
+  const estacao = p.clima?.estacao ?? null;
+  const mediaTempInmet =
+    estacao?.meses?.length
+      ? estacao.meses.reduce((s, m) => s + m.tempMedia, 0) / estacao.meses.length
+      : null;
+  const mesesUmidadeInmet = estacao?.meses?.filter((m) => m.umidadePct != null) ?? [];
+  const mediaUmidadeInmet =
+    mesesUmidadeInmet.length > 0
+      ? mesesUmidadeInmet.reduce((s, m) => s + Number(m.umidadePct), 0) / mesesUmidadeInmet.length
+      : null;
+
+  const textoDuracaoFaixa =
+    maxDur < 0.1
+      ? "Nenhum"
+      : temDuracaoContinua
+        ? Math.abs(maxDur - minDur) < 0.15
+          ? formatarDuracaoHorasBr(maxDur)
+          : `${n1(minDur)} a ${formatarDuracaoHorasBr(maxDur)}`
+        : minDur === maxDur
+          ? horarios(maxDur)
+          : `${minDur} a ${horarios(maxDur)}`;
+
+  const resumoCapa = [
+    `Imóvel na Zona Bioclimática ${p.zona}, fachada ${fachada}.`,
+    maxDur >= 0.1
+      ? solCurtoNoVerao
+        ? `Recebe cerca de ${formatarDuracaoHorasBr(durInverno)} de sol direto no inverno e ${formatarDuracaoHorasBr(Math.max(durOutono, durPrimavera))} nos equinócios, mas apenas ${formatarDuracaoHorasBr(durVerao)} no verão (sol alto e rasante pelo critério de ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°).`
+        : `Duração estimada de sol direto entre ${textoDuracaoFaixa} por dia, conforme a estação.`
+      : "A fachada recebe luz difusa ao longo do ano, sem incidência solar direta prolongada.",
+    p.risco
+      ? p.risco.mesesRiscoMofo > 0
+        ? `Pela ISO 13788, paredes sem isolamento têm risco de bolor em ${p.risco.mesesRiscoMofo} de 12 meses.`
+        : "Baixo risco de bolor por parede fria na simulação ISO 13788."
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const resumoFachadaDinamico: [string, string, string][] = [
+    [
+      "Sol",
+      maxDur >= 0.1 ? `${textoDuracaoFaixa}/dia` : "Luz difusa",
+      solCurtoNoVerao
+        ? "Mais longo no outono, inverno e primavera; mais alto e rasante no verão."
+        : perfil.resumo[0][2],
+    ],
+    perfil.resumo[1],
+    perfil.resumo[2],
+  ];
 
   const acoes = montarPlanoAcao({
     azimute: p.azimuteFachada,
@@ -439,13 +548,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           <h2>{manchete}</h2>
           <Numeros
             itens={[
-              temNota
-                ? ["Nota bioclimática", textoNota, rotuloNota]
-                : ["Zona bioclimática", p.zona, "ABNT NBR 15220-3:2024"],
+              ["Zona bioclimática", p.zona, "ABNT NBR 15220-3:2024"],
               [
                 "Sol direto",
-                maxSol === 0 ? "Nenhum" : minSol === maxSol ? horarios(maxSol) : `${minSol} a ${horarios(maxSol)}`,
-                maxSol === 0 ? "a fachada recebe luz difusa" : "por dia, conforme a estação",
+                textoDuracaoFaixa,
+                maxDur < 0.1 ? "a fachada recebe luz difusa" : "por dia, conforme a estação",
               ],
               p.risco
                 ? [
@@ -459,11 +566,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             ]}
           />
           <h2>Resumo para decidir</h2>
-          <p className="lead">
-            {p.dados?.score_bioclimatico?.resumo ||
-      `Imóvel na Zona Bioclimática ${p.zona}, com análise solar da fachada ${fachada}.`}
-          </p>
-          <Numeros itens={perfil.resumo} />
+          <p className="lead">{resumoCapa}</p>
+          <Numeros itens={resumoFachadaDinamico} />
           <Secao titulo="Prioridades">
             <ol>
               {acoes.map((a) => (
@@ -473,15 +577,6 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               ))}
             </ol>
           </Secao>
-          {temNota && (
-            <Secao titulo={`Nota bioclimática: ${textoNota}, ${rotuloNota}`}>
-              <p>
-                Combina o sol direto ao longo do ano, o bloqueio dos vizinhos (
-                {p.relevoReal ? "trajetória solar e relevo" : "trajetória solar calculada"}) e a
-                adequação à subzona {p.zona}.
-              </p>
-            </Secao>
-          )}
           <Secao titulo="Neste relatório">
             <div className="sum">
               {p.paginas.slice(1).map((x) => (
@@ -535,7 +630,6 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     p.dados?.estrategias_resiliencia,
     "Medida de resiliência física para o clima regional.",
   );
-  const estacao = p.clima?.estacao ?? null;
   const faixaTemp: [string, ReactNode, ReactNode] = p.extremos
     ? [
         "Mínima e máxima",
@@ -553,6 +647,21 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     v != null && v !== "" && Number.isFinite(Number(v))
       ? `${formatarNumero(Number(v), casas)}${unidade}`
       : "Sem dado";
+  const tempMediaExibida =
+    mediaTempInmet != null
+      ? `${n1(mediaTempInmet)} °C`
+      : doDado(p.dados?.temp_media ?? p.dados?.temperatura_media, 1, " °C");
+  const umidadeMediaExibida =
+    mediaUmidadeInmet != null
+      ? `${n0(mediaUmidadeInmet)}%`
+      : doDado(p.dados?.umidade_media, 0, "%");
+  const radiacaoKwhDia = positivo(p.radiacaoDiariaWhM2) ? Number(p.radiacaoDiariaWhM2) / 1000 : null;
+  const diferencaFonteLabeee =
+    estacao &&
+    ((valido(p.tempAnualLabeeeC) && mediaTempInmet != null && Math.abs(p.tempAnualLabeeeC - mediaTempInmet) >= 0.05) ||
+      (valido(p.umidadeAnualLabeeePct) &&
+        mediaUmidadeInmet != null &&
+        Math.abs(p.umidadeAnualLabeeePct - mediaUmidadeInmet) >= 0.5));
   const zona = pagina(
     "laudo-zona",
     `Zona Bioclimática ${p.zona}`,
@@ -561,10 +670,24 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     <>
       <Numeros
         itens={[
-          ["Temperatura média", doDado(p.dados?.temp_media ?? p.dados?.temperatura_media, 1, " °C"), "no ano, Normal INMET"],
+          [
+            "Temperatura média",
+            tempMediaExibida,
+            estacao ? `média dos 12 meses, ${periodoDadosEstacao(estacao)}` : "média anual",
+          ],
           faixaTemp,
-          ["Umidade relativa", doDado(p.dados?.umidade_media, 0, "%"), "média anual do ar"],
-          ["Radiação global", doDado(p.dados?.radiacao_media, 0, " W/m²"), "no plano horizontal"],
+          [
+            "Umidade relativa",
+            umidadeMediaExibida,
+            estacao ? "média dos 12 meses, INMET" : "média anual do ar",
+          ],
+          radiacaoKwhDia != null
+            ? [
+                "Irradiação solar",
+                `${formatarNumero(radiacaoKwhDia, 2)} kWh/m²·dia`,
+                "média diária horizontal (LabEEE/UFSC)",
+              ]
+            : ["Radiação global", doDado(p.dados?.radiacao_media, 0, " W/m²"), "no plano horizontal"],
         ]}
       />
       {(p.dados?.desafio_inverno || p.dados?.desafio_verao) && (
@@ -588,9 +711,22 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       <p className="nota">
         As diretrizes são referências para a subzona climática e devem ser compatibilizadas com
         implantação, orientação real dos vãos, ventilação, uso e requisitos do projeto.
+        {diferencaFonteLabeee && (
+          <>
+            {" "}
+            As médias anuais acima refletem a tabela mensal da estação INMET ({periodoDadosEstacao(estacao!)}).
+            Na página climática da cidade, o resumo de referência usa a base LabEEE/UFSC (
+            {valido(p.tempAnualLabeeeC) ? `${n1(p.tempAnualLabeeeC)} °C` : ""}
+            {valido(p.tempAnualLabeeeC) && valido(p.umidadeAnualLabeeePct) ? " e " : ""}
+            {valido(p.umidadeAnualLabeeePct) ? `${n0(p.umidadeAnualLabeeePct)}% UR` : ""}), o que
+            explica pequenas variações entre séries climáticas.
+          </>
+        )}
       </p>
     </>,
-    "ABNT NBR 15220-3:2024 e INMET",
+    radiacaoKwhDia != null
+      ? "ABNT NBR 15220-3:2024, INMET e LabEEE/UFSC"
+      : "ABNT NBR 15220-3:2024 e INMET",
   );
 
   /* ── Ano e umidade ── */
@@ -768,7 +904,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               }`
         }${
           valido(p.percentualSol)
-            ? ` No ano, ${n0(p.percentualSol)}% dos horários diurnos avaliados têm sol direto.`
+            ? ` No ano, ${n1(p.percentualSol)}% dos horários diurnos avaliados têm sol direto.`
             : ""
         }`
       : "Dados solares indisponíveis para esta análise.",
@@ -776,8 +912,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       <>
         {Math.abs(((p.azimuteFachada - p.azimuteInformado + 540) % 360) - 180) >= 5 && (
           <p className="base">
-            Orientação informada: {p.fachadaInformada}. O contorno do prédio indica{" "}
-            <b>{Math.round(p.azimuteFachada)}°</b>, valor usado nos cálculos.
+            Orientação informada: {p.fachadaInformada}. Orientação confirmada para o cálculo:{" "}
+            <b>{Math.round(p.azimuteFachada)}°</b>.
           </p>
         )}
         <div className="cs">
@@ -810,14 +946,29 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               Bloqueado por vizinho
             </p>
             <p className="lg">
+              <i style={{ border: "0.5mm dashed #B4690E", background: "#FEF3C7" }} />
+              Sol rasante (&gt; {LIMITE_INCIDENCIA_VECTORX_GRAUS}°)
+            </p>
+            <p className="lg">
               <i style={{ border: "0.5mm solid #7A8883" }} />
               Atrás da fachada
             </p>
           </div>
         </div>
         <Numeros
-          itens={estacoes.map((e, i) => [e.nome, horarios(porEstacao[i]), "com sol direto"])}
+          itens={estacoes.map((e, i) => [
+            e.nome,
+            e.duracaoHoras != null ? formatarDuracaoHorasBr(e.duracaoHoras) : horarios(porEstacao[i]),
+            "de sol direto",
+          ])}
         />
+        {temRasante && (
+          <p className="nota">
+            Pelo critério adotado pelo Vector-X, sol muito rasante (ângulo de incidência acima de{" "}
+            {LIMITE_INCIDENCIA_VECTORX_GRAUS}° em relação à perpendicular da janela) é sinalizado
+            como &ldquo;Sol rasante&rdquo; e não entra na contagem de sol direto.
+          </p>
+        )}
         {p.obstrucao ? (
           <Secao titulo={`Maior obstrução solar: ${nomeObst}`}>
             <p>
@@ -863,14 +1014,18 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             cabecalho={["Estação", "Manhã (6h–10h)", "Meio-dia (11h–14h)", "Tarde (15h–18h)", "Resumo"]}
             linhas={estacoes.map((e) => {
               const s = horasSol(e).map((h) => h.hora);
+              const durTexto =
+                e.duracaoHoras != null ? formatarDuracaoHorasBr(e.duracaoHoras) : horarios(s.length);
               return [
                 e.nome,
                 faixa(e, 6, 10),
                 faixa(e, 11, 14),
                 faixa(e, 15, 18),
                 s.length
-                  ? `${s.length === 1 ? `${s[0]}h` : `${s[0]}h a ${s[s.length - 1]}h`} (${horarios(s.length)})`
-                  : "Só luz difusa",
+                  ? `${s.length === 1 ? `${s[0]}h` : `${s[0]}h a ${s[s.length - 1]}h`} (${durTexto})`
+                  : e.duracaoHoras && e.duracaoHoras >= 0.1
+                    ? durTexto
+                    : "Só luz difusa",
               ];
             })}
           />
@@ -1225,7 +1380,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             <b>Na prática:</b>{" "}
             {d.deltaTInv >= 8 || c.ventilacao === "fechado"
               ? `prever ERV entálpico silencioso (menos de 25 dBA), com filtragem MERV 13 / F7, para renovar ${d.vazaoRecomendadaM3h} m³/h sem perda térmica.`
-              : `garantir ventilação cruzada efetiva ou renovação dedicada de ${d.vazaoRecomendadaM3h} m³/h durante uso prolongado.`}{" "}
+              : `prever ventilação cruzada efetiva ou renovação dedicada de ${d.vazaoRecomendadaM3h} m³/h durante uso prolongado.`}{" "}
             Geração adotada: {d.geracaoLh} L/h por pessoa.
           </p>
         </>,
@@ -1337,6 +1492,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         ? `Até ${f.maxPaineis}${positivo(f?.areaDisponivelM2) ? `, em ${n0(f.areaDisponivelM2)} m² úteis` : ""}`
         : "Sem estimativa",
     ],
+    ...(positivo(f?.areaTotalTelhadoM2)
+      ? [["Telhado total (Solar API)", `${n0(f.areaTotalTelhadoM2)} m²`]]
+      : []),
     ...(positivo(f?.rendimentoEspecificoKwhKwp)
       ? [["Rendimento", `${n0(f.rendimentoEspecificoKwhKwp)} kWh/kWp por ano`]]
       : []),
@@ -1351,39 +1509,44 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const recursos = p.telhadoCompartilhado
     ? pagina(
         "laudo-recursos",
-        "Telhado do prédio: área comum",
-        "Energia solar e captação de chuva na cobertura dependem de decisão do condomínio. Por isso, este relatório não atribui essa economia à unidade analisada.",
+        "Potencial do condomínio (área comum)",
+        "Referência técnica da cobertura do edifício. Por se tratar de apartamento, energia solar e captação de chuva dependem do condomínio e não geram economia individual atribuída à unidade.",
         <>
           {f && kwhAno && (
             <>
-              <Secao titulo="Referência para o condomínio">
+              <Secao titulo="Referência técnica para o condomínio">
                 <p>
-                  A cobertura inteira tem potencial de até {n0(kwhAno)} kWh por ano
-                  {kwhMes ? `, cerca de ${n0(kwhMes)} kWh por mês` : ""}.
+                  A cobertura do edifício tem potencial estimado de até {n0(kwhAno)} kWh AC por ano
+                  {kwhMes ? `, cerca de ${n0(kwhMes)} kWh por mês` : ""}, sem atribuição de economia
+                  individual ao apartamento.
                 </p>
               </Secao>
-              <Tabela className="d2" cabecalho={["Energia solar", ""]} linhas={linhasSolar} />
+              <Tabela className="d2" cabecalho={["Energia solar (área comum)", ""]} linhas={linhasSolar} />
             </>
           )}
           {sazonalidade}
           {p.chuvaMm ? (
             <Secao titulo="Chuva na região">
-              <p>{n0(p.chuvaMm)} mm por ano.</p>
+              <p>
+                {n0(p.chuvaMm)} mm por ano
+                {estacao ? ` (${periodoDadosEstacao(estacao)})` : ""}. Eventual captação pluvial
+                depende de reservatório e decisão condominial.
+              </p>
             </Secao>
           ) : null}
           <p className="nota">{notaSolar}</p>
         </>,
-        f ? "Google Solar e Lei 14.300" : "Área comum do condomínio",
+        f ? "Google Solar (AC) — área comum do condomínio" : "Área comum do condomínio",
       )
     : pagina(
         "laudo-recursos",
         "Energia e água do telhado",
         soma > 0
           ? reaisSolar && reaisAgua
-            ? `O telhado pode gerar energia e guardar chuva. Juntos, representam cerca de R$ ${n0(soma)} por ano.`
+            ? `O telhado pode gerar energia e guardar chuva. Juntos, representam cerca de ${formatarMoedaEstimativa(soma)} por ano (estimativa preliminar).`
             : reaisSolar
-              ? `O telhado pode gerar energia solar, o que representa cerca de R$ ${n0(soma)} por ano.`
-              : `O telhado pode guardar água da chuva, o que representa cerca de R$ ${n0(soma)} por ano.`
+              ? `O telhado pode gerar energia solar, o que representa cerca de ${formatarMoedaEstimativa(soma)} por ano.`
+              : `O telhado pode guardar água da chuva, o que representa cerca de ${formatarMoedaEstimativa(soma)} por ano.`
           : "Não há dados suficientes para estimar economia neste ponto.",
         <>
           <Numeros
@@ -1398,7 +1561,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                 m3 != null ? `${n0(m3)} m³/ano` : "Sem dado",
                 cobertura != null ? `cobre ${cobertura}% do uso não potável` : undefined,
               ],
-              ["Economia estimada", soma > 0 ? formatarMoeda(soma) : "Sem dado", soma > 0 ? "por ano" : undefined],
+              [
+                "Economia anual estimada",
+                soma > 0 ? `~${formatarMoedaEstimativa(soma)}` : "Sem dado",
+                soma > 0 ? "por ano (sem descontar instalação)" : undefined,
+              ],
             ]}
           />
           {sazonalidade}
@@ -1409,12 +1576,12 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               linhas={[
                 ...linhasSolar,
                 [
-                  "Economia",
+                  "Economia estimada",
                   reaisSolar ? (
                     <>
-                      {formatarMoeda(reaisSolar)} por ano
+                      ~{formatarMoedaEstimativa(reaisSolar)} por ano
                       <br />
-                      {formatarMoeda(positivo(p.economiaSolar?.economiaMensalEstimada) ?? reaisSolar / 12)} por mês
+                      ~{formatarMoedaEstimativa(positivo(p.economiaSolar?.economiaMensalEstimada) ?? reaisSolar / 12)} por mês
                     </>
                   ) : (
                     "Indisponível neste ponto"
@@ -1437,25 +1604,19 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                 [
                   "Telhado",
                   valido(p.areaTelhado?.areaM2)
-                    ? `${n0(p.areaTelhado.areaM2)} m² (${p.areaTelhado.origem === "medida" ? "medido" : "referência"})`
+                    ? `${n0(p.areaTelhado.areaM2)} m² (${p.areaTelhado.fonteDetalhe || (p.areaTelhado.origem === "medida" ? "medido" : "referência")})`
                     : "Sem dado",
                 ],
-                ["Economia", reaisAgua ? `${formatarMoeda(reaisAgua)} por ano` : "Sem estimativa"],
+                ["Economia estimada", reaisAgua ? `~${formatarMoedaEstimativa(reaisAgua)} por ano` : "Sem estimativa"],
               ]}
             />
           </div>
+          {p.areaTelhado?.alertaEscala && <p className="aviso">{p.areaTelhado.alertaEscala}</p>}
           {p.economiaAgua?.alertaChuva && <p className="aviso">{p.economiaAgua.alertaChuva}</p>}
-          {soma > 0 && (
-            <Secao titulo={`Em 10 anos: ${formatarMoeda(soma * 10)}`}>
-              <p>
-                Projeção linear com tarifa constante, sem inflação nem reajuste. Não desconta o custo
-                de instalação e manutenção.
-              </p>
-            </Secao>
-          )}
           <p className="nota">
             {notaSolar} {premissas(p.economiaSolar, 1, 3)}{" "}
-            {p.economiaAgua && `Água: ${premissas(p.economiaAgua, 0, 5)}`}
+            {p.economiaAgua && `Água: ${premissas(p.economiaAgua, 0, 5)} `}
+            Valores anuais arredondados com tarifa constante; não descontam custo de instalação nem manutenção.
           </p>
         </>,
         "Google Solar, Lei 14.300 e ABNT NBR 15527",

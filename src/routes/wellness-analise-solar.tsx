@@ -57,6 +57,7 @@ import {
   obterEstadoBloqueioSolar,
   obterEstadoBloqueioSolarNaAltura,
 } from "@/utils/estadoBloqueioSolar";
+import { sugerirBordaRealDoPoligono } from "@/utils/duracaoSolar";
 
 import SimuladorSombreamento3D, {
   type CapturaSimulador3D,
@@ -2743,6 +2744,12 @@ export default function VectorZoneamento() {
   const [paredeSelecionadaAz, setParedeSelecionadaAz] = useState<number | null>(
     null,
   );
+  const [azimuteConfirmadoUsuario, setAzimuteConfirmadoUsuario] = useState<
+    number | null
+  >(null);
+  const [incluirPotencialCondominio, setIncluirPotencialCondominio] =
+    useState(false);
+  const [areaTelhadoManualM2, setAreaTelhadoManualM2] = useState("");
   const [vista3DLaudo, setVista3DLaudo] = useState<CapturaSimulador3D | null>(
     null,
   );
@@ -3020,10 +3027,11 @@ export default function VectorZoneamento() {
       !form.cidade ||
       !form.uf ||
       !form.fachada ||
-      !form.nomeProjeto
+      !form.nomeProjeto ||
+      !form.tipoImovel
     ) {
       toast.error(
-        "Preencha os campos obrigatórios (Rua, Cidade, UF, Fachada e Projeto)",
+        "Preencha os campos obrigatórios (Tipo de imóvel, Rua, Cidade, UF, Fachada e Projeto)",
       );
       return;
     }
@@ -3219,13 +3227,41 @@ export default function VectorZoneamento() {
     return Number.isFinite(n) && n > 0 ? n : null;
   };
 
+  const climaInmetLaudo = useMemo(() => {
+    const latNum = Number(dadosBioclimaticos?.lat ?? form.lat);
+    const lngNum = Number(dadosBioclimaticos?.lng ?? form.lng);
+    return resolverClimaParaEndereco({
+      municipio: dadosBioclimaticos?.municipio || form.cidade,
+      uf: dadosBioclimaticos?.uf || form.uf,
+      nomeEstacao: dadosBioclimaticos?.nome_estacao,
+      lat: Number.isFinite(latNum) ? latNum : null,
+      lng: Number.isFinite(lngNum) ? lngNum : null,
+    });
+  }, [
+    dadosBioclimaticos?.lat,
+    dadosBioclimaticos?.lng,
+    dadosBioclimaticos?.municipio,
+    dadosBioclimaticos?.uf,
+    dadosBioclimaticos?.nome_estacao,
+    form.lat,
+    form.lng,
+    form.cidade,
+    form.uf,
+  ]);
+
   const chuvaMilimetros =
+    (typeof climaInmetLaudo?.estacao?.chuvaAnualMm === "number" &&
+    Number.isFinite(climaInmetLaudo.estacao.chuvaAnualMm) &&
+    climaInmetLaudo.estacao.chuvaAnualMm > 0
+      ? climaInmetLaudo.estacao.chuvaAnualMm
+      : null) ??
     extrairMm(dadosBioclimaticos?.potencial_hidrico?.precipitacao_mm) ??
     extrairMm(dadosBioclimaticos?.potencial_hidrico?.precipitacao_anual_mm) ??
     extrairMm(dadosBioclimaticos?.potencial_hidrico?.indice_chuvas) ??
     extrairMm(dadosBioclimaticos?.clima?.precipitacao_mm) ??
     extrairMm(dadosBioclimaticos?.clima?.indice_chuvas);
 
+  const areaTelhadoManualNum = Number(areaTelhadoManualM2.replace(",", "."));
   const areaTelhado = obterAreaTelhadoComOrigem(
     dadosBioclimaticos?.potencial_hidrico &&
       typeof dadosBioclimaticos.potencial_hidrico === "object"
@@ -3238,6 +3274,13 @@ export default function VectorZoneamento() {
     sombreamentoReal && typeof sombreamentoReal === "object"
       ? (sombreamentoReal as Record<string, unknown>)
       : null,
+    {
+      tipoImovel: form.tipoImovel || dadosBioclimaticos?.tipo_imovel || null,
+      areaManualM2:
+        Number.isFinite(areaTelhadoManualNum) && areaTelhadoManualNum > 0
+          ? areaTelhadoManualNum
+          : null,
+    },
   );
 
   const andarAnalise = Number(dadosBioclimaticos?.andar ?? form.andar ?? 0);
@@ -3345,6 +3388,12 @@ export default function VectorZoneamento() {
       : null;
 
   const azimuteFachadaAtual = useMemo(() => {
+    if (
+      typeof azimuteConfirmadoUsuario === "number" &&
+      Number.isFinite(azimuteConfirmadoUsuario)
+    ) {
+      return azimuteConfirmadoUsuario;
+    }
     const real = Number(
       sombreamentoReal?.azimute_fachada_usado ??
         sombreamentoReal?.azimuteFachadaUsado,
@@ -3356,6 +3405,7 @@ export default function VectorZoneamento() {
       .replace(/[\u0300-\u036f]/g, "");
     return AZIMUTE_POR_FACHADA[chave] ?? null;
   }, [
+    azimuteConfirmadoUsuario,
     fachadaAtual,
     sombreamentoReal?.azimute_fachada_usado,
     sombreamentoReal?.azimuteFachadaUsado,
@@ -3474,28 +3524,6 @@ export default function VectorZoneamento() {
     return () => window.removeEventListener("keydown", onKey);
   }, [formAberto]);
 
-  const climaInmetLaudo = useMemo(() => {
-    const latNum = Number(dadosBioclimaticos?.lat ?? form.lat);
-    const lngNum = Number(dadosBioclimaticos?.lng ?? form.lng);
-    return resolverClimaParaEndereco({
-      municipio: dadosBioclimaticos?.municipio || form.cidade,
-      uf: dadosBioclimaticos?.uf || form.uf,
-      nomeEstacao: dadosBioclimaticos?.nome_estacao,
-      lat: Number.isFinite(latNum) ? latNum : null,
-      lng: Number.isFinite(lngNum) ? lngNum : null,
-    });
-  }, [
-    dadosBioclimaticos?.lat,
-    dadosBioclimaticos?.lng,
-    dadosBioclimaticos?.municipio,
-    dadosBioclimaticos?.uf,
-    dadosBioclimaticos?.nome_estacao,
-    form.lat,
-    form.lng,
-    form.cidade,
-    form.uf,
-  ]);
-
   const riscoCondensacaoLaudo = useMemo(
     () =>
       climaInmetLaudo
@@ -3524,6 +3552,8 @@ export default function VectorZoneamento() {
     temEntorno: temPaginaEntorno,
     temVista3D: Boolean(vista3DLaudo),
     ambientes: ambientesWellnessAtivos,
+    telhadoCompartilhado,
+    incluirPotencialCondominio,
   });
   const totalPaginas = paginasLaudo.length;
 
@@ -3554,6 +3584,14 @@ export default function VectorZoneamento() {
     null;
   const mapaEntornoAtual =
     sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa ?? null;
+  const sugestaoBordaReal = useMemo(
+    () =>
+      sugerirBordaRealDoPoligono(
+        mapaEntornoAtual?.poligonoXY,
+        azimuteFachadaAtual ?? azimuteNominal(fachadaAtual),
+      ),
+    [mapaEntornoAtual?.poligonoXY, azimuteFachadaAtual, fachadaAtual],
+  );
   const temMapaFluxoSolar = Boolean(
     typeof mapaEntornoAtual?.imagemFluxoSolar === "string" &&
       mapaEntornoAtual.imagemFluxoSolar.startsWith("data:image"),
@@ -3916,14 +3954,15 @@ export default function VectorZoneamento() {
 
               <div className="space-y-1.5">
                 <Label className="text-[11px] font-bold text-[#18221F]">
-                  Tipo de imóvel{" "}
-                  <span className="font-normal text-[#7A8883]">(opcional)</span>
+                  Tipo de imóvel <span className="text-[#A83246]">*</span>
                 </Label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {[
                     { valor: "Apartamento", rotulo: "Apartamento" },
                     { valor: "Casa", rotulo: "Casa" },
-                    { valor: "Outro imóvel", rotulo: "Terreno / Outro" },
+                    { valor: "Cobertura exclusiva", rotulo: "Cobertura exclusiva" },
+                    { valor: "Prédio / Condomínio", rotulo: "Prédio / Condomínio" },
+                    { valor: "Terreno / Projeto", rotulo: "Terreno / Projeto" },
                   ].map((item) => (
                     <button
                       key={item.valor}
@@ -4402,6 +4441,81 @@ export default function VectorZoneamento() {
                           </strong>{" "}
                           com base na geometria real do satélite.
                         </p>
+                      </div>
+                    )}
+
+                    {sugestaoBordaReal && azimuteConfirmadoUsuario === null && (
+                      <div className="rounded-xl border border-[#C7D9CE] bg-[#F3F8F5] px-3 py-2 text-[11.5px] leading-snug text-[#1F4031] space-y-2">
+                        <p className="font-semibold flex items-center gap-1.5">
+                          <Compass className="size-3.5 shrink-0 text-[#255841]" />
+                          Borda real detectada no contorno do prédio
+                        </p>
+                        <p>
+                          A borda mais próxima aponta para{" "}
+                          <strong>{formatarNumero(sugestaoBordaReal.azimuteSugerido, 1)}°</strong> (
+                          {formatarNumero(sugestaoBordaReal.desvioGraus, 1)}° de diferença da
+                          orientação atual). Deseja aplicar nos cálculos?
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAzimuteConfirmadoUsuario(sugestaoBordaReal.azimuteSugerido)
+                          }
+                          className="rounded-lg bg-[#255841] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1D4734] cursor-pointer"
+                        >
+                          Usar {Math.round(sugestaoBordaReal.azimuteSugerido)}° nos cálculos
+                        </button>
+                      </div>
+                    )}
+
+                    {azimuteConfirmadoUsuario !== null && (
+                      <div className="rounded-xl border border-[#C7D9CE] bg-[#EBF3EE] px-3 py-2 text-[11.5px] text-[#1F4031] flex items-center justify-between gap-2">
+                        <span>
+                          Orientação confirmada:{" "}
+                          <strong>{formatarNumero(azimuteConfirmadoUsuario, 1)}°</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAzimuteConfirmadoUsuario(null)}
+                          className="text-[11px] underline font-semibold hover:text-[#18221F] cursor-pointer"
+                        >
+                          Desfazer
+                        </button>
+                      </div>
+                    )}
+
+                    {telhadoCompartilhado && (
+                      <label className="flex items-start gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] px-3 py-2 text-[11.5px] text-[#4A5853] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={incluirPotencialCondominio}
+                          onChange={(e) => setIncluirPotencialCondominio(e.target.checked)}
+                          className="mt-0.5 accent-[#255841]"
+                        />
+                        <span>
+                          Incluir página <strong>&ldquo;Potencial do condomínio&rdquo;</strong> no
+                          relatório (área comum, sem economia individual).
+                        </span>
+                      </label>
+                    )}
+
+                    {!telhadoCompartilhado && areaTelhado.alertaEscala && (
+                      <div className="rounded-xl border border-[#E3D2AE] bg-[#FBF7EE] px-3 py-2 text-[11.5px] text-[#5C4114] space-y-1.5">
+                        <p>{areaTelhado.alertaEscala}</p>
+                        <div className="flex items-center gap-2">
+                          <label className="text-[11px] font-semibold whitespace-nowrap">
+                            Área real do telhado (m²):
+                          </label>
+                          <input
+                            type="number"
+                            min={10}
+                            max={50000}
+                            placeholder={String(areaTelhado.areaM2)}
+                            value={areaTelhadoManualM2}
+                            onChange={(e) => setAreaTelhadoManualM2(e.target.value)}
+                            className="w-24 rounded-lg border border-[#D4C39D] bg-white px-2 py-1 text-xs text-[#18221F]"
+                          />
+                        </div>
                       </div>
                     )}
 
@@ -5181,8 +5295,8 @@ export default function VectorZoneamento() {
                       especificacao:
                         "Estanqueidade ao ar e água conforme ABNT NBR 10821",
                       beneficio: chaveOrient.includes("oeste")
-                        ? "Barra até 55% do calor infravermelho da tarde mantendo a transparência."
-                        : "Maximiza a entrada de luz natural e garante isolamento termoacústico.",
+                        ? "Ajuda a barrar parte do calor solar da tarde mantendo a transparência."
+                        : "Vidro laminado pode melhorar segurança, bloqueio UV e atenuação de ruído. Para reduzir perda de calor e condensação no inverno, avaliar vidro duplo (insulado) e esquadria com boa vedação.",
                     },
                     {
                       categoria: "PROTEÇÃO SOLAR EXTERNA",
@@ -6602,8 +6716,12 @@ export default function VectorZoneamento() {
                 ambientes={ambientesWellnessAtivos}
                 resumoWellness={resumoWellnessLaudo}
                 telhadoCompartilhado={telhadoCompartilhado}
+                incluirPotencialCondominio={incluirPotencialCondominio}
                 areaTelhado={areaTelhado}
                 chuvaMm={chuvaMilimetros}
+                radiacaoDiariaWhM2={climaInmetLaudo?.municipioMatch?.radiacaoDiariaWhM2 ?? null}
+                tempAnualLabeeeC={climaInmetLaudo?.municipioMatch?.tempMediaAnual ?? null}
+                umidadeAnualLabeeePct={climaInmetLaudo?.municipioMatch?.umidadeMediaAnual ?? null}
                 fotovoltaico={potencialFotovoltaico}
                 economiaSolar={economiaSolar}
                 economiaAgua={economiaAgua}

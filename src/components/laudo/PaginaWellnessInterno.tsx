@@ -328,7 +328,7 @@ export function calcularDiagnosticoWellnessInterno(params: {
               ? `${reducaoPerdaInvernoPct}% a perda de inverno`
               : `${reducaoGanhoVeraoPct}% o ganho solar de pico`
           }. `
-        : `Vidro Low-E especificado garante alto desempenho termo-lumínico. `
+        : `Vidro Low-E especificado favorece alto desempenho termo-lumínico. `
     }${
       precisaErv
         ? `CO₂ estimado em ${co2FinalPpm.toLocaleString("pt-BR")} ppm (8h): prever renovação de ${vazaoRecomendadaM3h} m³/h (ERV silencioso + MERV 13) para operar ≤ 800 ppm (WELL v2). `

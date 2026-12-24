@@ -45,6 +45,19 @@ export const formatarNumero = (
 export const formatarMoeda = (valor: number): string =>
   valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** Formata estimativas preliminares em moeda arredondada (sem centavos ilusórios). */
+export const formatarMoedaEstimativa = (valor: number): string => {
+  if (!Number.isFinite(valor) || valor <= 0) return "Indisponível";
+  const passo = valor >= 1000 ? 10 : 5;
+  const arredondado = Math.round(valor / passo) * passo;
+  return arredondado.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+};
+
 export const PREMISSAS_AGUA = {
   coefEscoamento: 0.8,
   eficienciaFiltroDescarte: 0.9,
@@ -64,6 +77,7 @@ export const PREMISSAS_SOLAR = {
 };
 
 const CHAVES_AREA_TELHADO = [
+  "areaTotalTelhadoM2", "area_total_telhado_m2",
   "areaTelhadoProjecaoM2", "area_telhado_projecao_m2",
   "areaTelhadoM2", "area_telhado_m2",
   "superficieTelhadoM2", "superficie_telhado_m2",
@@ -101,17 +115,63 @@ export function obterAreaTelhadoReal(
   return fallback;
 }
 
+export type AreaTelhadoResultado = {
+  areaM2: number;
+  origem: "manual" | "medida" | "referencia";
+  fonteDetalhe: string;
+  areaTotalSolarApiM2: number | null;
+  areaUtilPaineisM2: number | null;
+  areaPoligonoM2: number | null;
+  alertaEscala: string | null;
+};
+
 export function obterAreaTelhadoComOrigem(
   hidrico?: Bruto,
   fotovoltaico?: Bruto,
   sombreamentoReal?: Bruto,
-): { areaM2: number; origem: "medida" | "referencia" } {
+  opcoes?: { tipoImovel?: string | null; areaManualM2?: number | null },
+): AreaTelhadoResultado {
   const wholeRoofStats =
     fotovoltaico && typeof fotovoltaico === "object"
       ? ((fotovoltaico.wholeRoofStats ??
           (fotovoltaico.solarPotential as Record<string, unknown> | undefined)
             ?.wholeRoofStats) as Bruto)
       : null;
+
+  const areaTotalSolarApiM2 =
+    num(
+      wholeRoofStats?.areaMeters2 ??
+        fotovoltaico?.areaTotalTelhadoM2 ??
+        fotovoltaico?.area_total_telhado_m2,
+    ) ?? null;
+
+  const areaUtilPaineisM2 =
+    num(
+      fotovoltaico?.areaDisponivelM2 ??
+        fotovoltaico?.area_disponivel_m2 ??
+        fotovoltaico?.maxArrayAreaMeters2 ??
+        (fotovoltaico?.solarPotential as Record<string, unknown> | undefined)
+          ?.maxArrayAreaMeters2,
+    ) ?? null;
+
+  const mapa =
+    sombreamentoReal && typeof sombreamentoReal === "object"
+      ? (sombreamentoReal.mapa as Record<string, unknown> | undefined)
+      : undefined;
+  const areaPoligonoM2 = areaPoligonoXY(mapa?.poligonoXY);
+
+  const areaManual = num(opcoes?.areaManualM2);
+  if (areaManual && areaManual > 0) {
+    return {
+      areaM2: Math.round(areaManual),
+      origem: "manual",
+      fonteDetalhe: "informada manualmente",
+      areaTotalSolarApiM2,
+      areaUtilPaineisM2,
+      areaPoligonoM2,
+      alertaEscala: null,
+    };
+  }
 
   const segmentoUsado =
     sombreamentoReal && typeof sombreamentoReal === "object"
@@ -122,20 +182,72 @@ export function obterAreaTelhadoComOrigem(
     if (!fonte || typeof fonte !== "object") continue;
     for (const chave of CHAVES_AREA_TELHADO) {
       const v = num(fonte[chave]);
-      if (v && v > 0) return { areaM2: v, origem: "medida" };
+      if (v && v > 0) {
+        return {
+          areaM2: Math.round(v),
+          origem: "medida",
+          fonteDetalhe: fonte === wholeRoofStats || chave === "areaTotalTelhadoM2"
+            ? "área total do telhado (Google Solar API)"
+            : "área medida",
+          areaTotalSolarApiM2: areaTotalSolarApiM2 ?? Math.round(v),
+          areaUtilPaineisM2,
+          areaPoligonoM2,
+          alertaEscala: null,
+        };
+      }
     }
   }
 
-  const mapa =
-    sombreamentoReal && typeof sombreamentoReal === "object"
-      ? (sombreamentoReal.mapa as Record<string, unknown> | undefined)
-      : undefined;
-  const areaDsm = areaPoligonoXY(mapa?.poligonoXY);
-  if (areaDsm && areaDsm > 0) {
-    return { areaM2: areaDsm, origem: "medida" };
+  // Validação de escala: impede usar polígono gigante de lote/condomínio como telhado residencial.
+  if (areaPoligonoM2 && areaPoligonoM2 > 0) {
+    const tipo = String(opcoes?.tipoImovel ?? "");
+    const ehCondominioInteiro = /pr[eé]dio|condom[ií]nio/i.test(tipo);
+    const ehCasa = /^casa$/i.test(tipo);
+    const refSolar = areaTotalSolarApiM2 ?? areaUtilPaineisM2;
+    const desproporcionalAoSolar =
+      refSolar != null && refSolar > 0 && areaPoligonoM2 > Math.max(refSolar * 4, 1500);
+    const grandeDemaisParaCasa = ehCasa && areaPoligonoM2 > 800;
+    const grandeDemaisSemConfirmacao = !ehCondominioInteiro && areaPoligonoM2 > 3000;
+
+    if (desproporcionalAoSolar || grandeDemaisParaCasa || grandeDemaisSemConfirmacao) {
+      const detalheRef = areaTotalSolarApiM2
+        ? `área total do telhado na Google Solar API (${formatarNumero(areaTotalSolarApiM2, 0)} m²)`
+        : areaUtilPaineisM2
+          ? `área útil para painéis solares (${formatarNumero(areaUtilPaineisM2, 0)} m²)`
+          : "porte típico residencial";
+      return {
+        areaM2: areaTotalSolarApiM2 ? Math.round(areaTotalSolarApiM2) : PREMISSAS_AGUA.areaReferenciaM2,
+        origem: areaTotalSolarApiM2 ? "medida" : "referencia",
+        fonteDetalhe: areaTotalSolarApiM2
+          ? "área total do telhado (Google Solar API)"
+          : "referência residencial de 100 m² (polígono do entorno descartado)",
+        areaTotalSolarApiM2,
+        areaUtilPaineisM2,
+        areaPoligonoM2,
+        alertaEscala: `O contorno detectado no mapa tem ${formatarNumero(areaPoligonoM2, 0)} m² — muito acima da ${detalheRef}, indicando polígono de lote ou condomínio inteiro. Informe a área real do telhado para cálculo exato.`,
+      };
+    }
+
+    return {
+      areaM2: areaPoligonoM2,
+      origem: "medida",
+      fonteDetalhe: "contorno da edificação no mapa",
+      areaTotalSolarApiM2,
+      areaUtilPaineisM2,
+      areaPoligonoM2,
+      alertaEscala: null,
+    };
   }
 
-  return { areaM2: PREMISSAS_AGUA.areaReferenciaM2, origem: "referencia" };
+  return {
+    areaM2: PREMISSAS_AGUA.areaReferenciaM2,
+    origem: "referencia",
+    fonteDetalhe: "referência padrão de 100 m²",
+    areaTotalSolarApiM2,
+    areaUtilPaineisM2,
+    areaPoligonoM2,
+    alertaEscala: null,
+  };
 }
 
 export function calcularEconomiaAgua(
@@ -263,6 +375,13 @@ export function normalizarPotencialFotovoltaico(
     );
   }
 
+  const areaTotalTelhadoM2 =
+    num(
+      raw.areaTotalTelhadoM2 ??
+        raw.area_total_telhado_m2 ??
+        (raw.wholeRoofStats as Record<string, unknown> | undefined)?.areaMeters2,
+    ) ?? null;
+
   return {
     maxPaineis,
     areaDisponivelM2:
@@ -271,6 +390,7 @@ export function normalizarPotencialFotovoltaico(
           raw.area_disponivel_m2 ??
           raw.maxArrayAreaMeters2,
       ) ?? 0,
+    areaTotalTelhadoM2,
     geracaoAnualMaximaKwh: geracaoAnualAc,
     geracaoAnualBrutaDcKwh: baseOriginal === "DC" ? Math.round(geracaoAnualBruta) : null,
     baseEnergiaKwh: "AC" as const,
@@ -326,13 +446,25 @@ export function calcularEconomiaSolar(
 /**
  * Telhado de uso coletivo (condomínio). Nesses casos a economia de energia e de água da
  * cobertura não pertence à unidade analisada e não deve ser prometida ao morador.
- * Sem tipo "Casa" informado, do 3º andar em diante é tratado como unidade em prédio.
+ * Sem tipo explícito ("Casa", "Cobertura exclusiva" ou "Prédio / Condomínio"), qualquer
+ * andar >= 1 (1º andar em diante) é tratado como unidade com cobertura compartilhada.
  */
 export const telhadoEhCompartilhado = (
   tipoImovel: string | null | undefined,
   andar: number | string | null | undefined,
 ): boolean => {
-  if (tipoImovel === "Apartamento") return true;
-  if (tipoImovel === "Casa") return false;
-  return Number(andar) >= 3;
+  const tipo = String(tipoImovel ?? "").trim().toLowerCase();
+  if (tipo === "apartamento") return true;
+  if (
+    tipo === "casa" ||
+    tipo.startsWith("cobertura") ||
+    tipo.includes("prédio") ||
+    tipo.includes("predio") ||
+    tipo.includes("condomínio") ||
+    tipo.includes("condominio") ||
+    tipo.startsWith("terreno")
+  ) {
+    return false;
+  }
+  return Number(andar) >= 1;
 };

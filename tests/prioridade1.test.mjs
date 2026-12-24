@@ -1,0 +1,234 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import ts from "typescript";
+
+const ROOT = process.cwd();
+
+function loadTsModule(relPath, mocks = {}) {
+  const fullPath = path.join(ROOT, relPath);
+  const source = fs.readFileSync(fullPath, "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+    fileName: fullPath,
+  });
+  const mod = { exports: {} };
+  const customRequire = (spec) => {
+    if (spec in mocks) return mocks[spec];
+    if (spec.startsWith("@/")) {
+      const target = spec.replace(/^@\//, "src/") + ".ts";
+      if (fs.existsSync(path.join(ROOT, target))) return loadTsModule(target, mocks);
+    }
+    throw new Error(`Unexpected require in test: ${spec}`);
+  };
+  const fn = new vm.Script(
+    `(function(exports, require, module) {\n${outputText}\n})`,
+    { filename: fullPath },
+  ).runInThisContext();
+  fn(mod.exports, customRequire, mod);
+  return mod.exports;
+}
+
+const duracaoSolar = loadTsModule("src/utils/duracaoSolar.ts");
+const calculos = loadTsModule("src/utils/calculosBioclimaticos.ts");
+const conteudoLaudo = loadTsModule("src/components/laudo/conteudoLaudo.ts", {
+  "@/utils/calculosBioclimaticos": calculos,
+});
+
+const LAT_POA = -30.0124561;
+const LNG_POA = -51.17066;
+
+test("Prioridade 1 · Item 3: 21/dez 14h em Porto Alegre (elev ~67.38°, theta ~85.76°, sol rasante)", () => {
+  const pos = duracaoSolar.calcularPosicaoSolarNOAA({
+    ano: 2026,
+    mes: 12,
+    dia: 21,
+    horaCivil: 14,
+    lat: LAT_POA,
+    lng: LNG_POA,
+    tzOffsetHoras: -3,
+  });
+  assert.ok(Math.abs(pos.elevacao - 67.38) <= 0.15, `elevacao esperada ~67.38°, obtida ${pos.elevacao}`);
+  assert.ok(Math.abs(pos.azimute - 281.08) <= 0.2, `azimute esperado ~281.08°, obtido ${pos.azimute}`);
+
+  const inc = duracaoSolar.calcularIncidenciaFachada(pos.elevacao, pos.azimute, 0);
+  assert.ok(Math.abs(inc.theta3D - 85.76) <= 0.15, `theta3D esperado ~85.76°, obtido ${inc.theta3D}`);
+  assert.equal(inc.atrasDaFachada, false);
+  assert.equal(inc.rasante, true);
+  assert.equal(inc.direto, false);
+});
+
+test("Prioridade 1 · Item 3: duração contínua (passo 10 min) bate com pvlib 0.16.2 dentro de 0,2 h", () => {
+  const pvlibAz0 = { Verao: 2.65, Outono: 10.67, Inverno: 10.07, Primavera: 10.70 };
+  const resAz0 = duracaoSolar.calcularDuracaoSolarEstacoes({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 0,
+    perfilHorizonte: null,
+    passoMin: 10,
+  });
+  for (const r of Object.values(resAz0)) {
+    const diff = Math.abs(r.horasSolSemVizinhos - pvlibAz0[r.chave]);
+    assert.ok(
+      diff <= 0.2,
+      `Az 0° ${r.chave}: obtido ${r.horasSolSemVizinhos}h vs pvlib ${pvlibAz0[r.chave]}h (diff ${diff.toFixed(2)}h)`,
+    );
+  }
+
+  const pvlibAz347 = { Verao: 4.08, Outono: 9.73, Inverno: 10.07, Primavera: 9.77 };
+  const resAz347 = duracaoSolar.calcularDuracaoSolarEstacoes({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 347.2,
+    perfilHorizonte: null,
+    passoMin: 10,
+  });
+  for (const r of Object.values(resAz347)) {
+    const diff = Math.abs(r.horasSolSemVizinhos - pvlibAz347[r.chave]);
+    assert.ok(
+      diff <= 0.2,
+      `Az 347.2° ${r.chave}: obtido ${r.horasSolSemVizinhos}h vs pvlib ${pvlibAz347[r.chave]}h (diff ${diff.toFixed(2)}h)`,
+    );
+  }
+});
+
+test("Prioridade 1 · Item 3: com obstrução a NE (az 50°, 32.5°), inverno cai para ~7,8 h (bloqueando 8h e 9h)", () => {
+  const perfilDsm = [
+    { azimute: 40, anguloObstrucaoGraus: 15 },
+    { azimute: 50, anguloObstrucaoGraus: 32.5 },
+    { azimute: 60, anguloObstrucaoGraus: 20 },
+  ];
+  const res = duracaoSolar.calcularDuracaoSolarEstacoes({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 0,
+    perfilHorizonte: perfilDsm,
+    passoMin: 10,
+  });
+  const inverno = res.Inverno;
+  assert.ok(inverno);
+  assert.ok(
+    inverno.horasSolComVizinhos >= 7.5 && inverno.horasSolComVizinhos <= 8.2,
+    `Inverno com bloqueio 8h-9h esperado ~7.8h, obtido ${inverno.horasSolComVizinhos}h`,
+  );
+  assert.ok(inverno.horasBloqueado >= 1.8, `Esperado >= 1.8h bloqueadas, obtido ${inverno.horasBloqueado}h`);
+});
+
+test("Prioridade 1 · Item 2: sugerirBordaRealDoPoligono sugere ~347.2° sem aplicar automaticamente", () => {
+  const angCCW = (12.8 * Math.PI) / 180;
+  const rotCCW = (x, y) => [
+    x * Math.cos(angCCW) - y * Math.sin(angCCW),
+    x * Math.sin(angCCW) + y * Math.cos(angCCW),
+  ];
+  const poly = [rotCCW(-10, -5), rotCCW(10, -5), rotCCW(10, 5), rotCCW(-10, 5)];
+  const sug = duracaoSolar.sugerirBordaRealDoPoligono(poly, 0);
+  assert.ok(sug, "Deve sugerir borda real para diferença de 12.8°");
+  assert.ok(Math.abs(sug.azimuteSugerido - 347.2) <= 0.5, `Esperado ~347.2°, obtido ${sug.azimuteSugerido}`);
+  assert.ok(Math.abs(sug.desvioGraus - 12.8) <= 0.5, `Diferença esperada ~12.8°, obtida ${sug.desvioGraus}`);
+
+  // Se o usuário já confirmou 347.2°, não deve sugerir novamente
+  const semSug = duracaoSolar.sugerirBordaRealDoPoligono(poly, 347.2);
+  assert.equal(semSug, null);
+});
+
+test("Prioridade 1 · Item 5: telhadoEhCompartilhado e trava de escala de área de telhado (23.524 m²)", () => {
+  assert.equal(calculos.telhadoEhCompartilhado("Apartamento", 1), true);
+  assert.equal(calculos.telhadoEhCompartilhado("", 1), true);
+  assert.equal(calculos.telhadoEhCompartilhado("Casa", 1), false);
+  assert.equal(calculos.telhadoEhCompartilhado("Cobertura exclusiva", 8), false);
+  assert.equal(calculos.telhadoEhCompartilhado("Prédio / Condomínio", 4), false);
+
+  // Polígono gigante (150 x 157 m ≈ 23.550 m²) vs maxArrayAreaMeters2 = 137.4 m² (sem wholeRoofStats)
+  const polyGigante = [
+    [0, 0],
+    [150, 0],
+    [150, 157],
+    [0, 157],
+  ];
+  const resSemWholeRoof = calculos.obterAreaTelhadoComOrigem(
+    null,
+    { maxArrayAreaMeters2: 137.4 },
+    { mapa: { poligonoXY: polyGigante } },
+    { tipoImovel: "Casa" },
+  );
+  assert.ok(resSemWholeRoof.alertaEscala, "Deve alertar quando polígono gigante é muito maior que Solar API");
+  assert.equal(resSemWholeRoof.areaM2, 100);
+  assert.equal(resSemWholeRoof.origem, "referencia");
+
+  // Com wholeRoofStats.areaMeters2 = 420 m², prefere a área total do telhado da Solar API
+  const resComWholeRoof = calculos.obterAreaTelhadoComOrigem(
+    null,
+    { wholeRoofStats: { areaMeters2: 420.4 }, maxArrayAreaMeters2: 137.4 },
+    { mapa: { poligonoXY: polyGigante } },
+    { tipoImovel: "Casa" },
+  );
+  assert.equal(resComWholeRoof.areaM2, 420);
+  assert.equal(resComWholeRoof.origem, "medida");
+  assert.equal(resComWholeRoof.alertaEscala, null);
+
+  // Área manual sempre prevalece
+  const resManual = calculos.obterAreaTelhadoComOrigem(
+    null,
+    { maxArrayAreaMeters2: 137.4 },
+    { mapa: { poligonoXY: polyGigante } },
+    { tipoImovel: "Casa", areaManualM2: 185 },
+  );
+  assert.equal(resManual.areaM2, 185);
+  assert.equal(resManual.origem, "manual");
+  assert.equal(resManual.alertaEscala, null);
+});
+
+test("Prioridade 1 · Item 5 e 6: plano de ação em Apartamento omite energia/água e sem textos contraditórios", () => {
+  const acoesApto = conteudoLaudo.montarPlanoAcao({
+    azimute: 0,
+    rotuloFachada: "norte (0°)",
+    zona: "2R",
+    percentualInsolacao: 63.8,
+    risco: null,
+    potencialFotovoltaico: { potenciaInstaladaKwp: 25 },
+    telhadoCompartilhado: true,
+    economiaSolar: { economiaAnualEstimada: 3470 },
+    economiaAgua: { m3Ano: 55, economiaAnualEstimada: 465 },
+  });
+  assert.equal(acoesApto.length, 2, "Apartamento não deve incluir prioridade de energia/água da cobertura");
+  assert.equal(acoesApto[0].titulo, "Sombreamento de verão que preserve o sol de inverno");
+  assert.ok(
+    !acoesApto.some((a) => /energia|chuva|cobertura|condom[ií]nio/i.test(a.titulo)),
+    "Nenhuma prioridade de cobertura deve aparecer na capa/plano de ação de apartamento",
+  );
+
+  const materiais = conteudoLaudo.montarMateriais(null, 0);
+  const vidro = materiais.find((m) => /vidro/i.test(m.categoria));
+  assert.ok(vidro);
+  assert.ok(!/\bgarante\b/i.test(vidro.beneficio), "Não deve usar 'garante' no benefício do vidro");
+  assert.match(vidro.beneficio, /vidro duplo \(insulado\)/i);
+});
+
+test("Prioridade 1 · Auditoria de texto: sem 'garante', sem 'corte físico', sem 'Em 10 anos:', sem Nota 6,5", () => {
+  const relatorio = fs.readFileSync(path.join(ROOT, "src/components/laudo/RelatorioLaudo.tsx"), "utf8");
+  const conteudo = fs.readFileSync(path.join(ROOT, "src/components/laudo/conteudoLaudo.ts"), "utf8");
+  const wellness = fs.readFileSync(path.join(ROOT, "src/routes/wellness-analise-solar.tsx"), "utf8");
+  const interno = fs.readFileSync(path.join(ROOT, "src/components/laudo/PaginaWellnessInterno.tsx"), "utf8");
+
+  assert.doesNotMatch(relatorio, /Nota bioclimática/);
+  assert.doesNotMatch(relatorio, /Em 10 anos:/);
+  assert.doesNotMatch(relatorio, /corte físico/i);
+  assert.match(relatorio, /critério adotado pelo Vector-X/);
+  assert.match(relatorio, /Sol rasante/);
+  assert.match(relatorio, /Potencial do condomínio \(área comum\)/);
+  assert.match(relatorio, /LabEEE\/UFSC/);
+
+  assert.doesNotMatch(conteudo, /Sombreamento horizontal para inverno e verão/);
+  assert.doesNotMatch(conteudo, /garante isolamento termoacústico/i);
+  assert.doesNotMatch(wellness, /garante isolamento termoacústico/i);
+  assert.doesNotMatch(interno, /garante alto desempenho/i);
+});

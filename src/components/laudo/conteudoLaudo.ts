@@ -27,7 +27,7 @@ export const PERFIL_FACHADA: Record<
 > = {
   norte: {
     resumo: [
-      ["Sol", "Dia todo", "Constante no inverno e mais alto no verão."],
+      ["Sol", "Sazonal", "Mais longo no outono, inverno e primavera; mais alto no verão."],
       ["Ambientes", "Sala e quartos", "Sala de estar, living, varanda gourmet e dormitórios."],
       ["Proteção", "Brise horizontal", "Brise horizontal fixo e alvenaria com isolamento leve."],
     ],
@@ -124,8 +124,8 @@ export function montarMateriais(dados: any, azimute: number): MaterialLaudo[] {
       especificacao: "Estanqueidade ao ar e à água, ABNT NBR 10821",
       beneficio:
         g === "oeste"
-          ? "Barra até 55% do calor infravermelho da tarde mantendo a transparência."
-          : "Maximiza a entrada de luz natural e garante isolamento termoacústico.",
+          ? "Ajuda a barrar parte do calor solar da tarde mantendo a transparência."
+          : "Vidro laminado pode melhorar segurança, bloqueio UV e atenuação de ruído. Para reduzir perda de calor e condensação no inverno, avaliar vidro duplo (insulado) e esquadria com boa vedação.",
     },
     {
       categoria: "Proteção solar externa",
@@ -146,12 +146,18 @@ export function montarMateriais(dados: any, azimute: number): MaterialLaudo[] {
   ];
   const recebidos = Array.isArray(dados?.cards_materiais) ? dados.cards_materiais.slice(0, 3) : [];
   if (!recebidos.length) return padrao;
-  return recebidos.map((m: any, i: number) => ({
-    categoria: m.tipo || m.categoria || padrao[i].categoria,
-    nome: m.nome || m.titulo || padrao[i].nome,
-    especificacao: m.transmitancia || m.especificacao || padrao[i].especificacao,
-    beneficio: m.justificativa || m.descricao || m.beneficio || padrao[i].beneficio,
-  }));
+  return recebidos.map((m: any, i: number) => {
+    const baseBeneficio = String(m.justificativa || m.descricao || m.beneficio || padrao[i].beneficio);
+    const beneficioCorrigido = /garante\s+isolamento\s+termoac[uú]stico/i.test(baseBeneficio)
+      ? padrao[1].beneficio
+      : baseBeneficio.replace(/\bgarante\b/gi, "favorece").replace(/\bgarantir\b/gi, "favorecer");
+    return {
+      categoria: m.tipo || m.categoria || padrao[i].categoria,
+      nome: m.nome || m.titulo || padrao[i].nome,
+      especificacao: m.transmitancia || m.especificacao || padrao[i].especificacao,
+      beneficio: beneficioCorrigido,
+    };
+  });
 }
 
 export type RiscoUmidade = {
@@ -181,7 +187,7 @@ export const MEDIDAS_UMIDADE: Record<RiscoUmidade["nivel"], string[]> = {
   ],
   baixo: [
     "Manter ventilação natural permanente para dissipar a umidade do ar externo.",
-    "Garantir exaustão dedicada em banheiros, lavanderias e cozinhas para evitar acúmulo de vapor.",
+    "Prever exaustão dedicada em banheiros, lavanderias e cozinhas para evitar acúmulo de vapor.",
     "Especificar tintas minerais ou acrílicas com permeabilidade ao vapor e aditivo antimofo.",
   ],
 };
@@ -214,7 +220,7 @@ export function montarPlanoAcao(p: {
       "A orientação recebe radiação de baixo ângulo à tarde, quando o ar já está aquecido. Priorizar brise externo vertical ou móvel, ou vidro espectro-seletivo (fator solar reduzido), sem depender apenas de cortina interna.",
     ],
     norte: [
-      "Sombreamento horizontal para inverno e verão",
+      "Sombreamento de verão que preserve o sol de inverno",
       "Fachada com ótimo potencial solar no inverno. Especificar beiral, sacada ou brise horizontal fixo para barrar o sol alto do verão sem bloquear o sol baixo desejável no inverno.",
     ],
     sul: [
@@ -244,7 +250,7 @@ export function montarPlanoAcao(p: {
     } else if (r.nivel === "moderado") {
       acoes.push({
         titulo: "Prevenção de umidade no inverno",
-        detalhe: `Em ${mes}, a superfície estimada sem isolante chega a ${n1(r.tempCantoFrioC)} °C, abaixo do limiar de mofo (${n1(r.tempCriticaMofoC)} °C a 80% UR; orvalho a ${n1(r.pontoOrvalhoC)} °C). Tratar cantos sombreados, garantir ventilação cruzada após o banho e esquadrias com boa vedação.`,
+        detalhe: `Em ${mes}, a superfície estimada sem isolante chega a ${n1(r.tempCantoFrioC)} °C, abaixo do limiar de mofo (${n1(r.tempCriticaMofoC)} °C a 80% UR; orvalho a ${n1(r.pontoOrvalhoC)} °C). Tratar cantos sombreados, priorizar ventilação cruzada após o banho e esquadrias com boa vedação.`,
         base,
       });
     } else {
@@ -260,7 +266,7 @@ export function montarPlanoAcao(p: {
       detalhe:
         p.desafioInverno ||
         p.desafioVerao ||
-        "Garantir ventilação cruzada e exaustão em áreas molhadas para manter a umidade interna em faixa saudável.",
+        "Priorizar ventilação cruzada e exaustão em áreas molhadas para manter a umidade interna em faixa saudável.",
       base: `Zona ${p.zona}, ISO 13788`,
     });
   }
@@ -270,28 +276,23 @@ export function montarPlanoAcao(p: {
   const m3 = p.economiaAgua?.m3Ano;
   const reaisAgua = p.economiaAgua?.economiaAnualEstimada;
   if (p.telhadoCompartilhado) {
-    acoes.push({
-      titulo: "Eficiência dentro da unidade",
-      detalhe:
-        "Priorizar sombreamento e película ou vidro de controle solar nas janelas mais expostas, vedação das esquadrias e ar-condicionado dimensionado por ambiente. Energia solar e captação de chuva na cobertura são área comum e dependem de decisão do condomínio.",
-      base: "Eficiência energética da unidade",
-    });
+    // Em apartamento/telhado compartilhado, não incluir prioridade de energia/água da cobertura na capa nem no plano de ação.
   } else if (kwp && reaisSolar && m3) {
     acoes.push({
       titulo: "Energia solar e reserva de chuva na cobertura",
-      detalhe: `A cobertura comporta até ${n1(kwp)} kWp (economia residencial estimada de ${formatarMoeda(reaisSolar)} por ano, já em base AC e Lei 14.300) e ${formatarNumero(m3, 0)} m³ por ano de água da chuva (${reaisAgua ? `${formatarMoeda(reaisAgua)} por ano` : "uso não potável"}). Prever infraestrutura seca (eletrodutos e cisterna) desde o projeto.`,
+      detalhe: `A cobertura comporta até ${n1(kwp)} kWp (economia residencial estimada de ~${formatarMoeda(Math.round(reaisSolar / 10) * 10)} por ano, já em base AC e Lei 14.300) e ${formatarNumero(m3, 0)} m³ por ano de água da chuva (${reaisAgua ? `~${formatarMoeda(Math.round(reaisAgua / 5) * 5)} por ano` : "uso não potável"}). Prever infraestrutura seca (eletrodutos e cisterna) desde o projeto.`,
       base: "Google Solar (AC) e ABNT NBR 15527",
     });
   } else if (kwp && reaisSolar) {
     acoes.push({
       titulo: "Infraestrutura preparada para energia solar",
-      detalhe: `Potencial mapeado de até ${n1(kwp)} kWp na cobertura, com economia estimada de ${formatarMoeda(reaisSolar)} por ano (base AC e Lei 14.300). Deixar prumada e quadro elétrico preparados evita quebra futura.`,
+      detalhe: `Potencial mapeado de até ${n1(kwp)} kWp na cobertura, com economia estimada de ~${formatarMoeda(Math.round(reaisSolar / 10) * 10)} por ano (base AC e Lei 14.300). Deixar prumada e quadro elétrico preparados evita quebra futura.`,
       base: "Potencial fotovoltaico AC e Lei 14.300",
     });
   } else if (m3) {
     acoes.push({
       titulo: "Água da chuva para usos não potáveis",
-      detalhe: `Volume aproveitável estimado em ${formatarNumero(m3, 0)} m³ por ano (${reaisAgua ? `${formatarMoeda(reaisAgua)} por ano` : "descarga, limpeza e rega"}). Dimensionar reservatório inferior com filtro de descarte inicial (first flush).`,
+      detalhe: `Volume aproveitável estimado em ${formatarNumero(m3, 0)} m³ por ano (${reaisAgua ? `~${formatarMoeda(Math.round(reaisAgua / 5) * 5)} por ano` : "descarga, limpeza e rega"}). Dimensionar reservatório inferior com filtro de descarte inicial (first flush).`,
       base: "ABNT NBR 15527",
     });
   } else {

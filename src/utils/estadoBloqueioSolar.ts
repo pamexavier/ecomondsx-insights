@@ -1,4 +1,4 @@
-export type EstadoBloqueioSolar = "sol" | "bloqueado" | "sem";
+export type EstadoBloqueioSolar = "sol" | "bloqueado" | "rasante" | "sem";
 
 type AmostraBloqueioSolar = {
   status?: unknown;
@@ -6,6 +6,7 @@ type AmostraBloqueioSolar = {
   incidenciaFachada?: unknown;
   azimute?: unknown;
   elevacao?: unknown;
+  anguloIncidencia3D?: unknown;
 };
 
 type PerfilHorizonteSolar = {
@@ -21,8 +22,21 @@ const diferencaAngular = (a: number, b: number) =>
 
 export function obterEstadoBloqueioSolar(
   amostra: AmostraBloqueioSolar | null | undefined,
+  azimuteFachada?: number | null,
 ): EstadoBloqueioSolar {
-  if (!amostra || amostra.incidenciaFachada === false) return "sem";
+  if (!amostra) return "sem";
+
+  const elev = Number(amostra.elevacao);
+  const az = Number(amostra.azimute);
+  const temAzFachada = typeof azimuteFachada === "number" && Number.isFinite(azimuteFachada);
+
+  if (amostra.incidenciaFachada === false) {
+    if (Number.isFinite(elev) && elev > 0 && Number.isFinite(az) && temAzFachada) {
+      const delta = diferencaAngular(az, azimuteFachada);
+      if (delta < 90) return "rasante";
+    }
+    return "sem";
+  }
 
   const status = typeof amostra.status === "string" ? amostra.status.toLowerCase() : "";
   if (
@@ -35,6 +49,11 @@ export function obterEstadoBloqueioSolar(
 
   if (amostra.status === "Pleno Sol" || amostra.status === "Meia Sombra") {
     return "sol";
+  }
+
+  if (Number.isFinite(elev) && elev > 0 && Number.isFinite(az) && temAzFachada) {
+    const delta = diferencaAngular(az, azimuteFachada);
+    if (delta < 90) return "rasante";
   }
 
   return "sem";
@@ -58,11 +77,11 @@ export function obterEstadoBloqueioSolarNaAltura(
     amostra?.obstruidoReal !== undefined ||
     amostra?.incidenciaFachada !== undefined;
   if (temStatusBackend && Math.abs(opcoes.alturaJanela - opcoes.alturaBase) < 0.25) {
-    return obterEstadoBloqueioSolar(amostra);
+    return obterEstadoBloqueioSolar(amostra, opcoes.azimuteFachada);
   }
 
   if (!Number.isFinite(azimuteSol)) {
-    return temStatusBackend ? obterEstadoBloqueioSolar(amostra) : "sem";
+    return temStatusBackend ? obterEstadoBloqueioSolar(amostra, opcoes.azimuteFachada) : "sem";
   }
 
   const diferencaFachada = diferencaAngular(
@@ -76,7 +95,7 @@ export function obterEstadoBloqueioSolarNaAltura(
     Math.cos((diferencaFachada * Math.PI) / 180);
   const angulo3D =
     (Math.acos(Math.max(-1, Math.min(1, cosTheta))) * 180) / Math.PI;
-  if (angulo3D > 85) return "sem";
+  if (angulo3D > 85) return "rasante";
 
   let melhorPerfil: PerfilHorizonteSolar | null = null;
   let melhorDiferenca = 8.5;

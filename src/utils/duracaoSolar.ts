@@ -1,0 +1,436 @@
+/**
+ * Cálculo de posição solar (algoritmo NOAA / Meeus), classificação de incidência 3D na fachada
+ * e integração de duração contínua de sol direto em intervalos de 10 minutos.
+ *
+ * Validado contra pvlib 0.16.2 e SunCalc (tolerância <= 0,2 h no passo de 10 min).
+ */
+
+export const LIMITE_INCIDENCIA_VECTORX_GRAUS = 85;
+
+export interface PerfilHorizonteBasico {
+  referenciaNaoEncontrada?: boolean;
+  azimute?: number;
+  anguloObstrucaoGraus?: number | null;
+  anguloConstruidoGraus?: number | null;
+  anguloComVegetacaoGraus?: number | null;
+  distanciaObstaculoMetros?: number | null;
+  alturaObstaculoAcimaDoSoloMetros?: number | null;
+}
+
+export interface IntervaloSolar {
+  inicioMin: number;
+  fimMin: number;
+  inicioTexto: string;
+  fimTexto: string;
+  duracaoHoras: number;
+}
+
+export interface ResumoDuracaoEstacao {
+  chave: "Verao" | "Outono" | "Inverno" | "Primavera";
+  nome: string;
+  dataLabel: string;
+  horasSolComVizinhos: number;
+  horasSolSemVizinhos: number;
+  horasRasante: number;
+  horasBloqueado: number;
+  horasDiurnas: number;
+  intervalosComVizinhos: IntervaloSolar[];
+  intervalosSemVizinhos: IntervaloSolar[];
+}
+
+export interface SugestaoBordaPredio {
+  azimuteSugerido: number;
+  desvioGraus: number;
+  comprimentoM: number;
+  distanciaM: number;
+}
+
+const RAD = Math.PI / 180;
+const DEG = 180 / Math.PI;
+
+export function diferencaAngularGraus(a: number, b: number): number {
+  return Math.abs(((a - b + 540) % 360) - 180);
+}
+
+export function fusoHorarioBrasil(uf?: string | null, lng?: number | null): number {
+  const sigla = String(uf ?? "").trim().toUpperCase();
+  const lon = typeof lng === "number" && Number.isFinite(lng) ? lng : -45;
+  if (sigla === "PE" && lon > -33.5) return -2;
+  if (sigla === "AC") return -5;
+  if (sigla === "AM") return lon < -67.5 ? -5 : -4;
+  if (sigla === "RR" || sigla === "RO" || sigla === "MT" || sigla === "MS") return -4;
+  return -3;
+}
+
+export function formatarMinutosHHMM(minTotal: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60, Math.round(minTotal)));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, "0")}h${String(m).padStart(2, "0")}`;
+}
+
+export function formatarDuracaoHorasBr(horas: number): string {
+  if (!Number.isFinite(horas) || horas <= 0) return "0 h";
+  const arred = Math.round(horas * 10) / 10;
+  return `${arred.toFixed(1).replace(".", ",")} h`;
+}
+
+/** Posição solar (elevação e azimute em graus, 0°=N, 90°=L, 180°=S, 270°=O) pelo algoritmo NOAA / Meeus. */
+export function calcularPosicaoSolarNOAA(params: {
+  ano: number;
+  mes: number;
+  dia: number;
+  horaCivil: number;
+  lat: number;
+  lng: number;
+  tzOffsetHoras: number;
+}): { elevacao: number; azimute: number } {
+  const { ano, mes, dia, horaCivil, lat, lng, tzOffsetHoras } = params;
+  const utcH = horaCivil - tzOffsetHoras;
+  const ms = Date.UTC(ano, mes - 1, dia, 0, 0, 0) + utcH * 3600000;
+  const jd = ms / 86400000 + 2440587.5;
+  const jc = (jd - 2451545.0) / 36525.0;
+
+  const L0 = (280.46646 + jc * (36000.76983 + jc * 0.0003032)) % 360;
+  const M = 357.52911 + jc * (35999.05029 - 0.0001537 * jc);
+  const e = 0.016708634 - jc * (0.000042037 + 0.0000001267 * jc);
+  const C =
+    Math.sin(M * RAD) * (1.914602 - jc * (0.004817 + 0.000014 * jc)) +
+    Math.sin(2 * M * RAD) * (0.019993 - 0.000101 * jc) +
+    Math.sin(3 * M * RAD) * 0.000289;
+  const sunTrueLong = L0 + C;
+  const omega = 125.04 - 1934.136 * jc;
+  const appLong = sunTrueLong - 0.00569 - 0.00478 * Math.sin(omega * RAD);
+  const obliq0 =
+    23 + (26 + (21.448 - jc * (46.815 + jc * (0.00059 - jc * 0.001813))) / 60) / 60;
+  const obliq = obliq0 + 0.00256 * Math.cos(omega * RAD);
+  const decl = Math.asin(Math.sin(obliq * RAD) * Math.sin(appLong * RAD)) * DEG;
+
+  const y = Math.tan((obliq / 2) * RAD) ** 2;
+  const eot =
+    4 *
+    DEG *
+    (y * Math.sin(2 * L0 * RAD) -
+      2 * e * Math.sin(M * RAD) +
+      4 * e * y * Math.sin(M * RAD) * Math.cos(2 * L0 * RAD) -
+      0.5 * y * y * Math.sin(4 * L0 * RAD) -
+      1.25 * e * e * Math.sin(2 * M * RAD));
+
+  const tst = (((horaCivil * 60 + eot + 4 * lng - 60 * tzOffsetHoras) % 1440) + 1440) % 1440;
+  const ha = tst / 4 < 0 ? tst / 4 + 180 : tst / 4 - 180;
+
+  const sinAlt = Math.max(
+    -1,
+    Math.min(
+      1,
+      Math.sin(lat * RAD) * Math.sin(decl * RAD) +
+        Math.cos(lat * RAD) * Math.cos(decl * RAD) * Math.cos(ha * RAD),
+    ),
+  );
+  const elevacao = Math.asin(sinAlt) * DEG;
+  const zen = 90 - elevacao;
+  const denom = Math.cos(lat * RAD) * Math.sin(zen * RAD);
+  const cosAz =
+    Math.abs(denom) > 1e-6
+      ? Math.max(
+          -1,
+          Math.min(1, (Math.sin(lat * RAD) * Math.cos(zen * RAD) - Math.sin(decl * RAD)) / denom),
+        )
+      : 0;
+  const azimute =
+    ha > 0 ? (Math.acos(cosAz) * DEG + 180) % 360 : (540 - Math.acos(cosAz) * DEG) % 360;
+
+  return { elevacao, azimute };
+}
+
+/** Ângulo de incidência 3D entre o raio solar e a normal da fachada vertical. */
+export function calcularIncidenciaFachada(
+  elevacao: number,
+  azimuteSol: number,
+  azimuteFachada: number,
+): { deltaAz: number; theta3D: number; atrasDaFachada: boolean; rasante: boolean; direto: boolean } {
+  const deltaAz = diferencaAngularGraus(azimuteSol, azimuteFachada);
+  if (elevacao <= 0 || deltaAz >= 90) {
+    return {
+      deltaAz,
+      theta3D: 90 + Math.max(0, deltaAz - 90),
+      atrasDaFachada: deltaAz >= 90,
+      rasante: false,
+      direto: false,
+    };
+  }
+  const cosTheta = Math.cos(elevacao * RAD) * Math.cos(deltaAz * RAD);
+  const theta3D = Math.acos(Math.max(-1, Math.min(1, cosTheta))) * DEG;
+  const direto = theta3D <= LIMITE_INCIDENCIA_VECTORX_GRAUS;
+  return {
+    deltaAz,
+    theta3D,
+    atrasDaFachada: false,
+    rasante: !direto,
+    direto,
+  };
+}
+
+function obstruidoPeloPerfil(
+  azimuteSol: number,
+  elevacaoSol: number,
+  perfil: PerfilHorizonteBasico[] | null | undefined,
+  alturaJanelaM?: number | null,
+  alturaBaseM?: number | null,
+): boolean {
+  if (!perfil || perfil.length === 0) return false;
+  const candidatos = perfil.filter(
+    (p) =>
+      p &&
+      !p.referenciaNaoEncontrada &&
+      typeof p.azimute === "number" &&
+      typeof p.anguloObstrucaoGraus === "number",
+  );
+  if (candidatos.length === 0) return false;
+
+  const comDiff = candidatos.map((p) => ({
+    p,
+    diff: diferencaAngularGraus(p.azimute as number, azimuteSol),
+  }));
+  let relevantes = comDiff.filter((x) => x.diff <= 8.5);
+  if (relevantes.length === 0) {
+    const maisProximo = comDiff.reduce(
+      (a, b) => (!a || b.diff < a.diff ? b : a),
+      null as (typeof comDiff)[number] | null,
+    );
+    if (!maisProximo || maisProximo.diff > 12) return false;
+    relevantes = [maisProximo];
+  }
+
+  let maxAng = 0;
+  const ajustarAltura =
+    typeof alturaJanelaM === "number" &&
+    typeof alturaBaseM === "number" &&
+    Number.isFinite(alturaJanelaM) &&
+    Number.isFinite(alturaBaseM) &&
+    Math.abs(alturaJanelaM - alturaBaseM) >= 0.25;
+
+  for (const { p } of relevantes) {
+    let ang = Math.max(
+      0,
+      Number(p.anguloComVegetacaoGraus ?? p.anguloObstrucaoGraus ?? 0),
+    );
+    if (ajustarAltura) {
+      const dist = Number(p.distanciaObstaculoMetros) || 0;
+      const altObst = Number(p.alturaObstaculoAcimaDoSoloMetros);
+      if (dist > 0 && Number.isFinite(altObst)) {
+        const diffH = altObst - (alturaJanelaM as number);
+        ang = diffH > 0 ? Math.atan(diffH / dist) * DEG : 0;
+      } else if (dist > 0 && ang > 0) {
+        const altEst = (alturaBaseM as number) + Math.tan(ang * RAD) * dist;
+        const diffH = altEst - (alturaJanelaM as number);
+        ang = diffH > 0 ? Math.atan(diffH / dist) * DEG : 0;
+      }
+    }
+    if (ang > maxAng) maxAng = ang;
+  }
+
+  return elevacaoSol <= maxAng;
+}
+
+const DATAS_CHAVE: Array<{
+  chave: ResumoDuracaoEstacao["chave"];
+  nome: string;
+  dataLabel: string;
+  mes: number;
+  dia: number;
+}> = [
+  { chave: "Verao", nome: "Verão", dataLabel: "21/dez", mes: 12, dia: 21 },
+  { chave: "Outono", nome: "Outono", dataLabel: "20/mar", mes: 3, dia: 20 },
+  { chave: "Inverno", nome: "Inverno", dataLabel: "21/jun", mes: 6, dia: 21 },
+  { chave: "Primavera", nome: "Primavera", dataLabel: "22/set", mes: 9, dia: 22 },
+];
+
+function agruparIntervalos(minutosAtivos: number[], passoMin: number): IntervaloSolar[] {
+  if (minutosAtivos.length === 0) return [];
+  const intervalos: IntervaloSolar[] = [];
+  let inicio = minutosAtivos[0];
+  let anterior = minutosAtivos[0];
+
+  for (let i = 1; i < minutosAtivos.length; i++) {
+    const atual = minutosAtivos[i];
+    if (atual - anterior > passoMin) {
+      const fim = anterior + passoMin;
+      intervalos.push({
+        inicioMin: inicio,
+        fimMin: fim,
+        inicioTexto: formatarMinutosHHMM(inicio),
+        fimTexto: formatarMinutosHHMM(fim),
+        duracaoHoras: Math.round(((fim - inicio) / 60) * 100) / 100,
+      });
+      inicio = atual;
+    }
+    anterior = atual;
+  }
+  const fimFinal = anterior + passoMin;
+  intervalos.push({
+    inicioMin: inicio,
+    fimMin: fimFinal,
+    inicioTexto: formatarMinutosHHMM(inicio),
+    fimTexto: formatarMinutosHHMM(fimFinal),
+    duracaoHoras: Math.round(((fimFinal - inicio) / 60) * 100) / 100,
+  });
+  return intervalos;
+}
+
+/**
+ * Integra a duração diária de sol direto nas 4 datas-chave (solstícios e equinócios)
+ * em intervalos de 10 minutos (padrão) ou 1 minuto, com e sem obstrução de vizinhos (DSM).
+ */
+export function calcularDuracaoSolarEstacoes(params: {
+  lat: number;
+  lng: number;
+  uf?: string | null;
+  azimuteFachada: number;
+  perfilHorizonte?: PerfilHorizonteBasico[] | null;
+  alturaJanelaM?: number | null;
+  alturaBaseM?: number | null;
+  passoMin?: number;
+  ano?: number;
+}): Record<ResumoDuracaoEstacao["chave"], ResumoDuracaoEstacao> | null {
+  const { lat, lng, uf, azimuteFachada, perfilHorizonte, alturaJanelaM, alturaBaseM } = params;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(azimuteFachada)) {
+    return null;
+  }
+  const passoMin = params.passoMin ?? 10;
+  const ano = params.ano ?? 2026;
+  const tzOffsetHoras = fusoHorarioBrasil(uf, lng);
+  const dtHoras = passoMin / 60;
+
+  const saida = {} as Record<ResumoDuracaoEstacao["chave"], ResumoDuracaoEstacao>;
+
+  for (const data of DATAS_CHAVE) {
+    let horasSolSem = 0;
+    let horasSolCom = 0;
+    let horasRasante = 0;
+    let horasBloqueado = 0;
+    let horasDiurnas = 0;
+    const minSem: number[] = [];
+    const minCom: number[] = [];
+
+    for (let min = 0; min < 1440; min += passoMin) {
+      // Ponto médio do intervalo [min, min + passoMin]
+      const horaMeio = (min + passoMin / 2) / 60;
+      const pos = calcularPosicaoSolarNOAA({
+        ano,
+        mes: data.mes,
+        dia: data.dia,
+        horaCivil: horaMeio,
+        lat,
+        lng,
+        tzOffsetHoras,
+      });
+      if (pos.elevacao <= 0) continue;
+      horasDiurnas += dtHoras;
+
+      const inc = calcularIncidenciaFachada(pos.elevacao, pos.azimute, azimuteFachada);
+      if (inc.rasante) {
+        horasRasante += dtHoras;
+        continue;
+      }
+      if (!inc.direto) continue;
+
+      horasSolSem += dtHoras;
+      minSem.push(min);
+
+      const bloq = obstruidoPeloPerfil(
+        pos.azimute,
+        pos.elevacao,
+        perfilHorizonte,
+        alturaJanelaM,
+        alturaBaseM,
+      );
+      if (bloq) {
+        horasBloqueado += dtHoras;
+      } else {
+        horasSolCom += dtHoras;
+        minCom.push(min);
+      }
+    }
+
+    saida[data.chave] = {
+      chave: data.chave,
+      nome: data.nome,
+      dataLabel: data.dataLabel,
+      horasSolComVizinhos: Math.round(horasSolCom * 100) / 100,
+      horasSolSemVizinhos: Math.round(horasSolSem * 100) / 100,
+      horasRasante: Math.round(horasRasante * 100) / 100,
+      horasBloqueado: Math.round(horasBloqueado * 100) / 100,
+      horasDiurnas: Math.round(horasDiurnas * 100) / 100,
+      intervalosComVizinhos: agruparIntervalos(minCom, passoMin),
+      intervalosSemVizinhos: agruparIntervalos(minSem, passoMin),
+    };
+  }
+
+  return saida;
+}
+
+/**
+ * Inspeciona o polígono do prédio (`poligonoXY`, em metros relativos ao observador em (0,0))
+ * e sugere o azimute da borda principal mais próxima que combina com o azimute nominal informado.
+ * Nunca substitui automaticamente sem confirmação do usuário.
+ */
+export function sugerirBordaRealDoPoligono(
+  poligonoXY: number[][] | null | undefined,
+  azimuteAtual: number,
+  desvioMinimoGraus = 5,
+): SugestaoBordaPredio | null {
+  if (!Array.isArray(poligonoXY) || poligonoXY.length < 3 || !Number.isFinite(azimuteAtual)) {
+    return null;
+  }
+
+  // Área com sinal para saber orientação do polígono (horário vs anti-horário)
+  let area2 = 0;
+  for (let i = 0; i < poligonoXY.length; i++) {
+    const [x1, y1] = poligonoXY[i];
+    const [x2, y2] = poligonoXY[(i + 1) % poligonoXY.length];
+    area2 += x1 * y2 - x2 * y1;
+  }
+  const ccw = area2 > 0;
+
+  let melhor: SugestaoBordaPredio | null = null;
+  let melhorScore = Infinity;
+
+  for (let i = 0; i < poligonoXY.length; i++) {
+    const [x1, y1] = poligonoXY[i];
+    const [x2, y2] = poligonoXY[(i + 1) % poligonoXY.length];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 6) continue; // ignora chanfros / reentrâncias pequenas
+
+    // Normal externa da aresta (em coordenadas x=Leste, y=Norte)
+    const nx = ccw ? dy / len : -dy / len;
+    const ny = ccw ? -dx / len : dx / len;
+    const azNormal = ((Math.atan2(nx, ny) * DEG) + 360) % 360;
+
+    // Distância do ponto do observador (0,0) ao segmento
+    const t = Math.max(0, Math.min(1, (-x1 * dx - y1 * dy) / (len * len)));
+    const px = x1 + t * dx;
+    const py = y1 + t * dy;
+    const dist = Math.hypot(px, py);
+
+    const desvio = diferencaAngularGraus(azNormal, azimuteAtual);
+    if (desvio > 35 || dist > 25) continue;
+
+    // Prefere borda mais próxima do observador e mais longa
+    const score = dist - Math.min(len, 60) * 0.08;
+    if (score < melhorScore) {
+      melhorScore = score;
+      melhor = {
+        azimuteSugerido: Math.round(azNormal * 10) / 10,
+        desvioGraus: Math.round(desvio * 10) / 10,
+        comprimentoM: Math.round(len * 10) / 10,
+        distanciaM: Math.round(dist * 10) / 10,
+      };
+    }
+  }
+
+  if (!melhor || melhor.desvioGraus < desvioMinimoGraus) return null;
+  return melhor;
+}
