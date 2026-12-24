@@ -394,7 +394,7 @@ export function HorasDeSol({ estacoes }: { estacoes: EstacaoSolar[] }) {
   const legenda: [EstadoHora, string][] = [
     ["sol", "Sol direto (≤ 85°)"],
     ["rasante", "Sol rasante (> 85°)"],
-    ["bloqueado", "Bloqueado por vizinho"],
+    ["bloqueado", "Bloqueado por obstáculo"],
     ["sem", "Atrás da fachada"],
   ];
   if (estacoes.some((e) => horas.some((h) => estado(e, h) === "noite"))) {

@@ -192,15 +192,8 @@ function obstruidoPeloPerfil(
     p,
     diff: diferencaAngularGraus(p.azimute as number, azimuteSol),
   }));
-  let relevantes = comDiff.filter((x) => x.diff <= 8.5);
-  if (relevantes.length === 0) {
-    const maisProximo = comDiff.reduce(
-      (a, b) => (!a || b.diff < a.diff ? b : a),
-      null as (typeof comDiff)[number] | null,
-    );
-    if (!maisProximo || maisProximo.diff > 12) return false;
-    relevantes = [maisProximo];
-  }
+  const relevantes = comDiff.filter((x) => x.diff <= 8.5);
+  if (relevantes.length === 0) return false;
 
   let maxAng = 0;
   const ajustarAltura =
@@ -433,4 +426,240 @@ export function sugerirBordaRealDoPoligono(
 
   if (!melhor || melhor.desvioGraus < desvioMinimoGraus) return null;
   return melhor;
+}
+
+export type OrigemObstaculoCodigo = "proprio_predio" | "vizinho" | "nao_identificado";
+
+export interface OrigemObstaculo {
+  codigo: OrigemObstaculoCodigo;
+  rotulo: "Próprio prédio ou conjunto" | "Vizinho" | "Não identificado";
+}
+
+export function areaPoligonoM2(poligonoXY: number[][] | null | undefined): number | null {
+  if (!Array.isArray(poligonoXY) || poligonoXY.length < 3) return null;
+  let soma = 0;
+  for (let i = 0; i < poligonoXY.length; i++) {
+    const a = poligonoXY[i];
+    const b = poligonoXY[(i + 1) % poligonoXY.length];
+    if (!Array.isArray(a) || !Array.isArray(b)) return null;
+    const x1 = Number(a[0]);
+    const y1 = Number(a[1]);
+    const x2 = Number(b[0]);
+    const y2 = Number(b[1]);
+    if (![x1, y1, x2, y2].every(Number.isFinite)) return null;
+    soma += x1 * y2 - x2 * y1;
+  }
+  const area = Math.abs(soma) / 2;
+  return Number.isFinite(area) && area > 0 ? Math.round(area) : null;
+}
+
+function distanciaPontoSegmento(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+/** Verifica se um ponto (x, y) em metros está dentro ou na borda (tolerância) de poligonoXY. */
+export function pontoDentroDoPoligono(
+  ponto: { x?: number | null; y?: number | null } | null | undefined,
+  poligonoXY: number[][] | null | undefined,
+  toleranciaM = 1.5,
+): boolean {
+  if (
+    !ponto ||
+    typeof ponto.x !== "number" ||
+    typeof ponto.y !== "number" ||
+    !Number.isFinite(ponto.x) ||
+    !Number.isFinite(ponto.y) ||
+    !Array.isArray(poligonoXY) ||
+    poligonoXY.length < 3
+  ) {
+    return false;
+  }
+
+  const px = ponto.x;
+  const py = ponto.y;
+  let dentro = false;
+
+  for (let i = 0, j = poligonoXY.length - 1; i < poligonoXY.length; j = i++) {
+    const xi = Number(poligonoXY[i][0]);
+    const yi = Number(poligonoXY[i][1]);
+    const xj = Number(poligonoXY[j][0]);
+    const yj = Number(poligonoXY[j][1]);
+    if (![xi, yi, xj, yj].every(Number.isFinite)) continue;
+
+    if (distanciaPontoSegmento(px, py, xj, yj, xi, yi) <= toleranciaM) {
+      return true;
+    }
+
+    const intersecta =
+      yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersecta) dentro = !dentro;
+  }
+
+  return dentro;
+}
+
+/** Classifica a origem do obstáculo: nunca chama de "Vizinho" o que está dentro do próprio polígono. */
+export function classificarOrigemObstaculo(
+  ponto: { x?: number | null; y?: number | null; mascara?: number | null } | null | undefined,
+  poligonoXY: number[][] | null | undefined,
+  mascara?: number | null,
+): OrigemObstaculo {
+  if (pontoDentroDoPoligono(ponto, poligonoXY, 1.5)) {
+    return { codigo: "proprio_predio", rotulo: "Próprio prédio ou conjunto" };
+  }
+  const m = mascara ?? ponto?.mascara ?? null;
+  if (m === 1) {
+    return { codigo: "vizinho", rotulo: "Vizinho" };
+  }
+  return { codigo: "nao_identificado", rotulo: "Não identificado" };
+}
+
+const DIRECOES_8 = [
+  "Norte",
+  "Nordeste",
+  "Leste",
+  "Sudeste",
+  "Sul",
+  "Sudoeste",
+  "Oeste",
+  "Noroeste",
+] as const;
+
+export function direcaoCardinalDeAzimute(azimute: number): string {
+  const idx = Math.round((((azimute % 360) + 360) % 360) / 45) % 8;
+  return DIRECOES_8[idx];
+}
+
+export interface CoberturaAngularPerfil {
+  completa: boolean;
+  azimutesFaltantes: number[];
+  direcoesFaltantes: string[];
+  aviso: string | null;
+}
+
+/**
+ * Verifica se o perfil DSM cobre todo o campo de visão frontal da fachada (±85°).
+ * Evita tratar direções sem leitura como livres após girar a fachada.
+ */
+export function verificarCoberturaAngularPerfil(
+  perfil: PerfilHorizonteBasico[] | null | undefined,
+  azimuteFachada: number,
+): CoberturaAngularPerfil {
+  if (!Array.isArray(perfil) || perfil.length === 0 || !Number.isFinite(azimuteFachada)) {
+    return { completa: true, azimutesFaltantes: [], direcoesFaltantes: [], aviso: null };
+  }
+  const validos = perfil
+    .filter(
+      (p) =>
+        p &&
+        !p.referenciaNaoEncontrada &&
+        typeof p.azimute === "number" &&
+        typeof p.anguloObstrucaoGraus === "number",
+    )
+    .map((p) => p.azimute as number);
+  if (validos.length === 0) {
+    return { completa: true, azimutesFaltantes: [], direcoesFaltantes: [], aviso: null };
+  }
+
+  const azimutesFaltantes: number[] = [];
+  const direcoesSet = new Set<string>();
+  for (let delta = -90; delta <= 90; delta += 10) {
+    const az = (((azimuteFachada + delta) % 360) + 360) % 360;
+    const coberto = validos.some((v) => diferencaAngularGraus(v, az) <= 8.5);
+    if (!coberto) {
+      azimutesFaltantes.push(Math.round(az));
+      direcoesSet.add(direcaoCardinalDeAzimute(az));
+    }
+  }
+
+  const direcoesFaltantes = [...direcoesSet];
+  if (azimutesFaltantes.length === 0) {
+    return { completa: true, azimutesFaltantes: [], direcoesFaltantes: [], aviso: null };
+  }
+  const listaDir = direcoesFaltantes.map((d) => d.toLowerCase()).join(", ");
+  return {
+    completa: false,
+    azimutesFaltantes,
+    direcoesFaltantes,
+    aviso: `Parte do campo de visão não tem leitura de obstáculos (direções sem leitura: ${listaDir}; azimutes ${azimutesFaltantes.map((a) => `${a}°`).join(", ")}).`,
+  };
+}
+
+export interface PerdaSolarSetor {
+  direcao: string;
+  totalMinutos: number;
+  porEstacao: Record<string, number>;
+}
+
+/**
+ * Calcula quantos minutos de sol direto cada setor cardinal/intercardinal bloqueia
+ * nas 4 datas-chave (passo de 1 min), garantindo coerência entre a duração e a tabela do entorno.
+ */
+export function calcularPerdaPorSetor(params: {
+  lat: number;
+  lng: number;
+  uf?: string | null;
+  azimuteFachada: number;
+  perfilHorizonte?: PerfilHorizonteBasico[] | null;
+  alturaJanelaM?: number | null;
+  alturaBaseM?: number | null;
+  passoMin?: number;
+  ano?: number;
+}): Record<string, PerdaSolarSetor> {
+  const { lat, lng, uf, azimuteFachada, perfilHorizonte, alturaJanelaM, alturaBaseM } = params;
+  const saida: Record<string, PerdaSolarSetor> = {};
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    !Number.isFinite(azimuteFachada) ||
+    !Array.isArray(perfilHorizonte) ||
+    perfilHorizonte.length === 0
+  ) {
+    return saida;
+  }
+
+  const passoMin = params.passoMin ?? 1;
+  const ano = params.ano ?? 2026;
+  const tz = fusoHorarioBrasil(uf, lng);
+
+  for (const data of DATAS_CHAVE) {
+    for (let min = 0; min < 24 * 60; min += passoMin) {
+      const horaCivil = (min + passoMin / 2) / 60;
+      const { elevacao, azimute } = calcularPosicaoSolarNOAA({
+        ano,
+        mes: data.mes,
+        dia: data.dia,
+        horaCivil,
+        lat,
+        lng,
+        tzOffsetHoras: tz,
+      });
+      if (elevacao <= 0) continue;
+      const inc = calcularIncidenciaFachada(elevacao, azimute, azimuteFachada);
+      if (!inc.direto) continue;
+      if (obstruidoPeloPerfil(azimute, elevacao, perfilHorizonte, alturaJanelaM, alturaBaseM)) {
+        const dir = direcaoCardinalDeAzimute(azimute);
+        if (!saida[dir]) {
+          saida[dir] = { direcao: dir, totalMinutos: 0, porEstacao: {} };
+        }
+        saida[dir].totalMinutos += passoMin;
+        saida[dir].porEstacao[data.nome.toLowerCase()] =
+          (saida[dir].porEstacao[data.nome.toLowerCase()] ?? 0) + passoMin;
+      }
+    }
+  }
+
+  return saida;
 }

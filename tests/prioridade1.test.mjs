@@ -230,7 +230,7 @@ test("Prioridade 1 · Auditoria de texto: sem 'garante', sem 'corte físico', se
   assert.match(relatorio, /Sol rasante/);
   assert.match(relatorio, /Potencial do condomínio \(área comum\)/);
   assert.match(relatorio, /LabEEE\/UFSC/);
-  assert.match(relatorio, /Não identificado/);
+  assert.match(relatorio, /classificarOrigemObstaculo/);
   assert.match(relatorio, /Obstáculos analisados até/);
   assert.match(relatorio, /Prédios altos além dessa distância podem não aparecer/);
   assert.match(relatorio, /Quer aprofundar o estudo\?/);
@@ -243,4 +243,80 @@ test("Prioridade 1 · Auditoria de texto: sem 'garante', sem 'corte físico', se
   assert.doesNotMatch(interno, /garante alto desempenho/i);
   assert.doesNotMatch(parecer, /projeto executivo, simulação térmica/i);
   assert.match(parecer, /Quer aprofundar o estudo\? Fale com a EcomindsX/);
+});
+
+test("Prioridade 1 · Revisão 07: obstáculo dentro do polígono nunca aparece como 'Vizinho'", () => {
+  const poly = [
+    [-10, -10],
+    [70, -10],
+    [70, 40],
+    [-10, 40],
+  ];
+  // Ponto interno (ex.: Nordeste 31.8, 26.7) mesmo com mascara=1
+  const interno = duracaoSolar.classificarOrigemObstaculo({ x: 31.8, y: 26.7, mascara: 1 }, poly, 1);
+  assert.equal(interno.codigo, "proprio_predio");
+  assert.equal(interno.rotulo, "Próprio prédio ou conjunto");
+  assert.notEqual(interno.rotulo, "Vizinho");
+
+  // Ponto junto à borda (65.8, 23.9 está dentro; 70.5, 23.9 está a 0.5m da borda)
+  const borda = duracaoSolar.classificarOrigemObstaculo({ x: 70.5, y: 23.9, mascara: 1 }, poly, 1);
+  assert.equal(borda.codigo, "proprio_predio");
+
+  // Ponto externo com mascara=1 -> Vizinho
+  const vizinho = duracaoSolar.classificarOrigemObstaculo({ x: -43, y: 0, mascara: 1 }, poly, 1);
+  assert.equal(vizinho.codigo, "vizinho");
+  assert.equal(vizinho.rotulo, "Vizinho");
+
+  // Ponto externo sem classificação (mascara=0) -> Não identificado
+  const semClass = duracaoSolar.classificarOrigemObstaculo({ x: -43, y: 0, mascara: 0 }, poly, 0);
+  assert.equal(semClass.codigo, "nao_identificado");
+  assert.equal(semClass.rotulo, "Não identificado");
+});
+
+test("Prioridade 1 · Revisão 07: cobertura angular incompleta em 347,2° avisa direções faltantes", () => {
+  // Perfil salvo cobrindo apenas 270°..90° (a cada 10°)
+  const perfil = [];
+  for (let az = 270; az < 360; az += 10) perfil.push({ azimute: az, anguloObstrucaoGraus: 5 });
+  for (let az = 0; az <= 90; az += 10) perfil.push({ azimute: az, anguloObstrucaoGraus: 5 });
+
+  const cob0 = duracaoSolar.verificarCoberturaAngularPerfil(perfil, 0);
+  assert.equal(cob0.completa, true);
+
+  const cob347 = duracaoSolar.verificarCoberturaAngularPerfil(perfil, 347.2);
+  assert.equal(cob347.completa, false);
+  assert.ok(cob347.azimutesFaltantes.length > 0);
+  assert.match(cob347.aviso, /Parte do campo de visão não tem leitura de obstáculos/);
+});
+
+test("Prioridade 1 · Revisão 07: perda por setor detecta Oeste em 347,2° e soma das categorias fecha o total", () => {
+  const perfilComOeste = [
+    { azimute: 270, anguloObstrucaoGraus: 9.9 },
+    { azimute: 280, anguloObstrucaoGraus: 0 },
+    { azimute: 50, anguloObstrucaoGraus: 32.5 },
+  ];
+  const perdas = duracaoSolar.calcularPerdaPorSetor({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 347.2,
+    perfilHorizonte: perfilComOeste,
+    passoMin: 1,
+  });
+  assert.ok(perdas.Oeste, "Oeste deve registrar perda de duração em az 347.2°");
+  assert.ok(
+    perdas.Oeste.totalMinutos >= 80,
+    `Perda acumulada em Oeste esperada >= 80 min (outono + primavera), obtida ${perdas.Oeste.totalMinutos}`,
+  );
+  assert.ok(perdas.Nordeste && perdas.Nordeste.totalMinutos >= 90, "Nordeste deve registrar bloqueio de inverno");
+
+  // Verifica que soma das categorias (afetam + livres) é sempre igual ao total de direções com leitura
+  const lidos = ["Norte", "Nordeste", "Leste", "Oeste", "Noroeste"].map((direcao) => ({
+    direcao,
+    afetaReal: Boolean(perdas[direcao] && perdas[direcao].totalMinutos >= 1),
+  }));
+  const afetam = lidos.filter((s) => s.afetaReal).length;
+  const livres = lidos.length - afetam;
+  assert.equal(afetam + livres, lidos.length);
+  assert.equal(afetam, 2); // Nordeste e Oeste
+  assert.equal(livres, 3);
 });

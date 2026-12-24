@@ -57,7 +57,10 @@ import {
   obterEstadoBloqueioSolar,
   obterEstadoBloqueioSolarNaAltura,
 } from "@/utils/estadoBloqueioSolar";
-import { sugerirBordaRealDoPoligono } from "@/utils/duracaoSolar";
+import {
+  sugerirBordaRealDoPoligono,
+  verificarCoberturaAngularPerfil,
+} from "@/utils/duracaoSolar";
 
 import SimuladorSombreamento3D, {
   type CapturaSimulador3D,
@@ -3592,6 +3595,14 @@ export default function VectorZoneamento() {
       ),
     [mapaEntornoAtual?.poligonoXY, azimuteFachadaAtual, fachadaAtual],
   );
+  const coberturaPerfilAtual = useMemo(
+    () =>
+      verificarCoberturaAngularPerfil(
+        perfilHorizonteReal,
+        azimuteFachadaAtual ?? azimuteNominal(fachadaAtual),
+      ),
+    [perfilHorizonteReal, azimuteFachadaAtual, fachadaAtual],
+  );
   const temMapaFluxoSolar = Boolean(
     typeof mapaEntornoAtual?.imagemFluxoSolar === "string" &&
       mapaEntornoAtual.imagemFluxoSolar.startsWith("data:image"),
@@ -4469,18 +4480,26 @@ export default function VectorZoneamento() {
                     )}
 
                     {azimuteConfirmadoUsuario !== null && (
-                      <div className="rounded-xl border border-[#C7D9CE] bg-[#EBF3EE] px-3 py-2 text-[11.5px] text-[#1F4031] flex items-center justify-between gap-2">
-                        <span>
-                          Orientação confirmada:{" "}
-                          <strong>{formatarNumero(azimuteConfirmadoUsuario, 1)}°</strong>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setAzimuteConfirmadoUsuario(null)}
-                          className="text-[11px] underline font-semibold hover:text-[#18221F] cursor-pointer"
-                        >
-                          Desfazer
-                        </button>
+                      <div className="rounded-xl border border-[#C7D9CE] bg-[#EBF3EE] px-3 py-2 text-[11.5px] text-[#1F4031] space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span>
+                            Orientação confirmada:{" "}
+                            <strong>{formatarNumero(azimuteConfirmadoUsuario, 1)}°</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAzimuteConfirmadoUsuario(null)}
+                            className="text-[11px] underline font-semibold hover:text-[#18221F] cursor-pointer"
+                          >
+                            Desfazer
+                          </button>
+                        </div>
+                        {!coberturaPerfilAtual.completa && coberturaPerfilAtual.aviso && (
+                          <p className="text-[11px] text-[#6F4C10] bg-[#FBF7EE] border border-[#E3D2AE] rounded-lg px-2 py-1">
+                            {coberturaPerfilAtual.aviso} Reexecute a análise para ler os obstáculos
+                            no novo campo de visão.
+                          </p>
+                        )}
                       </div>
                     )}
 

@@ -42,11 +42,15 @@ import {
 } from "@/lib/climaBrasil";
 import { formatarMoedaEstimativa, formatarNumero } from "@/utils/calculosBioclimaticos";
 import {
+  areaPoligonoM2,
   calcularDuracaoSolarEstacoes,
   calcularIncidenciaFachada,
+  calcularPerdaPorSetor,
+  classificarOrigemObstaculo,
   formatarDuracaoHorasBr,
   formatarMinutosHHMM,
   LIMITE_INCIDENCIA_VECTORX_GRAUS,
+  verificarCoberturaAngularPerfil,
 } from "@/utils/duracaoSolar";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
 import "./relatorio-laudo.css";
@@ -450,6 +454,27 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const bloqueadas = estacoes.map((e) => e.horas.filter((h) => h.estado === "bloqueado").length);
   const maxBloqueadas = Math.max(...bloqueadas);
   const minBloqueadas = Math.min(...bloqueadas);
+  const coberturaPerfil = verificarCoberturaAngularPerfil(
+    Array.isArray(p.perfil) ? p.perfil : null,
+    p.azimuteFachada,
+  );
+  const perdaPorSetor =
+    valido(p.lat) && valido(p.lng)
+      ? calcularPerdaPorSetor({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+          passoMin: 1,
+        })
+      : {};
+  const poligonoReal = p.mapaBruto?.poligonoXY;
+  const areaPoligono = areaPoligonoM2(poligonoReal);
+  const alertaPoligonoIncompativel =
+    p.telhadoCompartilhado && areaPoligono != null && areaPoligono > 2500
+      ? `O contorno detectado no mapa tem cerca de ${n0(areaPoligono)} m² — área compatível com um lote ou conjunto inteiro, não com um bloco residencial isolado. Obstáculos dentro desse contorno podem pertencer à própria edificação ou conjunto.`
+      : null;
   const bloqueadasHoras = duracoesEstacoes
     ? Object.values(duracoesEstacoes).map((d) => d.horasBloqueado)
     : null;
@@ -975,7 +1000,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             ))}
             <p className="lg">
               <i style={{ background: COR_BLOQUEIO, borderRadius: 0 }} />
-              Bloqueado por vizinho
+              Bloqueado por obstáculo
             </p>
             <p className="lg">
               <i style={{ border: "0.5mm dashed #B4690E", background: "#FEF3C7" }} />
@@ -1000,6 +1025,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             {LIMITE_INCIDENCIA_VECTORX_GRAUS}° em relação à perpendicular da janela) é sinalizado
             como &ldquo;Sol rasante&rdquo; e não entra na contagem de sol direto.
           </p>
+        )}
+        {!coberturaPerfil.completa && coberturaPerfil.aviso && (
+          <p className="aviso">{coberturaPerfil.aviso}</p>
         )}
         {p.obstrucao ? (
           <Secao titulo={`Maior obstrução solar: ${nomeObst}`}>
@@ -1093,21 +1121,39 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         itens={[
           [
             "O que bloqueia o sol",
-            (maxBloqHoras != null ? maxBloqHoras < 0.05 : maxBloqueadas === 0)
-              ? "Nenhum vizinho bloqueia o sol desta fachada nos horários avaliados."
-              : `${
-                  p.obstrucao?.distanciaMetros != null
-                    ? `O principal obstáculo está a ${n0(p.obstrucao.distanciaMetros)} m, na direção ${nomeObst}. `
-                    : ""
-                }Os vizinhos tiram ${
-                  maxBloqHoras != null && minBloqHoras != null
-                    ? Math.abs(maxBloqHoras - minBloqHoras) < 0.1
-                      ? formatarDuracaoHorasBr(maxBloqHoras)
-                      : `de ${minBloqHoras < 0.05 ? "0" : n1(minBloqHoras)} a ${formatarDuracaoHorasBr(maxBloqHoras)}`
-                    : minBloqueadas === maxBloqueadas
-                      ? horarios(maxBloqueadas)
-                      : `de ${minBloqueadas} a ${horarios(maxBloqueadas)}`
-                } de sol por dia, conforme a estação.`,
+            (() => {
+              const semBloqueio = maxBloqHoras != null ? maxBloqHoras < 0.05 : maxBloqueadas === 0;
+              if (semBloqueio) {
+                return "Nenhum obstáculo mapeado bloqueia o sol desta fachada nos horários avaliados.";
+              }
+              const principalSetor = p.setores.find(
+                (s) => p.direcaoPrincipal && s.direcao === p.direcaoPrincipal,
+              );
+              const origemPrin = classificarOrigemObstaculo(
+                principalSetor?.pico?.ponto,
+                poligonoReal,
+                principalSetor?.pico?.ponto?.mascara,
+              );
+              const sujeito =
+                origemPrin.codigo === "vizinho" ? "Os vizinhos tiram" : "Os obstáculos tiram";
+              const detalheOrigem =
+                origemPrin.codigo === "proprio_predio"
+                  ? " (dentro do contorno do próprio prédio ou conjunto)"
+                  : "";
+              return `${
+                p.obstrucao?.distanciaMetros != null
+                  ? `O principal obstáculo está a ${n0(p.obstrucao.distanciaMetros)} m, na direção ${nomeObst}${detalheOrigem}. `
+                  : ""
+              }${sujeito} ${
+                maxBloqHoras != null && minBloqHoras != null
+                  ? Math.abs(maxBloqHoras - minBloqHoras) < 0.1
+                    ? formatarDuracaoHorasBr(maxBloqHoras)
+                    : `de ${minBloqHoras < 0.05 ? "0" : n1(minBloqHoras)} a ${formatarDuracaoHorasBr(maxBloqHoras)}`
+                  : minBloqueadas === maxBloqueadas
+                    ? horarios(maxBloqueadas)
+                    : `de ${minBloqueadas} a ${horarios(maxBloqueadas)}`
+              } de sol por dia, conforme a estação.`;
+            })(),
           ],
           ["O que isso muda", perfil.perfil],
         ]}
@@ -1117,15 +1163,30 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   );
 
   /* ── Entorno ── */
-  const lidos = p.setores.filter((s) => s.pico || s.bloqueio?.horas?.length);
-  const afetam = lidos.filter((s) => s.afetaFachada).length;
-  const livres = lidos.filter((s) => !s.afetaFachada && !s.atrasDaFachada).length;
-  const principal = p.setores.find((s) => p.direcaoPrincipal && s.direcao === p.direcaoPrincipal);
-  const semLeitura = p.setores.filter((s) => !lidos.includes(s)).map((s) => s.direcao.toLowerCase());
+  const formatarPerdaMin = (min: number) =>
+    min >= 60 ? formatarDuracaoHorasBr(min / 60) : `${Math.round(min)} min`;
+  const lidosBase = p.setores.filter((s) => s.pico || s.bloqueio?.horas?.length);
+  const lidos = lidosBase.map((s) => {
+    const perda = perdaPorSetor[s.direcao] ?? null;
+    const afetaPorDuracao = Boolean(perda && perda.totalMinutos >= 1);
+    const afetaReal = Boolean(s.afetaFachada || afetaPorDuracao);
+    const origem = classificarOrigemObstaculo(
+      s.pico?.ponto,
+      poligonoReal,
+      s.pico?.ponto?.mascara,
+    );
+    return { ...s, perda, afetaReal, origem };
+  });
+  const afetam = lidos.filter((s) => s.afetaReal).length;
+  const livres = lidos.length - afetam;
+  const principal = lidos.find((s) => p.direcaoPrincipal && s.direcao === p.direcaoPrincipal);
+  const semLeitura = p.setores
+    .filter((s) => !lidosBase.includes(s))
+    .map((s) => s.direcao.toLowerCase());
   const maiorTexto = principal?.pico
     ? `${principal.direcao}, ${n1(principal.pico.anguloObstrucaoGraus)}°`
     : afetam
-      ? `${lidos.find((s) => s.afetaFachada)!.direcao}, confirmado`
+      ? `${lidos.find((s) => s.afetaReal)!.direcao}, confirmado`
       : "Sem bloqueio";
   // "às 06h (Verão)" → "verão 6h"
   const horasBloqueio = (lista: string[]) => {
@@ -1182,7 +1243,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                   distancia: s.pico.distanciaObstaculoMetros,
                   x: s.pico.ponto?.x,
                   y: s.pico.ponto?.y,
-                  cor: s === principal ? "#A83246" : s.afetaFachada ? "#B4690E" : "#52605B",
+                  cor: s === principal ? "#A83246" : s.afetaReal ? "#B4690E" : "#52605B",
                 }))}
             />
             <div>
@@ -1205,14 +1266,23 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           </div>
         )
       )}
+      {!coberturaPerfil.completa && coberturaPerfil.aviso && (
+        <p className="aviso">{coberturaPerfil.aviso}</p>
+      )}
+      {alertaPoligonoIncompativel && <p className="aviso">{alertaPoligonoIncompativel}</p>}
       <div className="rolar">
         <Tabela
           className="ent"
-          cabecalho={["Direção", "Ângulo", "Distância", "Altura", "Tipo", "Efeito no sol"]}
+          cabecalho={["Direção", "Ângulo", "Distância", "Altura", "Origem", "Efeito no sol"]}
           linhas={[
             ...lidos.map((s) => {
               const forte = (x: ReactNode) => (s === principal ? <b>{x}</b> : x);
-              const m = s.pico?.ponto?.mascara;
+              const textoPerda =
+                s.perda && s.perda.totalMinutos >= 1
+                  ? `Bloqueia: ${Object.entries(s.perda.porEstacao)
+                      .map(([est, min]) => `${est} (${formatarPerdaMin(min)})`)
+                      .join("; ")}`
+                  : null;
               return [
                 forte(s.direcao),
                 forte(s.pico ? `${n1(s.pico.anguloObstrucaoGraus)}°` : "–"),
@@ -1222,15 +1292,17 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                     ? `${n1(s.pico.alturaObstaculoAcimaDoSoloMetros)}\u00a0m`
                     : "–",
                 ),
-                m === 1 ? "Edificação" : m === 0 ? "Não identificado" : "–",
+                s.origem.rotulo,
                 forte(
-                  s.bloqueio?.horas?.length && s.afetaFachada
-                    ? `Bloqueia: ${horasBloqueio(s.bloqueio.horas)}`
-                    : s === principal
-                      ? "Bloqueia o sol"
-                      : s.afetaFachada
-                        ? "Intercepta a trajetória"
-                        : "Sem interferência",
+                  textoPerda
+                    ? textoPerda
+                    : s.bloqueio?.horas?.length && s.afetaReal
+                      ? `Bloqueia: ${horasBloqueio(s.bloqueio.horas)}`
+                      : s === principal
+                        ? "Bloqueia o sol"
+                        : s.afetaReal
+                          ? "Intercepta a trajetória"
+                          : "Sem interferência",
                 ),
               ];
             }),
