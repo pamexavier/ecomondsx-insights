@@ -33,7 +33,7 @@ export const PERFIL_FACHADA: Record<
     ],
     perfil: "Fachada de insolação privilegiada no inverno e sol alto no verão.",
     ideais: ["Sala de estar e jantar", "Varanda gourmet ou living", "Dormitórios principais"],
-    motivoIdeais: "Recebe sol de inverno que aquece e higieniza os ambientes de longa permanência.",
+    motivoIdeais: "Recebe sol de inverno que aquece e ajuda a secar os ambientes de longa permanência.",
     ressalva: ["Home office ou escritório", "Cozinha integrada"],
     motivoRessalva: "Exige brise horizontal ou cortina tela solar para evitar reflexo em monitores.",
     evitar: ["Despensa de alimentos", "Adega climatizada na parede externa"],
@@ -120,7 +120,7 @@ export function montarMateriais(dados: any, azimute: number): MaterialLaudo[] {
           ? "Vidro laminado de controle solar (FS ≤ 0,45)"
           : g === "sul"
             ? "Esquadria com vedação dupla e vidro laminado ou insulado"
-            : "Vidro laminado incolor, alto fator luminoso e proteção UV",
+            : "Vidro laminado incolor ou duplo (insulado), conforme necessidade térmica",
       especificacao: "Estanqueidade ao ar e à água, ABNT NBR 10821",
       beneficio:
         g === "oeste"

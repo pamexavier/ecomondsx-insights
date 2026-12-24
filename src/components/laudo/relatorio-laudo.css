@@ -187,11 +187,26 @@
 .vxr .vi + p {
   margin-top: calc(3 * var(--u));
 }
+.vxr table.ent th:nth-child(2),
+.vxr table.ent th:nth-child(3),
+.vxr table.ent th:nth-child(4),
+.vxr table.ent td:nth-child(2),
+.vxr table.ent td:nth-child(3),
+.vxr table.ent td:nth-child(4) {
+  white-space: nowrap;
+  padding-right: calc(4 * var(--u));
+}
+.vxr table.ent th:nth-child(5),
+.vxr table.ent td:nth-child(5) {
+  white-space: nowrap;
+  padding-right: calc(4 * var(--u));
+}
 .vxr .nota {
   font-size: 0.9em;
   color: #52605b;
-  margin-top: calc(5 * var(--u));
-  line-height: 1.45;
+  margin-top: calc(4 * var(--u));
+  margin-bottom: calc(1.5 * var(--u));
+  line-height: 1.42;
 }
 .vxr .nota + .nota {
   margin-top: calc(2 * var(--u));
@@ -424,15 +439,37 @@
   padding: 13mm 18mm 10mm;
 }
 .vxr .capa .miolo {
-  padding-top: 6mm;
+  padding-top: 3mm;
+}
+.vxr .capa h1 {
+  font-size: 2.8em;
+  margin-top: calc(4 * var(--u));
+  overflow-wrap: anywhere;
+}
+.vxr .capa h2 {
+  margin-top: calc(4.5 * var(--u));
+}
+.vxr .capa .num {
+  margin-top: calc(4.5 * var(--u));
+}
+.vxr .capa .sec {
+  margin-top: calc(4.5 * var(--u));
+}
+.vxr .capa .nota {
+  margin-top: calc(3 * var(--u));
+}
+.vxr #laudo-ano .sec {
+  margin-top: calc(4.5 * var(--u));
+}
+.vxr #laudo-ano .num {
+  margin-top: calc(4.5 * var(--u));
+}
+.vxr #laudo-ano .nota {
+  margin-top: calc(3 * var(--u));
 }
 /* Na tela a capa termina junto com o texto; no PDF ela segue no A4 */
 .vxr:not(.vxr-a4) .capa {
   height: auto;
-}
-.vxr .capa h1 {
-  font-size: 3.1em;
-  overflow-wrap: anywhere;
 }
 
 /* Leitura no celular: a página vira texto corrido. No PDF vale sempre o A4 acima. */

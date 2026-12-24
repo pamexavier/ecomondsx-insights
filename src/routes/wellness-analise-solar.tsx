@@ -5291,7 +5291,7 @@ export default function VectorZoneamento() {
                         ? "Vidro Laminado de Controle Solar (FS ≤ 0,45)"
                         : chaveOrient.includes("sul")
                           ? "Esquadria com Vedação Dupla + Vidro Laminado/Insulado"
-                          : "Vidro Laminado Incolor (Alto Fator Luminoso + Proteção UV)",
+                          : "Vidro Laminado Incolor ou Duplo (Insulado), conforme necessidade térmica",
                       especificacao:
                         "Estanqueidade ao ar e água conforme ABNT NBR 10821",
                       beneficio: chaveOrient.includes("oeste")

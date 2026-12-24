@@ -45,6 +45,7 @@ import {
   calcularDuracaoSolarEstacoes,
   calcularIncidenciaFachada,
   formatarDuracaoHorasBr,
+  formatarMinutosHHMM,
   LIMITE_INCIDENCIA_VECTORX_GRAUS,
 } from "@/utils/duracaoSolar";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
@@ -392,7 +393,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           uf: p.uf,
           azimuteFachada: p.azimuteFachada,
           perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
-          passoMin: 10,
+          passoMin: 1,
         })
       : null;
   const duracoesPorChave = duracoesEstacoes
@@ -413,6 +414,25 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const durOutono = duracoesPorChave?.get("Outono") ?? porEstacao[1] ?? 0;
   const durInverno = duracoesPorChave?.get("Inverno") ?? porEstacao[2] ?? 0;
   const durPrimavera = duracoesPorChave?.get("Primavera") ?? porEstacao[3] ?? 0;
+  const somaSolContinuo = duracoesEstacoes
+    ? Object.values(duracoesEstacoes).reduce((s, d) => s + d.horasSolComVizinhos, 0)
+    : null;
+  const somaDiurnasContinuo = duracoesEstacoes
+    ? Object.values(duracoesEstacoes).reduce((s, d) => s + d.horasDiurnas, 0)
+    : null;
+  const percentualSolContinuo =
+    somaSolContinuo != null && somaDiurnasContinuo && somaDiurnasContinuo > 0
+      ? Math.round((somaSolContinuo / somaDiurnasContinuo) * 1000) / 10
+      : null;
+  const todosIntervalos = duracoesEstacoes
+    ? Object.values(duracoesEstacoes).flatMap((d) => d.intervalosComVizinhos)
+    : [];
+  const primeiraMinReal = todosIntervalos.length
+    ? Math.min(...todosIntervalos.map((i) => i.inicioMin))
+    : null;
+  const ultimaMinReal = todosIntervalos.length
+    ? Math.max(...todosIntervalos.map((i) => i.fimMin))
+    : null;
   const todas = estacoes.flatMap((e) => horasSol(e).map((h) => h.hora));
   const primeira = todas.length ? Math.min(...todas) : null;
   const ultima = todas.length ? Math.max(...todas) : null;
@@ -430,6 +450,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const bloqueadas = estacoes.map((e) => e.horas.filter((h) => h.estado === "bloqueado").length);
   const maxBloqueadas = Math.max(...bloqueadas);
   const minBloqueadas = Math.min(...bloqueadas);
+  const bloqueadasHoras = duracoesEstacoes
+    ? Object.values(duracoesEstacoes).map((d) => d.horasBloqueado)
+    : null;
+  const maxBloqHoras = bloqueadasHoras ? Math.max(...bloqueadasHoras) : null;
+  const minBloqHoras = bloqueadasHoras ? Math.min(...bloqueadasHoras) : null;
   const temRasante = estacoes.some((e) => e.horas.some((h) => h.estado === "rasante"));
   const fachada = p.rotuloFachada.toLowerCase();
   const fachadaCurta = fachada.replace(/\s*\(.*\)$/, "");
@@ -485,11 +510,16 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           ? horarios(maxDur)
           : `${minDur} a ${horarios(maxDur)}`;
 
+  const textoEquinocios =
+    Math.abs(Math.round(durOutono * 10) - Math.round(durPrimavera * 10)) >= 1
+      ? `${n1(Math.min(durOutono, durPrimavera))} a ${formatarDuracaoHorasBr(Math.max(durOutono, durPrimavera))}`
+      : formatarDuracaoHorasBr(durOutono);
+
   const resumoCapa = [
     `Imóvel na Zona Bioclimática ${p.zona}, fachada ${fachada}.`,
     maxDur >= 0.1
       ? solCurtoNoVerao
-        ? `Recebe cerca de ${formatarDuracaoHorasBr(durInverno)} de sol direto no inverno e ${formatarDuracaoHorasBr(Math.max(durOutono, durPrimavera))} nos equinócios, mas apenas ${formatarDuracaoHorasBr(durVerao)} no verão (sol alto e rasante pelo critério de ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°).`
+        ? `Recebe cerca de ${formatarDuracaoHorasBr(durInverno)} de sol direto no inverno e cerca de ${textoEquinocios} nos equinócios, mas apenas ${formatarDuracaoHorasBr(durVerao)} no verão (sol alto e rasante pelo critério de ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°).`
         : `Duração estimada de sol direto entre ${textoDuracaoFaixa} por dia, conforme a estação.`
       : "A fachada recebe luz difusa ao longo do ano, sem incidência solar direta prolongada.",
     p.risco
@@ -903,9 +933,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                   : " em todas as estações."
               }`
         }${
-          valido(p.percentualSol)
-            ? ` No ano, ${n1(p.percentualSol)}% dos horários diurnos avaliados têm sol direto.`
-            : ""
+          percentualSolContinuo != null
+            ? ` Nas 4 datas-chave, ${n1(percentualSolContinuo)}% do tempo diurno tem sol direto (em passo de 1 minuto${valido(p.percentualSol) ? `; na grade de horas cheias: ${n1(p.percentualSol)}%` : ""}).`
+            : valido(p.percentualSol)
+              ? ` No ano, ${n1(p.percentualSol)}% dos horários diurnos avaliados têm sol direto.`
+              : ""
         }`
       : "Dados solares indisponíveis para esta análise.",
     temSolar && (
@@ -989,21 +1021,42 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   );
 
   /* ── Hora a hora ── */
-  const faixa = (e: EstacaoSolar, de: number, ate: number) => {
-    const l = e.horas.filter((h) => h.hora >= de && h.hora <= ate);
+  const faixa = (e: EstacaoSolar, deHora: number, ateHora: number) => {
+    const durEst = duracoesEstacoes?.[e.chave as keyof typeof duracoesEstacoes];
+    const iniTurno = deHora * 60;
+    const fimTurno = (ateHora + 1) * 60;
+    if (durEst) {
+      const trechos = durEst.intervalosComVizinhos
+        .map((iv) => ({
+          ini: Math.max(iv.inicioMin, iniTurno),
+          fim: Math.min(iv.fimMin, fimTurno),
+        }))
+        .filter((iv) => iv.fim - iv.ini >= 5);
+      if (trechos.length > 0) {
+        return trechos
+          .map((t) => `${formatarMinutosHHMM(t.ini)}–${formatarMinutosHHMM(t.fim)}`)
+          .join(", ");
+      }
+    }
+    const l = e.horas.filter((h) => h.hora >= deHora && h.hora <= ateHora);
     const s = l.filter((h) => h.estado === "sol").map((h) => h.hora);
     const b = l.filter((h) => h.estado === "bloqueado").map((h) => `${h.hora}h`);
+    const r = l.filter((h) => h.estado === "rasante");
     if (s.length) return s.length === 1 ? `${s[0]}h` : `${s[0]}h–${s[s.length - 1]}h`;
-    return b.length ? `Bloqueado (${b.join(", ")})` : "Luz difusa";
+    if (b.length) return `Bloqueado (${b.join(", ")})`;
+    if (r.length) return "Sol rasante";
+    return "Luz difusa";
   };
   const horas = pagina(
     "laudo-horas",
     "Quando o sol entra",
-    primeira == null
-      ? `A fachada ${fachadaCurta} não recebe sol direto nos horários avaliados: a luz é difusa o dia todo.`
-      : primeira === ultima
-        ? `O sol bate na fachada ${fachadaCurta} por volta das ${primeira}h.`
-        : `O sol bate na fachada ${fachadaCurta} entre ${primeira}h e ${ultima}h, conforme a estação.`,
+    primeiraMinReal != null && ultimaMinReal != null
+      ? `O sol direto entra na fachada ${fachadaCurta} entre ${formatarMinutosHHMM(primeiraMinReal)} e ${formatarMinutosHHMM(ultimaMinReal)}, conforme a estação.`
+      : primeira == null
+        ? `A fachada ${fachadaCurta} não recebe sol direto nos horários avaliados: a luz é difusa o dia todo.`
+        : primeira === ultima
+          ? `O sol bate na fachada ${fachadaCurta} por volta das ${primeira}h.`
+          : `O sol bate na fachada ${fachadaCurta} entre ${primeira}h e ${ultima}h, conforme a estação.`,
     <>
       <Secao titulo={`Sol direto na fachada, janela a ${n1(p.alturaJanelaM)} m`}>
         <HorasDeSol estacoes={estacoes} />
@@ -1014,18 +1067,23 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             cabecalho={["Estação", "Manhã (6h–10h)", "Meio-dia (11h–14h)", "Tarde (15h–18h)", "Resumo"]}
             linhas={estacoes.map((e) => {
               const s = horasSol(e).map((h) => h.hora);
+              const durEst = duracoesEstacoes?.[e.chave as keyof typeof duracoesEstacoes];
               const durTexto =
                 e.duracaoHoras != null ? formatarDuracaoHorasBr(e.duracaoHoras) : horarios(s.length);
+              const resumoEstacao =
+                durEst && durEst.intervalosComVizinhos.length > 0
+                  ? `${durEst.intervalosComVizinhos.map((iv) => `${iv.inicioTexto}–${iv.fimTexto}`).join(", ")} (${durTexto})`
+                  : s.length
+                    ? `${s.length === 1 ? `${s[0]}h` : `${s[0]}h a ${s[s.length - 1]}h`} (${durTexto})`
+                    : e.duracaoHoras && e.duracaoHoras >= 0.1
+                      ? durTexto
+                      : "Só luz difusa";
               return [
                 e.nome,
                 faixa(e, 6, 10),
                 faixa(e, 11, 14),
                 faixa(e, 15, 18),
-                s.length
-                  ? `${s.length === 1 ? `${s[0]}h` : `${s[0]}h a ${s[s.length - 1]}h`} (${durTexto})`
-                  : e.duracaoHoras && e.duracaoHoras >= 0.1
-                    ? durTexto
-                    : "Só luz difusa",
+                resumoEstacao,
               ];
             })}
           />
@@ -1035,21 +1093,27 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         itens={[
           [
             "O que bloqueia o sol",
-            maxBloqueadas === 0
+            (maxBloqHoras != null ? maxBloqHoras < 0.05 : maxBloqueadas === 0)
               ? "Nenhum vizinho bloqueia o sol desta fachada nos horários avaliados."
               : `${
                   p.obstrucao?.distanciaMetros != null
                     ? `O principal obstáculo está a ${n0(p.obstrucao.distanciaMetros)} m, na direção ${nomeObst}. `
                     : ""
                 }Os vizinhos tiram ${
-                  minBloqueadas === maxBloqueadas ? horarios(maxBloqueadas) : `de ${minBloqueadas} a ${horarios(maxBloqueadas)}`
-                } de sol por dia.`,
+                  maxBloqHoras != null && minBloqHoras != null
+                    ? Math.abs(maxBloqHoras - minBloqHoras) < 0.1
+                      ? formatarDuracaoHorasBr(maxBloqHoras)
+                      : `de ${minBloqHoras < 0.05 ? "0" : n1(minBloqHoras)} a ${formatarDuracaoHorasBr(maxBloqHoras)}`
+                    : minBloqueadas === maxBloqueadas
+                      ? horarios(maxBloqueadas)
+                      : `de ${minBloqueadas} a ${horarios(maxBloqueadas)}`
+                } de sol por dia, conforme a estação.`,
           ],
           ["O que isso muda", perfil.perfil],
         ]}
       />
     </>,
-    p.relevoReal ? "Trajetória solar e relevo por satélite (DSM)" : "Trajetória solar calculada",
+    p.relevoReal ? "Trajetória solar (passo 1 min) e relevo por satélite (DSM)" : "Trajetória solar calculada (passo 1 min)",
   );
 
   /* ── Entorno ── */
@@ -1078,6 +1142,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     ["Maior obstrução", maiorTexto],
   ];
   const coord = valido(p.lat) && valido(p.lng);
+  const alcanceSombraM = Math.max(
+    80,
+    ...lidos.map((s) => Number(s.pico?.distanciaObstaculoMetros) || 0),
+  );
   const entorno = pagina(
     "laudo-entorno",
     "O que existe em volta",
@@ -1118,7 +1186,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                 }))}
             />
             <div>
-              <h3>Raio de {n0(p.raioEntornoM)} m</h3>
+              <h3>
+                Mapa (raio de {n0(p.raioEntornoM)} m) e sombra (até {n0(alcanceSombraM)} m)
+              </h3>
               <p>
                 Em laranja, o imóvel. As linhas apontam o obstáculo mais alto em cada direção; em
                 vermelho, o que mais pesa no sol.
@@ -1137,6 +1207,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       )}
       <div className="rolar">
         <Tabela
+          className="ent"
           cabecalho={["Direção", "Ângulo", "Distância", "Altura", "Tipo", "Efeito no sol"]}
           linhas={[
             ...lidos.map((s) => {
@@ -1151,7 +1222,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                     ? `${n1(s.pico.alturaObstaculoAcimaDoSoloMetros)}\u00a0m`
                     : "–",
                 ),
-                m === 1 ? "Edificação" : m === 0 ? "Vegetação ou entorno" : "–",
+                m === 1 ? "Edificação" : m === 0 ? "Não identificado" : "–",
                 forte(
                   s.bloqueio?.horas?.length && s.afetaFachada
                     ? `Bloqueia: ${horasBloqueio(s.bloqueio.horas)}`
@@ -1170,15 +1241,15 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         />
       </div>
       <p className="nota">
-        O destaque é o maior obstáculo que bloqueia o sol na fachada; outras direções podem ter
-        ângulos maiores sem cruzar a trajetória solar. A altura é medida acima do terreno; sem essa
-        medição, o relatório não usa a cota de elevação no lugar.
+        Obstáculos analisados até {n0(alcanceSombraM)} m (raio do mapa: {n0(p.raioEntornoM)} m).
+        Prédios altos além dessa distância podem não aparecer. A altura é medida acima do terreno;
+        sem essa medição, o relatório não usa a cota de elevação no lugar.
         {p.relevoAntigo &&
           ` Edificações ou árvores alteradas desde ${p.anoRelevo} não aparecem: confira no Simulador 3D Real e em vistoria.`}
         {!p.mapaAereo && p.entornoPlanta && " © OpenStreetMap contributors."}
       </p>
     </>,
-    `Relevo por satélite (DSM)${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, raio de ${n0(p.raioEntornoM)} m a partir da fachada`,
+    `Relevo por satélite (DSM)${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, obstáculos analisados até ${n0(alcanceSombraM)} m`,
   );
 
   /* ── Vista 3D ── */
@@ -1713,10 +1784,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         ) : (
           <>
             <div>
-              <h3>Precisa aprofundar o estudo?</h3>
+              <h3>Quer aprofundar o estudo?</h3>
               <p>
-                Apoiamos projeto executivo, simulação térmica horária e certificação (Casa Azul, EDGE,
-                AQUA-HQE, LEED ou WELL).
+                Fale com a EcomindsX. Projeto e responsabilidade técnica devem ser feitos por
+                profissional habilitado.
               </p>
             </div>
             <p>

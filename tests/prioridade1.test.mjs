@@ -64,7 +64,8 @@ test("Prioridade 1 · Item 3: 21/dez 14h em Porto Alegre (elev ~67.38°, theta ~
   assert.equal(inc.direto, false);
 });
 
-test("Prioridade 1 · Item 3: duração contínua (passo 10 min) bate com pvlib 0.16.2 dentro de 0,2 h", () => {
+test("Prioridade 1 · Item 3: duração contínua (passo padrão 1 min) bate com pvlib 0.16.2 (<= 0,05 h) e roda rápido", () => {
+  const t0 = performance.now();
   const pvlibAz0 = { Verao: 2.65, Outono: 10.67, Inverno: 10.07, Primavera: 10.70 };
   const resAz0 = duracaoSolar.calcularDuracaoSolarEstacoes({
     lat: LAT_POA,
@@ -72,12 +73,11 @@ test("Prioridade 1 · Item 3: duração contínua (passo 10 min) bate com pvlib 
     uf: "RS",
     azimuteFachada: 0,
     perfilHorizonte: null,
-    passoMin: 10,
   });
   for (const r of Object.values(resAz0)) {
     const diff = Math.abs(r.horasSolSemVizinhos - pvlibAz0[r.chave]);
     assert.ok(
-      diff <= 0.2,
+      diff <= 0.05,
       `Az 0° ${r.chave}: obtido ${r.horasSolSemVizinhos}h vs pvlib ${pvlibAz0[r.chave]}h (diff ${diff.toFixed(2)}h)`,
     );
   }
@@ -89,15 +89,16 @@ test("Prioridade 1 · Item 3: duração contínua (passo 10 min) bate com pvlib 
     uf: "RS",
     azimuteFachada: 347.2,
     perfilHorizonte: null,
-    passoMin: 10,
   });
   for (const r of Object.values(resAz347)) {
     const diff = Math.abs(r.horasSolSemVizinhos - pvlibAz347[r.chave]);
     assert.ok(
-      diff <= 0.2,
+      diff <= 0.05,
       `Az 347.2° ${r.chave}: obtido ${r.horasSolSemVizinhos}h vs pvlib ${pvlibAz347[r.chave]}h (diff ${diff.toFixed(2)}h)`,
     );
   }
+  const dtMs = performance.now() - t0;
+  assert.ok(dtMs < 500, `Passo de 1 min deve ser rápido (< 500 ms), levou ${dtMs.toFixed(1)} ms`);
 });
 
 test("Prioridade 1 · Item 3: com obstrução a NE (az 50°, 32.5°), inverno cai para ~7,8 h (bloqueando 8h e 9h)", () => {
@@ -213,22 +214,33 @@ test("Prioridade 1 · Item 5 e 6: plano de ação em Apartamento omite energia/�
   assert.match(vidro.beneficio, /vidro duplo \(insulado\)/i);
 });
 
-test("Prioridade 1 · Auditoria de texto: sem 'garante', sem 'corte físico', sem 'Em 10 anos:', sem Nota 6,5", () => {
+test("Prioridade 1 · Auditoria de texto: sem 'garante', sem 'corte físico', sem 'Em 10 anos:', sem Nota 6,5, sem 'higieniza'", () => {
   const relatorio = fs.readFileSync(path.join(ROOT, "src/components/laudo/RelatorioLaudo.tsx"), "utf8");
   const conteudo = fs.readFileSync(path.join(ROOT, "src/components/laudo/conteudoLaudo.ts"), "utf8");
   const wellness = fs.readFileSync(path.join(ROOT, "src/routes/wellness-analise-solar.tsx"), "utf8");
   const interno = fs.readFileSync(path.join(ROOT, "src/components/laudo/PaginaWellnessInterno.tsx"), "utf8");
+  const parecer = fs.readFileSync(path.join(ROOT, "src/components/laudo/PaginaParecerFinal.tsx"), "utf8");
 
   assert.doesNotMatch(relatorio, /Nota bioclimática/);
   assert.doesNotMatch(relatorio, /Em 10 anos:/);
   assert.doesNotMatch(relatorio, /corte físico/i);
+  assert.doesNotMatch(relatorio, /Vegetação ou entorno/);
+  assert.doesNotMatch(relatorio, /Apoiamos projeto executivo/);
   assert.match(relatorio, /critério adotado pelo Vector-X/);
   assert.match(relatorio, /Sol rasante/);
   assert.match(relatorio, /Potencial do condomínio \(área comum\)/);
   assert.match(relatorio, /LabEEE\/UFSC/);
+  assert.match(relatorio, /Não identificado/);
+  assert.match(relatorio, /Obstáculos analisados até/);
+  assert.match(relatorio, /Prédios altos além dessa distância podem não aparecer/);
+  assert.match(relatorio, /Quer aprofundar o estudo\?/);
+  assert.match(relatorio, /Projeto e responsabilidade técnica devem ser feitos por\s+profissional habilitado/);
 
   assert.doesNotMatch(conteudo, /Sombreamento horizontal para inverno e verão/);
   assert.doesNotMatch(conteudo, /garante isolamento termoacústico/i);
+  assert.doesNotMatch(conteudo, /higieniza/i);
   assert.doesNotMatch(wellness, /garante isolamento termoacústico/i);
   assert.doesNotMatch(interno, /garante alto desempenho/i);
+  assert.doesNotMatch(parecer, /projeto executivo, simulação térmica/i);
+  assert.match(parecer, /Quer aprofundar o estudo\? Fale com a EcomindsX/);
 });

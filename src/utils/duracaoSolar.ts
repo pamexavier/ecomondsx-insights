@@ -297,7 +297,7 @@ export function calcularDuracaoSolarEstacoes(params: {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(azimuteFachada)) {
     return null;
   }
-  const passoMin = params.passoMin ?? 10;
+  const passoMin = params.passoMin ?? 1;
   const ano = params.ano ?? 2026;
   const tzOffsetHoras = fusoHorarioBrasil(uf, lng);
   const dtHoras = passoMin / 60;
