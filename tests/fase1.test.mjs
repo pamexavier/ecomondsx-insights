@@ -121,3 +121,49 @@ test("Fase 1 · Regressão de textos corrigidos (frase quebrada, 0 soluções, C
   assert.ok(backBarTsx.includes('prefixo: "/guias"'));
   assert.ok(backBarTsx.includes("ehPaginaGuiaDetalhe"));
 });
+
+test("Fase 1 · classificarUsoParede: 'Vedações Verticais Externas e Internas' (id 133) é externo e interno", () => {
+  const analiseTs = fs.readFileSync(
+    path.join(ROOT, "src/utils/analiseComparativaMateriais.ts"),
+    "utf8",
+  );
+  assert.ok(
+    analiseTs.includes("if (temInterna && !temExterna) return \"interna\";"),
+    "Regra de classificação deve exigir ausência de 'externa' para marcar como interna exclusiva",
+  );
+  assert.ok(
+    analiseTs.includes("Vedação externa e interna"),
+    "Rótulo deve identificar sistemas de uso externo e interno",
+  );
+
+  // Replica exatamente a lógica de classificarUsoParede sobre casos reais (id 133, id 135, id 138, id 167)
+  function classificar(aplicacao, sub, nome, comp) {
+    const ap = aplicacao.toLowerCase();
+    const s = sub.toLowerCase();
+    const n = nome.toLowerCase();
+    const c = comp.toLowerCase();
+    const temExt = /\bexternas?\b|\bfachadas?\b/.test(ap);
+    const temInt = /\binternas?\b|divis[oó]ria/.test(ap);
+    if (temInt && !temExt) return "interna";
+    if ((/\bdrywall\b/.test(s) || /\bdrywall\b/.test(n)) && !/ciment[ií]cia/.test(n) && !/ciment[ií]cia/.test(c)) {
+      return "interna";
+    }
+    return "externa";
+  }
+
+  assert.equal(
+    classificar("Vedações Verticais Externas e Internas", "Alvenaria", "Bloco cerâmico", "Bloco"),
+    "externa",
+    "id 133 (Externas e Internas) não deve ser classificado como interna exclusiva",
+  );
+  assert.equal(
+    classificar("Vedações Verticais Internas / Divisórias Leves", "Drywall Insulado", "Drywall com lã de vidro 75 mm", "Chapa Gesso"),
+    "interna",
+    "id 138 (Drywall interno) deve ser classificado como interna",
+  );
+  assert.equal(
+    classificar("Vedações Verticais", "Placa Cimentícia Insulada", "Placa cimentícia + lã de rocha 90 mm + gesso", "Placa cimentícia"),
+    "externa",
+    "id 167 (Placa cimentícia) deve ser classificado como externa",
+  );
+});

@@ -275,7 +275,7 @@ function detectarCategoria(a: Material): "Paredes" | "Coberturas" | "Vidros" | "
 
 /**
  * Classifica uma parede como vedação interna (divisória a seco / chapas de gesso nas duas faces)
- * ou vedação externa (fachada: alvenaria, concreto, placa cimentícia, etc.).
+ * ou vedação externa (fachada: alvenaria, concreto, placa cimentícia, ou sistemas de uso externo e interno).
  */
 export function classificarUsoParede(material: Material): UsoParede {
   if (detectarCategoria(material) !== "Paredes") return "nao-parede";
@@ -283,8 +283,15 @@ export function classificarUsoParede(material: Material): UsoParede {
   const sub = textoCampo(material, "subcategoria").toLowerCase();
   const nome = nomeMaterial(material).toLowerCase();
   const comp = textoCampo(material, "composicao_exata").toLowerCase();
-  if (/\binternas?\b|divis[oó]ria/.test(aplicacao)) return "interna";
-  if ((/\bdrywall\b/.test(sub) || /\bdrywall\b/.test(nome)) && !/ciment[ií]cia/.test(nome) && !/ciment[ií]cia/.test(comp)) {
+  const temExterna = /\bexternas?\b|\bfachadas?\b/.test(aplicacao);
+  const temInterna = /\binternas?\b|divis[oó]ria/.test(aplicacao);
+  // Sistemas de uso externo e interno (ex.: "Vedações Verticais Externas e Internas") podem atuar em fachada.
+  if (temInterna && !temExterna) return "interna";
+  if (
+    (/\bdrywall\b/.test(sub) || /\bdrywall\b/.test(nome)) &&
+    !/ciment[ií]cia/.test(nome) &&
+    !/ciment[ií]cia/.test(comp)
+  ) {
     return "interna";
   }
   return "externa";
@@ -293,7 +300,13 @@ export function classificarUsoParede(material: Material): UsoParede {
 export function rotuloUsoMaterial(material: Material): string | null {
   const uso = classificarUsoParede(material);
   if (uso === "interna") return "Vedação interna (divisória)";
-  if (uso === "externa") return "Vedação externa (fachada)";
+  if (uso === "externa") {
+    const aplicacao = textoCampo(material, "aplicacao").toLowerCase();
+    if (/\bexternas?\b/.test(aplicacao) && /\binternas?\b/.test(aplicacao)) {
+      return "Vedação externa e interna";
+    }
+    return "Vedação externa (fachada)";
+  }
   return null;
 }
 
