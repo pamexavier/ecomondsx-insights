@@ -4,6 +4,7 @@ import type { CapturaSimulador3D } from "@/components/SimuladorSombreamento3D";
 import type { MarcaLaudoConfig } from "@/components/laudo/LaudoChrome";
 import {
   calcularDiagnosticoWellnessInterno,
+  obterMedidasJanela,
   type AmbienteWellnessConfigurado,
   type ResumoWellnessParecer,
 } from "@/components/laudo/PaginaWellnessInterno";
@@ -21,9 +22,11 @@ import {
   COR_ESTACAO,
   equinociosCoincidem,
   GraficoBarras,
+  GraficoSolMensal,
   GraficoTemperatura,
   HorasDeSol,
   PlantaEntorno,
+  PlantaSolComodo,
   ReguaUmidade,
   type EstacaoSolar,
   type EstadoHora,
@@ -53,6 +56,10 @@ import {
   LIMITE_INCIDENCIA_VECTORX_GRAUS,
   verificarCoberturaAngularPerfil,
 } from "@/utils/duracaoSolar";
+import {
+  calcularAnaliseSolComodo,
+  calcularSolMensalDia15,
+} from "@/utils/solComodo";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
 import "./relatorio-laudo.css";
 
@@ -74,8 +81,43 @@ export function listarPaginasLaudo(p: {
   ambientes: AmbienteWellnessConfigurado[];
   telhadoCompartilhado?: boolean;
   incluirPotencialCondominio?: boolean;
+  incluirAnexoTecnico?: boolean;
 }): PaginaListada[] {
   const mostrarRecursos = !p.telhadoCompartilhado || Boolean(p.incluirPotencialCondominio);
+  const comAnexo = p.incluirAnexoTecnico !== false;
+  if (p.ambientes.length > 0) {
+    const principais: PaginaListada[] = [
+      { id: "laudo-sol-mensal", nome: "1. Bate sol aqui? Quando?" },
+      { id: "laudo-sol-comodo", nome: "2. Até onde o sol entra no cômodo?" },
+      { id: "laudo-luz-comodo", nome: "3. O cômodo fica claro sem acender a luz?" },
+    ];
+    if (!comAnexo) return principais;
+    return [
+      ...principais,
+      { id: "laudo-zona", nome: "Anexo: Clima e zona bioclimática" },
+      ...(p.temClima
+        ? [
+            { id: "laudo-ano", nome: "Anexo: O ano mês a mês" },
+            { id: "laudo-umidade", nome: "Anexo: Umidade e mofo" },
+          ]
+        : []),
+      { id: "laudo-carta", nome: "Anexo: Carta solar" },
+      ...(p.temEntorno ? [{ id: "laudo-entorno", nome: "Anexo: Entorno" }] : []),
+      ...(p.temVista3D ? [{ id: "laudo-3d", nome: "Anexo: Vista 3D" }] : []),
+      { id: "laudo-comodos", nome: "Anexo: Materiais" },
+      ...p.ambientes.map((a) => ({ id: `laudo-ar-${a.id}`, nome: `Anexo: ${a.nome} (vidro e ar)` })),
+      ...(mostrarRecursos
+        ? [
+            {
+              id: "laudo-recursos",
+              nome: p.telhadoCompartilhado ? "Anexo: Potencial do condomínio" : "Anexo: Energia e água",
+            },
+          ]
+        : []),
+      { id: "laudo-plano", nome: "Anexo: Plano de ação" },
+      { id: "laudo-normas", nome: "Anexo: Normas e checklist" },
+    ];
+  }
   return [
     { id: "laudo-capa", nome: "Resumo" },
     { id: "laudo-zona", nome: "Clima e zona bioclimática" },
@@ -90,10 +132,6 @@ export function listarPaginasLaudo(p: {
     ...(p.temEntorno ? [{ id: "laudo-entorno", nome: "Entorno" }] : []),
     ...(p.temVista3D ? [{ id: "laudo-3d", nome: "Vista 3D" }] : []),
     { id: "laudo-comodos", nome: "Cômodos e materiais" },
-    ...p.ambientes.flatMap((a) => [
-      { id: `laudo-ar-${a.id}`, nome: `${a.nome}: vidro e ar` },
-      { id: `laudo-luz-${a.id}`, nome: `${a.nome}: luz natural` },
-    ]),
     ...(mostrarRecursos
       ? [
           {
@@ -1493,6 +1531,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       chuvaAnualMm: estacao?.chuvaAnualMm ?? null,
       estacaoInmetNome: estacao?.nome ?? null,
       extremosClima: p.extremos,
+      horasSolDiretoMaxDia: maxDur,
     });
     const luz = d.cenariosLuzNatural;
     const base = (
@@ -1604,14 +1643,14 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           <Numeros
             itens={[
               [
-                "Dia nublado",
+                "Dia nublado (média)",
                 `${n0(luz.luxNublado)} lux`,
                 luz.complementoArtificialLux > 0
-                  ? `meta de ${luz.metaLuxNbr8995} lux: faltam ${n0(luz.complementoArtificialLux)}`
+                  ? `meta de ${luz.metaLuxNbr8995} lux: faltam ${n0(luz.complementoArtificialLux)} lux`
                   : `atende à meta de ${luz.metaLuxNbr8995} lux`,
               ],
-              ["Dia ensolarado", `${n0(luz.luxCeuClaroDifuso)} lux`, "de luz difusa"],
-              ["Autonomia natural", `~${luz.autonomiaAlne300Pct}%`, "das horas úteis com 300 lux ou mais"],
+              ["Dia ensolarado (difusa)", `${n0(luz.luxCeuClaroDifuso)} lux`, "média estimada no cômodo"],
+              ["Fator de luz diurna (FLD)", `${dec(d.fldPct)}%`, "média do cômodo (BRE/Lynes)"],
             ]}
           />
           <Secao titulo="Desempenho">
@@ -1619,8 +1658,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               className="d2"
               cabecalho={["Indicador", "Resultado"]}
               linhas={[
-                ["Fator de luz diurna (FLD)", `${dec(d.fldPct)}%`],
-                ["Nível na NBR 15575", d.nivelNbr15575],
+                ["Fator de luz diurna (FLD médio)", `${dec(d.fldPct)}% (média do cômodo, não o valor na mesa ou no fundo)`],
                 ["Risco de ofuscamento", d.ofuscamento.nivel],
                 [
                   "Sol direto na janela",
@@ -1942,9 +1980,285 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     "Síntese preliminar, condicionada à validação em projeto e vistoria",
   );
 
+  /* ── Relatório principal em 3 páginas (quando há cômodo configurado) ── */
+  const ambientePrincipal = p.ambientes[0] ?? null;
+  const solMensal =
+    ambientePrincipal && valido(p.lat) && valido(p.lng)
+      ? calcularSolMensalDia15({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+          passoMin: 1,
+        })
+      : null;
+
+  const medidasJanelaPrincipal = ambientePrincipal
+    ? obterMedidasJanela(ambientePrincipal.config)
+    : null;
+
+  const analiseComodoPrincipal =
+    ambientePrincipal && medidasJanelaPrincipal && valido(p.lat) && valido(p.lng)
+      ? calcularAnaliseSolComodo({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+          dimensoes: {
+            comprimentoM: ambientePrincipal.config.comprimentoM,
+            larguraM: ambientePrincipal.config.larguraM,
+            peDireitoM: ambientePrincipal.config.peDireitoM,
+            larguraJanelaM: medidasJanelaPrincipal.larguraJanelaM,
+            peitorilM: medidasJanelaPrincipal.peitorilM,
+            topoJanelaM: medidasJanelaPrincipal.topoJanelaM,
+            posicaoJanela: medidasJanelaPrincipal.posicaoJanela,
+          },
+          mesReferencia: solMensal?.mesPico.mes ?? 12,
+          diaReferencia:
+            solMensal?.mesPico.mes === 12 || solMensal?.mesPico.mes === 6 ? 21 : 15,
+        })
+      : null;
+
+  const diagPrincipal = ambientePrincipal
+    ? calcularDiagnosticoWellnessInterno({
+        config: ambientePrincipal.config,
+        fachada: p.rotuloFachada,
+        zonaCodigo: p.zonaCodigo,
+        anguloObstrucaoDsmGraus: p.obstrucao?.anguloObstrucaoGraus ?? null,
+        pontoOrvalhoC: p.risco?.pontoOrvalhoC,
+        chuvaAnualMm: estacao?.chuvaAnualMm ?? null,
+        estacaoInmetNome: estacao?.nome ?? null,
+        extremosClima: p.extremos,
+        horasSolDiretoMaxDia: solMensal?.maxHorasDia ?? maxDur,
+      })
+    : null;
+
+  const paginaSolMensal =
+    ambientePrincipal && solMensal && medidasJanelaPrincipal
+      ? pagina(
+          "laudo-sol-mensal",
+          "Bate sol aqui? Quando?",
+          `${solMensal.periodoAnual.resumoTexto} No mês de maior sol (${solMensal.mesPico.mesNome.toLowerCase()}), são cerca de ${formatarDuracaoHorasBr(solMensal.maxHorasDia)} de sol direto por dia.`,
+          <>
+            <p className="end">
+              <b>{p.nomeProjeto}</b> — {p.endereco}. {andarTexto}, fachada {fachada}. Cômodo:{" "}
+              <b>{ambientePrincipal.nome}</b> ({n1(ambientePrincipal.config.comprimentoM)} ×{" "}
+              {n1(ambientePrincipal.config.larguraM)} m, janela{" "}
+              {n1(medidasJanelaPrincipal.larguraJanelaM)} ×{" "}
+              {n1(medidasJanelaPrincipal.topoJanelaM - medidasJanelaPrincipal.peitorilM)} m).
+            </p>
+            {medidasJanelaPrincipal.medidasSupostas && (
+              <p className="aviso">
+                <b>Medidas de referência supostas:</b> as dimensões do cômodo ou da janela não foram
+                informadas pelo projeto; confirme no local para resultado exato.
+              </p>
+            )}
+            <Numeros
+              itens={[
+                [
+                  "Período com sol",
+                  solMensal.periodoAnual.anoTodo
+                    ? "Ano todo"
+                    : solMensal.periodoAnual.temSolNoAno
+                      ? `${solMensal.periodoAnual.inicioTexto} a ${solMensal.periodoAnual.fimTexto}`
+                      : "Nenhum",
+                  "sol direto na fachada (critério ≤ 85°)",
+                ],
+                [
+                  "Mês com mais sol",
+                  formatarDuracaoHorasBr(solMensal.maxHorasDia),
+                  `em ${solMensal.mesPico.mesNome.toLowerCase()} (dia 15)`,
+                ],
+                [
+                  "Janela analisada",
+                  `${formatarNumero(medidasJanelaPrincipal.areaVidroM2, 2)} m²`,
+                  `posição: ${medidasJanelaPrincipal.posicaoJanela}${medidasJanelaPrincipal.posicaoJanela === "centro" ? " (padrão)" : ""}`,
+                ],
+              ]}
+            />
+            <Secao titulo="Duração de sol direto no dia 15 de cada mês (horas/dia)">
+              <GraficoSolMensal meses={solMensal.meses} />
+            </Secao>
+            <div className="rolar">
+              <Tabela
+                className="mes"
+                cabecalho={["Mês (dia 15)", ...solMensal.meses.map((m) => m.mesCurto)]}
+                linhas={[
+                  [
+                    "Sol direto (h)",
+                    ...solMensal.meses.map((m) =>
+                      m.horasSolComVizinhos < 0.05 ? "0" : n1(m.horasSolComVizinhos),
+                    ),
+                  ],
+                ]}
+              />
+            </div>
+            <p className="nota">
+              Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM
+              {p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até {n0(alcanceSombraM)} m). Pelo critério
+              adotado pelo Vector-X, sol muito rasante (&gt; {LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não
+              entra na contagem de sol direto.
+            </p>
+          </>,
+          `Trajetória solar (passo 1 min) e relevo DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}`,
+        )
+      : null;
+
+  const paginaSolComodo =
+    ambientePrincipal && analiseComodoPrincipal && medidasJanelaPrincipal
+      ? pagina(
+          "laudo-sol-comodo",
+          "Até onde o sol entra no cômodo?",
+          analiseComodoPrincipal.horariosDestaque.length > 0
+            ? `Em ${analiseComodoPrincipal.dataReferenciaLabel}, o sol entra no piso até ${n1(
+                Math.max(...analiseComodoPrincipal.horariosDestaque.map((h) => h.alcanceRealPisoM)),
+              )} m a partir da janela (já recortado pelas paredes do cômodo).`
+            : "Não há entrada de sol direto no cômodo na data de referência.",
+          <>
+            <p className="base">
+              Cômodo de {n1(ambientePrincipal.config.larguraM)} m (parede da janela) ×{" "}
+              {n1(ambientePrincipal.config.comprimentoM)} m (profundidade), pé-direito{" "}
+              {n1(ambientePrincipal.config.peDireitoM)} m; janela de{" "}
+              {n1(medidasJanelaPrincipal.larguraJanelaM)} m, peitoril{" "}
+              {n1(medidasJanelaPrincipal.peitorilM)} m, topo{" "}
+              {n1(medidasJanelaPrincipal.topoJanelaM)} m, posição{" "}
+              {medidasJanelaPrincipal.posicaoJanela}
+              {medidasJanelaPrincipal.posicaoJanela === "centro" ? " (padrão)" : ""}.
+            </p>
+            {analiseComodoPrincipal.horariosDestaque.length > 0 && (
+              <>
+                <Secao titulo={`Planta baixa em ${analiseComodoPrincipal.dataReferenciaLabel} (3 horários automáticos)`}>
+                  <PlantaSolComodo
+                    larguraM={ambientePrincipal.config.larguraM}
+                    comprimentoM={ambientePrincipal.config.comprimentoM}
+                    horarios={analiseComodoPrincipal.horariosDestaque}
+                  />
+                </Secao>
+                <div className="rolar">
+                  <Tabela
+                    cabecalho={[
+                      "Horário",
+                      "HSA",
+                      "VSA",
+                      "Alcance sem recorte",
+                      "Alcance no piso (recortado)",
+                      "Observação",
+                    ]}
+                    linhas={analiseComodoPrincipal.horariosDestaque.map((h) => [
+                      <b>{h.horaLabel}</b>,
+                      `${n1(Math.abs(h.hsaGraus))}°`,
+                      `${n1(h.vsaGraus)}°`,
+                      `${n1(h.alcancePerpendicularSemRecorteM)} m`,
+                      <b>{`${n1(h.alcanceRealPisoM)} m`}</b>,
+                      h.atingeParedeLateral
+                        ? `Bate na parede ${h.ladoParedeLateral} (desvio lateral ${n1(Math.abs(h.deslocamentoLateralM))} m)`
+                        : h.atingeParedeFundo
+                          ? "Chega até a parede oposta"
+                          : "Fica integralmente no piso",
+                    ])}
+                  />
+                </div>
+              </>
+            )}
+            {analiseComodoPrincipal.recomendacoes.length > 0 && (
+              <Secao titulo="Recomendações com base nos números calculados">
+                {analiseComodoPrincipal.recomendacoes.map((rec) => (
+                  <p key={rec.titulo} className="base">
+                    <b>{rec.titulo}:</b> {rec.detalhe}
+                  </p>
+                ))}
+              </Secao>
+            )}
+          </>,
+          "Geometria solar 3D (HSA, VSA) com recorte pelas paredes do cômodo",
+        )
+      : null;
+
+  const paginaLuzComodo =
+    ambientePrincipal && diagPrincipal && medidasJanelaPrincipal
+      ? pagina(
+          "laudo-luz-comodo",
+          "O cômodo fica claro sem acender a luz?",
+          diagPrincipal.cenariosLuzNatural.complementoArtificialLux > 0
+            ? `Em dia nublado, a média do cômodo fica em ${n0(diagPrincipal.cenariosLuzNatural.luxNublado)} lux — faltam cerca de ${n0(diagPrincipal.cenariosLuzNatural.complementoArtificialLux)} lux para atingir a meta de ${diagPrincipal.cenariosLuzNatural.metaLuxNbr8995} lux.`
+            : `Em dia nublado, a média do cômodo (${n0(diagPrincipal.cenariosLuzNatural.luxNublado)} lux) atinge a meta de ${diagPrincipal.cenariosLuzNatural.metaLuxNbr8995} lux.`,
+          <>
+            <p className="base">
+              {medidasJanelaPrincipal.medidasSupostas
+                ? "Cálculo com medidas de referência supostas (confirmar com a planta executiva)."
+                : "Cálculo com medidas informadas do projeto."}{" "}
+              Área de vidro: {formatarNumero(medidasJanelaPrincipal.areaVidroM2, 2)} m² (
+              {diagPrincipal.vidroAtual.nome.toLowerCase()}, Tv ={" "}
+              {formatarNumero(diagPrincipal.vidroAtual.tv, 2)}).
+            </p>
+            <Numeros
+              itens={[
+                [
+                  "Dia nublado (média)",
+                  `${n0(diagPrincipal.cenariosLuzNatural.luxNublado)} lux`,
+                  "iluminância média do cômodo",
+                ],
+                [
+                  "Meta do cômodo",
+                  `${diagPrincipal.cenariosLuzNatural.metaLuxNbr8995} lux`,
+                  "referência NBR 8995-1",
+                ],
+                [
+                  "Complemento artificial",
+                  diagPrincipal.cenariosLuzNatural.complementoArtificialLux > 0
+                    ? `${n0(diagPrincipal.cenariosLuzNatural.complementoArtificialLux)} lux`
+                    : "0 lux",
+                  diagPrincipal.cenariosLuzNatural.complementoArtificialLux > 0
+                    ? "necessário em dia nublado"
+                    : "dispensável em dia nublado",
+                ],
+              ]}
+            />
+            <Secao titulo="Premissas e limites da leitura de luz">
+              <Tabela
+                className="d2"
+                cabecalho={["Indicador", "Resultado"]}
+                linhas={[
+                  [
+                    "Fator de luz diurna (FLD médio)",
+                    `${formatarNumero(diagPrincipal.fldPct, 2)}% (BRE/Lynes, céu encoberto 10.000 lux)`,
+                  ],
+                  [
+                    "Céu visível considerado",
+                    diagPrincipal.usouObstrucaoDsm
+                      ? `${Math.round(diagPrincipal.anguloCeuUsado)}°, descontando a obstrução do entorno`
+                      : "90°, sem obstrução mapeada",
+                  ],
+                  [
+                    "Risco de ofuscamento",
+                    `${diagPrincipal.ofuscamento.nivel} — ${diagPrincipal.ofuscamento.resumo}`,
+                  ],
+                  [
+                    "Dia ensolarado (luz difusa)",
+                    `Cerca de ${n0(diagPrincipal.cenariosLuzNatural.luxCeuClaroDifuso)} lux médios no cômodo`,
+                  ],
+                ]}
+              />
+            </Secao>
+            <p className="aviso">
+              <b>Importante:</b> os valores acima representam a <b>média do cômodo</b> pelo método
+              BRE/Lynes, e não a iluminância pontual sobre a mesa ou no fundo do ambiente (que cai
+              com a distância da janela). Por esse motivo, este relatório não aplica o selo de nível
+              da NBR 15575 (definido para um ponto no centro) nem estima autonomia anual de luz.
+            </p>
+          </>,
+          "BRE/Lynes (1979), CIE Overcast (10 klux) e NBR 8995-1",
+        )
+      : null;
+
   return (
     <div ref={p.containerRef} className={`vxr ${p.modoA4 ? "vxr-a4" : ""}`}>
-      {capa}
+      {paginaSolMensal}
+      {paginaSolComodo}
+      {paginaLuzComodo}
+      {p.paginas.some((x) => x.id === "laudo-capa") ? capa : null}
       {zona}
       {ano}
       {umidade}

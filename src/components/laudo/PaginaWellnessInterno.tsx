@@ -14,6 +14,7 @@ import {
   iluminanciaMedia,
 } from "@/lib/wellness";
 import { type ExtremosMediosClima, referenciaClimaticaDaZona } from "@/lib/climaBrasil";
+import type { PosicaoJanelaParede } from "@/utils/solComodo";
 import {
   LaudoPageFooter,
   LaudoPageHeader,
@@ -33,6 +34,10 @@ export interface ConfigWellnessInterno {
   larguraM: number;
   peDireitoM: number;
   percentualVidro: number;
+  larguraJanelaM?: number;
+  peitorilM?: number;
+  topoJanelaM?: number;
+  posicaoJanela?: PosicaoJanelaParede;
   tipoVidro: TipoVidroKey;
   ventilacao: VentilacaoWellnessKey;
   paleta: PaletaWellnessKey;
@@ -76,6 +81,11 @@ export function criarConfigWellnessPadrao(
   ativo = false,
 ): ConfigWellnessInterno {
   const preset = TIPOS_COMODO[tipoComodo];
+  const larguraJanelaM = tipoComodo === "sala" ? 2.2 : 1.5;
+  const peitorilM = 0.9;
+  const topoJanelaM = 2.1;
+  const areaFachada = preset.larguraPadraoM * preset.peDireitoPadraoM;
+  const areaVidro = larguraJanelaM * (topoJanelaM - peitorilM);
   return {
     ativo,
     modoBase: "referencia",
@@ -83,11 +93,54 @@ export function criarConfigWellnessPadrao(
     comprimentoM: preset.comprimentoPadraoM,
     larguraM: preset.larguraPadraoM,
     peDireitoM: preset.peDireitoPadraoM,
-    percentualVidro: preset.percentualVidroPadrao,
+    percentualVidro: Math.round((areaVidro / Math.max(1, areaFachada)) * 100),
+    larguraJanelaM,
+    peitorilM,
+    topoJanelaM,
+    posicaoJanela: "centro",
     tipoVidro: "comum",
     ventilacao: "fechado",
     paleta: "media",
     ocupantes: preset.ocupantesPadrao,
+  };
+}
+
+export function obterMedidasJanela(config: ConfigWellnessInterno): {
+  larguraJanelaM: number;
+  peitorilM: number;
+  topoJanelaM: number;
+  posicaoJanela: PosicaoJanelaParede;
+  areaVidroM2: number;
+  medidasSupostas: boolean;
+} {
+  const pd = Math.max(2.3, config.peDireitoM);
+  const larg = Math.max(2, config.larguraM);
+  const temMedidasExplic =
+    typeof config.larguraJanelaM === "number" &&
+    config.larguraJanelaM > 0 &&
+    typeof config.peitorilM === "number" &&
+    config.peitorilM >= 0 &&
+    typeof config.topoJanelaM === "number" &&
+    config.topoJanelaM > config.peitorilM;
+  const peitorilM = temMedidasExplic ? Number(config.peitorilM) : 0.9;
+  const topoJanelaM = temMedidasExplic
+    ? Math.min(pd, Number(config.topoJanelaM))
+    : Math.min(pd, 2.1);
+  const alturaVidro = Math.max(0.3, topoJanelaM - peitorilM);
+  const larguraJanelaM = temMedidasExplic
+    ? Math.min(larg, Number(config.larguraJanelaM))
+    : Math.min(
+        larg,
+        Math.max(0.6, ((larg * pd * (config.percentualVidro / 100)) / alturaVidro)),
+      );
+  const areaVidroM2 = Math.max(0.4, Math.round(larguraJanelaM * alturaVidro * 100) / 100);
+  return {
+    larguraJanelaM: Math.round(larguraJanelaM * 100) / 100,
+    peitorilM: Math.round(peitorilM * 100) / 100,
+    topoJanelaM: Math.round(topoJanelaM * 100) / 100,
+    posicaoJanela: config.posicaoJanela ?? "centro",
+    areaVidroM2,
+    medidasSupostas: config.modoBase !== "projeto" || !temMedidasExplic,
   };
 }
 
@@ -123,6 +176,8 @@ export function calcularDiagnosticoWellnessInterno(params: {
   estacaoInmetNome?: string | null;
   /** Extremos médios da estação INMET da cidade (mín. do mês mais frio / máx. do mês mais quente). */
   extremosClima?: ExtremosMediosClima | null;
+  /** Duração máxima diária real de sol direto (h/dia), já com azimute real e obstáculos. */
+  horasSolDiretoMaxDia?: number | null;
 }) {
   const { config, fachada, zonaCodigo, anguloObstrucaoDsmGraus, chuvaAnualMm, estacaoInmetNome } =
     params;
@@ -144,18 +199,31 @@ export function calcularDiagnosticoWellnessInterno(params: {
   const pd = Math.max(2.3, config.peDireitoM);
   const areaPisoM2 = comp * larg;
   const volumeM3 = areaPisoM2 * pd;
-  const areaFachadaM2 = larg * pd;
-  const areaVidroM2 = Math.max(0.8, areaFachadaM2 * (config.percentualVidro / 100));
+  const medidasJanela = obterMedidasJanela(config);
+  const areaVidroM2 = medidasJanela.areaVidroM2;
 
   const vidroAtual = VIDROS[config.tipoVidro];
   const vidroRefLowE = VIDROS.lowE;
 
-  // 1. Vidro: inverno (T_int = 21 °C vs T_proj_inverno) e verão (condução + radiação de pico 600 W/m²)
+  // 1. Vidro: inverno (T_int = 21 °C vs T_proj_inverno) e verão (condução + radiação de pico)
   const deltaTInv = Math.max(0, 21 - tempProjInvernoC);
   const deltaTVer = Math.max(0, tempProjVeraoC - 24);
   const orientChave = orientacaoParaChave(fachada);
+  const horasSolMax =
+    typeof params.horasSolDiretoMaxDia === "number" && Number.isFinite(params.horasSolDiretoMaxDia)
+      ? params.horasSolDiretoMaxDia
+      : null;
+  const temSolDiretoFachada = horasSolMax != null ? horasSolMax >= 0.5 : orientChave !== "S";
   const radiacaoPicoWm2 =
-    orientChave === "O" ? 650 : orientChave === "L" ? 550 : orientChave === "N" ? 450 : 180;
+    orientChave === "O"
+      ? 650
+      : orientChave === "L"
+        ? 550
+        : orientChave === "N"
+          ? 450
+          : temSolDiretoFachada
+            ? 420
+            : 180;
 
   const perdaInvernoAtualW = Math.round(vidroAtual.u * areaVidroM2 * deltaTInv);
   const perdaInvernoLowEW = Math.round(vidroRefLowE.u * areaVidroM2 * deltaTInv);
@@ -237,9 +305,10 @@ export function calcularDiagnosticoWellnessInterno(params: {
     reducaoSolarBrise: 0,
     posicaoJanelas: "centro",
     tvVidro: vidroAtual.tv,
+    horasSolDiretoMaxDia: horasSolMax,
   });
 
-  // 3b. 3 Cenários de Luz Natural para Projeto Luminotécnico (NBR 15215 · NBR 8995-1 · INI-C)
+  // 3b. Cenários de Luz Natural para Projeto Luminotécnico (NBR 15215 · NBR 8995-1)
   const metaLuxNbr8995 =
     config.tipoComodo === "escritorio" ? 500 : config.tipoComodo === "sala" ? 200 : 150;
   const luxNublado = iluminanciaNaturalLux; // CIE Overcast Sky (10.000 lux × FLD)
@@ -247,7 +316,6 @@ export function calcularDiagnosticoWellnessInterno(params: {
 
   // Dia ensolarado (CIE Clear Sky): difusa ~15.000 lux × FLD + pico de sol direto perto da janela (110 lm/W)
   const luxCeuClaroDifuso = Math.round(fldPct * 150);
-  const temSolDiretoFachada = orientChave !== "S";
   const fatorPenetracaoJanela = 0.22; // estimativa conservadora a ~1,5 m da abertura
   const luxSolDiretoPico = temSolDiretoFachada
     ? Math.max(
@@ -747,6 +815,109 @@ export function PainelConfigWellnessInterno({
             />
           </label>
         </div>
+
+        <div className="grid gap-3 sm:grid-cols-4 pt-1">
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[#52605B]">Larg. janela (m)</span>
+            <input
+              type="number"
+              min={0.4}
+              max={12}
+              step={0.05}
+              value={config.larguraJanelaM ?? 1.5}
+              onChange={(e) => {
+                const largJ = Math.max(0.4, Number(e.target.value) || 1.5);
+                const peit = config.peitorilM ?? 0.9;
+                const topo = config.topoJanelaM ?? 2.1;
+                const pctV = Math.round(
+                  ((largJ * Math.max(0.3, topo - peit)) / Math.max(1, config.larguraM * config.peDireitoM)) * 100,
+                );
+                onChange({
+                  ...config,
+                  modoBase: "projeto",
+                  larguraJanelaM: largJ,
+                  percentualVidro: Math.max(5, Math.min(95, pctV)),
+                });
+              }}
+              className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[#52605B]">Peitoril (m)</span>
+            <input
+              type="number"
+              min={0}
+              max={2}
+              step={0.05}
+              value={config.peitorilM ?? 0.9}
+              onChange={(e) => {
+                const peit = Math.max(0, Number(e.target.value) || 0);
+                const largJ = config.larguraJanelaM ?? 1.5;
+                const topo = Math.max(peit + 0.3, config.topoJanelaM ?? 2.1);
+                const pctV = Math.round(
+                  ((largJ * (topo - peit)) / Math.max(1, config.larguraM * config.peDireitoM)) * 100,
+                );
+                onChange({
+                  ...config,
+                  modoBase: "projeto",
+                  peitorilM: peit,
+                  topoJanelaM: topo,
+                  percentualVidro: Math.max(5, Math.min(95, pctV)),
+                });
+              }}
+              className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[#52605B]">Topo janela (m)</span>
+            <input
+              type="number"
+              min={0.8}
+              max={5}
+              step={0.05}
+              value={config.topoJanelaM ?? 2.1}
+              onChange={(e) => {
+                const peit = config.peitorilM ?? 0.9;
+                const topo = Math.max(peit + 0.3, Math.min(config.peDireitoM, Number(e.target.value) || 2.1));
+                const largJ = config.larguraJanelaM ?? 1.5;
+                const pctV = Math.round(
+                  ((largJ * (topo - peit)) / Math.max(1, config.larguraM * config.peDireitoM)) * 100,
+                );
+                onChange({
+                  ...config,
+                  modoBase: "projeto",
+                  topoJanelaM: topo,
+                  percentualVidro: Math.max(5, Math.min(95, pctV)),
+                });
+              }}
+              className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[#52605B]">Posição na parede</span>
+            <select
+              value={config.posicaoJanela ?? "centro"}
+              onChange={(e) =>
+                onChange({
+                  ...config,
+                  posicaoJanela: e.target.value as PosicaoJanelaParede,
+                })
+              }
+              className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 text-xs font-medium text-[#18221F]"
+            >
+              <option value="centro">Centro (padrão)</option>
+              <option value="esquerda">Esquerda</option>
+              <option value="direita">Direita</option>
+            </select>
+          </label>
+        </div>
+        <p className="text-[11px] text-[#52605B]">
+          Área de vidro calculada:{" "}
+          <strong className="font-mono text-[#18221F]">
+            {diagnostico.areaVidroM2.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²
+          </strong>
+          {config.modoBase !== "projeto" && " (medidas de referência supostas — informe as medidas reais do cômodo)"}
+        </p>
       </div>
 
       <section className="mt-5 space-y-3 border-t border-[#E7EDE9] pt-4">

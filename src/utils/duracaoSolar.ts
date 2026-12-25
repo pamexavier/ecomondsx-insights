@@ -230,7 +230,7 @@ function encontrarPontoBloqueador(
   return elevacaoSol <= maxAng ? bloqueador : null;
 }
 
-function obstruidoPeloPerfil(
+export function obstruidoPeloPerfil(
   azimuteSol: number,
   elevacaoSol: number,
   perfil: PerfilHorizonteBasico[] | null | undefined,

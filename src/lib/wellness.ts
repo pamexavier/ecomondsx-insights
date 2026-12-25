@@ -279,14 +279,21 @@ export function avaliarOfuscamentoQualitativo(params: {
   reducaoSolarBrise: number;
   posicaoJanelas: PosicaoJanelaKey;
   tvVidro: number;
+  horasSolDiretoMaxDia?: number | null;
 }): {
   nivel: "Baixo" | "Médio" | "Alto";
   resumo: string;
 } {
   let score = 0;
 
-  if (params.orientacao === "O" || params.orientacao === "L") score += 2;
-  else if (params.orientacao === "N") score += 1;
+  if (typeof params.horasSolDiretoMaxDia === "number" && Number.isFinite(params.horasSolDiretoMaxDia)) {
+    if (params.horasSolDiretoMaxDia >= 4) score += 2;
+    else if (params.horasSolDiretoMaxDia >= 1.5) score += 1;
+  } else if (params.orientacao === "O" || params.orientacao === "L") {
+    score += 2;
+  } else if (params.orientacao === "N") {
+    score += 1;
+  }
 
   if (params.percentualVidro >= 40) score += 2;
   else if (params.percentualVidro >= 25) score += 1;
@@ -301,7 +308,7 @@ export function avaliarOfuscamentoQualitativo(params: {
     return {
       nivel: "Alto",
       resumo:
-        "Sol em ângulo baixo (Leste/Oeste) ou grande área envidraçada na linha de visão sem proteção externa pode gerar contraste excessivo.",
+        "Sol direto em ângulo baixo ou grande área envidraçada na linha de visão sem proteção externa pode gerar contraste excessivo.",
     };
   }
   if (score >= 1) {

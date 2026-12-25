@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
 import { M_LAT, metrosPorGrauLon, type EntornoMaquete, type LonLat } from "@/utils/entornoMaquete";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
+import type { PenetracaoSolarHorario, SolMesDia15 } from "@/utils/solComodo";
 
 const RAD = Math.PI / 180;
 export const COR_ESTACAO: Record<string, string> = {
@@ -549,6 +550,132 @@ export function PlantaEntorno({
       })}
       {rotulos}
       <PontosCardeais cx={200} cy={200} r={183} />
+    </svg>
+  );
+}
+
+/** Gráfico de barras com horas de sol direto no dia 15 de cada mês (12 meses). */
+export function GraficoSolMensal({ meses }: { meses: SolMesDia15[] }) {
+  const max = Math.max(1, ...meses.map((m) => m.horasSolComVizinhos));
+  const w = 52;
+  const x = (i: number) => 24 + i * w + w / 2;
+  return (
+    <svg viewBox="0 0 660 128" role="img" aria-label="Duração de sol direto no dia 15 de cada mês">
+      <line x1="16" x2="650" y1="102" y2="102" stroke="#C9D3CD" strokeWidth="1" />
+      {meses.map((m, i) => {
+        const v = m.horasSolComVizinhos;
+        const h = v > 0 ? Math.max(3, (v / max) * 74) : 0;
+        const pico = v > 0 && v === max;
+        return (
+          <g key={m.mes}>
+            {h > 0 && (
+              <rect
+                x={x(i) - 16}
+                y={102 - h}
+                width="32"
+                height={h}
+                rx="3"
+                fill="#D0762A"
+                fillOpacity={pico ? 1 : 0.72}
+              />
+            )}
+            <text x={x(i)} y={h > 0 ? 95 - h : 95} textAnchor="middle" className={pico ? "b" : undefined}>
+              {v < 0.05 ? "0" : formatarNumero(v, 1)}
+            </text>
+            <text x={x(i)} y="121" textAnchor="middle">
+              {m.mesCurto}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Planta baixa simples do cômodo em até 3 horários, com mancha solar recortada pelas paredes. */
+export function PlantaSolComodo({
+  larguraM,
+  comprimentoM,
+  horarios,
+}: {
+  larguraM: number;
+  comprimentoM: number;
+  horarios: PenetracaoSolarHorario[];
+}) {
+  if (horarios.length === 0) return null;
+  const cardW = 205;
+  const gap = 22;
+  const totalW = horarios.length * cardW + (horarios.length - 1) * gap;
+  const viewH = 235;
+  const boxW = 148;
+  const boxH = 148;
+  const escala = Math.min(boxW / Math.max(1.5, larguraM), boxH / Math.max(1.5, comprimentoM));
+  const rw = larguraM * escala;
+  const rh = comprimentoM * escala;
+
+  return (
+    <svg
+      viewBox={`0 0 ${Math.max(440, totalW)} ${viewH}`}
+      role="img"
+      aria-label="Planta baixa do cômodo com alcance do sol em 3 horários"
+    >
+      {horarios.map((h, idx) => {
+        const ox = idx * (cardW + gap) + (cardW - rw) / 2;
+        const oy = 32;
+        const jx1 = ox + h.janelaXInicioM * escala;
+        const jx2 = ox + h.janelaXFimM * escala;
+        const pts = h.poligonoPiso
+          .map((p) => `${(ox + p.x * escala).toFixed(1)},${(oy + p.y * escala).toFixed(1)}`)
+          .join(" ");
+        return (
+          <g key={h.hora}>
+            <text x={ox + rw / 2} y={14} textAnchor="middle" className="b">
+              {`${h.horaLabel} · HSA ${formatarNumero(Math.abs(h.hsaGraus), 0)}°`}
+            </text>
+            <rect
+              x={ox}
+              y={oy}
+              width={rw}
+              height={rh}
+              fill="#F7FAF8"
+              stroke="#18221F"
+              strokeWidth="2"
+            />
+            {h.poligonoPiso.length >= 3 && (
+              <polygon
+                points={pts}
+                fill="#E2A83A"
+                fillOpacity="0.58"
+                stroke="#B4690E"
+                strokeWidth="1.2"
+              />
+            )}
+            <line x1={jx1} y1={oy} x2={jx2} y2={oy} stroke="#2F6DB5" strokeWidth="5" />
+            <text x={(jx1 + jx2) / 2} y={oy - 6} textAnchor="middle">
+              janela
+            </text>
+            <text x={ox + rw / 2} y={oy + rh + 14} textAnchor="middle">
+              {`Larg. ${formatarNumero(larguraM, 1)} m`}
+            </text>
+            <text
+              x={ox - 8}
+              y={oy + rh / 2}
+              textAnchor="middle"
+              transform={`rotate(-90 ${ox - 8} ${oy + rh / 2})`}
+            >
+              {`Prof. ${formatarNumero(comprimentoM, 1)} m`}
+            </text>
+            <text x={ox + rw / 2} y={oy + rh + 30} textAnchor="middle" className="b">
+              {`Piso: até ${formatarNumero(h.alcanceRealPisoM, 1)} m`}
+            </text>
+            <text x={ox + rw / 2} y={oy + rh + 44} textAnchor="middle">
+              {h.atingeParedeLateral
+                ? `Bate na parede ${h.ladoParedeLateral}`
+                : `Sem recorte: ${formatarNumero(h.alcancePerpendicularSemRecorteM, 1)} m`}
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }

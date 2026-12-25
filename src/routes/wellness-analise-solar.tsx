@@ -2752,6 +2752,7 @@ export default function VectorZoneamento() {
   >(null);
   const [incluirPotencialCondominio, setIncluirPotencialCondominio] =
     useState(false);
+  const [incluirAnexoTecnico, setIncluirAnexoTecnico] = useState(true);
   const [areaTelhadoManualM2, setAreaTelhadoManualM2] = useState("");
   const [vista3DLaudo, setVista3DLaudo] = useState<CapturaSimulador3D | null>(
     null,
@@ -3333,6 +3334,12 @@ export default function VectorZoneamento() {
 
   const exportarPDF = async () => {
     if (exportandoPdf) return;
+    if (!ambientesWellness.some((ambiente) => ambiente.config.ativo)) {
+      toast.error(
+        "Configure e inclua pelo menos 1 cômodo (com medidas da janela) antes de gerar o PDF.",
+      );
+      return;
+    }
     setExportandoPdf(true);
     const abaAnterior = abaAtiva;
     const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -3557,6 +3564,7 @@ export default function VectorZoneamento() {
     ambientes: ambientesWellnessAtivos,
     telhadoCompartilhado,
     incluirPotencialCondominio,
+    incluirAnexoTecnico,
   });
   const totalPaginas = paginasLaudo.length;
 
@@ -4502,6 +4510,19 @@ export default function VectorZoneamento() {
                         )}
                       </div>
                     )}
+
+                    <label className="flex items-start gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] px-3 py-2 text-[11.5px] text-[#4A5853] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={incluirAnexoTecnico}
+                        onChange={(e) => setIncluirAnexoTecnico(e.target.checked)}
+                        className="mt-0.5 accent-[#255841]"
+                      />
+                      <span>
+                        Incluir <strong>anexo técnico completo</strong> no PDF (clima, mofo,
+                        entorno, materiais e normas).
+                      </span>
+                    </label>
 
                     {telhadoCompartilhado && (
                       <label className="flex items-start gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] px-3 py-2 text-[11.5px] text-[#4A5853] cursor-pointer">
