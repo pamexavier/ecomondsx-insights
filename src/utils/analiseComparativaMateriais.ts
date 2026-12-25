@@ -178,6 +178,10 @@ export type DossieComparativoCompleto = {
   conformidade: ItemConformidade[];
   quandoEscolherA: string[];
   quandoEscolherB: string[];
+  /** O que vale para os dois e, por isso, não ajuda a escolher. */
+  emComum: string[];
+  /** Preenchido quando nenhum critério tem vencedor. */
+  avisoEmpate: string | null;
   checklistObra: string[];
   zonaResumo: {
     codigo: string;
@@ -250,6 +254,40 @@ function detectarCategoria(a: Material): "Paredes" | "Coberturas" | "Vidros" | "
   return "Outro";
 }
 
+/** Diferença relativa até a qual dois valores são tratados como iguais (critério do Vector-X). */
+const MARGEM_EMPATE = 0.05;
+/** Abaixo disto (kJ/m²K) a inércia é irrelevante na prática (critério do Vector-X, não da norma). */
+const CT_MUITO_BAIXA = 50;
+
+export function empateTecnico(va: number, vb: number): boolean {
+  const maior = Math.max(Math.abs(va), Math.abs(vb));
+  return maior === 0 || Math.abs(va - vb) / maior <= MARGEM_EMPATE + 1e-9;
+}
+
+function inerciaMuitoBaixaNosDois(key: string, va: number, vb: number): boolean {
+  return key === "ct_kj_m2k" && va < CT_MUITO_BAIXA && vb < CT_MUITO_BAIXA;
+}
+
+/**
+ * O "onde brilha" foi escrito para o material isolado. No duelo, só serve como motivo de
+ * escolha se o material vence em algum dos critérios que o texto elogia.
+ */
+function elogioValeNoDuelo(texto: string, lado: "A" | "B", placar: ItemPlacar[]): boolean {
+  // Compara com um terceiro material, que não está no duelo
+  if (/(melhor|mais \S+) que /i.test(texto)) return false;
+  // Só repete o critério de inércia, que já aparece com o número
+  if (/^(boa |alta )?capacidade térmica( alta)?$/i.test(texto.trim())) return false;
+  const criterios: Array<[RegExp, string]> = [
+    [/isola|transmit|desempenho térmico/i, "u_w_m2k"],
+    [/inércia|capacidade térmica/i, "ct_kj_m2k"],
+    [/controle solar|bloqueio/i, "fs_fator_solar"],
+    [/luz/i, "tl_luz_visivel_pct"],
+  ];
+  const citados = criterios.filter(([re]) => re.test(texto)).map(([, key]) => key);
+  if (citados.length === 0) return true;
+  return placar.some((i) => citados.includes(i.key) && i.vencedor === lado);
+}
+
 export function calcularPlacar(a: Material, b: Material): ItemPlacar[] {
   return METRICAS_COMPARADOR.filter((m) => !naoSeAplica(a, m.key) && !naoSeAplica(b, m.key))
     .map((m) => {
@@ -258,7 +296,8 @@ export function calcularPlacar(a: Material, b: Material): ItemPlacar[] {
       if (valA === null || valB === null) return null;
 
       let vencedor: "A" | "B" | "empate" = "empate";
-      if (Math.abs(valA - valB) > 0.001) {
+      const muitoBaixaNosDois = inerciaMuitoBaixaNosDois(m.key, valA, valB);
+      if (!empateTecnico(valA, valB) && !muitoBaixaNosDois) {
         vencedor = m.melhor === "menor" ? (valA < valB ? "A" : "B") : valA > valB ? "A" : "B";
       }
 
@@ -266,7 +305,7 @@ export function calcularPlacar(a: Material, b: Material): ItemPlacar[] {
       const pctA = Math.max(10, Math.round((valA / maxVal) * 100));
       const pctB = Math.max(10, Math.round((valB / maxVal) * 100));
 
-      let vantagemTexto = "Empate técnico";
+      let vantagemTexto = muitoBaixaNosDois ? "Muito baixa nos dois" : "Empate técnico";
       if (vencedor !== "empate") {
         const menor = Math.min(valA, valB);
         const maior = Math.max(valA, valB);
@@ -418,7 +457,7 @@ export function gerarDossieComparativo(
     const wattsA = Math.round(fsA * radIncidente * areaJanela);
     const wattsB = Math.round(fsB * radIncidente * areaJanela);
     const btuDiff = Math.round(Math.abs(wattsA - wattsB) * 3.412);
-    const venc = wattsA === wattsB ? "empate" : wattsA < wattsB ? "A" : "B";
+    const venc = empateTecnico(wattsA, wattsB) ? "empate" : wattsA < wattsB ? "A" : "B";
     const reducaoPct =
       Math.max(wattsA, wattsB) > 0
         ? Math.round((Math.abs(wattsA - wattsB) / Math.max(wattsA, wattsB)) * 100)
@@ -471,7 +510,7 @@ export function gerarDossieComparativo(
     const wattsA = Math.round(uA * deltaT * areaRef);
     const wattsB = Math.round(uB * deltaT * areaRef);
     const btuDiff = Math.round(Math.abs(wattsA - wattsB) * 3.412);
-    const venc = wattsA === wattsB ? "empate" : wattsA < wattsB ? "A" : "B";
+    const venc = empateTecnico(wattsA, wattsB) ? "empate" : wattsA < wattsB ? "A" : "B";
     const reducaoPct =
       Math.max(wattsA, wattsB) > 0
         ? Math.round((Math.abs(wattsA - wattsB) / Math.max(wattsA, wattsB)) * 100)
@@ -670,14 +709,29 @@ export function gerarDossieComparativo(
   const pontuarMenorMelhor = (va: number | null, vb: number | null, peso: number) => {
     if (va === null || vb === null || peso <= 0) return;
     pesoTotal += peso;
+    if (empateTecnico(va, vb)) {
+      ptsA += peso;
+      ptsB += peso;
+      return;
+    }
     const min = Math.min(va, vb);
     ptsA += peso * Math.min(1, min / Math.max(va, 0.01));
     ptsB += peso * Math.min(1, min / Math.max(vb, 0.01));
   };
 
-  const pontuarMaiorMelhor = (va: number | null, vb: number | null, peso: number) => {
+  const pontuarMaiorMelhor = (
+    va: number | null,
+    vb: number | null,
+    peso: number,
+    equivalentes = false,
+  ) => {
     if (va === null || vb === null || peso <= 0) return;
     pesoTotal += peso;
+    if (equivalentes || empateTecnico(va, vb)) {
+      ptsA += peso;
+      ptsB += peso;
+      return;
+    }
     const max = Math.max(va, vb, 0.01);
     ptsA += peso * (va / max);
     ptsB += peso * (vb / max);
@@ -685,7 +739,12 @@ export function gerarDossieComparativo(
 
   pontuarMenorMelhor(uA, uB, pesoU);
   pontuarMenorMelhor(fsA, fsB, pesoFS);
-  pontuarMaiorMelhor(ctA, ctB, pesoCT);
+  pontuarMaiorMelhor(
+    ctA,
+    ctB,
+    pesoCT,
+    ctA !== null && ctB !== null && inerciaMuitoBaixaNosDois("ct_kj_m2k", ctA, ctB),
+  );
   pontuarMaiorMelhor(tlA, tlB, pesoTL);
   pontuarMaiorMelhor(rwA, rwB, pesoRw);
 
@@ -693,6 +752,15 @@ export function gerarDossieComparativo(
   const scoreB = pesoTotal > 0 ? Math.round((ptsB / pesoTotal) * 100) / 10 : 7.5;
   const vencedorGeral: "A" | "B" | "empate" =
     Math.abs(scoreA - scoreB) < 0.3 ? "empate" : scoreA > scoreB ? "A" : "B";
+
+  const venceA = placar.some((i) => i.vencedor === "A");
+  const venceB = placar.some((i) => i.vencedor === "B");
+  const tudoEmpatado = placar.length > 0 && !venceA && !venceB;
+  const leituraEmpate = tudoEmpatado
+    ? "praticamente empatam em todos os critérios com dado na fonte. A nota compara um com o outro; não é uma nota absoluta"
+    : venceA && venceB
+      ? "apresentam desempenho equilibrado, cada um vencendo em critérios distintos"
+      : "ficam muito próximos, com diferença pequena no total";
 
   const nomeVencedor = vencedorGeral === "A" ? nomeA : nomeB;
   const tituloVeredito =
@@ -706,24 +774,73 @@ export function gerarDossieComparativo(
 
   const resumoExecutivo =
     vencedorGeral === "empate"
-      ? `Avaliando ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeA} (${formatarNumeroBr(scoreA, 1)}/10) e ${nomeB} (${formatarNumeroBr(scoreB, 1)}/10) apresentam desempenho equilibrado, cada um vencendo em critérios distintos.`
+      ? `Avaliando ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeA} (${formatarNumeroBr(scoreA, 1)}/10) e ${nomeB} (${formatarNumeroBr(scoreB, 1)}/10) ${leituraEmpate}.`
       : `Para ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeVencedor} atingiu ${formatarNumeroBr(Math.max(scoreA, scoreB), 1)}/10 contra ${formatarNumeroBr(Math.min(scoreA, scoreB), 1)}/10 do concorrente, pelos critérios de pontuação do Vector-X, que não substituem a verificação de norma.`;
 
   // ── 4. Quando escolher A vs Quando escolher B ──
   const quandoEscolherA: string[] = [];
   const quandoEscolherB: string[] = [];
   for (const item of placar) {
-    if (item.vencedor === "A") quandoEscolherA.push(`${item.labelCurto}: ${item.vantagemTexto}`);
-    if (item.vencedor === "B") quandoEscolherB.push(`${item.labelCurto}: ${item.vantagemTexto}`);
+    if (item.vencedor === "empate") continue;
+    const [ganha, perde] =
+      item.vencedor === "A" ? [item.valA, item.valB] : [item.valB, item.valA];
+    // Sem múltiplo que chame atenção, mostra os números em vez de repetir o nome do critério
+    const vantagem =
+      item.vantagemTexto === item.seloVencedor
+        ? `${Math.max(ganha, perde) / Math.min(ganha, perde) < 1.1 ? "um pouco melhor" : "melhor"} (${formatarNumeroBr(ganha)} contra ${formatarNumeroBr(perde)}${item.unit ? ` ${item.unit}` : ""})`
+        : item.vantagemTexto;
+    (item.vencedor === "A" ? quandoEscolherA : quandoEscolherB).push(
+      `${item.labelCurto}: ${vantagem}`,
+    );
   }
+  const emComum: string[] = [];
+  for (const item of placar) {
+    if (item.vencedor !== "empate") continue;
+    const unidade = item.unit ? ` ${item.unit}` : "";
+    const valores =
+      item.valA === item.valB
+        ? `${formatarNumeroBr(item.valA)}${unidade}`
+        : `${formatarNumeroBr(item.valA)} e ${formatarNumeroBr(item.valB)}${unidade}`;
+    const leitura = inerciaMuitoBaixaNosDois(item.key, item.valA, item.valB)
+      ? "muito baixa nos dois"
+      : item.valA === item.valB
+        ? "igual nos dois"
+        : "praticamente igual";
+    emComum.push(`${item.labelCurto}: ${leitura} (${valores})`);
+  }
+
   const brilhaA = textoCampo(a, "onde_brilha");
   const brilhaB = textoCampo(b, "onde_brilha");
-  if (brilhaA) quandoEscolherA.push(brilhaA);
-  if (brilhaB) quandoEscolherB.push(brilhaB);
+  if (brilhaA && brilhaA === brilhaB) {
+    // Elogio de isolamento, inércia ou luz já aparece com os números na linha do critério
+    if (elogioValeNoDuelo(brilhaA, "A", [])) emComum.push(brilhaA);
+  } else {
+    if (brilhaA && elogioValeNoDuelo(brilhaA, "A", placar)) quandoEscolherA.push(brilhaA);
+    if (brilhaB && elogioValeNoDuelo(brilhaB, "B", placar)) quandoEscolherB.push(brilhaB);
+  }
   const custoA = textoCampo(a, "faixa_custo");
   const custoB = textoCampo(b, "faixa_custo");
-  if (custoA) quandoEscolherA.push(`Faixa de custo: ${custoA}`);
-  if (custoB) quandoEscolherB.push(`Faixa de custo: ${custoB}`);
+  if (custoA && custoA === custoB) {
+    emComum.push(`Faixa de custo: ${custoA}`);
+  } else {
+    if (custoA) quandoEscolherA.push(`Faixa de custo: ${custoA}`);
+    if (custoB) quandoEscolherB.push(`Faixa de custo: ${custoB}`);
+  }
+
+  const outrosCriterios =
+    categoria === "Coberturas"
+      ? "peso, inclinação do telhado, manutenção e preço"
+      : categoria === "Vidros"
+        ? "cor, segurança, disponibilidade e preço"
+        : "espessura, peso, mão de obra e preço";
+  const avisoEmpate = tudoEmpatado
+    ? `No desempenho, os dois praticamente empatam. Decida por ${outrosCriterios}.`
+    : null;
+  if (!tudoEmpatado) {
+    const semVantagem = `Não vence em nenhum critério medido aqui. Só compensa por outros motivos: ${outrosCriterios}.`;
+    if (quandoEscolherA.length === 0) quandoEscolherA.push(semVantagem);
+    if (quandoEscolherB.length === 0) quandoEscolherB.push(semVantagem);
+  }
 
   // ── 5. Checklist Prático de Execução em Obra ──
   const checklistObra: string[] = [];
@@ -784,6 +901,8 @@ export function gerarDossieComparativo(
     conformidade,
     quandoEscolherA,
     quandoEscolherB,
+    emComum,
+    avisoEmpate,
     checklistObra,
     zonaResumo: zonaInfo
       ? {
@@ -1010,7 +1129,7 @@ export function exportarDossiePdfAvancado(
       pdf.text(`${item.labelCurto} — ${item.label}`, margin, y);
       pdf.setTextColor(...green);
       pdf.setFontSize(7.8);
-      const badge = item.vencedor === "empate" ? "Empate" : `Vence ${item.vencedor}: ${item.vantagemTexto}`;
+      const badge = item.vencedor === "empate" ? item.vantagemTexto : `Vence ${item.vencedor}: ${item.vantagemTexto}`;
       pdf.text(badge, pageW - margin - pdf.getTextWidth(badge), y);
       y += 3.5;
 
@@ -1091,29 +1210,34 @@ export function exportarDossiePdfAvancado(
   y += 6;
 
   pdf.setFontSize(8.5);
-  pdf.setTextColor(...green);
-  pdf.text(`Quando faz mais sentido escolher A (${nomeMaterial(a)}):`, margin, y);
-  y += 4.5;
-  pdf.setFont("helvetica", "normal");
-  pdf.setTextColor(...ink);
-  for (const p of dossie.quandoEscolherA.slice(0, 4)) {
-    garantirEspaco(9);
-    y = escreverParagrafo(pdf, `• ${p}`, margin + 2, y, contentW - 4, 8);
+  if (dossie.avisoEmpate) {
+    garantirEspaco(12);
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(...ink);
+    y = escreverParagrafo(pdf, dossie.avisoEmpate, margin, y, contentW, 8.5) + 2;
   }
-  y += 2;
-
-  garantirEspaco(14);
-  pdf.setFont("helvetica", "bold");
-  pdf.setTextColor(...green);
-  pdf.text(`Quando faz mais sentido escolher B (${nomeMaterial(b)}):`, margin, y);
-  y += 4.5;
-  pdf.setFont("helvetica", "normal");
-  pdf.setTextColor(...ink);
-  for (const p of dossie.quandoEscolherB.slice(0, 4)) {
-    garantirEspaco(9);
-    y = escreverParagrafo(pdf, `• ${p}`, margin + 2, y, contentW - 4, 8);
+  const blocosDecisao: Array<[string, string[]]> = [
+    [`Quando faz mais sentido escolher A (${nomeMaterial(a)}):`, dossie.quandoEscolherA],
+    [`Quando faz mais sentido escolher B (${nomeMaterial(b)}):`, dossie.quandoEscolherB],
+    ["Em comum (não ajuda a escolher):", dossie.emComum],
+  ];
+  for (const [titulo, itens] of blocosDecisao) {
+    if (itens.length === 0) continue;
+    garantirEspaco(14);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(...green);
+    pdf.text(titulo, margin, y);
+    y += 4.5;
+    pdf.setFont("helvetica", "normal");
+    pdf.setTextColor(...ink);
+    for (const p of itens) {
+      garantirEspaco(9);
+      y = escreverParagrafo(pdf, `• ${p}`, margin + 2, y, contentW - 4, 8);
+    }
+    y += 2;
   }
-  y += 3;
+  y += 1;
 
   garantirEspaco(16);
   pdf.setFont("helvetica", "bold");

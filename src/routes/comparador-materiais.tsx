@@ -813,7 +813,7 @@ function ComparadorMateriaisPage() {
                               }`}
                             >
                               {item.vencedor === "empate"
-                                ? "Empate técnico"
+                                ? item.vantagemTexto
                                 : `Vence ${item.vencedor} · ${item.vantagemTexto}`}
                             </span>
                           </div>
@@ -895,32 +895,51 @@ function ComparadorMateriaisPage() {
                       Quando faz mais sentido escolher A vs B
                     </h3>
                     <div className="mt-4 space-y-4">
-                      <div className="rounded-xl bg-[#edf4ee] p-4">
-                        <p className="text-xs font-bold uppercase tracking-wide text-[#1b4332]">
-                          Escolha A · {nomeMaterial(detalhes.a)}
+                      {dossieCompleto.avisoEmpate && (
+                        <p className="rounded-xl bg-[#edf4ee] p-4 text-sm font-semibold leading-relaxed text-[#1b4332]">
+                          {dossieCompleto.avisoEmpate}
                         </p>
-                        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#35473F]">
-                          {dossieCompleto.quandoEscolherA.slice(0, 4).map((txt) => (
-                            <li key={txt} className="flex items-start gap-2">
-                              <Check size={14} className="mt-0.5 shrink-0 text-[#256a4a]" />
-                              <span>{txt}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                      <div className="rounded-xl bg-[#f8f6f1] p-4">
-                        <p className="text-xs font-bold uppercase tracking-wide text-[#1b4332]">
-                          Escolha B · {nomeMaterial(detalhes.b)}
-                        </p>
-                        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#35473F]">
-                          {dossieCompleto.quandoEscolherB.slice(0, 4).map((txt) => (
-                            <li key={txt} className="flex items-start gap-2">
-                              <Check size={14} className="mt-0.5 shrink-0 text-[#256a4a]" />
-                              <span>{txt}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                      )}
+                      {[
+                        {
+                          titulo: `Escolha A · ${nomeMaterial(detalhes.a)}`,
+                          itens: dossieCompleto.quandoEscolherA,
+                          fundo: "bg-[#edf4ee]",
+                        },
+                        {
+                          titulo: `Escolha B · ${nomeMaterial(detalhes.b)}`,
+                          itens: dossieCompleto.quandoEscolherB,
+                          fundo: "bg-[#f8f6f1]",
+                        },
+                      ]
+                        .filter((bloco) => bloco.itens.length > 0)
+                        .map((bloco) => (
+                          <div key={bloco.titulo} className={`rounded-xl p-4 ${bloco.fundo}`}>
+                            <p className="text-xs font-bold uppercase tracking-wide text-[#1b4332]">
+                              {bloco.titulo}
+                            </p>
+                            <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#35473F]">
+                              {bloco.itens.map((txt) => (
+                                <li key={txt} className="flex items-start gap-2">
+                                  <Check size={14} className="mt-0.5 shrink-0 text-[#256a4a]" />
+                                  <span>{txt}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      {dossieCompleto.emComum.length > 0 && (
+                        <div className="rounded-xl border border-[#e8eee8] p-4">
+                          <p className="text-xs font-bold uppercase tracking-wide text-[#526157]">
+                            Em comum
+                          </p>
+                          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-[#526157]">
+                            {dossieCompleto.emComum.map((txt) => (
+                              <li key={txt}>{txt}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   </div>
 
