@@ -321,7 +321,13 @@ export interface PenetracaoSolarHorario {
   ladoParedeLateral: "esquerda" | "direita" | null;
   atingeParedeFundo: boolean;
   areaManchaPisoM2: number;
+  percentualNoPiso: number;
+  percentualNaParedeLateral: number;
   poligonoPiso: Ponto2D[];
+  /** Polígono iluminado na parede lateral (x = distância da janela [0..prof], y = altura [0..pd]). */
+  poligonoParede: Ponto2D[];
+  alcanceParedeProfM: number;
+  alturaParedeMaxM: number;
   janelaXInicioM: number;
   janelaXFimM: number;
 }
@@ -467,6 +473,41 @@ export function calcularPenetracaoHorario(params: {
   const atingeParedeFundo =
     bruto.some((p) => p.y > comp + 0.01) && alcanceRealPisoM >= comp - 0.05;
 
+  const areaBrutaM2 = areaPoligono2D(bruto);
+  const areaPisoM2 = areaPoligono2D(poligonoPiso);
+  const percentualNoPiso =
+    areaBrutaM2 > 1e-4 ? Math.max(0, Math.min(100, Math.round((areaPisoM2 / areaBrutaM2) * 100))) : 0;
+
+  // Projeção do vão da janela sobre a parede lateral atingida (x = larg para direita, x = 0 para esquerda)
+  // Coordenadas no plano da parede: x = profundidade y [0..comp], y = altura z [0..peDireito]
+  let poligonoParede: Ponto2D[] = [];
+  let percentualNaParedeLateral = 0;
+  if (atingeParedeLateral && Math.abs(dxPorY) > 1e-4) {
+    const xParede = ladoParedeLateral === "direita" ? larg : 0;
+    const pd = Math.max(topo, dimensoes.peDireitoM);
+    const projetarNaParede = (xw: number, zw: number): Ponto2D => {
+      const yHit = (xParede - xw) / dxPorY;
+      const zHit = zw - yHit * tanVsa;
+      return { x: yHit, y: zHit };
+    };
+    const brutoParede: Ponto2D[] = [
+      projetarNaParede(janelaXInicioM, peit),
+      projetarNaParede(janelaXFimM, peit),
+      projetarNaParede(janelaXFimM, topo),
+      projetarNaParede(janelaXInicioM, topo),
+    ];
+    poligonoParede = recortarPoligonoRetangulo(brutoParede, comp, pd);
+    if (poligonoParede.length >= 3) {
+      percentualNaParedeLateral = atingeParedeFundo
+        ? Math.max(0, 100 - percentualNoPiso)
+        : Math.max(0, 100 - percentualNoPiso);
+    }
+  }
+  const alcanceParedeProfM =
+    poligonoParede.length > 0 ? Math.max(...poligonoParede.map((p) => p.x)) : 0;
+  const alturaParedeMaxM =
+    poligonoParede.length > 0 ? Math.max(...poligonoParede.map((p) => p.y)) : 0;
+
   return {
     hora,
     horaLabel: `${String(Math.floor(hora)).padStart(2, "0")}h`,
@@ -481,8 +522,13 @@ export function calcularPenetracaoHorario(params: {
     atingeParedeLateral,
     ladoParedeLateral,
     atingeParedeFundo,
-    areaManchaPisoM2: Math.round(areaPoligono2D(poligonoPiso) * 100) / 100,
+    areaManchaPisoM2: Math.round(areaPisoM2 * 100) / 100,
+    percentualNoPiso,
+    percentualNaParedeLateral,
     poligonoPiso,
+    poligonoParede,
+    alcanceParedeProfM: Math.round(alcanceParedeProfM * 100) / 100,
+    alturaParedeMaxM: Math.round(alturaParedeMaxM * 100) / 100,
     janelaXInicioM: Math.round(janelaXInicioM * 100) / 100,
     janelaXFimM: Math.round(janelaXFimM * 100) / 100,
   };
@@ -576,12 +622,12 @@ export function calcularAnaliseSolComodo(params: {
       if (beiralM >= 1.5) {
         recomendacoes.push({
           titulo: `Beiral horizontal exigiria ~${fmtNum(beiralM)} m`,
-          detalhe: `Para sombrear os ${alturaVidroM.toFixed(2).replace(".", ",")} m de vidro às ${critico.horaLabel} (${dia}/${String(mes).padStart(2, "0")}, VSA ${fmtNum(critico.vsaGraus)}°), um beiral horizontal precisaria de cerca de ${fmtNum(beiralM)} m de projeção — geralmente inviável em fachada de apartamento.`,
+          detalhe: `Para sombrear os ${alturaVidroM.toFixed(2).replace(".", ",")} m de altura de vidro às ${critico.horaLabel} (${dia}/${String(mes).padStart(2, "0")}, sol a ${fmtNum(critico.elevacaoGraus)}° de altura), um beiral horizontal precisaria de cerca de ${fmtNum(beiralM)} m de projeção — geralmente inviável em fachada de apartamento.`,
         });
       } else {
         recomendacoes.push({
           titulo: `Beiral ou brise horizontal de ~${Math.round(beiralM * 100)} cm`,
-          detalhe: `Para bloquear o sol direto nos ${alturaVidroM.toFixed(2).replace(".", ",")} m de vidro às ${critico.horaLabel} (${dia}/${String(mes).padStart(2, "0")}, VSA ${fmtNum(critico.vsaGraus)}°), basta projeção horizontal de cerca de ${Math.round(beiralM * 100)} cm.`,
+          detalhe: `Para bloquear o sol direto nos ${alturaVidroM.toFixed(2).replace(".", ",")} m de altura de vidro às ${critico.horaLabel} (${dia}/${String(mes).padStart(2, "0")}), basta projeção horizontal de cerca de ${Math.round(beiralM * 100)} cm.`,
         });
       }
     }
@@ -590,7 +636,7 @@ export function calcularAnaliseSolComodo(params: {
     if (minAbsHsa >= 45) {
       recomendacoes.push({
         titulo: "Aletas verticais (profundidade = espaçamento)",
-        detalhe: `Nos horários analisados, o sol chega bem de lado (|HSA| ≥ ${Math.round(minAbsHsa)}°). Aletas verticais com profundidade igual ao espaço entre elas (razão 1:1) bloqueiam ângulos a partir de 45° sem fechar a vista frontal.`,
+        detalhe: `Nos horários analisados, o sol chega bem de lado (ângulo lateral a partir de ${Math.round(minAbsHsa)}°). Aletas verticais com profundidade igual ao espaço entre elas (razão 1:1) bloqueiam sol a partir de 45° sem fechar a vista frontal.`,
       });
     }
   }
@@ -600,5 +646,66 @@ export function calcularAnaliseSolComodo(params: {
     horariosTodos,
     horariosDestaque,
     recomendacoes,
+  };
+}
+
+/**
+ * Estima a irradiância solar de pico na fachada (W/m²) em céu claro pelo modelo de Meinel
+ * (DNI = 1361 * 0,7^(AM^0,678)) projetado na normal da fachada (cos θ3D) + parcela difusa vertical (~110 W/m²).
+ * Evita valores fixos arbitrários por ponto cardeal (como 420 W/m² na fachada sul).
+ */
+export function calcularIrradianciaPicoFachadaWm2(params: {
+  lat: number;
+  lng: number;
+  uf?: string | null;
+  azimuteFachada: number;
+  perfilHorizonte?: PerfilHorizonteBasico[] | null;
+  alturaJanelaM?: number | null;
+  alturaBaseM?: number | null;
+  ano?: number;
+}): { picoWm2: number; fonte: string } {
+  const { lat, lng, uf, azimuteFachada, perfilHorizonte, alturaJanelaM, alturaBaseM } = params;
+  const difusaVerticalWm2 = 110;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(azimuteFachada)) {
+    return {
+      picoWm2: difusaVerticalWm2,
+      fonte: "difusa vertical de referência (Meinel)",
+    };
+  }
+  const ano = params.ano ?? 2026;
+  const tz = fusoHorarioBrasil(uf, lng);
+  const datas = [
+    [12, 21],
+    [3, 21],
+    [6, 21],
+  ];
+  let maxWm2 = difusaVerticalWm2;
+  for (const [mes, dia] of datas) {
+    for (let min = 5 * 60; min <= 19 * 60; min += 15) {
+      const { elevacao, azimute } = calcularPosicaoSolarNOAA({
+        ano,
+        mes,
+        dia,
+        horaCivil: min / 60,
+        lat,
+        lng,
+        tzOffsetHoras: tz,
+      });
+      if (elevacao <= 2) continue;
+      const inc = calcularIncidenciaFachada(elevacao, azimute, azimuteFachada);
+      if (!inc.direto) continue;
+      if (obstruidoPeloPerfil(azimute, elevacao, perfilHorizonte, alturaJanelaM, alturaBaseM)) {
+        continue;
+      }
+      const am = 1 / (Math.sin(elevacao * RAD) + 0.50572 * Math.pow(elevacao + 6.07995, -1.6364));
+      const dni = 1361 * Math.pow(0.7, Math.pow(Math.max(1, am), 0.678));
+      const diretaFachada = dni * Math.cos(inc.theta3D * RAD);
+      const total = diretaFachada + difusaVerticalWm2;
+      if (total > maxWm2) maxWm2 = total;
+    }
+  }
+  return {
+    picoWm2: Math.round(maxWm2),
+    fonte: "céu claro (modelo Meinel, projetado na fachada com obstáculos DSM + difusa vertical)",
   };
 }

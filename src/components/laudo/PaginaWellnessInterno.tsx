@@ -26,6 +26,15 @@ export type AmbienteWellnessKey = "quarto" | "sala" | "escritorio";
 export type VentilacaoWellnessKey = "fechado" | "cruzada" | "erv";
 export type PaletaWellnessKey = "clara" | "media" | "escura";
 
+export interface ConfirmacaoMedidasComodo {
+  larguraM: boolean;
+  comprimentoM: boolean;
+  peDireitoM: boolean;
+  larguraJanelaM: boolean;
+  peitorilM: boolean;
+  topoJanelaM: boolean;
+}
+
 export interface ConfigWellnessInterno {
   ativo: boolean;
   modoBase: "referencia" | "projeto";
@@ -38,10 +47,24 @@ export interface ConfigWellnessInterno {
   peitorilM?: number;
   topoJanelaM?: number;
   posicaoJanela?: PosicaoJanelaParede;
+  confirmacaoMedidas?: ConfirmacaoMedidasComodo;
   tipoVidro: TipoVidroKey;
   ventilacao: VentilacaoWellnessKey;
   paleta: PaletaWellnessKey;
   ocupantes: number;
+}
+
+export function todasMedidasConfirmadas(config: ConfigWellnessInterno): boolean {
+  const c = config.confirmacaoMedidas;
+  if (!c) return false;
+  return Boolean(
+    c.larguraM &&
+      c.comprimentoM &&
+      c.peDireitoM &&
+      c.larguraJanelaM &&
+      c.peitorilM &&
+      c.topoJanelaM,
+  );
 }
 
 export interface AmbienteWellnessConfigurado {
@@ -98,6 +121,14 @@ export function criarConfigWellnessPadrao(
     peitorilM,
     topoJanelaM,
     posicaoJanela: "centro",
+    confirmacaoMedidas: {
+      larguraM: false,
+      comprimentoM: false,
+      peDireitoM: false,
+      larguraJanelaM: false,
+      peitorilM: false,
+      topoJanelaM: false,
+    },
     tipoVidro: "comum",
     ventilacao: "fechado",
     paleta: "media",
@@ -140,7 +171,7 @@ export function obterMedidasJanela(config: ConfigWellnessInterno): {
     topoJanelaM: Math.round(topoJanelaM * 100) / 100,
     posicaoJanela: config.posicaoJanela ?? "centro",
     areaVidroM2,
-    medidasSupostas: config.modoBase !== "projeto" || !temMedidasExplic,
+    medidasSupostas: !todasMedidasConfirmadas(config) || !temMedidasExplic,
   };
 }
 
@@ -178,6 +209,10 @@ export function calcularDiagnosticoWellnessInterno(params: {
   extremosClima?: ExtremosMediosClima | null;
   /** Duração máxima diária real de sol direto (h/dia), já com azimute real e obstáculos. */
   horasSolDiretoMaxDia?: number | null;
+  /** Irradiância solar de pico na fachada (W/m²) calculada pela geometria solar (modelo Meinel + difusa). */
+  irradianciaPicoFachadaWm2?: number | null;
+  /** Fonte/descrição da irradiância de pico utilizada. */
+  fonteIrradianciaPico?: string | null;
 }) {
   const { config, fachada, zonaCodigo, anguloObstrucaoDsmGraus, chuvaAnualMm, estacaoInmetNome } =
     params;
@@ -214,16 +249,26 @@ export function calcularDiagnosticoWellnessInterno(params: {
       ? params.horasSolDiretoMaxDia
       : null;
   const temSolDiretoFachada = horasSolMax != null ? horasSolMax >= 0.5 : orientChave !== "S";
+  const irradianciaCalculada =
+    typeof params.irradianciaPicoFachadaWm2 === "number" &&
+    Number.isFinite(params.irradianciaPicoFachadaWm2) &&
+    params.irradianciaPicoFachadaWm2 > 0
+      ? Math.round(params.irradianciaPicoFachadaWm2)
+      : null;
   const radiacaoPicoWm2 =
-    orientChave === "O"
+    irradianciaCalculada ??
+    (orientChave === "O"
       ? 650
       : orientChave === "L"
         ? 550
         : orientChave === "N"
           ? 450
-          : temSolDiretoFachada
-            ? 420
-            : 180;
+          : 180);
+  const fonteIrradianciaPico =
+    irradianciaCalculada != null
+      ? params.fonteIrradianciaPico ||
+        "céu claro (modelo Meinel, projetado na fachada com obstáculos DSM + difusa vertical)"
+      : "referência didática por orientação";
 
   const perdaInvernoAtualW = Math.round(vidroAtual.u * areaVidroM2 * deltaTInv);
   const perdaInvernoLowEW = Math.round(vidroRefLowE.u * areaVidroM2 * deltaTInv);
@@ -442,6 +487,8 @@ export function calcularDiagnosticoWellnessInterno(params: {
     ofuscamento,
     cenariosLuzNatural,
     prescricaoCircadiana,
+    radiacaoPicoWm2,
+    fonteIrradianciaPico,
     resumoParecer,
   };
 }
@@ -554,14 +601,24 @@ export function PainelConfigWellnessInterno({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={!config.ativo && !todasMedidasConfirmadas(config)}
             onClick={() => {
               if (config.ativo) {
                 onAbrirLaudo?.();
-              } else {
-                onChange({ ...config, ativo: true });
+              } else if (todasMedidasConfirmadas(config)) {
+                onChange({ ...config, ativo: true, modoBase: "projeto" });
               }
             }}
-            className="rounded-full border border-[#255841] bg-[#255841] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            title={
+              !config.ativo && !todasMedidasConfirmadas(config)
+                ? "Confirme largura, profundidade, pé-direito e medidas da janela antes de adicionar ao Relatório A4."
+                : undefined
+            }
+            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              !config.ativo && !todasMedidasConfirmadas(config)
+                ? "border-[#DCE4DF] bg-[#F3F5F4] text-[#7D8C86] cursor-not-allowed"
+                : "border-[#255841] bg-[#255841] text-white cursor-pointer"
+            }`}
           >
             {config.ativo ? "Ver no Relatório A4" : "Adicionar ao Relatório A4"}
           </button>
@@ -641,32 +698,10 @@ export function PainelConfigWellnessInterno({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-[#18221F]">
             <SlidersHorizontal className="size-3.5 text-[#255841]" />
-            Origem das medições do ambiente:
+            {todasMedidasConfirmadas(config)
+              ? "Medidas reais confirmadas (pronto para o Relatório A4)"
+              : "Simulação em tela com medidas padrão (confirme as 6 medidas para adicionar ao Relatório A4)"}
           </span>
-          <div className="inline-flex rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => onChange({ ...config, modoBase: "referencia" })}
-              className={`rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
-                config.modoBase === "referencia"
-                  ? "bg-[#14261E] text-[#F3E7CE]"
-                  : "text-[#52605B] hover:text-[#14261E]"
-              }`}
-            >
-              Cômodo-tipo de referência
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ ...config, modoBase: "projeto" })}
-              className={`rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
-                config.modoBase === "projeto"
-                  ? "bg-[#14261E] text-[#F3E7CE]"
-                  : "text-[#52605B] hover:text-[#14261E]"
-              }`}
-            >
-              Medidas reais do projeto
-            </button>
-          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -727,25 +762,7 @@ export function PainelConfigWellnessInterno({
           </label>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-5">
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-[#52605B]">Comp. (m)</span>
-            <input
-              type="number"
-              min={2}
-              max={20}
-              step={0.1}
-              value={config.comprimentoM}
-              onChange={(e) =>
-                onChange({
-                  ...config,
-                  modoBase: "projeto",
-                  comprimentoM: Number(e.target.value) || 3,
-                })
-              }
-              className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
-            />
-          </label>
+        <div className="grid gap-3 sm:grid-cols-4">
           <label className="block space-y-1 text-xs">
             <span className="font-semibold text-[#52605B]">Larg. fachada (m)</span>
             <input
@@ -754,13 +771,55 @@ export function PainelConfigWellnessInterno({
               max={20}
               step={0.1}
               value={config.larguraM}
-              onChange={(e) =>
-                onChange({
+              onChange={(e) => {
+                const proxConf: ConfirmacaoMedidasComodo = {
+                  larguraM: true,
+                  comprimentoM: Boolean(config.confirmacaoMedidas?.comprimentoM),
+                  peDireitoM: Boolean(config.confirmacaoMedidas?.peDireitoM),
+                  larguraJanelaM: Boolean(config.confirmacaoMedidas?.larguraJanelaM),
+                  peitorilM: Boolean(config.confirmacaoMedidas?.peitorilM),
+                  topoJanelaM: Boolean(config.confirmacaoMedidas?.topoJanelaM),
+                };
+                const prox = {
                   ...config,
-                  modoBase: "projeto",
                   larguraM: Number(e.target.value) || 3,
-                })
-              }
+                  confirmacaoMedidas: proxConf,
+                };
+                onChange({
+                  ...prox,
+                  modoBase: todasMedidasConfirmadas(prox) ? "projeto" : "referencia",
+                });
+              }}
+              className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[#52605B]">Profundidade (m)</span>
+            <input
+              type="number"
+              min={2}
+              max={20}
+              step={0.1}
+              value={config.comprimentoM}
+              onChange={(e) => {
+                const proxConf: ConfirmacaoMedidasComodo = {
+                  larguraM: Boolean(config.confirmacaoMedidas?.larguraM),
+                  comprimentoM: true,
+                  peDireitoM: Boolean(config.confirmacaoMedidas?.peDireitoM),
+                  larguraJanelaM: Boolean(config.confirmacaoMedidas?.larguraJanelaM),
+                  peitorilM: Boolean(config.confirmacaoMedidas?.peitorilM),
+                  topoJanelaM: Boolean(config.confirmacaoMedidas?.topoJanelaM),
+                };
+                const prox = {
+                  ...config,
+                  comprimentoM: Number(e.target.value) || 3,
+                  confirmacaoMedidas: proxConf,
+                };
+                onChange({
+                  ...prox,
+                  modoBase: todasMedidasConfirmadas(prox) ? "projeto" : "referencia",
+                });
+              }}
               className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
             />
           </label>
@@ -772,31 +831,25 @@ export function PainelConfigWellnessInterno({
               max={6}
               step={0.1}
               value={config.peDireitoM}
-              onChange={(e) =>
-                onChange({
+              onChange={(e) => {
+                const proxConf: ConfirmacaoMedidasComodo = {
+                  larguraM: Boolean(config.confirmacaoMedidas?.larguraM),
+                  comprimentoM: Boolean(config.confirmacaoMedidas?.comprimentoM),
+                  peDireitoM: true,
+                  larguraJanelaM: Boolean(config.confirmacaoMedidas?.larguraJanelaM),
+                  peitorilM: Boolean(config.confirmacaoMedidas?.peitorilM),
+                  topoJanelaM: Boolean(config.confirmacaoMedidas?.topoJanelaM),
+                };
+                const prox = {
                   ...config,
-                  modoBase: "projeto",
                   peDireitoM: Number(e.target.value) || 2.8,
-                })
-              }
-              className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
-            />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-[#52605B]">% Vidro fachada</span>
-            <input
-              type="number"
-              min={10}
-              max={85}
-              step={5}
-              value={config.percentualVidro}
-              onChange={(e) =>
+                  confirmacaoMedidas: proxConf,
+                };
                 onChange({
-                  ...config,
-                  modoBase: "projeto",
-                  percentualVidro: Number(e.target.value) || 30,
-                })
-              }
+                  ...prox,
+                  modoBase: todasMedidasConfirmadas(prox) ? "projeto" : "referencia",
+                });
+              }}
               className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
             />
           </label>
@@ -832,11 +885,23 @@ export function PainelConfigWellnessInterno({
                 const pctV = Math.round(
                   ((largJ * Math.max(0.3, topo - peit)) / Math.max(1, config.larguraM * config.peDireitoM)) * 100,
                 );
-                onChange({
+                const proxConf: ConfirmacaoMedidasComodo = {
+                  larguraM: Boolean(config.confirmacaoMedidas?.larguraM),
+                  comprimentoM: Boolean(config.confirmacaoMedidas?.comprimentoM),
+                  peDireitoM: Boolean(config.confirmacaoMedidas?.peDireitoM),
+                  larguraJanelaM: true,
+                  peitorilM: Boolean(config.confirmacaoMedidas?.peitorilM),
+                  topoJanelaM: Boolean(config.confirmacaoMedidas?.topoJanelaM),
+                };
+                const prox = {
                   ...config,
-                  modoBase: "projeto",
                   larguraJanelaM: largJ,
                   percentualVidro: Math.max(5, Math.min(95, pctV)),
+                  confirmacaoMedidas: proxConf,
+                };
+                onChange({
+                  ...prox,
+                  modoBase: todasMedidasConfirmadas(prox) ? "projeto" : "referencia",
                 });
               }}
               className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
@@ -857,12 +922,24 @@ export function PainelConfigWellnessInterno({
                 const pctV = Math.round(
                   ((largJ * (topo - peit)) / Math.max(1, config.larguraM * config.peDireitoM)) * 100,
                 );
-                onChange({
+                const proxConf: ConfirmacaoMedidasComodo = {
+                  larguraM: Boolean(config.confirmacaoMedidas?.larguraM),
+                  comprimentoM: Boolean(config.confirmacaoMedidas?.comprimentoM),
+                  peDireitoM: Boolean(config.confirmacaoMedidas?.peDireitoM),
+                  larguraJanelaM: Boolean(config.confirmacaoMedidas?.larguraJanelaM),
+                  peitorilM: true,
+                  topoJanelaM: Boolean(config.confirmacaoMedidas?.topoJanelaM),
+                };
+                const prox = {
                   ...config,
-                  modoBase: "projeto",
                   peitorilM: peit,
                   topoJanelaM: topo,
                   percentualVidro: Math.max(5, Math.min(95, pctV)),
+                  confirmacaoMedidas: proxConf,
+                };
+                onChange({
+                  ...prox,
+                  modoBase: todasMedidasConfirmadas(prox) ? "projeto" : "referencia",
                 });
               }}
               className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
@@ -883,11 +960,23 @@ export function PainelConfigWellnessInterno({
                 const pctV = Math.round(
                   ((largJ * (topo - peit)) / Math.max(1, config.larguraM * config.peDireitoM)) * 100,
                 );
-                onChange({
+                const proxConf: ConfirmacaoMedidasComodo = {
+                  larguraM: Boolean(config.confirmacaoMedidas?.larguraM),
+                  comprimentoM: Boolean(config.confirmacaoMedidas?.comprimentoM),
+                  peDireitoM: Boolean(config.confirmacaoMedidas?.peDireitoM),
+                  larguraJanelaM: Boolean(config.confirmacaoMedidas?.larguraJanelaM),
+                  peitorilM: Boolean(config.confirmacaoMedidas?.peitorilM),
+                  topoJanelaM: true,
+                };
+                const prox = {
                   ...config,
-                  modoBase: "projeto",
                   topoJanelaM: topo,
                   percentualVidro: Math.max(5, Math.min(95, pctV)),
+                  confirmacaoMedidas: proxConf,
+                };
+                onChange({
+                  ...prox,
+                  modoBase: todasMedidasConfirmadas(prox) ? "projeto" : "referencia",
                 });
               }}
               className="w-full rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1.5 font-mono text-xs"
@@ -911,13 +1000,41 @@ export function PainelConfigWellnessInterno({
             </select>
           </label>
         </div>
-        <p className="text-[11px] text-[#52605B]">
-          Área de vidro calculada:{" "}
-          <strong className="font-mono text-[#18221F]">
-            {diagnostico.areaVidroM2.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²
-          </strong>
-          {config.modoBase !== "projeto" && " (medidas de referência supostas — informe as medidas reais do cômodo)"}
-        </p>
+        <div className="space-y-1.5 pt-1">
+          <p className="text-[11px] text-[#52605B]">
+            Área de vidro calculada:{" "}
+            <strong className="font-mono text-[#18221F]">
+              {diagnostico.areaVidroM2.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²
+            </strong>
+          </p>
+          <label className="flex items-start gap-2 rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-3 py-2 text-[11px] text-[#18221F] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={todasMedidasConfirmadas(config)}
+              onChange={(e) => {
+                const ok = e.target.checked;
+                onChange({
+                  ...config,
+                  modoBase: ok ? "projeto" : "referencia",
+                  ativo: ok ? config.ativo : false,
+                  confirmacaoMedidas: {
+                    larguraM: ok,
+                    comprimentoM: ok,
+                    peDireitoM: ok,
+                    larguraJanelaM: ok,
+                    peitorilM: ok,
+                    topoJanelaM: ok,
+                  },
+                });
+              }}
+              className="mt-0.5 rounded border-[#255841] text-[#255841]"
+            />
+            <span>
+              <strong>Confirmo que largura, profundidade, pé-direito e medidas da janela são reais</strong>{" "}
+              (do imóvel ou projeto). Se não souber, deixe desmarcado: o relatório completo sai sem a seção do cômodo.
+            </span>
+          </label>
+        </div>
       </div>
 
       <section className="mt-5 space-y-3 border-t border-[#E7EDE9] pt-4">

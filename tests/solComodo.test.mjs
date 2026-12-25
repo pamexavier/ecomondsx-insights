@@ -102,7 +102,7 @@ test("Etapa 2 · Sol mensal dia 15 para c4ac2d05 (162°) bate com pvlib dentro d
   assert.match(res.periodoAnual.resumoTexto, /09 a .*03/);
 });
 
-test("Etapa 2 · Penetração 3D em 21/12 (162°, topo 2,10 m): 7h ~3,4 m, 8h ~1,6 m, 9h ~0,8 m e recorte pelas paredes", () => {
+test("Etapa 2 · Penetração 3D em 21/12 (162°, topo 2,10 m): 7h ~3,4 m (4% piso), 8h ~1,6 m (42% piso), 9h ~0,8 m (85% piso) e mancha na parede", () => {
   const analise = solComodo.calcularAnaliseSolComodo({
     lat: LAT_POA,
     lng: LNG_POA,
@@ -110,8 +110,8 @@ test("Etapa 2 · Penetração 3D em 21/12 (162°, topo 2,10 m): 7h ~3,4 m, 8h ~1
     azimuteFachada: 162,
     perfilHorizonte: PERFIL_C4AC,
     dimensoes: {
-      comprimentoM: 4.0,
-      larguraM: 3.2,
+      larguraM: 4.0,
+      comprimentoM: 3.2,
       peDireitoM: 2.7,
       larguraJanelaM: 1.5,
       peitorilM: 0.9,
@@ -133,17 +133,24 @@ test("Etapa 2 · Penetração 3D em 21/12 (162°, topo 2,10 m): 7h ~3,4 m, 8h ~1
   assert.ok(Math.abs(h8.alcancePerpendicularSemRecorteM - 1.6) <= 0.2, `8h esperado ~1,6 m, obtido ${h8.alcancePerpendicularSemRecorteM} m`);
   assert.ok(Math.abs(h9.alcancePerpendicularSemRecorteM - 0.8) <= 0.2, `9h esperado ~0,8 m, obtido ${h9.alcancePerpendicularSemRecorteM} m`);
 
-  // Com HSA ~55°..68°, o desvio lateral supera o alcance perpendicular e bate na parede lateral
-  assert.ok(Math.abs(h7.hsaGraus) >= 50);
+  // Fração no piso vs parede direita (de quem olha para fora)
   assert.equal(h7.atingeParedeLateral, true);
-  assert.ok(h7.alcanceRealPisoM < h7.alcancePerpendicularSemRecorteM, "Recorte pelas paredes deve reduzir o alcance no piso às 7h");
+  assert.equal(h7.ladoParedeLateral, "direita");
+  assert.ok(h7.percentualNoPiso >= 2 && h7.percentualNoPiso <= 8, `7h piso esperado ~4%, obtido ${h7.percentualNoPiso}%`);
+  assert.ok(h8.percentualNoPiso >= 35 && h8.percentualNoPiso <= 50, `8h piso esperado ~42%, obtido ${h8.percentualNoPiso}%`);
+  assert.ok(h9.percentualNoPiso >= 78 && h9.percentualNoPiso <= 92, `9h piso esperado ~85%, obtido ${h9.percentualNoPiso}%`);
+  assert.ok(h7.poligonoParede.length >= 3, "Deve calcular polígono da mancha na parede lateral às 7h");
+  assert.ok(h7.alcanceRealPisoM < h7.alcancePerpendicularSemRecorteM, "Parede lateral deve limitar o alcance no piso às 7h");
 
-  // Recomendações numéricas (beiral ~2 m e aletas verticais 1:1)
+  // Recomendações numéricas (beiral ~2 m e aletas verticais 1:1) sem jargão HSA/VSA no texto principal
   assert.ok(analise.recomendacoes.some((r) => /Beiral horizontal exigiria ~2/i.test(r.titulo)));
   assert.ok(analise.recomendacoes.some((r) => /Aletas verticais/i.test(r.titulo)));
+  for (const r of analise.recomendacoes) {
+    assert.doesNotMatch(r.detalhe, /\bHSA\b|\bVSA\b/);
+  }
 });
 
-test("Etapa 2 · Fachada sul com sol no verão em avaliarOfuscamentoQualitativo + PDF bloqueado sem cômodo + sem autonomia/NBR 15575", () => {
+test("Recado 17 · Relatório completo preservado (com e sem cômodo), sem bloqueio de PDF, sem rótulo Anexo, sem 420 fixo e confirmação de todas as 6 medidas", () => {
   const ofusc = wellnessLib.avaliarOfuscamentoQualitativo({
     orientacao: "S",
     percentualVidro: 25,
@@ -153,13 +160,55 @@ test("Etapa 2 · Fachada sul com sol no verão em avaliarOfuscamentoQualitativo 
     horasSolDiretoMaxDia: 5.3,
   });
   assert.notEqual(ofusc.nivel, "Baixo", "Fachada sul com 5,3 h de sol direto no verão não deve ter risco Baixo de ofuscamento");
+  assert.doesNotMatch(ofusc.resumo, /Leste\/Oeste/);
+
+  // Irradiância de pico na fachada calculada (Meinel + difusa), sem constante 420 arbitrária
+  const irr = solComodo.calcularIrradianciaPicoFachadaWm2({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 162,
+    perfilHorizonte: PERFIL_C4AC,
+  });
+  assert.ok(irr.picoWm2 > 250 && irr.picoWm2 < 700, `Irradiância de pico calculada inesperada: ${irr.picoWm2}`);
+  assert.match(irr.fonte, /Meinel/i);
 
   const wellnessRoute = fs.readFileSync(path.join(ROOT, "src/routes/wellness-analise-solar.tsx"), "utf8");
-  assert.match(wellnessRoute, /Configure e inclua pelo menos 1 cômodo/);
-  assert.match(wellnessRoute, /useState\(true\)/); // incluirAnexoTecnico marcado por padrão
+  assert.doesNotMatch(wellnessRoute, /Configure e inclua pelo menos 1 cômodo/);
+  assert.doesNotMatch(wellnessRoute, /incluirAnexoTecnico/);
+
+  const paginaWell = fs.readFileSync(path.join(ROOT, "src/components/laudo/PaginaWellnessInterno.tsx"), "utf8");
+  assert.doesNotMatch(paginaWell, /\?\s*420\s*:/);
+  assert.match(paginaWell, /todasMedidasConfirmadas/);
 
   const relatorio = fs.readFileSync(path.join(ROOT, "src/components/laudo/RelatorioLaudo.tsx"), "utf8");
   assert.doesNotMatch(relatorio, /Autonomia natural/);
   assert.doesNotMatch(relatorio, /"Nível na NBR 15575"/);
-  assert.match(relatorio, /Medidas de referência supostas/);
+  assert.doesNotMatch(relatorio, /Anexo:/);
+  assert.doesNotMatch(relatorio, /incluirAnexoTecnico/);
+
+  // Toda página que existia em 486ad7c continua existindo em listarPaginasLaudo (com e sem cômodo)
+  const ids486 = [
+    "laudo-capa",
+    "laudo-zona",
+    "laudo-ano",
+    "laudo-umidade",
+    "laudo-carta",
+    "laudo-horas",
+    "laudo-entorno",
+    "laudo-3d",
+    "laudo-comodos",
+    "laudo-recursos",
+    "laudo-plano",
+    "laudo-normas",
+  ];
+  for (const id of ids486) {
+    assert.ok(relatorio.includes(`id: "${id}"`), `listarPaginasLaudo deve manter a página ${id}`);
+  }
+  // E a nova página mensal + ordem do cômodo (sol -> luz -> vidro e ar)
+  assert.ok(relatorio.includes('id: "laudo-sol-mensal"'));
+  const idxSol = relatorio.indexOf("laudo-sol-comodo-${a.id}");
+  const idxLuz = relatorio.indexOf("laudo-luz-${a.id}");
+  const idxAr = relatorio.indexOf("laudo-ar-${a.id}");
+  assert.ok(idxSol > 0 && idxLuz > idxSol && idxAr > idxLuz, "Ordem do cômodo deve ser sol no cômodo -> luz natural -> vidro e ar");
 });

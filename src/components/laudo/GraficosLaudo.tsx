@@ -453,6 +453,7 @@ export function PlantaEntorno({
   observador,
   alvos,
   predios,
+  azimuteFachada,
 }: {
   entorno: EntornoMaquete | null;
   lat: number;
@@ -462,6 +463,7 @@ export function PlantaEntorno({
   observador?: { x: number; y: number } | null;
   alvos: { azimute: number; distancia: number; cor: string; x?: number; y?: number }[];
   predios: PredioSimulado[];
+  azimuteFachada?: number | null;
 }) {
   const S = 183 / raioM;
   const mLon = metrosPorGrauLon(lat);
@@ -528,6 +530,24 @@ export function PlantaEntorno({
           })}
       </g>
       <circle cx="200" cy="200" r="183" fill="none" stroke="#AEBBB4" />
+      {typeof azimuteFachada === "number" && Number.isFinite(azimuteFachada) && (() => {
+        const fx = ox + Math.sin(azimuteFachada * RAD) * 58;
+        const fy = oy - Math.cos(azimuteFachada * RAD) * 58;
+        return (
+          <g>
+            <line
+              x1={ox}
+              y1={oy}
+              x2={fx}
+              y2={fy}
+              stroke="#255841"
+              strokeWidth="3"
+              strokeDasharray="5 3"
+            />
+            <circle cx={fx} cy={fy} r="4.5" fill="#255841" stroke="#fff" strokeWidth="1.5" />
+          </g>
+        );
+      })()}
       {alvos.map((t) => {
         const [x, y] =
           t.x != null && t.y != null
@@ -592,45 +612,65 @@ export function GraficoSolMensal({ meses }: { meses: SolMesDia15[] }) {
   );
 }
 
-/** Planta baixa simples do cômodo em até 3 horários, com mancha solar recortada pelas paredes. */
+/** Planta baixa + elevação da parede lateral do cômodo em até 3 horários. */
 export function PlantaSolComodo({
   larguraM,
   comprimentoM,
+  peDireitoM = 2.7,
   horarios,
 }: {
   larguraM: number;
   comprimentoM: number;
+  peDireitoM?: number;
   horarios: PenetracaoSolarHorario[];
 }) {
   if (horarios.length === 0) return null;
+  const temParede = horarios.some((h) => h.poligonoParede.length >= 3);
   const cardW = 205;
   const gap = 22;
   const totalW = horarios.length * cardW + (horarios.length - 1) * gap;
-  const viewH = 235;
-  const boxW = 148;
-  const boxH = 148;
+  const boxW = 144;
+  const boxH = 122;
   const escala = Math.min(boxW / Math.max(1.5, larguraM), boxH / Math.max(1.5, comprimentoM));
   const rw = larguraM * escala;
   const rh = comprimentoM * escala;
+
+  const wallW = 144;
+  const wallH = 68;
+  const escalaWall = Math.min(
+    wallW / Math.max(1.5, comprimentoM),
+    wallH / Math.max(2.2, peDireitoM),
+  );
+  const ww = comprimentoM * escalaWall;
+  const wh = peDireitoM * escalaWall;
+  const viewH = temParede ? 316 : 210;
 
   return (
     <svg
       viewBox={`0 0 ${Math.max(440, totalW)} ${viewH}`}
       role="img"
-      aria-label="Planta baixa do cômodo com alcance do sol em 3 horários"
+      aria-label="Planta baixa e parede lateral do cômodo com alcance do sol em 3 horários"
     >
       {horarios.map((h, idx) => {
-        const ox = idx * (cardW + gap) + (cardW - rw) / 2;
-        const oy = 32;
+        const cx = idx * (cardW + gap) + cardW / 2;
+        const ox = cx - rw / 2;
+        const oy = 30;
         const jx1 = ox + h.janelaXInicioM * escala;
         const jx2 = ox + h.janelaXFimM * escala;
-        const pts = h.poligonoPiso
+        const ptsPiso = h.poligonoPiso
           .map((p) => `${(ox + p.x * escala).toFixed(1)},${(oy + p.y * escala).toFixed(1)}`)
           .join(" ");
+
+        const wx = cx - ww / 2;
+        const wy = oy + rh + 54;
+        const ptsParede = h.poligonoParede
+          .map((p) => `${(wx + p.x * escalaWall).toFixed(1)},${(wy + wh - p.y * escalaWall).toFixed(1)}`)
+          .join(" ");
+
         return (
           <g key={h.hora}>
-            <text x={ox + rw / 2} y={14} textAnchor="middle" className="b">
-              {`${h.horaLabel} · HSA ${formatarNumero(Math.abs(h.hsaGraus), 0)}°`}
+            <text x={cx} y={13} textAnchor="middle" className="b">
+              {`${h.horaLabel} · sol a ${formatarNumero(Math.abs(h.hsaGraus), 0)}° de lado`}
             </text>
             <rect
               x={ox}
@@ -639,22 +679,32 @@ export function PlantaSolComodo({
               height={rh}
               fill="#F7FAF8"
               stroke="#18221F"
-              strokeWidth="2"
+              strokeWidth="1.8"
             />
             {h.poligonoPiso.length >= 3 && (
               <polygon
-                points={pts}
+                points={ptsPiso}
                 fill="#E2A83A"
-                fillOpacity="0.58"
+                fillOpacity="0.62"
                 stroke="#B4690E"
                 strokeWidth="1.2"
               />
             )}
-            <line x1={jx1} y1={oy} x2={jx2} y2={oy} stroke="#2F6DB5" strokeWidth="5" />
-            <text x={(jx1 + jx2) / 2} y={oy - 6} textAnchor="middle">
+            {h.poligonoParede.length >= 3 && h.ladoParedeLateral && (
+              <line
+                x1={h.ladoParedeLateral === "direita" ? ox + rw : ox}
+                y1={oy + Math.min(...h.poligonoParede.map((p) => p.x)) * escala}
+                x2={h.ladoParedeLateral === "direita" ? ox + rw : ox}
+                y2={oy + Math.max(...h.poligonoParede.map((p) => p.x)) * escala}
+                stroke="#C9581A"
+                strokeWidth="4.5"
+              />
+            )}
+            <line x1={jx1} y1={oy} x2={jx2} y2={oy} stroke="#2F6DB5" strokeWidth="4.5" />
+            <text x={(jx1 + jx2) / 2} y={oy - 5} textAnchor="middle">
               janela
             </text>
-            <text x={ox + rw / 2} y={oy + rh + 14} textAnchor="middle">
+            <text x={cx} y={oy + rh + 13} textAnchor="middle">
               {`Larg. ${formatarNumero(larguraM, 1)} m`}
             </text>
             <text
@@ -665,14 +715,52 @@ export function PlantaSolComodo({
             >
               {`Prof. ${formatarNumero(comprimentoM, 1)} m`}
             </text>
-            <text x={ox + rw / 2} y={oy + rh + 30} textAnchor="middle" className="b">
-              {`Piso: até ${formatarNumero(h.alcanceRealPisoM, 1)} m`}
+            <text x={cx} y={oy + rh + 28} textAnchor="middle" className="b">
+              {`Piso: ${h.percentualNoPiso}% (até ${formatarNumero(h.alcanceRealPisoM, 1)} m)`}
             </text>
-            <text x={ox + rw / 2} y={oy + rh + 44} textAnchor="middle">
-              {h.atingeParedeLateral
-                ? `Bate na parede ${h.ladoParedeLateral}`
-                : `Sem recorte: ${formatarNumero(h.alcancePerpendicularSemRecorteM, 1)} m`}
-            </text>
+
+            {temParede && (
+              <g>
+                <text x={cx} y={wy - 6} textAnchor="middle">
+                  {h.poligonoParede.length >= 3
+                    ? `Parede ${h.ladoParedeLateral}: ${h.percentualNaParedeLateral}% do sol`
+                    : "Sem sol na parede lateral"}
+                </text>
+                <rect
+                  x={wx}
+                  y={wy}
+                  width={ww}
+                  height={wh}
+                  fill="#FAFBF9"
+                  stroke="#52605B"
+                  strokeWidth="1.3"
+                />
+                {h.poligonoParede.length >= 3 && (
+                  <polygon
+                    points={ptsParede}
+                    fill="#E28B3A"
+                    fillOpacity="0.62"
+                    stroke="#B4530E"
+                    strokeWidth="1.2"
+                  />
+                )}
+                <line x1={wx} y1={wy} x2={wx} y2={wy + wh} stroke="#2F6DB5" strokeWidth="3" />
+                <text x={wx} y={wy + wh + 12} textAnchor="start">
+                  janela
+                </text>
+                <text x={wx + ww} y={wy + wh + 12} textAnchor="end">
+                  {`${formatarNumero(comprimentoM, 1)} m`}
+                </text>
+                <text
+                  x={wx - 6}
+                  y={wy + wh / 2}
+                  textAnchor="middle"
+                  transform={`rotate(-90 ${wx - 6} ${wy + wh / 2})`}
+                >
+                  {`${formatarNumero(peDireitoM, 1)} m`}
+                </text>
+              </g>
+            )}
           </g>
         );
       })}

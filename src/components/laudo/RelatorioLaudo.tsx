@@ -58,6 +58,7 @@ import {
 } from "@/utils/duracaoSolar";
 import {
   calcularAnaliseSolComodo,
+  calcularIrradianciaPicoFachadaWm2,
   calcularSolMensalDia15,
 } from "@/utils/solComodo";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
@@ -81,45 +82,11 @@ export function listarPaginasLaudo(p: {
   ambientes: AmbienteWellnessConfigurado[];
   telhadoCompartilhado?: boolean;
   incluirPotencialCondominio?: boolean;
-  incluirAnexoTecnico?: boolean;
 }): PaginaListada[] {
   const mostrarRecursos = !p.telhadoCompartilhado || Boolean(p.incluirPotencialCondominio);
-  const comAnexo = p.incluirAnexoTecnico !== false;
-  if (p.ambientes.length > 0) {
-    const principais: PaginaListada[] = [
-      { id: "laudo-sol-mensal", nome: "1. Bate sol aqui? Quando?" },
-      { id: "laudo-sol-comodo", nome: "2. Até onde o sol entra no cômodo?" },
-      { id: "laudo-luz-comodo", nome: "3. O cômodo fica claro sem acender a luz?" },
-    ];
-    if (!comAnexo) return principais;
-    return [
-      ...principais,
-      { id: "laudo-zona", nome: "Anexo: Clima e zona bioclimática" },
-      ...(p.temClima
-        ? [
-            { id: "laudo-ano", nome: "Anexo: O ano mês a mês" },
-            { id: "laudo-umidade", nome: "Anexo: Umidade e mofo" },
-          ]
-        : []),
-      { id: "laudo-carta", nome: "Anexo: Carta solar" },
-      ...(p.temEntorno ? [{ id: "laudo-entorno", nome: "Anexo: Entorno" }] : []),
-      ...(p.temVista3D ? [{ id: "laudo-3d", nome: "Anexo: Vista 3D" }] : []),
-      { id: "laudo-comodos", nome: "Anexo: Materiais" },
-      ...p.ambientes.map((a) => ({ id: `laudo-ar-${a.id}`, nome: `Anexo: ${a.nome} (vidro e ar)` })),
-      ...(mostrarRecursos
-        ? [
-            {
-              id: "laudo-recursos",
-              nome: p.telhadoCompartilhado ? "Anexo: Potencial do condomínio" : "Anexo: Energia e água",
-            },
-          ]
-        : []),
-      { id: "laudo-plano", nome: "Anexo: Plano de ação" },
-      { id: "laudo-normas", nome: "Anexo: Normas e checklist" },
-    ];
-  }
   return [
     { id: "laudo-capa", nome: "Resumo" },
+    { id: "laudo-sol-mensal", nome: "Bate sol aqui? Quando?" },
     { id: "laudo-zona", nome: "Clima e zona bioclimática" },
     ...(p.temClima
       ? [
@@ -132,6 +99,11 @@ export function listarPaginasLaudo(p: {
     ...(p.temEntorno ? [{ id: "laudo-entorno", nome: "Entorno" }] : []),
     ...(p.temVista3D ? [{ id: "laudo-3d", nome: "Vista 3D" }] : []),
     { id: "laudo-comodos", nome: "Cômodos e materiais" },
+    ...p.ambientes.flatMap((a) => [
+      { id: `laudo-sol-comodo-${a.id}`, nome: `${a.nome}: sol no cômodo` },
+      { id: `laudo-luz-${a.id}`, nome: `${a.nome}: luz natural` },
+      { id: `laudo-ar-${a.id}`, nome: `${a.nome}: vidro e ar` },
+    ]),
     ...(mostrarRecursos
       ? [
           {
@@ -219,6 +191,8 @@ export type RelatorioLaudoProps = {
   economiaSolar: any;
   economiaAgua: any;
   fluxoSolar: any;
+  /** Aviso opcional de teste interno (ex.: PDF de validação com medidas fictícias). */
+  avisoTesteInterno?: string | null;
 };
 
 const n0 = (v: number) => formatarNumero(v, 0);
@@ -670,85 +644,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     </p>
   );
 
-  /* ── Capa ── */
-  const capa = (
-    <Folha key="laudo-capa" id="laudo-capa" className="capa">
-      <div className="cc">
-        {topo(p.cidade && p.uf ? `${p.cidade}, ${p.uf}` : "")}
-        <div className="miolo">
-          <h1>{p.nomeProjeto}</h1>
-          <p className="end">
-            {p.endereco}. {andarTexto}, fachada {fachada}. Zona Bioclimática {p.zona}.
-          </p>
-          <h2>{manchete}</h2>
-          <Numeros
-            itens={[
-              ["Zona bioclimática", p.zona, "ABNT NBR 15220-3:2024"],
-              [
-                "Sol direto",
-                textoDuracaoFaixa,
-                maxDur < 0.1 ? "a fachada recebe luz difusa" : "por dia, conforme a estação",
-              ],
-              p.risco
-                ? [
-                    "Risco de bolor",
-                    p.risco.mesesRiscoMofo === 0
-                      ? "Nenhum mês"
-                      : `${p.risco.mesesRiscoMofo} ${p.risco.mesesRiscoMofo === 1 ? "mês" : "meses"}`,
-                    "do ano, em paredes sem isolamento",
-                  ]
-                : ["Fachada", maiuscula(fachadaCurta), `azimute de ${Math.round(p.azimuteFachada)}°`],
-            ]}
-          />
-          <h2>Resumo para decidir</h2>
-          <p className="lead">{resumoCapa}</p>
-          <Numeros itens={resumoFachadaDinamico} />
-          <Secao titulo="Prioridades">
-            <ol>
-              {acoes.map((a) => (
-                <li key={a.titulo}>
-                  <b>{a.titulo}</b>
-                </li>
-              ))}
-            </ol>
-          </Secao>
-          <Secao titulo="Neste relatório">
-            <div className="sum">
-              {p.paginas.slice(1).map((x) => (
-                <a key={x.id} href={`#${x.id}`}>
-                  {x.nome}
-                  <span>{numero(x.id)}</span>
-                </a>
-              ))}
-            </div>
-          </Secao>
-          {avisoPredios}
-          <p className="nota">
-            {p.relevoAntigo && p.anoRelevo && (
-              <>
-                <b>Data do relevo: {p.anoRelevo}.</b> Obras ou árvores posteriores devem ser confirmadas
-                no Simulador 3D Real e em vistoria.{" "}
-              </>
-            )}
-            {temRecursos
-              ? "Estudo preliminar de apoio à decisão: áreas, implantação, sombreamentos recentes e premissas tarifárias devem ser confirmados em vistoria e projeto executivo."
-              : "Estudo preliminar de apoio à decisão: áreas, implantação e sombreamentos recentes devem ser confirmados em vistoria e projeto executivo."}
-          </p>
-        </div>
-        {pe("laudo-capa", [
-      `${p.relevoReal ? "Trajetória solar e relevo por satélite" : "Trajetória solar calculada"}${
-        p.anoRelevo
-          ? `${p.relevoReal ? "" : ", relevo"} de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
-          : ""
-      }`,
-      valido(p.coberturaMascara) ? `Máscara do prédio: ${Math.round(p.coberturaMascara * 100)}%` : "",
-      valido(p.cotaBaseM) ? `Cota do terreno: ${n0(p.cotaBaseM)} m` : "",
-    ]
-      .filter(Boolean)
-      .join(". "))}
-      </div>
-    </Folha>
-  );
+  const avisoTeste = p.avisoTesteInterno ? (
+    <p className="aviso">
+      <b>Teste interno:</b> {p.avisoTesteInterno}
+    </p>
+  ) : null;
 
   /* ── Zona ── */
   const diretrizes = (detalhadas: any, simples: any, texto: string): [string, string][] =>
@@ -1333,6 +1233,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               poligonoXY={p.mapaBruto?.poligonoXY}
               observador={p.mapaBruto?.observador}
               predios={p.prediosSimulados}
+              azimuteFachada={p.azimuteFachada}
               alvos={lidos
                 .filter((s) => s.pico?.distanciaObstaculoMetros != null)
                 .map((s) => ({
@@ -1519,9 +1420,33 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     "NBR 15575 e NBR 15220",
   );
 
-  /* ── Interiores ── */
-  const interiores = p.ambientes.map((a) => {
+  /* ── Interiores (por cômodo adicionado ao A4: Sol no cômodo → Luz natural → Vidro e ar) ── */
+  const irradianciaFachada =
+    valido(p.lat) && valido(p.lng)
+      ? calcularIrradianciaPicoFachadaWm2({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+        })
+      : null;
+
+  const solMensal =
+    valido(p.lat) && valido(p.lng)
+      ? calcularSolMensalDia15({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+          passoMin: 1,
+        })
+      : null;
+
+  const interiores = p.ambientes.flatMap((a) => {
     const c = a.config;
+    const medJ = obterMedidasJanela(c);
     const d = calcularDiagnosticoWellnessInterno({
       config: c,
       fachada: p.rotuloFachada,
@@ -1531,169 +1456,282 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       chuvaAnualMm: estacao?.chuvaAnualMm ?? null,
       estacaoInmetNome: estacao?.nome ?? null,
       extremosClima: p.extremos,
-      horasSolDiretoMaxDia: maxDur,
+      horasSolDiretoMaxDia: solMensal?.maxHorasDia ?? maxDur,
+      irradianciaPicoFachadaWm2: irradianciaFachada?.picoWm2 ?? null,
+      fonteIrradianciaPico: irradianciaFachada?.fonte ?? null,
     });
+    const analiseSol =
+      valido(p.lat) && valido(p.lng)
+        ? calcularAnaliseSolComodo({
+            lat: p.lat,
+            lng: p.lng,
+            uf: p.uf,
+            azimuteFachada: p.azimuteFachada,
+            perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+            dimensoes: {
+              comprimentoM: c.comprimentoM,
+              larguraM: c.larguraM,
+              peDireitoM: c.peDireitoM,
+              larguraJanelaM: medJ.larguraJanelaM,
+              peitorilM: medJ.peitorilM,
+              topoJanelaM: medJ.topoJanelaM,
+              posicaoJanela: medJ.posicaoJanela,
+            },
+            mesReferencia: solMensal?.mesPico.mes ?? 12,
+            diaReferencia:
+              solMensal?.mesPico.mes === 12 || solMensal?.mesPico.mes === 6 ? 21 : 15,
+          })
+        : null;
+
     const luz = d.cenariosLuzNatural;
     const base = (
       <p className="base">
-        {c.modoBase === "projeto"
-          ? "Dimensões informadas do projeto"
-          : "Cômodo-tipo de referência, a confirmar com a planta executiva"}
-        : {n1(c.comprimentoM)} × {n1(c.larguraM)} × {n1(c.peDireitoM)} m ({n1(d.volumeM3)} m³),{" "}
-        {n1(d.areaVidroM2)} m² de vidro ({c.percentualVidro}%), {c.ocupantes}{" "}
+        Medidas informadas (largura × profundidade × pé-direito): {n1(c.larguraM)} ×{" "}
+        {n1(c.comprimentoM)} × {n1(c.peDireitoM)} m ({n1(d.volumeM3)} m³), janela de{" "}
+        {n1(medJ.larguraJanelaM)} m (peitoril {n1(medJ.peitorilM)} m, topo {n1(medJ.topoJanelaM)} m,{" "}
+        {formatarNumero(medJ.areaVidroM2, 2)} m² de vidro), {c.ocupantes}{" "}
         {c.ocupantes === 1 ? "ocupante" : "ocupantes"}.
       </p>
     );
     const dec = (x: number) => formatarNumero(x, 2);
-    return [
-      pagina(
-        `laudo-ar-${a.id}`,
-        `${a.nome}: vidro e ar`,
-        `${
-          d.vidroCondensaInverno
-            ? "O vidro previsto pode suar no inverno"
-            : "O vidro previsto não deve suar nas noites de projeto"
-        }${d.vidroCondensaInverno === (d.statusCo2 !== "otimo") ? ", e" : ", mas"} ${
-          d.statusCo2 === "otimo"
-            ? "a ventilação prevista mantém o ar em boa faixa."
-            : d.statusCo2 === "atencao"
-              ? "o ar passa da meta de conforto após 8 horas de uso."
-              : "o ar fica carregado após 8 horas de uso."
-        }`,
-        <>
-          {base}
-          <Secao titulo="Vidro previsto e alternativa">
+
+    const fraseSolComodo = (() => {
+      if (!analiseSol || analiseSol.horariosDestaque.length === 0) {
+        return "Não há entrada de sol direto no cômodo na data de referência.";
+      }
+      const hs = analiseSol.horariosDestaque;
+      const bateParede = hs.some((h) => h.atingeParedeLateral && h.percentualNaParedeLateral >= 10);
+      const ladoPred = hs.find((h) => h.ladoParedeLateral)?.ladoParedeLateral ?? "lateral";
+      if (bateParede) {
+        const resumoHoras = hs
+          .map((h) => `${h.percentualNoPiso}% no piso às ${h.horaLabel}`)
+          .join(", ");
+        return `Em ${analiseSol.dataReferenciaLabel}, parte importante do sol bate na parede ${ladoPred} (de quem olha para fora): ${resumoHoras} — o restante incide sobre a parede lateral.`;
+      }
+      const maxPiso = Math.max(...hs.map((h) => h.alcanceRealPisoM));
+      return `Em ${analiseSol.dataReferenciaLabel}, o sol entra no piso até ${n1(maxPiso)} m a partir da janela.`;
+    })();
+
+    const pagSolComodo = pagina(
+      `laudo-sol-comodo-${a.id}`,
+      `${a.nome}: até onde o sol entra?`,
+      fraseSolComodo,
+      <>
+        {avisoTeste}
+        <p className="base">
+          Cômodo de {n1(c.larguraM)} × {n1(c.comprimentoM)} m (largura × profundidade), pé-direito{" "}
+          {n1(c.peDireitoM)} m; janela de {n1(medJ.larguraJanelaM)} m, peitoril {n1(medJ.peitorilM)}{" "}
+          m, topo {n1(medJ.topoJanelaM)} m, posição {medJ.posicaoJanela}
+          {medJ.posicaoJanela === "centro" ? " (padrão)" : ""}.
+        </p>
+        {analiseSol && analiseSol.horariosDestaque.length > 0 && (
+          <>
+            <Secao titulo={`Planta baixa e parede lateral em ${analiseSol.dataReferenciaLabel} (3 horários automáticos)`}>
+              <PlantaSolComodo
+                larguraM={c.larguraM}
+                comprimentoM={c.comprimentoM}
+                peDireitoM={c.peDireitoM}
+                horarios={analiseSol.horariosDestaque}
+              />
+            </Secao>
             <div className="rolar">
               <Tabela
-                className="vi"
-                cabecalho={["", `${d.vidroAtual.nome} (previsto)`, "Insulado Low-E SKN 165 (alto padrão)"]}
-                linhas={[
-                  [
-                    "Perda de calor no inverno",
-                    `${n0(d.perdaInvernoAtualW)} W`,
-                    <>
-                      <b>{n0(d.perdaInvernoLowEW)} W</b>
-                      {d.reducaoPerdaInvernoPct > 0 && ` (${d.reducaoPerdaInvernoPct}% menor)`}
-                    </>,
-                  ],
-                  [
-                    "Pico de calor no verão",
-                    `${n0(d.ganhoVeraoAtualW)} W`,
-                    <>
-                      <b>{n0(d.ganhoVeraoLowEW)} W</b>
-                      {d.reducaoGanhoVeraoPct > 0 && ` (${d.reducaoGanhoVeraoPct}% menor)`}
-                    </>,
-                  ],
-                  ["Face interna do vidro", `${n1(d.tempSupVidroAtualC)} °C`, <b key="f">{n1(d.tempSupVidroLowEC)} °C</b>],
-                  ["Transmitância U (W/m²·K)", n1(d.vidroAtual.u), n1(d.vidroRefLowE.u)],
-                  ["Fator solar (FS)", dec(d.vidroAtual.fs), dec(d.vidroRefLowE.fs)],
-                  ["Transmissão de luz (Tv)", dec(d.vidroAtual.tv), dec(d.vidroRefLowE.tv)],
+                cabecalho={[
+                  "Horário",
+                  "Ângulo lateral",
+                  "Altura do sol",
+                  "Alcance livre",
+                  "No piso",
+                  "Na parede lateral",
                 ]}
+                linhas={analiseSol.horariosDestaque.map((h) => [
+                  <b>{h.horaLabel}</b>,
+                  `${n1(Math.abs(h.hsaGraus))}°`,
+                  `${n1(h.elevacaoGraus)}°`,
+                  `${n1(h.alcancePerpendicularSemRecorteM)} m`,
+                  <b>{`${h.percentualNoPiso}% (até ${n1(h.alcanceRealPisoM)} m)`}</b>,
+                  h.poligonoParede.length >= 3
+                    ? `${h.percentualNaParedeLateral}% na parede ${h.ladoParedeLateral} (até ${n1(h.alcanceParedeProfM)} m)`
+                    : "Não atinge",
+                ])}
               />
             </div>
-            <p className="base">
-              {d.vidroCondensaInverno
-                ? `A face interna estimada (${n1(d.tempSupVidroAtualC)} °C) cai abaixo do ponto de orvalho (${n1(d.pontoOrvalhoC)} °C) em noites de projeto: o vidro condensa e causa desconforto radiante. O vidro duplo insulado elimina o fenômeno.`
-                : d.reducaoGanhoVeraoPct > 0
-                  ? `No verão, o ganho de pico pela abertura (${n0(d.ganhoVeraoAtualW)} W) pode ser reduzido em ${d.reducaoGanhoVeraoPct}% com vidro Low-E seletivo combinado a proteção solar externa (brise ou beiral).`
-                  : "O vidro previsto já está no nível da alternativa. Proteção solar externa (brise ou beiral) reduz ainda mais o ganho no verão."}
-            </p>
+          </>
+        )}
+        {analiseSol && analiseSol.recomendacoes.length > 0 && (
+          <Secao titulo="Recomendações com base nos números calculados">
+            {analiseSol.recomendacoes.map((rec) => (
+              <p key={rec.titulo} className="base">
+                <b>{rec.titulo}:</b> {rec.detalhe}
+              </p>
+            ))}
           </Secao>
-          <Secao titulo="Qualidade do ar">
-            <Numeros
-              itens={[
+        )}
+        <p className="nota">
+          Cálculo geométrico 3D a partir dos ângulos de sombra horizontal (HSA) e vertical (VSA),
+          considerando o limite físico das paredes do cômodo (parede direita/esquerda referida a
+          quem olha para fora pela janela). Medidas sempre na ordem largura × profundidade.
+        </p>
+      </>,
+      "Geometria solar 3D no cômodo (piso e parede lateral)",
+    );
+
+    const pagLuz = pagina(
+      `laudo-luz-${a.id}`,
+      `${a.nome}: luz natural`,
+      `${
+        luz.complementoArtificialLux > 0
+          ? "Em dia nublado, o cômodo precisa de luz artificial para chegar à meta."
+          : "O cômodo atinge a meta de luz mesmo em dia nublado."
+      }${luz.alertaOfuscamentoDireto ? " Com sol direto, precisa de brise ou persiana." : ""}`,
+      <>
+        {avisoTeste}
+        {base}
+        <Numeros
+          itens={[
+            [
+              "Dia nublado (média)",
+              `${n0(luz.luxNublado)} lux`,
+              luz.complementoArtificialLux > 0
+                ? `meta de ${luz.metaLuxNbr8995} lux: faltam ${n0(luz.complementoArtificialLux)} lux`
+                : `atende à meta de ${luz.metaLuxNbr8995} lux`,
+            ],
+            ["Dia ensolarado (difusa)", `${n0(luz.luxCeuClaroDifuso)} lux`, "média estimada no cômodo"],
+            ["Fator de luz diurna (FLD)", `${dec(d.fldPct)}%`, "média do cômodo (BRE/Lynes)"],
+          ]}
+        />
+        <Secao titulo="Desempenho">
+          <Tabela
+            className="d2"
+            cabecalho={["Indicador", "Resultado"]}
+            linhas={[
+              ["Fator de luz diurna (FLD médio)", `${dec(d.fldPct)}% (média do cômodo, não o valor na mesa ou no fundo)`],
+              ["Risco de ofuscamento", `${d.ofuscamento.nivel} — ${d.ofuscamento.resumo}`],
+              [
+                "Sol direto na janela",
+                luz.luxSolDiretoPico
+                  ? `Cerca de ${n0(luz.luxSolDiretoPico)} lux. ${luz.alertaOfuscamentoDireto ? "Acima de 1.000 lux, usar brise ou persiana." : "Sem ofuscamento."}`
+                  : "Sem sol direto prolongado; luz difusa confortável.",
+              ],
+              [
+                "Céu visível considerado",
+                d.usouObstrucaoDsm
+                  ? `${Math.round(d.anguloCeuUsado)}°, conforme o relevo do entorno`
+                  : "90°, sem obstrução",
+              ],
+            ]}
+          />
+        </Secao>
+        <p className="aviso">
+          <b>Importante:</b> os valores acima representam a <b>média do cômodo</b> pelo método
+          BRE/Lynes, e não a iluminância pontual sobre a mesa ou no fundo do ambiente (que cai com
+          a distância da janela).
+        </p>
+        <Secao titulo="Luz e sono">
+          <Duo
+            itens={[
+              ["Durante o dia", d.prescricaoCircadiana.diurna],
+              ["À noite", d.prescricaoCircadiana.noturna],
+            ]}
+          />
+        </Secao>
+        <Secao titulo="Como calculamos">
+          <p>
+            BRE/Lynes (1979) para céu encoberto (CIE Overcast, 10 klux, NBR 15215), meta de
+            iluminância média pela NBR 8995-1 e recomendações circadianas WELL v2 (L03).
+          </p>
+        </Secao>
+      </>,
+      "BRE/Lynes (1979), NBR 8995-1, NBR 15215 e WELL v2 (L03)",
+    );
+
+    const pagAr = pagina(
+      `laudo-ar-${a.id}`,
+      `${a.nome}: vidro e ar`,
+      `${
+        d.vidroCondensaInverno
+          ? "O vidro previsto pode suar no inverno"
+          : "O vidro previsto não deve suar nas noites de projeto"
+      }${d.vidroCondensaInverno === (d.statusCo2 !== "otimo") ? ", e" : ", mas"} ${
+        d.statusCo2 === "otimo"
+          ? "a ventilação prevista mantém o ar em boa faixa."
+          : d.statusCo2 === "atencao"
+            ? "o ar passa da meta de conforto após 8 horas de uso."
+            : "o ar fica carregado após 8 horas de uso."
+      }`,
+      <>
+        {avisoTeste}
+        {base}
+        <Secao titulo="Vidro previsto e alternativa">
+          <div className="rolar">
+            <Tabela
+              className="vi"
+              cabecalho={["", `${d.vidroAtual.nome} (previsto)`, "Insulado Low-E SKN 165 (alto padrão)"]}
+              linhas={[
                 [
-                  "CO₂ após 8 horas",
-                  `${n0(d.co2FinalPpm)} ppm`,
-                  d.statusCo2 === "otimo"
-                    ? "dentro da meta WELL v2 (até 800 ppm)"
-                    : d.statusCo2 === "atencao"
-                      ? "dentro da NBR 17037, acima da meta WELL"
-                      : "acima do limite da NBR 17037 (Δ acima de 700 ppm)",
+                  "Perda de calor no inverno",
+                  `${n0(d.perdaInvernoAtualW)} W`,
+                  <>
+                    <b>{n0(d.perdaInvernoLowEW)} W</b>
+                    {d.reducaoPerdaInvernoPct > 0 && ` (${d.reducaoPerdaInvernoPct}% menor)`}
+                  </>,
                 ],
-                ["Renovação adotada", `${dec(d.achAtual)} ACH`, "trocas de ar por hora"],
                 [
-                  "Vazão recomendada",
-                  `${d.vazaoRecomendadaM3h} m³/h`,
-                  `${dec(d.achRecomendado)} ACH, para a meta WELL de 800 ppm`,
+                  "Pico de calor no verão",
+                  `${n0(d.ganhoVeraoAtualW)} W`,
+                  <>
+                    <b>{n0(d.ganhoVeraoLowEW)} W</b>
+                    {d.reducaoGanhoVeraoPct > 0 && ` (${d.reducaoGanhoVeraoPct}% menor)`}
+                  </>,
                 ],
+                ["Face interna do vidro", `${n1(d.tempSupVidroAtualC)} °C`, <b key="f">{n1(d.tempSupVidroLowEC)} °C</b>],
+                ["Transmitância U (W/m²·K)", n1(d.vidroAtual.u), n1(d.vidroRefLowE.u)],
+                ["Fator solar (FS)", dec(d.vidroAtual.fs), dec(d.vidroRefLowE.fs)],
+                ["Transmissão de luz (Tv)", dec(d.vidroAtual.tv), dec(d.vidroRefLowE.tv)],
               ]}
             />
-          </Secao>
+          </div>
           <p className="base">
-            <b>Na prática:</b>{" "}
-            {d.deltaTInv >= 8 || c.ventilacao === "fechado"
-              ? `prever ERV entálpico silencioso (menos de 25 dBA), com filtragem MERV 13 / F7, para renovar ${d.vazaoRecomendadaM3h} m³/h sem perda térmica.`
-              : `prever ventilação cruzada efetiva ou renovação dedicada de ${d.vazaoRecomendadaM3h} m³/h durante uso prolongado.`}{" "}
-            Geração adotada: {d.geracaoLh} L/h por pessoa.
+            {d.vidroCondensaInverno
+              ? `A face interna estimada (${n1(d.tempSupVidroAtualC)} °C) cai abaixo do ponto de orvalho (${n1(d.pontoOrvalhoC)} °C) em noites de projeto: o vidro condensa e causa desconforto radiante. O vidro duplo insulado elimina o fenômeno.`
+              : d.reducaoGanhoVeraoPct > 0
+                ? `No verão, o ganho de pico pela abertura (${n0(d.ganhoVeraoAtualW)} W, calculado com irradiância de pico de ${d.radiacaoPicoWm2} W/m² em ${d.fonteIrradianciaPico}) pode ser reduzido em ${d.reducaoGanhoVeraoPct}% com vidro Low-E seletivo combinado a proteção solar externa (brise ou beiral).`
+                : `O vidro previsto já está no nível da alternativa (irradiância de pico de ${d.radiacaoPicoWm2} W/m² em ${d.fonteIrradianciaPico}). Proteção solar externa (brise ou beiral) reduz ainda mais o ganho no verão.`}
           </p>
-        </>,
-        `EN 410, EN 673, NBR 17037:2023, WELL v2. Projeto: ${n1(d.tempProjInvernoC)} °C e ${n1(d.tempProjVeraoC)} °C (${d.fonteTemperaturas})`,
-      ),
-      pagina(
-        `laudo-luz-${a.id}`,
-        `${a.nome}: luz natural`,
-        `${
-          luz.complementoArtificialLux > 0
-            ? "Em dia nublado, o cômodo precisa de luz artificial para chegar à meta."
-            : "O cômodo atinge a meta de luz mesmo em dia nublado."
-        }${luz.alertaOfuscamentoDireto ? " Com sol direto, precisa de brise ou persiana." : ""}`,
-        <>
-          {base}
+        </Secao>
+        <Secao titulo="Qualidade do ar">
           <Numeros
             itens={[
               [
-                "Dia nublado (média)",
-                `${n0(luz.luxNublado)} lux`,
-                luz.complementoArtificialLux > 0
-                  ? `meta de ${luz.metaLuxNbr8995} lux: faltam ${n0(luz.complementoArtificialLux)} lux`
-                  : `atende à meta de ${luz.metaLuxNbr8995} lux`,
+                "CO₂ após 8 horas",
+                `${n0(d.co2FinalPpm)} ppm`,
+                d.statusCo2 === "otimo"
+                  ? "dentro da meta WELL v2 (até 800 ppm)"
+                  : d.statusCo2 === "atencao"
+                    ? "dentro da NBR 17037, acima da meta WELL"
+                    : "acima do limite da NBR 17037 (Δ acima de 700 ppm)",
               ],
-              ["Dia ensolarado (difusa)", `${n0(luz.luxCeuClaroDifuso)} lux`, "média estimada no cômodo"],
-              ["Fator de luz diurna (FLD)", `${dec(d.fldPct)}%`, "média do cômodo (BRE/Lynes)"],
+              ["Renovação adotada", `${dec(d.achAtual)} ACH`, "trocas de ar por hora"],
+              [
+                "Vazão recomendada",
+                `${d.vazaoRecomendadaM3h} m³/h`,
+                `${dec(d.achRecomendado)} ACH, para a meta WELL de 800 ppm`,
+              ],
             ]}
           />
-          <Secao titulo="Desempenho">
-            <Tabela
-              className="d2"
-              cabecalho={["Indicador", "Resultado"]}
-              linhas={[
-                ["Fator de luz diurna (FLD médio)", `${dec(d.fldPct)}% (média do cômodo, não o valor na mesa ou no fundo)`],
-                ["Risco de ofuscamento", d.ofuscamento.nivel],
-                [
-                  "Sol direto na janela",
-                  luz.luxSolDiretoPico
-                    ? `Cerca de ${n0(luz.luxSolDiretoPico)} lux. ${luz.alertaOfuscamentoDireto ? "Acima de 1.000 lux, usar brise ou persiana." : "Sem ofuscamento."}`
-                    : "Sem sol direto prolongado; luz difusa confortável.",
-                ],
-                [
-                  "Céu visível considerado",
-                  d.usouObstrucaoDsm
-                    ? `${Math.round(d.anguloCeuUsado)}°, conforme o relevo do entorno`
-                    : "90°, sem obstrução",
-                ],
-              ]}
-            />
-          </Secao>
-          <Secao titulo="Luz e sono">
-            <Duo
-              itens={[
-                ["Durante o dia", d.prescricaoCircadiana.diurna],
-                ["À noite", d.prescricaoCircadiana.noturna],
-              ]}
-            />
-          </Secao>
-          <Secao titulo="Como calculamos">
-            <p>
-              EN 410 e 673 para o vidro, balanço de massa de CO₂ (ABNT NBR 17037:2023), BRE/Lynes
-              (1979) para céu encoberto (CIE Overcast, 10 klux, NBR 15215), estimativa solar direta
-              (INI-C / IES LM-83) e série INMET local.
-            </p>
-          </Secao>
-        </>,
-        "NBR 15215, NBR 15575 e WELL v2 (L03)",
-      ),
-    ];
+        </Secao>
+        <p className="base">
+          <b>Na prática:</b>{" "}
+          {d.deltaTInv >= 8 || c.ventilacao === "fechado"
+            ? `prever ERV entálpico silencioso (menos de 25 dBA), com filtragem MERV 13 / F7, para renovar ${d.vazaoRecomendadaM3h} m³/h sem perda térmica.`
+            : `prever ventilação cruzada efetiva ou renovação dedicada de ${d.vazaoRecomendadaM3h} m³/h durante uso prolongado.`}{" "}
+          Geração adotada: {d.geracaoLh} L/h por pessoa.
+        </p>
+      </>,
+      `EN 410, EN 673, NBR 17037:2023, WELL v2. Projeto: ${n1(d.tempProjInvernoC)} °C e ${n1(d.tempProjVeraoC)} °C (${d.fonteTemperaturas})`,
+    );
+
+    return [pagSolComodo, pagLuz, pagAr];
   });
 
   /* ── Energia e água ── */
@@ -1980,285 +2018,213 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     "Síntese preliminar, condicionada à validação em projeto e vistoria",
   );
 
-  /* ── Relatório principal em 3 páginas (quando há cômodo configurado) ── */
-  const ambientePrincipal = p.ambientes[0] ?? null;
-  const solMensal =
-    ambientePrincipal && valido(p.lat) && valido(p.lng)
-      ? calcularSolMensalDia15({
-          lat: p.lat,
-          lng: p.lng,
-          uf: p.uf,
-          azimuteFachada: p.azimuteFachada,
-          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
-          passoMin: 1,
-        })
-      : null;
+  /* ── Capa (Resumo + Foto de satélite / esquema dos obstáculos) ── */
+  const alvosMapaCapa = lidos
+    .filter((s) => s.pico?.distanciaObstaculoMetros != null)
+    .map((s) => ({
+      azimute: s.pico.azimute,
+      distancia: s.pico.distanciaObstaculoMetros,
+      x: s.pico.ponto?.x,
+      y: s.pico.ponto?.y,
+      cor: s === principal ? "#A83246" : s.afetaReal ? "#B4690E" : "#52605B",
+    }));
+  const podeMostrarPlantaCapa = !p.mapaAereo && coord && (alvosMapaCapa.length > 0 || Boolean(p.entornoPlanta));
+  const temMapaNaCapa = Boolean(p.mapaAereo) || podeMostrarPlantaCapa;
 
-  const medidasJanelaPrincipal = ambientePrincipal
-    ? obterMedidasJanela(ambientePrincipal.config)
-    : null;
+  const blocoSumario = (
+    <Secao titulo="Neste relatório">
+      <div className="sum">
+        {p.paginas.slice(1).map((x) => (
+          <a key={x.id} href={`#${x.id}`}>
+            {x.nome}
+            <span>{numero(x.id)}</span>
+          </a>
+        ))}
+      </div>
+    </Secao>
+  );
 
-  const analiseComodoPrincipal =
-    ambientePrincipal && medidasJanelaPrincipal && valido(p.lat) && valido(p.lng)
-      ? calcularAnaliseSolComodo({
-          lat: p.lat,
-          lng: p.lng,
-          uf: p.uf,
-          azimuteFachada: p.azimuteFachada,
-          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
-          dimensoes: {
-            comprimentoM: ambientePrincipal.config.comprimentoM,
-            larguraM: ambientePrincipal.config.larguraM,
-            peDireitoM: ambientePrincipal.config.peDireitoM,
-            larguraJanelaM: medidasJanelaPrincipal.larguraJanelaM,
-            peitorilM: medidasJanelaPrincipal.peitorilM,
-            topoJanelaM: medidasJanelaPrincipal.topoJanelaM,
-            posicaoJanela: medidasJanelaPrincipal.posicaoJanela,
-          },
-          mesReferencia: solMensal?.mesPico.mes ?? 12,
-          diaReferencia:
-            solMensal?.mesPico.mes === 12 || solMensal?.mesPico.mes === 6 ? 21 : 15,
-        })
-      : null;
-
-  const diagPrincipal = ambientePrincipal
-    ? calcularDiagnosticoWellnessInterno({
-        config: ambientePrincipal.config,
-        fachada: p.rotuloFachada,
-        zonaCodigo: p.zonaCodigo,
-        anguloObstrucaoDsmGraus: p.obstrucao?.anguloObstrucaoGraus ?? null,
-        pontoOrvalhoC: p.risco?.pontoOrvalhoC,
-        chuvaAnualMm: estacao?.chuvaAnualMm ?? null,
-        estacaoInmetNome: estacao?.nome ?? null,
-        extremosClima: p.extremos,
-        horasSolDiretoMaxDia: solMensal?.maxHorasDia ?? maxDur,
-      })
-    : null;
-
-  const paginaSolMensal =
-    ambientePrincipal && solMensal && medidasJanelaPrincipal
-      ? pagina(
-          "laudo-sol-mensal",
-          "Bate sol aqui? Quando?",
-          `${solMensal.periodoAnual.resumoTexto} No mês de maior sol (${solMensal.mesPico.mesNome.toLowerCase()}), são cerca de ${formatarDuracaoHorasBr(solMensal.maxHorasDia)} de sol direto por dia.`,
-          <>
-            <p className="end">
-              <b>{p.nomeProjeto}</b> — {p.endereco}. {andarTexto}, fachada {fachada}. Cômodo:{" "}
-              <b>{ambientePrincipal.nome}</b> ({n1(ambientePrincipal.config.comprimentoM)} ×{" "}
-              {n1(ambientePrincipal.config.larguraM)} m, janela{" "}
-              {n1(medidasJanelaPrincipal.larguraJanelaM)} ×{" "}
-              {n1(medidasJanelaPrincipal.topoJanelaM - medidasJanelaPrincipal.peitorilM)} m).
-            </p>
-            {medidasJanelaPrincipal.medidasSupostas && (
-              <p className="aviso">
-                <b>Medidas de referência supostas:</b> as dimensões do cômodo ou da janela não foram
-                informadas pelo projeto; confirme no local para resultado exato.
-              </p>
-            )}
-            <Numeros
-              itens={[
-                [
-                  "Período com sol",
-                  solMensal.periodoAnual.anoTodo
-                    ? "Ano todo"
-                    : solMensal.periodoAnual.temSolNoAno
-                      ? `${solMensal.periodoAnual.inicioTexto} a ${solMensal.periodoAnual.fimTexto}`
-                      : "Nenhum",
-                  "sol direto na fachada (critério ≤ 85°)",
-                ],
-                [
-                  "Mês com mais sol",
-                  formatarDuracaoHorasBr(solMensal.maxHorasDia),
-                  `em ${solMensal.mesPico.mesNome.toLowerCase()} (dia 15)`,
-                ],
-                [
-                  "Janela analisada",
-                  `${formatarNumero(medidasJanelaPrincipal.areaVidroM2, 2)} m²`,
-                  `posição: ${medidasJanelaPrincipal.posicaoJanela}${medidasJanelaPrincipal.posicaoJanela === "centro" ? " (padrão)" : ""}`,
-                ],
-              ]}
-            />
-            <Secao titulo="Duração de sol direto no dia 15 de cada mês (horas/dia)">
-              <GraficoSolMensal meses={solMensal.meses} />
-            </Secao>
-            <div className="rolar">
-              <Tabela
-                className="mes"
-                cabecalho={["Mês (dia 15)", ...solMensal.meses.map((m) => m.mesCurto)]}
-                linhas={[
-                  [
-                    "Sol direto (h)",
-                    ...solMensal.meses.map((m) =>
-                      m.horasSolComVizinhos < 0.05 ? "0" : n1(m.horasSolComVizinhos),
-                    ),
-                  ],
-                ]}
-              />
+  const capa = (
+    <Folha key="laudo-capa" id="laudo-capa" className="capa">
+      <div className="cc">
+        {topo(p.cidade && p.uf ? `${p.cidade}, ${p.uf}` : "")}
+        <div className="miolo">
+          <h1>{p.nomeProjeto}</h1>
+          <p className="end">
+            {p.endereco}. {andarTexto}, fachada {fachada}. Zona Bioclimática {p.zona}.
+          </p>
+          {avisoTeste}
+          <h2>{manchete}</h2>
+          <Numeros
+            itens={[
+              ["Zona bioclimática", p.zona, "ABNT NBR 15220-3:2024"],
+              [
+                "Sol direto",
+                textoDuracaoFaixa,
+                maxDur < 0.1 ? "a fachada recebe luz difusa" : "por dia, conforme a estação",
+              ],
+              p.risco
+                ? [
+                    "Risco de bolor",
+                    p.risco.mesesRiscoMofo === 0
+                      ? "Nenhum mês"
+                      : `${p.risco.mesesRiscoMofo} ${p.risco.mesesRiscoMofo === 1 ? "mês" : "meses"}`,
+                    "do ano, em paredes sem isolamento",
+                  ]
+                : ["Fachada", maiuscula(fachadaCurta), `azimute de ${Math.round(p.azimuteFachada)}°`],
+            ]}
+          />
+          {temMapaNaCapa && (
+            <div className={`capa-mapa${p.mapaAereo ? " foto-sat" : ""}`}>
+              <div className="capa-mapa-vis">
+                {p.mapaAereo ? (
+                  <div className="mapa">{p.mapaAereo}</div>
+                ) : (
+                  <PlantaEntorno
+                    entorno={p.entornoPlanta}
+                    lat={Number(p.lat)}
+                    lng={Number(p.lng)}
+                    raioM={alcanceSombraM}
+                    poligonoXY={p.mapaBruto?.poligonoXY}
+                    observador={p.mapaBruto?.observador}
+                    predios={p.prediosSimulados}
+                    azimuteFachada={p.azimuteFachada}
+                    alvos={alvosMapaCapa}
+                  />
+                )}
+              </div>
+              <div className="capa-mapa-info">
+                <h3>
+                  {p.mapaAereo
+                    ? "Entorno por satélite e obstáculos"
+                    : "Esquema dos obstáculos no entorno"}
+                </h3>
+                <p>
+                  Imóvel marcado no centro, direção da fachada {fachada} e linhas até os obstáculos
+                  lidos no relevo (raio de {n0(alcanceSombraM)} m).
+                  {principal?.pico?.distanciaObstaculoMetros != null
+                    ? ` Obstáculo principal a ${principal.direcao.toLowerCase()}, a ${n0(principal.pico.distanciaObstaculoMetros)} m.`
+                    : ""}
+                </p>
+                <p className="fonte-img">
+                  Fonte: {p.mapaAereo ? "Google Solar (foto aérea e relevo DSM)" : "Relevo por satélite DSM (sem ruas nem coordenadas)"}
+                  {p.anoRelevo
+                    ? `, imagem de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
+                    : ""}
+                  .
+                </p>
+              </div>
             </div>
-            <p className="nota">
-              Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM
-              {p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até {n0(alcanceSombraM)} m). Pelo critério
-              adotado pelo Vector-X, sol muito rasante (&gt; {LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não
-              entra na contagem de sol direto.
-            </p>
-          </>,
-          `Trajetória solar (passo 1 min) e relevo DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}`,
-        )
-      : null;
-
-  const paginaSolComodo =
-    ambientePrincipal && analiseComodoPrincipal && medidasJanelaPrincipal
-      ? pagina(
-          "laudo-sol-comodo",
-          "Até onde o sol entra no cômodo?",
-          analiseComodoPrincipal.horariosDestaque.length > 0
-            ? `Em ${analiseComodoPrincipal.dataReferenciaLabel}, o sol entra no piso até ${n1(
-                Math.max(...analiseComodoPrincipal.horariosDestaque.map((h) => h.alcanceRealPisoM)),
-              )} m a partir da janela (já recortado pelas paredes do cômodo).`
-            : "Não há entrada de sol direto no cômodo na data de referência.",
-          <>
-            <p className="base">
-              Cômodo de {n1(ambientePrincipal.config.larguraM)} m (parede da janela) ×{" "}
-              {n1(ambientePrincipal.config.comprimentoM)} m (profundidade), pé-direito{" "}
-              {n1(ambientePrincipal.config.peDireitoM)} m; janela de{" "}
-              {n1(medidasJanelaPrincipal.larguraJanelaM)} m, peitoril{" "}
-              {n1(medidasJanelaPrincipal.peitorilM)} m, topo{" "}
-              {n1(medidasJanelaPrincipal.topoJanelaM)} m, posição{" "}
-              {medidasJanelaPrincipal.posicaoJanela}
-              {medidasJanelaPrincipal.posicaoJanela === "centro" ? " (padrão)" : ""}.
-            </p>
-            {analiseComodoPrincipal.horariosDestaque.length > 0 && (
+          )}
+          <h2>Resumo para decidir</h2>
+          <p className="lead">{resumoCapa}</p>
+          <Numeros itens={resumoFachadaDinamico} />
+          <Secao titulo="Prioridades">
+            <ol>
+              {acoes.map((a) => (
+                <li key={a.titulo}>
+                  <b>{a.titulo}</b>
+                </li>
+              ))}
+            </ol>
+          </Secao>
+          {!temMapaNaCapa && blocoSumario}
+          {avisoPredios}
+          <p className="nota">
+            {p.relevoAntigo && p.anoRelevo && (
               <>
-                <Secao titulo={`Planta baixa em ${analiseComodoPrincipal.dataReferenciaLabel} (3 horários automáticos)`}>
-                  <PlantaSolComodo
-                    larguraM={ambientePrincipal.config.larguraM}
-                    comprimentoM={ambientePrincipal.config.comprimentoM}
-                    horarios={analiseComodoPrincipal.horariosDestaque}
-                  />
-                </Secao>
-                <div className="rolar">
-                  <Tabela
-                    cabecalho={[
-                      "Horário",
-                      "HSA",
-                      "VSA",
-                      "Alcance sem recorte",
-                      "Alcance no piso (recortado)",
-                      "Observação",
-                    ]}
-                    linhas={analiseComodoPrincipal.horariosDestaque.map((h) => [
-                      <b>{h.horaLabel}</b>,
-                      `${n1(Math.abs(h.hsaGraus))}°`,
-                      `${n1(h.vsaGraus)}°`,
-                      `${n1(h.alcancePerpendicularSemRecorteM)} m`,
-                      <b>{`${n1(h.alcanceRealPisoM)} m`}</b>,
-                      h.atingeParedeLateral
-                        ? `Bate na parede ${h.ladoParedeLateral} (desvio lateral ${n1(Math.abs(h.deslocamentoLateralM))} m)`
-                        : h.atingeParedeFundo
-                          ? "Chega até a parede oposta"
-                          : "Fica integralmente no piso",
-                    ])}
-                  />
-                </div>
+                <b>Data do relevo: {p.anoRelevo}.</b> Obras ou árvores posteriores devem ser confirmadas
+                no Simulador 3D Real e em vistoria.{" "}
               </>
             )}
-            {analiseComodoPrincipal.recomendacoes.length > 0 && (
-              <Secao titulo="Recomendações com base nos números calculados">
-                {analiseComodoPrincipal.recomendacoes.map((rec) => (
-                  <p key={rec.titulo} className="base">
-                    <b>{rec.titulo}:</b> {rec.detalhe}
-                  </p>
-                ))}
-              </Secao>
-            )}
-          </>,
-          "Geometria solar 3D (HSA, VSA) com recorte pelas paredes do cômodo",
-        )
-      : null;
+            {temRecursos
+              ? "Estudo preliminar de apoio à decisão: áreas, implantação, sombreamentos recentes e premissas tarifárias devem ser confirmados em vistoria e projeto executivo."
+              : "Estudo preliminar de apoio à decisão: áreas, implantação e sombreamentos recentes devem ser confirmados em vistoria e projeto executivo."}
+          </p>
+        </div>
+        {pe(
+          "laudo-capa",
+          [
+            `${p.relevoReal ? "Trajetória solar e relevo por satélite" : "Trajetória solar calculada"}${
+              p.anoRelevo
+                ? `${p.relevoReal ? "" : ", relevo"} de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
+                : ""
+            }`,
+            valido(p.coberturaMascara) ? `Máscara do prédio: ${Math.round(p.coberturaMascara * 100)}%` : "",
+            valido(p.cotaBaseM) ? `Cota do terreno: ${n0(p.cotaBaseM)} m` : "",
+          ]
+            .filter(Boolean)
+            .join(". "),
+        )}
+      </div>
+    </Folha>
+  );
 
-  const paginaLuzComodo =
-    ambientePrincipal && diagPrincipal && medidasJanelaPrincipal
-      ? pagina(
-          "laudo-luz-comodo",
-          "O cômodo fica claro sem acender a luz?",
-          diagPrincipal.cenariosLuzNatural.complementoArtificialLux > 0
-            ? `Em dia nublado, a média do cômodo fica em ${n0(diagPrincipal.cenariosLuzNatural.luxNublado)} lux — faltam cerca de ${n0(diagPrincipal.cenariosLuzNatural.complementoArtificialLux)} lux para atingir a meta de ${diagPrincipal.cenariosLuzNatural.metaLuxNbr8995} lux.`
-            : `Em dia nublado, a média do cômodo (${n0(diagPrincipal.cenariosLuzNatural.luxNublado)} lux) atinge a meta de ${diagPrincipal.cenariosLuzNatural.metaLuxNbr8995} lux.`,
-          <>
-            <p className="base">
-              {medidasJanelaPrincipal.medidasSupostas
-                ? "Cálculo com medidas de referência supostas (confirmar com a planta executiva)."
-                : "Cálculo com medidas informadas do projeto."}{" "}
-              Área de vidro: {formatarNumero(medidasJanelaPrincipal.areaVidroM2, 2)} m² (
-              {diagPrincipal.vidroAtual.nome.toLowerCase()}, Tv ={" "}
-              {formatarNumero(diagPrincipal.vidroAtual.tv, 2)}).
-            </p>
-            <Numeros
-              itens={[
-                [
-                  "Dia nublado (média)",
-                  `${n0(diagPrincipal.cenariosLuzNatural.luxNublado)} lux`,
-                  "iluminância média do cômodo",
-                ],
-                [
-                  "Meta do cômodo",
-                  `${diagPrincipal.cenariosLuzNatural.metaLuxNbr8995} lux`,
-                  "referência NBR 8995-1",
-                ],
-                [
-                  "Complemento artificial",
-                  diagPrincipal.cenariosLuzNatural.complementoArtificialLux > 0
-                    ? `${n0(diagPrincipal.cenariosLuzNatural.complementoArtificialLux)} lux`
-                    : "0 lux",
-                  diagPrincipal.cenariosLuzNatural.complementoArtificialLux > 0
-                    ? "necessário em dia nublado"
-                    : "dispensável em dia nublado",
-                ],
-              ]}
-            />
-            <Secao titulo="Premissas e limites da leitura de luz">
-              <Tabela
-                className="d2"
-                cabecalho={["Indicador", "Resultado"]}
-                linhas={[
-                  [
-                    "Fator de luz diurna (FLD médio)",
-                    `${formatarNumero(diagPrincipal.fldPct, 2)}% (BRE/Lynes, céu encoberto 10.000 lux)`,
-                  ],
-                  [
-                    "Céu visível considerado",
-                    diagPrincipal.usouObstrucaoDsm
-                      ? `${Math.round(diagPrincipal.anguloCeuUsado)}°, descontando a obstrução do entorno`
-                      : "90°, sem obstrução mapeada",
-                  ],
-                  [
-                    "Risco de ofuscamento",
-                    `${diagPrincipal.ofuscamento.nivel} — ${diagPrincipal.ofuscamento.resumo}`,
-                  ],
-                  [
-                    "Dia ensolarado (luz difusa)",
-                    `Cerca de ${n0(diagPrincipal.cenariosLuzNatural.luxCeuClaroDifuso)} lux médios no cômodo`,
-                  ],
-                ]}
-              />
+  /* ── Página 2: Bate sol aqui? Quando? (em todos os relatórios, logo após o Resumo) ── */
+  const mesesComSol = solMensal
+    ? solMensal.meses.filter((m) => m.horasSolComVizinhos >= 0.08 && m.intervalosComVizinhos.length > 0)
+    : [];
+
+  const paginaSolMensal = solMensal
+    ? pagina(
+        "laudo-sol-mensal",
+        "Bate sol aqui? Quando?",
+        `${solMensal.periodoAnual.resumoTexto} No mês de maior sol (${solMensal.mesPico.mesNome.toLowerCase()}), são cerca de ${formatarDuracaoHorasBr(solMensal.maxHorasDia)} de sol direto por dia.`,
+        <>
+          <Numeros
+            itens={[
+              [
+                "Período com sol",
+                solMensal.periodoAnual.anoTodo
+                  ? "Ano todo"
+                  : solMensal.periodoAnual.temSolNoAno
+                    ? `${solMensal.periodoAnual.inicioTexto} a ${solMensal.periodoAnual.fimTexto}`
+                    : "Nenhum",
+                "sol direto na fachada (critério ≤ 85°)",
+              ],
+              [
+                "Mês com mais sol",
+                formatarDuracaoHorasBr(solMensal.maxHorasDia),
+                `em ${solMensal.mesPico.mesNome.toLowerCase()} (dia 15)`,
+              ],
+              ["Fachada analisada", maiuscula(fachadaCurta), `azimute ${Math.round(p.azimuteFachada)}° · ${andarTexto}`],
+            ]}
+          />
+          <Secao titulo="Duração de sol direto no dia 15 de cada mês (horas/dia)">
+            <GraficoSolMensal meses={solMensal.meses} />
+          </Secao>
+          {mesesComSol.length > 0 && (
+            <Secao titulo="Horário de início e fim nos meses com sol (dia 15)">
+              <div className="horarios-mes">
+                {mesesComSol.map((m) => (
+                  <div key={m.mes} className="hm-item">
+                    <b>{m.mesNome}</b>
+                    <span>
+                      {m.intervalosComVizinhos
+                        .map((iv) => `${iv.inicioTexto}–${iv.fimTexto}`)
+                        .join(" · ")}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </Secao>
-            <p className="aviso">
-              <b>Importante:</b> os valores acima representam a <b>média do cômodo</b> pelo método
-              BRE/Lynes, e não a iluminância pontual sobre a mesa ou no fundo do ambiente (que cai
-              com a distância da janela). Por esse motivo, este relatório não aplica o selo de nível
-              da NBR 15575 (definido para um ponto no centro) nem estima autonomia anual de luz.
-            </p>
-          </>,
-          "BRE/Lynes (1979), CIE Overcast (10 klux) e NBR 8995-1",
-        )
-      : null;
+          )}
+          {temMapaNaCapa && blocoSumario}
+          <p className="nota">
+            Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM
+            {p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até {n0(alcanceSombraM)} m). Pelo critério
+            adotado pelo Vector-X, sol muito rasante (&gt; {LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não
+            entra na contagem de sol direto.
+          </p>
+        </>,
+        `Trajetória solar (passo 1 min) e relevo DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}`,
+      )
+    : null;
 
   return (
     <div ref={p.containerRef} className={`vxr ${p.modoA4 ? "vxr-a4" : ""}`}>
-      {paginaSolMensal}
-      {paginaSolComodo}
-      {paginaLuzComodo}
       {p.paginas.some((x) => x.id === "laudo-capa") ? capa : null}
+      {paginaSolMensal}
       {zona}
       {ano}
       {umidade}
