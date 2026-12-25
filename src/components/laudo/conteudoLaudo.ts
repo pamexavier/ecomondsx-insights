@@ -98,10 +98,19 @@ export type MaterialLaudo = {
 export function montarMateriais(
   dados: any,
   azimute: number,
-  opcoes?: { temSolVerao?: boolean },
+  opcoes?: {
+    temSolVerao?: boolean;
+    periodoSolVerao?: "manhãs" | "tardes" | "manhãs e fins de tarde";
+  },
 ): MaterialLaudo[] {
   const g = grupoFachada(azimute);
   const sulComSolVerao = g === "sul" && Boolean(opcoes?.temSolVerao);
+  const emPeriodoVerao =
+    opcoes?.periodoSolVerao === "tardes"
+      ? "nas tardes de verão"
+      : opcoes?.periodoSolVerao === "manhãs e fins de tarde"
+        ? "nas manhãs e fins de tarde de verão"
+        : "nas manhãs de verão";
   const padrao: MaterialLaudo[] = [
     {
       categoria: "Parede externa",
@@ -147,7 +156,7 @@ export function montarMateriais(
         g === "norte"
           ? "Barra o sol alto de verão e permite a entrada do sol baixo de inverno."
           : sulComSolVerao
-            ? "Controla o sol direto e o ofuscamento nas manhãs de verão sem escurecer o cômodo no resto do ano."
+            ? `Controla o sol direto e o ofuscamento ${emPeriodoVerao} sem escurecer o cômodo no resto do ano.`
             : g === "sul"
               ? "Reforça e distribui a luz difusa sem criar reflexo."
               : "Controla o sol baixo do nascente ou do poente sem escurecer o cômodo.",

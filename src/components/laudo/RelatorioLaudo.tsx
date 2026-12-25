@@ -47,6 +47,7 @@ import {
   calcularIncidenciaFachada,
   calcularPerdaPorSetor,
   classificarOrigemObstaculo,
+  descreverSolSulVerao,
   formatarDuracaoHorasBr,
   formatarMinutosHHMM,
   LIMITE_INCIDENCIA_VECTORX_GRAUS,
@@ -541,14 +542,23 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       : formatarDuracaoHorasBr(durOutono);
 
   const sulComSolVerao = grupo === "sul" && durVerao >= 1.5;
-  const perfilTextoDinamico = sulComSolVerao
-    ? `Sol direto nas manhãs de verão (cerca de ${formatarDuracaoHorasBr(durVerao)}), quase nenhum em março e setembro e nenhum no inverno.`
-    : perfil.perfil;
+  const descSulVerao =
+    sulComSolVerao && duracoesEstacoes ? descreverSolSulVerao(duracoesEstacoes) : null;
+  const emPeriodoSulVerao = descSulVerao?.emPeriodo ?? "nas manhãs";
+  const perfilTextoDinamico = descSulVerao
+    ? descSulVerao.resumoCompleto
+    : sulComSolVerao
+      ? `Sol direto no verão (cerca de ${formatarDuracaoHorasBr(durVerao)}).`
+      : perfil.perfil;
   const ideaisDinamico = sulComSolVerao
-    ? ["Home office ou estúdio (com proteção nas manhãs de verão)", "Cozinha e área técnica", "Closet, banheiros e lavabo"]
+    ? [
+        `Home office ou estúdio (com proteção ${emPeriodoSulVerao} de verão)`,
+        "Cozinha e área técnica",
+        "Closet, banheiros e lavabo",
+      ]
     : perfil.ideais;
   const motivoIdeaisDinamico = sulComSolVerao
-    ? "Luz difusa na maior parte do ano; nas manhãs de verão, prever proteção contra ofuscamento em telas e ganho térmico."
+    ? `Luz difusa na maior parte do ano; ${emPeriodoSulVerao} de verão, prever proteção contra ofuscamento em telas e ganho térmico.`
     : perfil.motivoIdeais;
 
   const resumoCapa = [
@@ -556,8 +566,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     maxDur >= 0.1
       ? solCurtoNoVerao
         ? `Recebe cerca de ${formatarDuracaoHorasBr(durInverno)} de sol direto no inverno e cerca de ${textoEquinocios} nos equinócios, mas apenas ${formatarDuracaoHorasBr(durVerao)} no verão (sol alto e rasante pelo critério de ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°).`
-        : sulComSolVerao
-          ? `Recebe cerca de ${formatarDuracaoHorasBr(durVerao)} de sol direto nas manhãs de verão, quase nenhum nos equinócios (${formatarDuracaoHorasBr(Math.max(durOutono, durPrimavera))}) e nenhum no inverno.`
+        : descSulVerao
+          ? `Recebe cerca de ${formatarDuracaoHorasBr(durVerao)} de sol direto ${descSulVerao.emPeriodo} de verão, ${descSulVerao.fraseEquinocios} e ${descSulVerao.fraseInverno}.`
           : `Duração estimada de sol direto entre ${textoDuracaoFaixa} por dia, conforme a estação.`
       : "A fachada recebe luz difusa ao longo do ano, sem incidência solar direta prolongada.",
     p.risco
@@ -574,12 +584,12 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         [
           "Sol",
           `${textoDuracaoFaixa}/dia`,
-          "Sol direto nas manhãs de verão; quase nenhum nos equinócios e nenhum no inverno.",
+          descSulVerao?.resumoCurto ?? "Sol direto no verão, variando conforme a estação.",
         ],
         [
           "Ambientes",
           "Trabalho e apoio",
-          "Home office ou estúdio (com proteção nas manhãs de verão), cozinha, closet e lavabo.",
+          `Home office ou estúdio (com proteção ${emPeriodoSulVerao} de verão), cozinha, closet e lavabo.`,
         ],
         [
           "Proteção",
@@ -598,6 +608,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         perfil.resumo[1],
         perfil.resumo[2],
       ];
+  const temRecursos = tem("laudo-recursos");
 
   const acoes = montarPlanoAcao({
     azimute: p.azimuteFachada,
@@ -681,8 +692,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                 no Simulador 3D Real e em vistoria.{" "}
               </>
             )}
-            Estudo preliminar de apoio à decisão: áreas, implantação, sombreamentos recentes e premissas
-            tarifárias devem ser confirmados em vistoria e projeto executivo.
+            {temRecursos
+              ? "Estudo preliminar de apoio à decisão: áreas, implantação, sombreamentos recentes e premissas tarifárias devem ser confirmados em vistoria e projeto executivo."
+              : "Estudo preliminar de apoio à decisão: áreas, implantação e sombreamentos recentes devem ser confirmados em vistoria e projeto executivo."}
           </p>
         </div>
         {pe("laudo-capa", [
@@ -1448,7 +1460,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           <Tabela
             className="ma"
             cabecalho={["Elemento", "Especificação", "Desempenho", "Por quê"]}
-            linhas={montarMateriais(p.dados, p.azimuteFachada, { temSolVerao: sulComSolVerao }).map((m) => [
+            linhas={montarMateriais(p.dados, p.azimuteFachada, {
+              temSolVerao: sulComSolVerao,
+              periodoSolVerao: descSulVerao?.periodo,
+            }).map((m) => [
               <b key="c">{m.categoria}</b>,
               m.nome,
               m.especificacao,
@@ -1873,11 +1888,15 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             ],
             [
               <b key="2">Selo Casa Azul + CAIXA</b>,
-              "Evidências iniciais de Projeto e Conforto (orientação solar, sombreamento) e Gestão Eficiente da Água (NBR 15527).",
+              temRecursos
+                ? "Evidências iniciais de Projeto e Conforto (orientação solar, sombreamento) e Gestão Eficiente da Água (NBR 15527)."
+                : "Evidências iniciais de Projeto e Conforto (orientação solar e sombreamento).",
             ],
             [
               <b key="3">EDGE (IFC / Banco Mundial)</b>,
-              "Insumos preliminares de envoltória, solar e água. A certificação exige 20% ou mais de redução auditada no EDGE App.",
+              temRecursos
+                ? "Insumos preliminares de envoltória, solar e água. A certificação exige 20% ou mais de redução auditada no EDGE App."
+                : "Insumos preliminares de envoltória e insolação. A certificação exige 20% ou mais de redução auditada no EDGE App.",
             ],
             [
               <b key="4">AQUA-HQE, LEED e WELL</b>,

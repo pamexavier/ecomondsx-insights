@@ -687,3 +687,86 @@ export function calcularPerdaPorSetor(params: {
 
   return saida;
 }
+
+export type PeriodoSolVerao = "manhãs" | "tardes" | "manhãs e fins de tarde";
+
+export interface DescricaoSolSulVerao {
+  periodo: PeriodoSolVerao;
+  emPeriodo: string; // "nas manhãs" | "nas tardes" | "nas manhãs e fins de tarde"
+  fraseEquinocios: string;
+  fraseInverno: string;
+  resumoCurto: string;
+  resumoCompleto: string;
+}
+
+/**
+ * Classifica o comportamento solar de uma fachada do grupo Sul (150°–210°) a partir das
+ * durações e intervalos reais calculados (já com obstáculos), evitando assumir "manhãs"
+ * ou "quase nenhum nos equinócios" de forma fixa.
+ */
+export function descreverSolSulVerao(
+  duracoes: Record<ResumoDuracaoEstacao["chave"], ResumoDuracaoEstacao>,
+): DescricaoSolSulVerao {
+  const verao = duracoes.Verao;
+  const durVerao = verao.horasSolComVizinhos;
+  const durOutono = duracoes.Outono.horasSolComVizinhos;
+  const durPrimavera = duracoes.Primavera.horasSolComVizinhos;
+  const durInverno = duracoes.Inverno.horasSolComVizinhos;
+
+  // Meio-dia de corte (12h30 civil ≈ meio-dia solar médio no Brasil)
+  const corteMin = 12 * 60 + 30;
+  let minAntes = 0;
+  let minDepois = 0;
+  for (const iv of verao.intervalosComVizinhos) {
+    if (iv.inicioMin < corteMin) {
+      minAntes += Math.min(iv.fimMin, corteMin) - iv.inicioMin;
+    }
+    if (iv.fimMin > corteMin) {
+      minDepois += iv.fimMin - Math.max(iv.inicioMin, corteMin);
+    }
+  }
+  const totalMin = minAntes + minDepois;
+  const periodo: PeriodoSolVerao =
+    totalMin <= 0
+      ? "manhãs e fins de tarde"
+      : minAntes / totalMin >= 0.75
+        ? "manhãs"
+        : minDepois / totalMin >= 0.75
+          ? "tardes"
+          : "manhãs e fins de tarde";
+
+  const emPeriodo =
+    periodo === "manhãs"
+      ? "nas manhãs"
+      : periodo === "tardes"
+        ? "nas tardes"
+        : "nas manhãs e fins de tarde";
+
+  const minEq = Math.min(durOutono, durPrimavera);
+  const maxEq = Math.max(durOutono, durPrimavera);
+  const fmt = (h: number) => formatarDuracaoHorasBr(h);
+  const fraseEquinocios =
+    maxEq < 0.05
+      ? "nenhum nos equinócios"
+      : maxEq < 0.5
+        ? `quase nenhum nos equinócios (${fmt(maxEq)})`
+        : Math.abs(Math.round(durOutono * 10) - Math.round(durPrimavera * 10)) >= 2
+          ? `cerca de ${minEq.toFixed(1).replace(".", ",")} a ${fmt(maxEq)} nos equinócios`
+          : `cerca de ${fmt(maxEq)} nos equinócios`;
+
+  const fraseInverno =
+    durInverno < 0.05
+      ? "nenhum no inverno"
+      : durInverno < 0.5
+        ? `quase nenhum no inverno (${fmt(durInverno)})`
+        : `cerca de ${fmt(durInverno)} no inverno`;
+
+  return {
+    periodo,
+    emPeriodo,
+    fraseEquinocios,
+    fraseInverno,
+    resumoCurto: `Sol direto ${emPeriodo} de verão; ${fraseEquinocios} e ${fraseInverno}.`,
+    resumoCompleto: `Sol direto ${emPeriodo} de verão (cerca de ${fmt(durVerao)}), ${fraseEquinocios} e ${fraseInverno}.`,
+  };
+}

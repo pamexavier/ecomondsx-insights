@@ -374,3 +374,57 @@ test("Prioridade 1 · Revisão 07: perda por setor detecta Oeste em 347,2° e so
   assert.equal(afetam, 2); // Nordeste e Oeste
   assert.equal(livres, 3);
 });
+
+test("Prioridade 1 · Revisão 12: fachada sul define período (162° manhãs, 180° manhãs e fins de tarde, 205° tardes) e equinócio > 1 h", () => {
+  const d162 = duracaoSolar.calcularDuracaoSolarEstacoes({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 162,
+    perfilHorizonte: null,
+  });
+  const desc162 = duracaoSolar.descreverSolSulVerao(d162);
+  assert.equal(desc162.periodo, "manhãs");
+  assert.match(desc162.resumoCompleto, /nas manhãs de verão/i);
+
+  const d180 = duracaoSolar.calcularDuracaoSolarEstacoes({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 180,
+    perfilHorizonte: null,
+  });
+  const desc180 = duracaoSolar.descreverSolSulVerao(d180);
+  assert.equal(desc180.periodo, "manhãs e fins de tarde");
+  assert.match(desc180.resumoCompleto, /nas manhãs e fins de tarde de verão/i);
+
+  const d205 = duracaoSolar.calcularDuracaoSolarEstacoes({
+    lat: LAT_POA,
+    lng: LNG_POA,
+    uf: "RS",
+    azimuteFachada: 205,
+    perfilHorizonte: null,
+  });
+  const desc205 = duracaoSolar.descreverSolSulVerao(d205);
+  assert.equal(desc205.periodo, "tardes");
+  assert.match(desc205.resumoCompleto, /nas tardes de verão/i);
+  // Em 205°, março tem > 1 h (~2,3 h): não pode dizer "quase nenhum nos equinócios"
+  assert.ok(d205.Outono.horasSolSemVizinhos > 1.5);
+  assert.doesNotMatch(desc205.fraseEquinocios, /quase nenhum|nenhum/i);
+
+  // montarMateriais respeita o período "tardes"
+  const mats205 = conteudoLaudo.montarMateriais(null, 205, {
+    temSolVerao: true,
+    periodoSolVerao: desc205.periodo,
+  });
+  const prot205 = mats205.find((m) => /proteção solar/i.test(m.categoria));
+  assert.match(prot205.beneficio, /nas tardes de verão/i);
+});
+
+test("Prioridade 1 · Revisão 12: apartamento sem energia/água omite tarifa/água/solar na capa e Pág. 10; casa mantém", () => {
+  const relatorio = fs.readFileSync(path.join(ROOT, "src/components/laudo/RelatorioLaudo.tsx"), "utf8");
+  assert.match(relatorio, /const temRecursos = tem\("laudo-recursos"\)/);
+  assert.match(relatorio, /temRecursos\s*\?\s*"Estudo preliminar[^"]*premissas tarifárias/s);
+  assert.match(relatorio, /temRecursos\s*\?\s*"Evidências iniciais[^"]*Gestão Eficiente da Água/s);
+  assert.match(relatorio, /temRecursos\s*\?\s*"Insumos preliminares de envoltória, solar e água/s);
+});
