@@ -193,6 +193,8 @@ export type RelatorioLaudoProps = {
   fluxoSolar: any;
   /** Aviso opcional de teste interno (ex.: PDF de validação com medidas fictícias). */
   avisoTesteInterno?: string | null;
+  /** Marca o relatório como exemplo público com imóvel fictício (capa, rodapé de todas as folhas e legenda ilustrativa). */
+  exemploFicticio?: boolean;
 };
 
 const n0 = (v: number) => formatarNumero(v, 0);
@@ -379,7 +381,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   );
   const pe = (id: string, fonte: string) => (
     <footer className="pe">
-      <span>{fonte}</span>
+      <span>{p.exemploFicticio ? `Exemplo com imóvel fictício · ${fonte}` : fonte}</span>
       <span>
         {p.codigoLaudo}, {data}
       </span>
@@ -1319,7 +1321,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         {!p.mapaAereo && p.entornoPlanta && " © OpenStreetMap contributors."}
       </p>
     </>,
-    `Relevo por satélite (DSM)${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, obstáculos analisados até ${n0(alcanceSombraM)} m`,
+    p.exemploFicticio
+      ? `Quarteirão fictício (imagem ilustrativa), obstáculos calculados até ${n0(alcanceSombraM)} m`
+      : `Relevo por satélite (DSM)${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, obstáculos analisados até ${n0(alcanceSombraM)} m`,
   );
 
   /* ── Vista 3D ── */
@@ -1576,14 +1580,27 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       "Geometria solar 3D no cômodo (piso e parede lateral)",
     );
 
+    const usoDuploEscritorio =
+      c.tipoComodo === "quarto" &&
+      /home\s*office|escrit[oó]rio|est[uú]dio|trabalho/i.test(a.nome);
+    const metaTrabalhoLux = 500;
+    const faltaTrabalhoLux = Math.max(0, metaTrabalhoLux - luz.luxNublado);
+    const fraseLuz = usoDuploEscritorio
+      ? luz.complementoArtificialLux === 0 && faltaTrabalhoLux > 0
+        ? `Em dia nublado (${n0(luz.luxNublado)} lux médios), atende à meta para quarto (150 lux); para trabalhar (meta de 500 lux), falta luz e precisa de luminária na mesa.`
+        : luz.complementoArtificialLux === 0
+          ? `Em dia nublado (${n0(luz.luxNublado)} lux médios), atende tanto para quarto (150 lux) quanto para trabalho (500 lux).`
+          : `Em dia nublado (${n0(luz.luxNublado)} lux médios), precisa de apoio artificial tanto para quarto (150 lux) quanto para trabalho (500 lux).`
+      : `${
+          luz.complementoArtificialLux > 0
+            ? "Em dia nublado, o cômodo precisa de luz artificial para chegar à meta."
+            : "O cômodo atinge a meta de luz mesmo em dia nublado."
+        }${luz.alertaOfuscamentoDireto ? " Com sol direto, precisa de brise ou persiana." : ""}`;
+
     const pagLuz = pagina(
       `laudo-luz-${a.id}`,
       `${a.nome}: luz natural`,
-      `${
-        luz.complementoArtificialLux > 0
-          ? "Em dia nublado, o cômodo precisa de luz artificial para chegar à meta."
-          : "O cômodo atinge a meta de luz mesmo em dia nublado."
-      }${luz.alertaOfuscamentoDireto ? " Com sol direto, precisa de brise ou persiana." : ""}`,
+      fraseLuz,
       <>
         {avisoTeste}
         {base}
@@ -1592,9 +1609,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             [
               "Dia nublado (média)",
               `${n0(luz.luxNublado)} lux`,
-              luz.complementoArtificialLux > 0
-                ? `meta de ${luz.metaLuxNbr8995} lux: faltam ${n0(luz.complementoArtificialLux)} lux`
-                : `atende à meta de ${luz.metaLuxNbr8995} lux`,
+              usoDuploEscritorio
+                ? `${luz.complementoArtificialLux === 0 ? "atende quarto (150 lux)" : `faltam ${n0(luz.complementoArtificialLux)} lux p/ quarto`}; ${faltaTrabalhoLux > 0 ? `faltam ${n0(faltaTrabalhoLux)} lux p/ trabalho (500 lux)` : "atende trabalho (500 lux)"}`
+                : luz.complementoArtificialLux > 0
+                  ? `meta de ${luz.metaLuxNbr8995} lux: faltam ${n0(luz.complementoArtificialLux)} lux`
+                  : `atende à meta de ${luz.metaLuxNbr8995} lux`,
             ],
             ["Dia ensolarado (difusa)", `${n0(luz.luxCeuClaroDifuso)} lux`, "média estimada no cômodo"],
             ["Fator de luz diurna (FLD)", `${dec(d.fldPct)}%`, "média do cômodo (BRE/Lynes)"],
@@ -1610,7 +1629,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               [
                 "Sol direto na janela",
                 luz.luxSolDiretoPico
-                  ? `Cerca de ${n0(luz.luxSolDiretoPico)} lux. ${luz.alertaOfuscamentoDireto ? "Acima de 1.000 lux, usar brise ou persiana." : "Sem ofuscamento."}`
+                  ? "Quando o sol bate na mesa ou na tela, ofusca. Prever persiana ou brise."
                   : "Sem sol direto prolongado; luz difusa confortável.",
               ],
               [
@@ -2051,6 +2070,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         <div className="miolo">
           <h1>{p.nomeProjeto}</h1>
           <p className="end">
+            {p.exemploFicticio && <><b>Exemplo com imóvel fictício.</b>{" "}</>}
             {p.endereco}. {andarTexto}, fachada {fachada}. Zona Bioclimática {p.zona}.
           </p>
           {avisoTeste}
@@ -2093,27 +2113,27 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                   />
                 )}
               </div>
-              <div className="capa-mapa-info">
-                <h3>
-                  {p.mapaAereo
-                    ? "Entorno por satélite e obstáculos"
-                    : "Esquema dos obstáculos no entorno"}
-                </h3>
-                <p>
-                  Imóvel marcado no centro, direção da fachada {fachada} e linhas até os obstáculos
-                  lidos no relevo (raio de {n0(alcanceSombraM)} m).
-                  {principal?.pico?.distanciaObstaculoMetros != null
-                    ? ` Obstáculo principal a ${principal.direcao.toLowerCase()}, a ${n0(principal.pico.distanciaObstaculoMetros)} m.`
-                    : ""}
-                </p>
-                <p className="fonte-img">
-                  Fonte: {p.mapaAereo ? "Google Solar (foto aérea e relevo DSM)" : "Relevo por satélite DSM (sem ruas nem coordenadas)"}
-                  {p.anoRelevo
-                    ? `, imagem de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
-                    : ""}
-                  .
-                </p>
-              </div>
+              <p className="capa-mapa-leg">
+                {p.exemploFicticio
+                  ? `Imagem ilustrativa — quarteirão fictício (fachada ${fachada}, obstáculos até ${n0(alcanceSombraM)} m${
+                      principal?.pico?.distanciaObstaculoMetros != null
+                        ? `, principal a ${principal.direcao.toLowerCase()}, ${n0(principal.pico.distanciaObstaculoMetros)} m`
+                        : ""
+                    }).`
+                  : p.mapaAereo
+                    ? `Entorno com obstáculos (fachada ${fachada}, raio ${n0(alcanceSombraM)} m${
+                        principal?.pico?.distanciaObstaculoMetros != null
+                          ? `, principal a ${principal.direcao.toLowerCase()}, ${n0(principal.pico.distanciaObstaculoMetros)} m`
+                          : ""
+                      }). Fonte: Google Solar / DSM${
+                        p.anoRelevo
+                          ? ` de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
+                          : ""
+                      }.`
+                    : `Esquema dos obstáculos (fachada ${fachada}, raio ${n0(alcanceSombraM)} m). Relevo DSM${
+                        p.anoRelevo ? ` de ${p.anoRelevo}` : ""
+                      }.`}
+              </p>
             </div>
           )}
           <h2>Resumo para decidir</h2>
@@ -2144,17 +2164,19 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         </div>
         {pe(
           "laudo-capa",
-          [
-            `${p.relevoReal ? "Trajetória solar e relevo por satélite" : "Trajetória solar calculada"}${
-              p.anoRelevo
-                ? `${p.relevoReal ? "" : ", relevo"} de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
-                : ""
-            }`,
-            valido(p.coberturaMascara) ? `Máscara do prédio: ${Math.round(p.coberturaMascara * 100)}%` : "",
-            valido(p.cotaBaseM) ? `Cota do terreno: ${n0(p.cotaBaseM)} m` : "",
-          ]
-            .filter(Boolean)
-            .join(". "),
+          p.exemploFicticio
+            ? "Trajetória solar calculada sobre quarteirão fictício (clima real INMET Porto Alegre)"
+            : [
+                `${p.relevoReal ? "Trajetória solar e relevo por satélite" : "Trajetória solar calculada"}${
+                  p.anoRelevo
+                    ? `${p.relevoReal ? "" : ", relevo"} de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
+                    : ""
+                }`,
+                valido(p.coberturaMascara) ? `Máscara do prédio: ${Math.round(p.coberturaMascara * 100)}%` : "",
+                valido(p.cotaBaseM) ? `Cota do terreno: ${n0(p.cotaBaseM)} m` : "",
+              ]
+                .filter(Boolean)
+                .join(". "),
         )}
       </div>
     </Folha>
@@ -2211,13 +2233,14 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           )}
           {temMapaNaCapa && blocoSumario}
           <p className="nota">
-            Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM
-            {p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até {n0(alcanceSombraM)} m). Pelo critério
-            adotado pelo Vector-X, sol muito rasante (&gt; {LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não
-            entra na contagem de sol direto.
+            {p.exemploFicticio
+              ? `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos calculados a partir dos volumes do quarteirão fictício (até ${n0(alcanceSombraM)} m). Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`
+              : `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até ${n0(alcanceSombraM)} m). Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`}
           </p>
         </>,
-        `Trajetória solar (passo 1 min) e relevo DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}`,
+        p.exemploFicticio
+          ? "Trajetória solar (passo 1 min) sobre volumes do quarteirão fictício"
+          : `Trajetória solar (passo 1 min) e relevo DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}`,
       )
     : null;
 

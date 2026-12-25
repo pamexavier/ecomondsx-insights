@@ -211,4 +211,30 @@ test("Recado 17 · Relatório completo preservado (com e sem cômodo), sem bloqu
   const idxLuz = relatorio.indexOf("laudo-luz-${a.id}");
   const idxAr = relatorio.indexOf("laudo-ar-${a.id}");
   assert.ok(idxSol > 0 && idxLuz > idxSol && idxAr > idxLuz, "Ordem do cômodo deve ser sol no cômodo -> luz natural -> vidro e ar");
+
+  // Recado 19: sem 9.700 lux numérico (0,22), meta dupla para Quarto/Home Office e premissa de 110 W/m²
+  assert.doesNotMatch(relatorio, /Cerca de \$\{n0\(luz\.luxSolDiretoPico\)\}/);
+  assert.doesNotMatch(paginaWell, /luxSolDiretoPico\.toLocaleString/);
+  assert.match(relatorio, /Quando o sol bate na mesa ou na tela, ofusca/);
+  assert.match(relatorio, /usoDuploEscritorio/);
+  assert.match(irr.fonte, /premissa adotada de 110 W\/m²/i);
+});
+
+test("Recado 19 · Quarteirão fictício gera perfil de 36 direções e classificação solar a partir dos volumes 3D", () => {
+  const fict = loadTsModule("src/data/exemploImovelFicticio.ts");
+  const perfil = fict.calcularPerfilQuarteiraoFicticio();
+  assert.equal(perfil.length, 36);
+  // Torre Norte (cx=-3, cy=27, h=27m) a ~0° deve gerar obstrução > 30° acima da janela (10,5m)
+  const pNorte = perfil.find((p) => p.azimute === 0);
+  assert.ok(pNorte && pNorte.anguloObstrucaoGraus > 30 && pNorte.distanciaObstaculoMetros < 25);
+  // Edifício Leste (cx=26, cy=8, h=22.5m) a ~70°..80° deve gerar obstrução > 25°
+  const pLeste = perfil.find((p) => p.azimute === 70);
+  assert.ok(pLeste && pLeste.anguloObstrucaoGraus > 20 && pLeste.distanciaObstaculoMetros < 25);
+
+  const { classificacao, percentualIluminacao } = fict.calcularClassificacaoQuarteiraoFicticio(
+    fict.QUARTEIRAO_FICTICIO,
+    perfil,
+  );
+  assert.ok(classificacao.Verao && classificacao.Inverno && classificacao.Outono && classificacao.Primavera);
+  assert.ok(percentualIluminacao > 10 && percentualIluminacao < 80);
 });

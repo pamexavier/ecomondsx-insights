@@ -1163,7 +1163,7 @@ export function PainelConfigWellnessInterno({
               </strong>
               <p className="mt-1 text-[11px] leading-snug text-[#52605B]">
                 {diagnostico.cenariosLuzNatural.luxSolDiretoPico
-                  ? `Com sol direto na fachada: pico ~${diagnostico.cenariosLuzNatural.luxSolDiretoPico.toLocaleString("pt-BR")} lux perto da janela (${diagnostico.cenariosLuzNatural.alertaOfuscamentoDireto ? "risco de ofuscamento > 1.000 lux — prever persiana/brise" : "confortável"}).`
+                  ? "Quando o sol bate na mesa ou na tela, ofusca. Prever persiana ou brise."
                   : "Fachada sem sol direto prolongado: luz difusa suave e sem ofuscamento em telas."}
               </p>
             </div>
@@ -1470,7 +1470,7 @@ export default function PaginaWellnessInterno(props: PaginaWellnessInternoProps)
               </strong>
               <span className="mt-0.5 block text-[7.1px] leading-snug text-[#5E4822]">
                 {d.cenariosLuzNatural.luxSolDiretoPico
-                  ? `Sol direto: ~${d.cenariosLuzNatural.luxSolDiretoPico.toLocaleString("pt-BR")} lux na janela (${d.cenariosLuzNatural.alertaOfuscamentoDireto ? "> 1.000 lx · usar brise/persiana" : "sem ofuscamento"}).`
+                  ? "Quando o sol bate na mesa ou na tela, ofusca. Prever persiana ou brise."
                   : "Sem sol direto prolongado · luz difusa confortável."}
               </span>
             </div>

@@ -706,6 +706,6 @@ export function calcularIrradianciaPicoFachadaWm2(params: {
   }
   return {
     picoWm2: Math.round(maxWm2),
-    fonte: "céu claro (modelo Meinel, projetado na fachada com obstáculos DSM + difusa vertical)",
+    fonte: "céu claro (modelo Meinel projetado na fachada com obstáculos + premissa adotada de 110 W/m² de difusa vertical)",
   };
 }

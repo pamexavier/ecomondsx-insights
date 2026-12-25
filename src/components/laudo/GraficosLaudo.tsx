@@ -3,6 +3,7 @@ import { formatarNumero } from "@/utils/calculosBioclimaticos";
 import { M_LAT, metrosPorGrauLon, type EntornoMaquete, type LonLat } from "@/utils/entornoMaquete";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
 import type { PenetracaoSolarHorario, SolMesDia15 } from "@/utils/solComodo";
+import type { QuarteiraoFicticioSpec } from "@/data/exemploImovelFicticio";
 
 const RAD = Math.PI / 180;
 export const COR_ESTACAO: Record<string, string> = {
@@ -764,6 +765,257 @@ export function PlantaSolComodo({
           </g>
         );
       })}
+    </svg>
+  );
+}
+
+/**
+ * Vista de topo ilustrativa gerada diretamente a partir dos volumes 3D do quarteirão fictício
+ * e dos obstáculos calculados por raycasting (para o exemplo público do relatório).
+ */
+export function ImagemQuarteiraoFicticio({
+  spec,
+  alvos,
+}: {
+  spec: QuarteiraoFicticioSpec;
+  alvos: {
+    direcao: string;
+    azimute: number;
+    distancia: number;
+    angulo: number;
+    x: number;
+    y: number;
+    principal?: boolean;
+    afeta?: boolean;
+  }[];
+}) {
+  const W = 680;
+  const H = 276;
+  const S = 3.55; // px por metro (cobre ~190 m × 78 m, centrado com ótima leitura dos 40 m em torno)
+  const cx0 = W * 0.46;
+  const cy0 = H * 0.62;
+  const XY = (x: number, y: number): Par => [cx0 + x * S, cy0 - y * S];
+
+  const [ox, oy] = XY(0, 0);
+  const coneR = 34 * S;
+  const a1 = (spec.azimuteFachada - 45) * RAD;
+  const a2 = (spec.azimuteFachada + 45) * RAD;
+  const conePath = `M ${ox} ${oy} L ${ox + Math.sin(a1) * coneR} ${oy - Math.cos(a1) * coneR} A ${coneR} ${coneR} 0 0 1 ${ox + Math.sin(a2) * coneR} ${oy - Math.cos(a2) * coneR} Z`;
+  const fx = ox + Math.sin(spec.azimuteFachada * RAD) * 16 * S;
+  const fy = oy - Math.cos(spec.azimuteFachada * RAD) * 16 * S;
+
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="Vista de topo ilustrativa do quarteirão fictício com obstáculos"
+      style={{ width: "100%", height: "auto", display: "block", background: "#E6ECE8" }}
+    >
+      <defs>
+        <clipPath id="vxr-fict-clip">
+          <rect x="0" y="0" width={W} height={H} />
+        </clipPath>
+        <radialGradient id="vxr-fict-cone" gradientUnits="userSpaceOnUse" cx={ox} cy={oy} r={coneR}>
+          <stop offset="0%" stopColor="#16A34A" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#16A34A" stopOpacity="0.03" />
+        </radialGradient>
+      </defs>
+
+      <g clipPath="url(#vxr-fict-clip)">
+        {/* Base urbana ilustrativa (sem nomes de rua nem coordenadas) */}
+        <rect x="0" y="0" width={W} height={H} fill="#DDE5DF" />
+        {/* Vias esquemáticas do quarteirão fictício */}
+        <rect x="0" y={cy0 - 16.5 * S} width={W} height={7.5 * S} fill="#C6CEC9" />
+        <rect x={cx0 + 13.5 * S} y="0" width={7.2 * S} height={H} fill="#C6CEC9" />
+        {/* Área verde esquemática */}
+        <rect
+          x={cx0 + 22 * S}
+          y={cy0 - 10 * S}
+          width={26 * S}
+          height={24 * S}
+          rx="10"
+          fill="#C5DBC8"
+          stroke="#A6C4AB"
+          strokeWidth="1"
+        />
+
+        {/* Cone de visão da fachada analisada */}
+        <path
+          d={conePath}
+          fill="url(#vxr-fict-cone)"
+          stroke="#15803D"
+          strokeOpacity="0.75"
+          strokeWidth="1.5"
+          strokeDasharray="6 4"
+        />
+
+        {/* Anéis de distância 20 m e 40 m */}
+        {[20, 40].map((d) => (
+          <g key={d}>
+            <circle
+              cx={ox}
+              cy={oy}
+              r={d * S}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeOpacity="0.85"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+            />
+            <g transform={`translate(${ox - d * S * 0.75}, ${oy + d * S * 0.66})`}>
+              <rect x="-18" y="-9" width="36" height="17" rx="8" fill="#18221F" fillOpacity="0.82" />
+              <text x="0" y="3" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700">
+                {`${d} m`}
+              </text>
+            </g>
+          </g>
+        ))}
+
+        {/* Prédios vizinhos (mesmos volumes do raycasting) */}
+        {spec.prediosVizinhos.map((pr) => {
+          const [px, py] = XY(pr.cx - pr.larguraM / 2, pr.cy + pr.profundidadeM / 2);
+          const pw = pr.larguraM * S;
+          const ph = pr.profundidadeM * S;
+          const sombra = Math.min(10, pr.alturaM * 0.3);
+          return (
+            <g key={pr.id}>
+              <rect
+                x={px + sombra}
+                y={py + sombra}
+                width={pw}
+                height={ph}
+                rx="2"
+                fill="#18221F"
+                fillOpacity="0.14"
+              />
+              <rect
+                x={px}
+                y={py}
+                width={pw}
+                height={ph}
+                rx="2"
+                fill="#F5F0E6"
+                stroke="#8D8678"
+                strokeWidth="1.4"
+              />
+              <rect
+                x={px + 4}
+                y={py + 4}
+                width={Math.max(4, pw - 8)}
+                height={Math.max(4, ph - 8)}
+                fill="none"
+                stroke="#D4CCB9"
+                strokeWidth="0.9"
+              />
+              <text
+                x={px + pw / 2}
+                y={py + ph / 2 + 3.5}
+                textAnchor="middle"
+                fill="#47544F"
+                fontSize="9.5"
+                fontWeight="700"
+              >
+                {`${formatarNumero(pr.alturaM, 0)} m`}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Árvores (mesmos volumes do raycasting) */}
+        {spec.arvores.map((arv) => {
+          const [ax, ay] = XY(arv.cx, arv.cy);
+          const r = arv.raioCopaM * S;
+          return (
+            <g key={arv.id}>
+              <circle cx={ax + 3} cy={ay + 4} r={r} fill="#18221F" fillOpacity="0.14" />
+              <circle cx={ax} cy={ay} r={r} fill="#6CA36D" stroke="#3F6E42" strokeWidth="1.3" />
+              <circle cx={ax - r * 0.2} cy={ay - r * 0.2} r={r * 0.55} fill="#88BD88" fillOpacity="0.6" />
+            </g>
+          );
+        })}
+
+        {/* Imóvel analisado (em destaque laranja) */}
+        <polygon
+          points={spec.poligonoImovelXY.map(([x, y]) => XY(x, y).join(",")).join(" ")}
+          fill="#D96B27"
+          fillOpacity="0.88"
+          stroke="#FFFFFF"
+          strokeWidth="2.4"
+        />
+        <polygon
+          points={spec.poligonoImovelXY.map(([x, y]) => XY(x, y).join(",")).join(" ")}
+          fill="none"
+          stroke="#8C3B0C"
+          strokeWidth="1.2"
+        />
+
+        {/* Seta da fachada analisada */}
+        <line x1={ox} y1={oy} x2={fx} y2={fy} stroke="#15803D" strokeWidth="2.6" />
+        <circle cx={ox} cy={oy} r="4.5" fill="#15803D" stroke="#FFFFFF" strokeWidth="1.8" />
+
+        {/* Linhas e etiquetas de distância até os obstáculos calculados */}
+        {alvos.map((t) => {
+          const [tx, ty] = XY(t.x, t.y);
+          const cor = t.principal ? "#BE123C" : t.afeta ? "#B45309" : "#47544F";
+          const label = t.principal
+            ? `${formatarNumero(t.distancia, 0)} m · ${formatarNumero(t.angulo, 0)}°`
+            : `${formatarNumero(t.distancia, 0)} m`;
+          const lw = t.principal ? 66 : 38;
+          const offX = tx >= ox ? 8 : -(lw + 8);
+          const offY = ty <= oy ? -12 : 4;
+          return (
+            <g key={`${t.direcao}-${t.azimute}`}>
+              <line
+                x1={ox}
+                y1={oy}
+                x2={tx}
+                y2={ty}
+                stroke={cor}
+                strokeWidth={t.principal ? 2.4 : 1.5}
+              />
+              <circle cx={tx} cy={ty} r={t.principal ? 5.2 : 3.8} fill={cor} stroke="#FFFFFF" strokeWidth="1.6" />
+              <g transform={`translate(${tx + offX}, ${ty + offY})`}>
+                <rect
+                  x="0"
+                  y="-9"
+                  width={lw}
+                  height="17"
+                  rx="4"
+                  fill={t.principal ? "#881337" : "#18221F"}
+                  fillOpacity="0.88"
+                />
+                <text
+                  x={lw / 2}
+                  y="3"
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontSize="10"
+                  fontWeight="700"
+                >
+                  {label}
+                </text>
+              </g>
+            </g>
+          );
+        })}
+
+        {/* Bússola Norte */}
+        <g transform="translate(26, 28)">
+          <circle cx="0" cy="0" r="15" fill="#18221F" fillOpacity="0.82" />
+          <polygon points="0,-10 4,2 0,-1 -4,2" fill="#FFFFFF" />
+          <text x="0" y="11" textAnchor="middle" fill="#FFFFFF" fontSize="8.5" fontWeight="700">
+            N
+          </text>
+        </g>
+
+        {/* Selo obrigatório: Imagem ilustrativa */}
+        <g transform={`translate(${W - 154}, 12)`}>
+          <rect x="0" y="0" width="142" height="22" rx="5" fill="#18221F" fillOpacity="0.84" />
+          <text x="71" y="14.5" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700">
+            Imagem ilustrativa
+          </text>
+        </g>
+      </g>
     </svg>
   );
 }

@@ -1660,19 +1660,19 @@ export function MapaEntorno({
                 />
                 <g transform={`translate(${obs.x}, ${-obs.y - d})`}>
                   <rect
-                    x={-u * 3.1}
-                    y={-u * 1.4}
-                    width={u * 6.2}
-                    height={u * 2.5}
-                    rx={u * 1.2}
+                    x={-u * 4.0}
+                    y={-u * 1.75}
+                    width={u * 8.0}
+                    height={u * 3.2}
+                    rx={u * 1.4}
                     fill="#0F172A"
-                    fillOpacity="0.72"
+                    fillOpacity="0.80"
                   />
                   <text
                     x={0}
-                    y={u * 0.45}
+                    y={u * 0.65}
                     textAnchor="middle"
-                    fontSize={u * 1.65}
+                    fontSize={u * 2.25}
                     fontWeight="700"
                     fill="#FFFFFF"
                   >

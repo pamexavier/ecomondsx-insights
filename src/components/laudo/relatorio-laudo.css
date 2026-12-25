@@ -459,56 +459,41 @@
   margin-top: calc(3 * var(--u));
 }
 .vxr .capa-mapa {
-  margin-top: calc(4 * var(--u));
-  display: grid;
-  grid-template-columns: 56mm 1fr;
-  gap: 6mm;
-  align-items: center;
-  padding: 3.5mm 4.5mm;
-  border: 0.25mm solid #d5ddd8;
-  border-radius: 2mm;
-  background: #f9fbfa;
-}
-.vxr .capa-mapa.foto-sat {
-  grid-template-columns: 74mm 1fr;
+  margin-top: calc(3.5 * var(--u));
 }
 .vxr .capa-mapa .capa-mapa-vis {
-  max-height: 54mm;
+  width: 100%;
+  max-height: 62mm;
   overflow: hidden;
-  border-radius: 1.5mm;
+  border-radius: 2mm;
+  border: 0.25mm solid #d5ddd8;
+  background: #f9fbfa;
 }
 .vxr .capa-mapa .capa-mapa-vis .mapa {
   margin-top: 0;
+}
+.vxr .capa-mapa .capa-mapa-vis .mapa > div {
+  margin-top: 0;
+}
+.vxr .capa-mapa .capa-mapa-vis .mapa svg {
+  width: 100%;
+  max-height: 62mm;
+  display: block;
 }
 .vxr .capa-mapa .capa-mapa-vis .mapa ul,
 .vxr .capa-mapa .capa-mapa-vis .mapa p {
   display: none;
 }
-.vxr .capa-mapa .capa-mapa-vis > * {
-  width: 100%;
-  max-height: 54mm;
-}
 .vxr .capa-mapa .capa-mapa-vis > svg {
   width: 100%;
   height: auto;
-  max-height: 54mm;
+  max-height: 62mm;
   display: block;
 }
-.vxr .capa-mapa .capa-mapa-info h3 {
-  font-size: 0.92em;
-  font-weight: 700;
-  color: #18221f;
-  margin: 0 0 1.5mm;
-}
-.vxr .capa-mapa .capa-mapa-info p {
-  font-size: 0.86em;
-  line-height: 1.42;
-  color: #35473f;
-  margin: 0;
-}
-.vxr .capa-mapa .capa-mapa-info .fonte-img {
-  margin-top: 2mm;
-  font-size: 0.78em;
+.vxr .capa-mapa .capa-mapa-leg {
+  margin-top: 1.5mm;
+  font-size: 0.8em;
+  line-height: 1.35;
   color: #52605b;
 }
 .vxr .horarios-mes {
