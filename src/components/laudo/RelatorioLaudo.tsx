@@ -610,10 +610,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       })
     : null;
 
-  const perfilTextoDinamico = descSulVerao
-    ? descSulVerao.resumoCompleto
-    : perfilCalculado
-      ? perfilCalculado.perfilTexto
+  const perfilTextoDinamico = perfilCalculado
+    ? perfilCalculado.perfilTexto
+    : descSulVerao
+      ? descSulVerao.resumoCompleto
       : sulComSolVerao
         ? `Sol direto no verão (cerca de ${formatarDuracaoHorasBr(durVerao)}).`
         : perfil.perfil;
@@ -643,12 +643,16 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       : "A fachada recebe luz difusa ao longo do ano, sem incidência solar direta prolongada.",
     riscoRelatorio
       ? riscoRelatorio.mediaMensal.concreto72.mesesRiscoMofo > 0
-        ? `No cálculo simplificado pela média mensal (concreto U = 3,70 a 72% UR, limite de 80% da ISO 13788), há risco de bolor em ${riscoRelatorio.mediaMensal.concreto72.mesesRiscoMofo} de 12 meses (cai para ${riscoRelatorio.mediaMensal.concreto60.mesesRiscoMofo} meses a 60% UR).`
-        : "No cálculo simplificado pela média mensal (limite de 80% da ISO 13788), o risco de bolor por parede fria é baixo."
+        ? `Em um quarto fechado, com parede de concreto sem isolamento, o canto pode mofar em até ${riscoRelatorio.mediaMensal.concreto72.mesesRiscoMofo} ${riscoRelatorio.mediaMensal.concreto72.mesesRiscoMofo === 1 ? "mês" : "meses"} do ano. Com o ar mais seco, perto de 60% de umidade, ${
+            riscoRelatorio.mediaMensal.concreto60.mesesRiscoMofo === 0
+              ? "a conta não aponta risco pela média do mês."
+              : `o risco cai para ${riscoRelatorio.mediaMensal.concreto60.mesesRiscoMofo} ${riscoRelatorio.mediaMensal.concreto60.mesesRiscoMofo === 1 ? "mês" : "meses"} pela média do mês.`
+          }`
+        : "Pela média mensal, o risco de bolor por parede fria é baixo mesmo em quarto pouco ventilado."
       : p.risco
         ? p.risco.mesesRiscoMofo > 0
-          ? `No cálculo simplificado (limite de 80% da ISO 13788), há risco de bolor em ${p.risco.mesesRiscoMofo} de 12 meses.`
-          : "Baixo risco de bolor por parede fria no cálculo simplificado."
+          ? `Em um quarto fechado com parede sem isolamento, o canto pode mofar em até ${p.risco.mesesRiscoMofo} meses do ano.`
+          : "Baixo risco de bolor por parede fria."
         : "",
   ]
     .filter(Boolean)
@@ -718,30 +722,40 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   ) : null;
 
   /* ── Zona ── */
-  const diretrizes = (detalhadas: any, simples: any, texto: string): [string, string][] =>
+  const enxugar = (s: string, max = 115) => {
+    const t = String(s || "").trim();
+    if (t.length <= max) return t;
+    const ponto = t.indexOf(".");
+    if (ponto > 25 && ponto <= max) return t.slice(0, ponto + 1);
+    return `${t.slice(0, max - 1).trim()}…`;
+  };
+  const diretrizes = (detalhadas: any, simples: any, texto: string, limite = 3): [string, string][] =>
     (Array.isArray(detalhadas) && detalhadas.length
-      ? detalhadas.map((d: any) => [d.diretriz, d.detalhamento || ""] as [string, string])
+      ? detalhadas.map((d: any) => [d.diretriz, enxugar(d.detalhamento || "")] as [string, string])
       : (Array.isArray(simples) ? simples : []).map((d: string) => [d, texto] as [string, string])
-    ).slice(0, 4);
+    ).slice(0, limite);
   const conforto = diretrizes(
     p.dados?.diretrizes_conforto_detalhadas,
     p.dados?.estrategias_conforto,
     "Estratégia passiva recomendada para esta subzona.",
+    3,
   );
   const resilienciaBruta = diretrizes(
     p.dados?.diretrizes_resiliencia_detalhadas,
     p.dados?.estrategias_resiliencia,
     "Medida de resiliência física para o clima regional.",
+    4,
   );
-  // C1: em apartamento (telhado compartilhado), filtrar orientações de cobertura metálica, caixa d'água e isopletas de vento de telhado
-  const resiliencia = p.telhadoCompartilhado
+  // C1: em apartamento (telhado compartilhado), filtrar orientações de coberturas metálicas (singular/plural), telhados, caixa d'água e isopletas
+  const resiliencia = (p.telhadoCompartilhado
     ? resilienciaBruta.filter(
         ([t, d]) =>
-          !/cobertura\s+met[áa]lica|telhado|caixa\s*d['’]?\s*[áa]gua|reservat[oó]rio|isopleta/i.test(
+          !/coberturas?\s+met[áa]licas?|telhados?|caixas?\s*d['’]?\s*[áa]gua|reservat[oó]rios?|isopletas?|anti-arrancamento/i.test(
             `${t} ${d}`,
           ),
       )
-    : resilienciaBruta;
+    : resilienciaBruta
+  ).slice(0, 2);
   const faixaTemp: [string, ReactNode, ReactNode] = p.extremos
     ? [
         "Mínima e máxima",
@@ -948,14 +962,14 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       "laudo-umidade",
       "Umidade e mofo",
       mm
-        ? r.nivel === "alto"
-          ? `Risco alto na média mensal para parede de concreto sem isolante (U = 3,70) a 72% UR (${mm.concreto72.mesesRiscoMofo} meses). Baixar a umidade interna para 60% UR reduz para ${mm.concreto60.mesesRiscoMofo} ${mm.concreto60.mesesRiscoMofo === 1 ? "mês" : "meses"}.`
-          : r.nivel === "moderado"
-            ? `Risco moderado na média mensal (${mm.concreto72.mesesRiscoMofo} meses em concreto a 72% UR). Controlar a umidade interna para 60% UR reduz para ${mm.concreto60.mesesRiscoMofo} meses.`
-            : "Risco baixo de bolor por parede fria na média mensal. O cuidado principal é ventilar e usar exaustor."
-        : r.nivel === "alto"
-          ? `O risco é alto em ${mes} para parede sem isolamento a 72% UR.`
-          : "Risco moderado a baixo; manter ventilação diária e controle da umidade interna.",
+        ? mm.concreto72.mesesRiscoMofo > 0
+          ? `O risco varia conforme a parede e a umidade do quarto: em parede de concreto pouco ventilada, o canto pode mofar em até ${mm.concreto72.mesesRiscoMofo} ${mm.concreto72.mesesRiscoMofo === 1 ? "mês" : "meses"} do ano. Mantendo o ar mais seco (perto de 60% de umidade), ${
+              mm.concreto60.mesesRiscoMofo === 0
+                ? "a conta não aponta risco pela média do mês."
+                : `o risco cai para ${mm.concreto60.mesesRiscoMofo} ${mm.concreto60.mesesRiscoMofo === 1 ? "mês" : "meses"}.`
+            }`
+          : "Pela média mensal, o risco de bolor por parede fria é baixo. O cuidado principal é ventilar e usar exaustor."
+        : "O risco varia conforme a parede e a umidade do quarto; manter ventilação diária e controle da umidade interna.",
       <>
         <Numeros
           itens={[
@@ -2231,10 +2245,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                     "Risco de bolor",
                     riscoEfetivo.mesesRiscoMofo === 0
                       ? "Nenhum mês"
-                      : `${riscoEfetivo.mesesRiscoMofo} ${riscoEfetivo.mesesRiscoMofo === 1 ? "mês" : "meses"}`,
-                    riscoRelatorio
-                      ? `média mensal, concreto U=3,70 a 72% UR (${riscoRelatorio.mediaMensal.concreto60.mesesRiscoMofo} a 60% UR)`
-                      : "no ano, em concreto sem isolamento (72% UR)",
+                      : `Até ${riscoEfetivo.mesesRiscoMofo} ${riscoEfetivo.mesesRiscoMofo === 1 ? "mês" : "meses"}`,
+                    "em parede de concreto e quarto pouco ventilado",
                   ]
                 : ["Fachada", maiuscula(fachadaCurta), `azimute de ${Math.round(p.azimuteFachada)}°`],
             ]}

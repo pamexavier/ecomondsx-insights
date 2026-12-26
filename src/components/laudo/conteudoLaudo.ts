@@ -131,16 +131,34 @@ export function descreverPerfilSolarPorIntervalos(params: {
   }
 
   const todosIvs = comSol.flatMap((e) => e.intervalos);
-  const minInicio = Math.min(...todosIvs.map((i) => i.inicioMin));
-  const maxFim = Math.max(...todosIvs.map((i) => i.fimMin));
   const fmtHora = (m: number) =>
     `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
 
+  // Agrupa intervalos que se sobrepõem (ou ficam a <= 60 min) sem fundir manhã com fim de tarde
+  const ordenados = [...todosIvs].sort((a, b) => a.inicioMin - b.inicioMin);
+  const blocos: { inicioMin: number; fimMin: number }[] = [];
+  for (const iv of ordenados) {
+    const ult = blocos[blocos.length - 1];
+    if (!ult || iv.inicioMin > ult.fimMin + 60) {
+      blocos.push({ inicioMin: iv.inicioMin, fimMin: iv.fimMin });
+    } else {
+      ult.fimMin = Math.max(ult.fimMin, iv.fimMin);
+    }
+  }
+  const textoPeriodos =
+    blocos.length === 1
+      ? `${fmtHora(blocos[0].inicioMin)} a ${fmtHora(blocos[0].fimMin)}`
+      : blocos.map((b) => `${fmtHora(b.inicioMin)}–${fmtHora(b.fimMin)}`).join(" e ");
+
+  const minInicio = blocos[0].inicioMin;
+  const maxFim = blocos[blocos.length - 1].fimMin;
+  const temDoisPeriodos = blocos.length >= 2;
   const passaMeioDia = maxFim > 12 * 60 + 15;
   const comecaManha = minInicio < 11 * 60 + 30;
   const vaiTardeAlta = maxFim >= 15 * 60;
-  const faixaPeriodo =
-    comecaManha && vaiTardeAlta
+  const faixaPeriodo = temDoisPeriodos
+    ? "Sol em dois períodos separados do dia"
+    : comecaManha && vaiTardeAlta
       ? "Sol da manhã até o meio da tarde"
       : comecaManha && passaMeioDia
         ? "Sol da manhã ao começo da tarde"
@@ -159,31 +177,34 @@ export function descreverPerfilSolarPorIntervalos(params: {
     corteInverno = " Não há sol direto no inverno.";
   }
 
-  const detalheEstacoes = estacoes
-    .map((e) => `${e.nome.toLowerCase()} (${formatarNumero(e.duracaoHoras, 1)} h)`)
-    .join(", ");
-
-  const resumoSolTexto = `${faixaPeriodo} (${fmtHora(minInicio)} a ${fmtHora(maxFim)} conforme a estação).${
+  const resumoSolTexto = `${faixaPeriodo} (${textoPeriodos}, conforme a estação).${
     mesesSemSol > 0 ? ` ${mesesSemSol} ${mesesSemSol === 1 ? "mês" : "meses"} sem sol direto.` : ""
   }`;
 
-  const perfilTexto = `${faixaPeriodo}: ${detalheEstacoes}.${corteInverno}${
-    periodoAnualTexto ? ` ${periodoAnualTexto}` : ""
-  }`;
+  // Frase voltada ao uso prático de quem vai morar (sem repetir a lista de horas da Pág. 7)
+  const perfilTexto = temDoisPeriodos
+    ? `Sol direto em dois momentos separados (${textoPeriodos}), com sombra no meio do dia.${corteInverno} Bom para manter ambientes frescos na maior parte do tempo, pedindo persiana ou cortina nos horários de sol.`
+    : inv && inv.duracaoHoras < 0.5
+      ? `Sol direto concentrado fora do inverno (${textoPeriodos}). Ambientes permanecem mais frescos no calor, mas pedem boa vedação e controle de umidade nos meses frios.`
+      : comecaManha && !vaiTardeAlta
+        ? `Sol direto da manhã ao começo da tarde (${textoPeriodos}), sem sol forte no fim do dia.${corteInverno} Favorece dormitórios e sala, com controle de reflexo em telas nos horários de sol.`
+        : comecaManha && vaiTardeAlta
+          ? `Sol direto da manhã até o meio da tarde (${textoPeriodos}).${corteInverno} Boa iluminação natural para quartos e sala, exigindo controle de ofuscamento em telas e ventilação nos dias quentes.`
+          : `Sol direto concentrado à tarde (${textoPeriodos}), quando o ar já está mais aquecido. Exige proteção solar externa (brise, veneziana ou tela solar) para evitar superaquecimento.${periodoAnualTexto ? "" : ""}`;
 
   const motivoIdeais =
     ver && inv && inv.duracaoHoras >= 1
-      ? `Recebe sol direto tanto no verão (${formatarNumero(ver.duracaoHoras, 1)} h) quanto no inverno (${formatarNumero(inv.duracaoHoras, 1)} h), entre ${fmtHora(minInicio)} e ${fmtHora(maxFim)}.`
-      : `Recebe sol direto nos períodos calculados (entre ${fmtHora(minInicio)} e ${fmtHora(maxFim)}), com luz difusa fora dessa faixa.`;
+      ? `Recebe sol direto no verão e no inverno (${textoPeriodos}), útil para iluminação natural e secagem de ambientes ventilados.`
+      : `Recebe sol direto nos períodos calculados (${textoPeriodos}), com luz difusa fora dessas faixas.`;
 
-  const motivoRessalva = `Controlar ofuscamento em telas e ganho térmico nos horários de sol direto calculados (entre ${fmtHora(minInicio)} e ${fmtHora(maxFim)}).`;
+  const motivoRessalva = `Controlar ofuscamento em telas e ganho térmico nos horários de sol direto (${textoPeriodos}).`;
 
   const motivoEvitar =
     inv && inv.duracaoHoras < 0.5
       ? "Sem ganho significativo de sol direto no inverno; evitar ambientes que dependam de aquecimento solar nessa estação."
       : maxFim < 16 * 60
         ? `Sem sol direto após ${fmtHora(maxFim)}; evitar ambientes que dependam de insolação no fim da tarde.`
-        : `Maior exposição solar nos horários calculados até ${fmtHora(maxFim)}; evitar áreas sensíveis ao calor sem proteção externa.`;
+        : `Exposição solar nos períodos calculados (${textoPeriodos}); evitar áreas sensíveis ao calor sem proteção externa.`;
 
   return {
     resumoSolTexto,
@@ -382,7 +403,7 @@ export function montarPlanoAcao(p: {
   if (p.risco) {
     const r = p.risco;
     const mes = r.mesMaisFrio.mesNome.toLowerCase();
-    const base = `Cálculo simplificado (limite de 80% da ISO 13788), risco ${r.nivel}`;
+    const base = "Cálculo simplificado (limite de 80% da ISO 13788) · risco conforme a parede e a umidade";
     if (r.nivel === "alto") {
       acoes.push({
         titulo: "Prevenção contra bolor e condensação",

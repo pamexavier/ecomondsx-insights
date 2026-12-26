@@ -295,4 +295,31 @@ test("Recado 21 e 23 · A1 (5 fachadas verão vs anual + temp compatível), A2 (
   });
   assert.ok(penFundo && penFundo.percentualNaParedeFundo > 0 && penFundo.percentualNaParedeLateral === 0);
   assert.equal(penFundo.percentualNoPiso + penFundo.percentualNaParedeLateral + penFundo.percentualNaParedeFundo, 100);
+
+  // Recado 25.2: fachada sul com manhã + fim de tarde mantém períodos separados (nunca "05h25 a 19h04")
+  const conteudoMod = loadTsModule("src/components/laudo/conteudoLaudo.ts", {
+    "@/utils/calculosBioclimaticos": {
+      formatarMoeda: (v) => String(v),
+      formatarNumero: (v, c = 1) => Number(v).toFixed(c).replace(".", ","),
+    },
+  });
+  const descSul = conteudoMod.descreverPerfilSolarPorIntervalos({
+    azimute: 162,
+    estacoes: [
+      {
+        chave: "Verao",
+        nome: "Verão",
+        duracaoHoras: 5.3,
+        intervalos: [
+          { inicioMin: 5 * 60 + 25, fimMin: 10 * 60 + 25, inicioTexto: "05h25", fimTexto: "10h25" },
+          { inicioMin: 18 * 60 + 45, fimMin: 19 * 60 + 4, inicioTexto: "18h45", fimTexto: "19h04" },
+        ],
+      },
+      { chave: "Inverno", nome: "Inverno", duracaoHoras: 0, intervalos: [] },
+    ],
+  });
+  assert.doesNotMatch(descSul.motivoRessalva, /05h25 a 19h04/);
+  assert.match(descSul.motivoRessalva, /05h25–10h25 e 18h45–19h04/);
+  assert.match(descSul.resumoSolTexto, /05h25–10h25 e 18h45–19h04/);
+  assert.match(descSul.motivoIdeais, /05h25–10h25 e 18h45–19h04/);
 });
