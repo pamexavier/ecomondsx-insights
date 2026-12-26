@@ -54,6 +54,7 @@ import {
   calcularPerdaPorSetor,
   classificarOrigemObstaculo,
   descreverSolSulVerao,
+  detectarPassoPerfil,
   formatarDuracaoHorasBr,
   formatarMinutosHHMM,
   LIMITE_INCIDENCIA_VECTORX_GRAUS,
@@ -452,11 +453,13 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const todosIntervalos = duracoesEstacoes
     ? Object.values(duracoesEstacoes).flatMap((d) => d.intervalosComVizinhos)
     : [];
-  const primeiraMinReal = todosIntervalos.length
-    ? Math.min(...todosIntervalos.map((i) => i.inicioMin))
+  const intervalosManchete = todosIntervalos.filter((i) => i.fimMin - i.inicioMin >= 30);
+  const baseManchete = intervalosManchete.length ? intervalosManchete : todosIntervalos;
+  const primeiraMinReal = baseManchete.length
+    ? Math.min(...baseManchete.map((i) => i.inicioMin))
     : null;
-  const ultimaMinReal = todosIntervalos.length
-    ? Math.max(...todosIntervalos.map((i) => i.fimMin))
+  const ultimaMinReal = baseManchete.length
+    ? Math.max(...baseManchete.map((i) => i.fimMin))
     : null;
   const todas = estacoes.flatMap((e) => horasSol(e).map((h) => h.hora));
   const primeira = todas.length ? Math.min(...todas) : null;
@@ -483,6 +486,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     Array.isArray(p.perfil) ? p.perfil : null,
     p.azimuteFachada,
   );
+  const passoPerfilGraus = detectarPassoPerfil(Array.isArray(p.perfil) ? p.perfil : null);
+  const leituraAproximada10 = passoPerfilGraus == null || passoPerfilGraus > 2.5;
   const perdaPorSetor =
     valido(p.lat) && valido(p.lng)
       ? calcularPerdaPorSetor({
@@ -728,12 +733,13 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   ) : null;
 
   /* ── Zona ── */
-  const enxugar = (s: string, max = 115) => {
+  // Mantém sempre frases completas (sem reticências "…" cortando palavras no meio)
+  const enxugar = (s: string) => {
     const t = String(s || "").trim();
-    if (t.length <= max) return t;
+    if (!t) return "";
     const ponto = t.indexOf(".");
-    if (ponto > 25 && ponto <= max) return t.slice(0, ponto + 1);
-    return `${t.slice(0, max - 1).trim()}…`;
+    if (ponto > 20) return t.slice(0, ponto + 1);
+    return t;
   };
   const diretrizes = (detalhadas: any, simples: any, texto: string, limite = 3): [string, string][] =>
     (Array.isArray(detalhadas) && detalhadas.length
@@ -2476,8 +2482,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           {temMapaNaCapa && blocoSumario}
           <p className="nota">
             {p.exemploFicticio
-              ? `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos calculados a partir dos volumes do quarteirão fictício (até ${n0(alcanceSombraM)} m). A leitura dos vizinhos é aproximada. No inverno, o sol real pode ser diferente do indicado. Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`
-              : `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até ${n0(alcanceSombraM)} m). A leitura dos vizinhos é aproximada. No inverno, o sol real pode ser diferente do indicado. Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`}
+              ? `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com leitura fina (a cada ${passoPerfilGraus ?? 2}°) sobre os volumes do quarteirão fictício (até ${n0(alcanceSombraM)} m). Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`
+              : `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até ${n0(alcanceSombraM)} m).${leituraAproximada10 ? " A leitura dos vizinhos é aproximada. No inverno, o sol real pode ser diferente do indicado." : ""} Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`}
           </p>
         </>,
         p.exemploFicticio

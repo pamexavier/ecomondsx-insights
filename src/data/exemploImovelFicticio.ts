@@ -295,14 +295,17 @@ export function calcularDuracaoExataQuarteiraoDia(
 }
 
 /**
- * Calcula o perfil de horizonte (36 direções, passo 10°) diretamente a partir dos volumes 3D
+ * Calcula o perfil de horizonte (padrão 2° = 180 direções para leitura fina fiel aos volumes 3D;
+ * aceita `passoGraus = 10` quando necessário para comparação) diretamente a partir dos volumes 3D
  * girados do quarteirão fictício (raycasting exato). Nenhum ângulo é digitado à mão.
  */
 export function calcularPerfilQuarteiraoFicticio(
   spec: QuarteiraoFicticioSpec = QUARTEIRAO_FICTICIO,
+  passoGraus = 2,
 ): PontoPerfilFicticio[] {
+  const passo = Math.max(1, Math.min(15, Number(passoGraus) || 2));
   const pontos: PontoPerfilFicticio[] = [];
-  for (let az = 0; az < 360; az += 10) {
+  for (let az = 0; az < 360; az += passo) {
     const dx = Math.sin(az * RAD);
     const dy = Math.cos(az * RAD);
     const obs = anguloObstrucaoExatoQuarteirao(az, spec);

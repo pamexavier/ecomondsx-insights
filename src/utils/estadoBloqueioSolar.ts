@@ -1,3 +1,5 @@
+import { obstruidoPeloPerfil } from "@/utils/duracaoSolar";
+
 export type EstadoBloqueioSolar = "sol" | "bloqueado" | "rasante" | "sem";
 
 type AmostraBloqueioSolar = {
@@ -97,48 +99,17 @@ export function obterEstadoBloqueioSolarNaAltura(
     (Math.acos(Math.max(-1, Math.min(1, cosTheta))) * 180) / Math.PI;
   if (angulo3D > 85) return "rasante";
 
-  let melhorPerfil: PerfilHorizonteSolar | null = null;
-  let melhorDiferenca = 8.5;
-  for (const perfil of opcoes.perfilHorizonte ?? []) {
-    if (
-      perfil?.referenciaNaoEncontrada ||
-      typeof perfil?.azimute !== "number"
-    ) {
-      continue;
-    }
-    const diferenca = diferencaAngular(perfil.azimute, azimuteSol);
-    if (diferenca < melhorDiferenca) {
-      melhorDiferenca = diferenca;
-      melhorPerfil = perfil;
-    }
+  if (
+    obstruidoPeloPerfil(
+      azimuteSol,
+      elevacaoSol,
+      opcoes.perfilHorizonte,
+      opcoes.alturaJanela,
+      opcoes.alturaBase,
+    )
+  ) {
+    return "bloqueado";
   }
 
-  if (!melhorPerfil) return "sol";
-
-  const distancia = Number(melhorPerfil.distanciaObstaculoMetros) || 0;
-  const alturaObstaculo = Number(
-    melhorPerfil.alturaObstaculoAcimaDoSoloMetros,
-  );
-  let anguloObstrucao = Math.max(
-    0,
-    Number(melhorPerfil.anguloObstrucaoGraus) || 0,
-  );
-  if (distancia > 0 && Number.isFinite(alturaObstaculo)) {
-    const diferencaAltura = alturaObstaculo - opcoes.alturaJanela;
-    anguloObstrucao =
-      diferencaAltura > 0
-        ? (Math.atan(diferencaAltura / distancia) * 180) / Math.PI
-        : 0;
-  } else if (distancia > 0 && anguloObstrucao > 0) {
-    const alturaEstimada =
-      opcoes.alturaBase +
-      Math.tan((anguloObstrucao * Math.PI) / 180) * distancia;
-    const diferencaAltura = alturaEstimada - opcoes.alturaJanela;
-    anguloObstrucao =
-      diferencaAltura > 0
-        ? (Math.atan(diferencaAltura / distancia) * 180) / Math.PI
-        : 0;
-  }
-
-  return elevacaoSol <= anguloObstrucao ? "bloqueado" : "sol";
+  return "sol";
 }

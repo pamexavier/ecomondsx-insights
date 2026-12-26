@@ -9,6 +9,7 @@ import {
   Info,
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
+import { obstruidoPeloPerfil } from "@/utils/duracaoSolar";
 
 type PerfilItem = {
   referenciaNaoEncontrada?: boolean;
@@ -113,31 +114,13 @@ function avaliarInsolacaoParaConfig(
 
       let bloqueado = false;
       if (temDsmMedido) {
-        let melhorP: PerfilItem | null = null;
-        let melhorDiff = 8.5;
-        for (const p of perfil) {
-          if (p?.referenciaNaoEncontrada || typeof p?.azimute !== "number") continue;
-          const d = diffAngular(p.azimute, am.azimute);
-          if (d < melhorDiff) {
-            melhorDiff = d;
-            melhorP = p;
-          }
-        }
-
-        if (melhorP) {
-          const dist = Number(melhorP.distanciaObstaculoMetros) || 0;
-          const altSolo = Number(melhorP.alturaObstaculoAcimaDoSoloMetros);
-          let angObs = Math.max(0, Number(melhorP.anguloObstrucaoGraus) || 0);
-          if (dist > 0 && Number.isFinite(altSolo)) {
-            const dif = altSolo - alturaJanelaM;
-            angObs = dif > 0 ? (Math.atan(dif / dist) * 180) / Math.PI : 0;
-          } else if (dist > 0 && angObs > 0) {
-            const altEst = alturaBaseRef + Math.tan(rad(angObs)) * dist;
-            const dif = altEst - alturaJanelaM;
-            angObs = dif > 0 ? (Math.atan(dif / dist) * 180) / Math.PI : 0;
-          }
-          bloqueado = am.elevacao <= angObs;
-        }
+        bloqueado = obstruidoPeloPerfil(
+          am.azimute,
+          am.elevacao,
+          perfil,
+          alturaJanelaM,
+          alturaBaseRef,
+        );
       }
 
       if (bloqueado) resultado[est].bloqueado++;

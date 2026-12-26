@@ -186,8 +186,10 @@ export function descreverPerfilSolarPorIntervalos(params: {
     ? `Sol direto em dois momentos separados (${textoPeriodos}), com sombra no meio do dia.${corteInverno} Bom para manter ambientes frescos na maior parte do tempo, pedindo persiana ou cortina nos horários de sol.`
     : inv && inv.duracaoHoras < 0.5
       ? `Sol direto concentrado fora do inverno (${textoPeriodos}). Ambientes permanecem mais frescos no calor, mas pedem boa vedação e controle de umidade nos meses frios.`
-      : comecaManha && !vaiTardeAlta
-        ? `Sol direto da manhã ao começo da tarde (${textoPeriodos}), sem sol forte no fim do dia.${corteInverno} Favorece dormitórios e sala, com controle de reflexo em telas nos horários de sol.`
+      : comecaManha && !passaMeioDia
+        ? `Sol direto concentrado pela manhã (${textoPeriodos}), sem sol forte à tarde.${corteInverno} Favorece dormitórios e sala, com controle de reflexo em telas nos horários de sol.`
+        : comecaManha && !vaiTardeAlta
+          ? `Sol direto da manhã ao começo da tarde (${textoPeriodos}), sem sol forte no fim do dia.${corteInverno} Favorece dormitórios e sala, com controle de reflexo em telas nos horários de sol.`
         : comecaManha && vaiTardeAlta
           ? `Sol direto da manhã até o meio da tarde (${textoPeriodos}).${corteInverno} Boa iluminação natural para quartos e sala, exigindo controle de ofuscamento em telas e ventilação nos dias quentes.`
           : `Sol direto concentrado à tarde (${textoPeriodos}), quando o ar já está mais aquecido. Exige proteção solar externa (brise, veneziana ou tela solar) para evitar superaquecimento.${periodoAnualTexto ? "" : ""}`;

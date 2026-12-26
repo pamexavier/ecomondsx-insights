@@ -171,12 +171,71 @@ export function calcularIncidenciaFachada(
   };
 }
 
+/**
+ * Detecta o passo angular mediano (em graus) entre os azimutes válidos de um perfil de horizonte.
+ * Retorna `2` para perfis de alta resolução (2°), `10` para perfis legados (10°), `15` para modo centro,
+ * ou `null` quando não há pontos suficientes para inferir o passo.
+ */
+export function detectarPassoPerfil(
+  perfil: PerfilHorizonteBasico[] | null | undefined,
+): number | null {
+  if (!Array.isArray(perfil) || perfil.length < 2) return null;
+  const azSet = new Set<number>();
+  for (const p of perfil) {
+    if (
+      p &&
+      !p.referenciaNaoEncontrada &&
+      typeof p.azimute === "number" &&
+      Number.isFinite(p.azimute) &&
+      typeof p.anguloObstrucaoGraus === "number"
+    ) {
+      const norm = Math.round((((p.azimute % 360) + 360) % 360) * 100) / 100;
+      azSet.add(norm);
+    }
+  }
+  const ordenados = [...azSet].sort((a, b) => a - b);
+  if (ordenados.length < 2) return null;
+
+  const passos: number[] = [];
+  for (let i = 1; i < ordenados.length; i++) {
+    const d = ordenados[i] - ordenados[i - 1];
+    if (d > 0.01 && d <= 45) passos.push(d);
+  }
+  const wrap = 360 - ordenados[ordenados.length - 1] + ordenados[0];
+  if (wrap > 0.01 && wrap <= 45) passos.push(wrap);
+  if (passos.length === 0) return null;
+
+  passos.sort((a, b) => a - b);
+  const meio = Math.floor(passos.length / 2);
+  const mediana =
+    passos.length % 2 === 1
+      ? passos[meio]
+      : (passos[meio - 1] + passos[meio]) / 2;
+  return Math.round(mediana * 10) / 10;
+}
+
+/**
+ * Janela angular (± graus) usada para consultar o perfil de horizonte sem perder
+ * obstáculos estreitos nem inflar a sombra de vizinhos em perfis de alta resolução.
+ * - Perfis com passo <= 2,5° (nova leitura a cada 2°): ±1,5°
+ * - Perfis legados com passo de 10° (ou superior): ±8,5° (comportamento preservado)
+ */
+export function janelaAngularDoPerfil(
+  perfil: PerfilHorizonteBasico[] | null | undefined,
+): number {
+  const passo = detectarPassoPerfil(perfil);
+  if (passo == null) return 8.5;
+  if (passo <= 2.5) return 1.5;
+  return Math.max(1.5, Math.min(8.5, Math.round(passo * 0.85 * 10) / 10));
+}
+
 function encontrarPontoBloqueador(
   azimuteSol: number,
   elevacaoSol: number,
   perfil: PerfilHorizonteBasico[] | null | undefined,
   alturaJanelaM?: number | null,
   alturaBaseM?: number | null,
+  janelaGraus?: number,
 ): PerfilHorizonteBasico | null {
   if (!perfil || perfil.length === 0) return null;
   const candidatos = perfil.filter(
@@ -188,11 +247,12 @@ function encontrarPontoBloqueador(
   );
   if (candidatos.length === 0) return null;
 
+  const janela = typeof janelaGraus === "number" ? janelaGraus : janelaAngularDoPerfil(perfil);
   const comDiff = candidatos.map((p) => ({
     p,
     diff: diferencaAngularGraus(p.azimute as number, azimuteSol),
   }));
-  const relevantes = comDiff.filter((x) => x.diff <= 8.5);
+  const relevantes = comDiff.filter((x) => x.diff <= janela);
   if (relevantes.length === 0) return null;
 
   let maxAng = 0;
@@ -589,11 +649,12 @@ export function verificarCoberturaAngularPerfil(
     return { completa: true, azimutesFaltantes: [], direcoesFaltantes: [], aviso: null };
   }
 
+  const janela = janelaAngularDoPerfil(perfil);
   const azimutesFaltantes: number[] = [];
   const direcoesSet = new Set<string>();
   for (let delta = -85; delta <= 85; delta += 5) {
     const az = (((azimuteFachada + delta) % 360) + 360) % 360;
-    const coberto = validos.some((v) => diferencaAngularGraus(v, az) <= 8.5);
+    const coberto = validos.some((v) => diferencaAngularGraus(v, az) <= janela);
     if (!coberto) {
       const azArred = Math.round(az);
       if (!azimutesFaltantes.includes(azArred)) azimutesFaltantes.push(azArred);

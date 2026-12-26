@@ -224,10 +224,10 @@ test("Recado 17 · Relatório completo preservado (com e sem cômodo), sem bloqu
   assert.match(irr.fonte, /premissa adotada de 110 W\/m²/i);
 });
 
-test("Recado 19 · Quarteirão fictício gera perfil de 36 direções e classificação solar a partir dos volumes 3D", () => {
+test("Recado 19 · Quarteirão fictício gera perfil fino (2° = 180 direções) e classificação solar a partir dos volumes 3D", () => {
   const fict = loadTsModule("src/data/exemploImovelFicticio.ts");
   const perfil = fict.calcularPerfilQuarteiraoFicticio();
-  assert.equal(perfil.length, 36);
+  assert.equal(perfil.length, 180);
   // Torre Norte girada 40° (cx=10.34, cy=27.88, h=26m) a ~20°..30° gera obstrução > 30° acima da janela (10,5m)
   const pFrente = perfil.find((p) => p.azimute === 30);
   assert.ok(pFrente && pFrente.anguloObstrucaoGraus > 30 && pFrente.distanciaObstaculoMetros < 25);
@@ -361,6 +361,49 @@ test("Recado 27 (Fechamento V1): quarteirão girado 40°, comparação por andar
   assert.equal(linhaAnalisada.veraoH, durFict.Verao.horasSolComVizinhos);
   assert.equal(linhaAnalisada.equinocioH, durFict.Outono.horasSolComVizinhos);
   assert.equal(linhaAnalisada.invernoH, durFict.Inverno.horasSolComVizinhos);
+
+  // Recado 29.2: tabela de andares do exemplo fictício bate com leitura exata (tolerância <= 0,2 h)
+  const metasAndares = [
+    [1, 3.5, 6.5, 3.2],
+    [2, 4.3, 6.5, 4.1],
+    [3, 5.5, 6.7, 5.7],
+    [4, 7.0, 7.0, 7.1],
+    [5, 7.0, 7.3, 8.1],
+  ];
+  for (const [andar, mVer, mEqu, mInv] of metasAndares) {
+    const l = compFict.linhasAndares.find((x) => x.andar === andar);
+    assert.ok(l, `Falta andar ${andar}`);
+    assert.ok(Math.abs(l.veraoH - mVer) <= 0.2, `Andar ${andar} verão: ${l.veraoH} vs ${mVer}`);
+    assert.ok(Math.abs(l.equinocioH - mEqu) <= 0.2, `Andar ${andar} equinócio: ${l.equinocioH} vs ${mEqu}`);
+    assert.ok(Math.abs(l.invernoH - mInv) <= 0.2, `Andar ${andar} inverno: ${l.invernoH} vs ${mInv}`);
+  }
+
+  // Recado 29.3: período que acaba antes de 12h nunca diz "começo da tarde"
+  const conteudoMod = loadTsModule("src/components/laudo/conteudoLaudo.ts", {
+    "@/utils/calculosBioclimaticos": {
+      formatarMoeda: (v) => String(v),
+      formatarNumero: (v, c = 1) => Number(v).toFixed(c).replace(".", ","),
+    },
+  });
+  const descManha = conteudoMod.descreverPerfilSolarPorIntervalos({
+    azimute: 90,
+    estacoes: [
+      {
+        chave: "Verao",
+        nome: "Verão",
+        duracaoHoras: 5.0,
+        intervalos: [{ inicioMin: 6 * 60 + 12, fimMin: 11 * 60 + 22, inicioTexto: "06h12", fimTexto: "11h22" }],
+      },
+      {
+        chave: "Inverno",
+        nome: "Inverno",
+        duracaoHoras: 4.5,
+        intervalos: [{ inicioMin: 6 * 60 + 40, fimMin: 11 * 60 + 10, inicioTexto: "06h40", fimTexto: "11h10" }],
+      },
+    ],
+  });
+  assert.doesNotMatch(descManha.perfilTexto, /come[çc]o da tarde/i);
+  assert.match(descManha.perfilTexto, /pela manh[ãa]/i);
 
   // 3) Em endereço real com perfil só na fachada analisada (19 pts), os outros 3 lados marcam semLeitura
   const perfilSoSul = Array.from({ length: 19 }, (_, i) => ({
