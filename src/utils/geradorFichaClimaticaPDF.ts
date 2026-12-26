@@ -2,9 +2,10 @@ import { jsPDF } from "jspdf";
 import {
   avaliarRepresentatividadeEstacao,
   calcularCaptacaoChuva,
+  calcularDistanciaCoordenadasKm,
   calcularRiscoCondensacao,
   descreverFonteDados,
-  formatarDistanciaKm,
+  formatarDistanciaComAlvo,
   formatarNumeroBr,
   notasDadosEstimados,
   obterDiretrizesDaSubzona,
@@ -94,7 +95,21 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   const estacaoDistante = avaliarRepresentatividadeEstacao(m.distanciaEstacaoKm).distante;
-  const subHeader = `Zona Bioclimatica ${m.zonaCodigo}${zona?.nome ? ` - ${zona.nome}` : ""}  |  Estacao INMET ${est.nome} (${est.codigoWmo}, ${formatarDistanciaKm(m.distanciaEstacaoKm, "local")}${estacaoDistante ? " - referencia regional" : ""})`;
+  const nfHeader =
+    est.normal9120 && (est.normal9120.temperatura || est.normal9120.chuva) ? est.normal9120 : null;
+  const kmHeader =
+    nfHeader && typeof nfHeader.latitude === "number" && typeof nfHeader.longitude === "number"
+      ? calcularDistanciaCoordenadasKm(
+          m.latitude,
+          m.longitude,
+          nfHeader.latitude,
+          nfHeader.longitude,
+        )
+      : m.distanciaEstacaoKm;
+  const rotuloHeader = nfHeader
+    ? `${nfHeader.nome} (${nfHeader.codigo}, 1991-2020, ${formatarDistanciaComAlvo(kmHeader, "cidade")})`
+    : `${est.nome} (${est.codigoWmo}, 2021-2025, ${formatarDistanciaComAlvo(m.distanciaEstacaoKm, "cidade")})`;
+  const subHeader = `Zona Bioclimatica ${m.zonaCodigo}${zona?.nome ? ` - ${zona.nome}` : ""}  |  Estacao INMET ${rotuloHeader}${estacaoDistante ? " - ref. regional" : ""}`;
   doc.text(pdfSafe(subHeader), M, 32);
 
   // Badge da zona no canto direito do cabeçalho
@@ -191,7 +206,11 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
 
   doc.setTextColor(...DARK);
   doc.setFont("helvetica", "bold");
-  const tituloClimograma = pdfSafe(`Climograma Mensal Real (INMET ${est.nome} - ${est.codigoWmo})`);
+  const tituloClimograma = pdfSafe(
+    nfHeader
+      ? `Climograma Mensal Real (Normal INMET ${nfHeader.nome} - ${nfHeader.codigo})`
+      : `Climograma Mensal Real (INMET ${est.nome} - ${est.codigoWmo})`,
+  );
   // Nomes longos de estação reduzem a fonte para não encostar na legenda à direita.
   const larguraTitulo = W - M - 76 - 3 - (M + 4);
   let tamTitulo = 9.5;
@@ -304,7 +323,10 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   y += chartBoxH + 5;
 
   // Origem dos dados (sempre) e notas sobre meses estimados ou sem dado, abaixo do climograma
-  const notasRodape = [descreverFonteDados(est), ...notasDadosEstimados(est)];
+  const notasRodape = [
+    descreverFonteDados(est, { lat: m.latitude, lng: m.longitude, alvo: "cidade" }),
+    ...notasDadosEstimados(est),
+  ];
   {
     doc.setTextColor(...SOFT);
     doc.setFont("helvetica", "italic");

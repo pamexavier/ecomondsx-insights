@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Wind } from "lucide-react";
 import {
-  formatarDistanciaKm,
+  formatarDistanciaComAlvo,
   formatarNumeroBr,
   type EstacaoInmetResumo,
 } from "@/lib/climaBrasil";
@@ -36,11 +36,13 @@ const PERIODOS = [
 interface VentosDominantesInmetProps {
   estacao: EstacaoInmetResumo;
   distanciaKm: number;
+  alvoDistancia?: "cidade" | "imovel";
 }
 
 export default function VentosDominantesInmet({
   estacao,
   distanciaKm,
+  alvoDistancia = "cidade",
 }: VentosDominantesInmetProps) {
   const [periodoAtivo, setPeriodoAtivo] = useState<(typeof PERIODOS)[number]["id"]>("anual");
   const periodo = PERIODOS.find((item) => item.id === periodoAtivo) ?? PERIODOS[0];
@@ -174,9 +176,7 @@ export default function VentosDominantesInmet({
               )}
             </div>
             <p className="text-xs leading-relaxed text-[#55635D]">
-              {distanciaKm < 1
-                ? `Dados da estação no município de ${estacao.nome}.`
-                : `Dados da estação ${estacao.nome}, a ${formatarDistanciaKm(distanciaKm)} do município.`}{" "}
+              {`Dados da estação automática ${estacao.nome} (${estacao.codigoWmo}), ${formatarDistanciaComAlvo(distanciaKm, alvoDistancia)}.`}{" "}
               Série INMET 2021–2025. Horas com velocidade até 0,5 m/s não entram no cálculo.
             </p>
           </div>
