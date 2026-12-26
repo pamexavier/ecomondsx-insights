@@ -22,8 +22,10 @@ import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
   buscarMunicipioPorSlug,
   calcularCaptacaoChuva,
+  calcularDistanciaCoordenadasKm,
   calcularRiscoCondensacao,
   corBadgeZona,
+  formatarDistanciaComAlvo,
   listarMesmaZonaOutrosEstados,
   listarVizinhasDoEstado,
   NOMES_UFS,
@@ -35,7 +37,6 @@ import {
   periodoDadosEstacao,
   formatarChuvaAnual,
   formatarChuvaMm,
-  formatarDistanciaKm,
   formatarNumeroBr,
   formatarRadiacaoDiaria,
   formatarTempC,
@@ -333,10 +334,25 @@ function CidadeClimaPage() {
               {formatarChuvaAnual(estacao)} mm/ano
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
-              Estação {estacao.codigoWmo} ·{" "}
-              {m.distanciaEstacaoKm < 1
-                ? "no município"
-                : `a ${formatarDistanciaKm(m.distanciaEstacaoKm)}`}
+              {(() => {
+                const nfChuva = estacao.normal9120?.chuva ? estacao.normal9120 : null;
+                if (nfChuva) {
+                  const kmNf =
+                    typeof nfChuva.latitude === "number" && typeof nfChuva.longitude === "number"
+                      ? calcularDistanciaCoordenadasKm(
+                          m.latitude,
+                          m.longitude,
+                          nfChuva.latitude,
+                          nfChuva.longitude,
+                        )
+                      : m.distanciaEstacaoKm;
+                  return `Estação ${nfChuva.codigo} · ${formatarDistanciaComAlvo(kmNf, "cidade")}`;
+                }
+                if (estacao.chuvaGrade) {
+                  return `Grade BR-DWGD · sede de ${estacao.chuvaGrade.municipio}`;
+                }
+                return `Estação ${estacao.codigoWmo} · ${formatarDistanciaComAlvo(m.distanciaEstacaoKm, "cidade")}`;
+              })()}
               {notaChuvaIncompleta(estacao) && (
                 <span className="block text-amber-800">{notaChuvaIncompleta(estacao)}</span>
               )}
@@ -378,9 +394,14 @@ function CidadeClimaPage() {
           distanciaKm={m.distanciaEstacaoKm}
           cidadeNome={m.nome}
           altitudeLocalM={m.altitude}
+          referenciaDistancia={{ lat: m.latitude, lng: m.longitude, alvo: "cidade" }}
         />
 
-        <VentosDominantesInmet estacao={estacao} distanciaKm={m.distanciaEstacaoKm} />
+        <VentosDominantesInmet
+          estacao={estacao}
+          distanciaKm={m.distanciaEstacaoKm}
+          alvoDistancia="cidade"
+        />
 
         {/* 2 Ferramentas Práticas Aplicadas à Cidade: Mofo (ISO 13788) + Cisterna */}
         <div className="grid gap-5 lg:grid-cols-2">
@@ -639,10 +660,10 @@ function CidadeClimaPage() {
                 Analise a insolação 3D do seu terreno ou apartamento em {m.nome}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
-                Esses dados mostram o clima geral de {m.nome}. No seu imóvel exato, a orientação da
-                fachada, o andar e a sombra dos prédios vizinhos (medida via satélite DSM) definem
-                ajudam a estimar as horas de sol disponíveis e a indicar qual brise ou vidro oferece
-                melhor desempenho.
+                Esses dados mostram o clima geral de {m.nome}. No seu imóvel, a orientação da
+                fachada, o andar e a sombra dos prédios vizinhos (estimada com o modelo de
+                superfície DSM) ajudam a calcular as horas de sol disponíveis e a indicar o brise ou
+                vidro mais adequado.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">

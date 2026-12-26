@@ -18,7 +18,10 @@ import {
 import { Building2, ExternalLink, FileDown, Mail } from "lucide-react";
 import {
   buscarMunicipioPorSlug,
+  calcularCaptacaoChuva,
   calcularRiscoCondensacao,
+  fonteDaGrandeza,
+  formatarNumeroBr,
   obterEstacaoDoMunicipio,
   obterZonaDoMunicipio,
 } from "@/lib/climaBrasil";
@@ -142,9 +145,9 @@ const REFERENCIAS_AUDITAVEIS = [
       "Desempenho lumínico natural residencial (60/90/120 lux) e iluminância de trabalho/Home Office (300/500 lux, UGR ≤ 19, Ra ≥ 80).",
   },
   {
-    codigo: "ABNT NBR 15527 & INMET (Estação A879)",
+    codigo: "ABNT NBR 15527 · INMET (A879) & BR-DWGD",
     detalhe:
-      "Aproveitamento de água de chuva em coberturas associado à série climatológica real de Canela (RS).",
+      "Aproveitamento de água de chuva em coberturas associado à média pluviométrica 1991–2020 (grade BR-DWGD · Xavier et al., 2022) e às medições 2021–2025 da estação INMET A879 em Canela (RS).",
   },
   {
     codigo: "Persily & de Jonge (2017) · Indoor Air",
@@ -342,7 +345,31 @@ function CasesPortfolioPage() {
     const ganhoLuzPct = Math.round(((luxOtimizado - luxBase) / luxBase) * 100);
 
     // Aproveitamento Pluvial (NBR 15527 — cobertura 220 m², 4 moradores)
-    const pluvial = calcularEconomiaAgua(estacao?.chuvaAnualMm ?? 2390, 220, { moradores: 4 });
+    const chuvaAnualMm = estacao?.chuvaAnualMm ?? 1750;
+    const pluvial = calcularEconomiaAgua(chuvaAnualMm, 220, { moradores: 4 });
+    const captacaoSazonal = estacao ? calcularCaptacaoChuva(estacao, 220) : null;
+
+    // Série mensal INMET de umidade e mínima de inverno em Canela (estação A879)
+    const mesesUrValidos = (estacao?.meses ?? []).filter(
+      (m): m is typeof m & { umidadePct: number } =>
+        m.umidadePct != null && Number.isFinite(m.umidadePct),
+    );
+    const urMediaMensalInmet =
+      mesesUrValidos.length > 0
+        ? mesesUrValidos.reduce((acc, m) => acc + m.umidadePct, 0) / mesesUrValidos.length
+        : 82.6;
+    const mesesUrAcima80 = mesesUrValidos.filter((m) => m.umidadePct > 80).length;
+    const mesMaisFrio =
+      estacao?.meses.reduce((a, b) => (b.tempMin < a.tempMin ? b : a), estacao.meses[0]) ?? null;
+
+    // Cálculo exato sem arredondamento intermediário da folga higrotérmica em julho (ISO 13788)
+    const aMag = 17.625;
+    const bMag = 243.04;
+    const gammaMofo = Math.log(0.72 / 0.8) + (aMag * 20) / (bMag + 20);
+    const limiarMofoExatoC = (bMag * gammaMofo) / (aMag - gammaMofo);
+    const tempMinJulhoC = mesMaisFrio?.tempMin ?? 8.2;
+    const tempCantoIsoladoFrioExatoC = 20 - (0.25 / rTotIsolada) * (20 - tempMinJulhoC);
+    const folgaMofoIsoladoC = tempCantoIsoladoFrioExatoC - limiarMofoExatoC;
 
     return {
       municipio,
@@ -356,6 +383,15 @@ function CasesPortfolioPage() {
       resumoCo2,
       luz: { fldBase, luxBase, fldOtimizado, luxOtimizado, ganhoLuzPct },
       pluvial,
+      chuvaAnualMm,
+      captacaoSazonal,
+      urMediaMensalInmet,
+      mesesUrAcima80,
+      totalMesesUr: mesesUrValidos.length || 12,
+      mesMaisFrio,
+      limiarMofoExatoC,
+      tempCantoIsoladoFrioExatoC,
+      folgaMofoIsoladoC,
     };
   }, []);
 
@@ -370,6 +406,16 @@ function CasesPortfolioPage() {
   return (
     <div className="min-h-screen bg-[#F5F6F2] text-[#18221F] selection:bg-[#255841] selection:text-white print:bg-white">
       <main className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-8 print:py-6">
+        {/* Aviso visível na tela e no PDF exportado sobre natureza ilustrativa/simulada */}
+        <div
+          role="note"
+          className="mb-6 rounded-xl border border-[#DFC99B] bg-[#FBF6EC] px-4 py-3 text-xs leading-relaxed text-[#5C4114] print:border-[#B89352] print:bg-[#FBF6EC]"
+        >
+          <strong className="font-semibold text-[#18221F]">Aviso de estudo simulado:</strong> Estudo
+          ilustrativo, simulado com dados climáticos de Canela (RS). Não representa medição em uma
+          obra real.
+        </div>
+
         {/* ── 1. Cabeçalho Editorial de Dossiê (alinhado a Notícias, Educativo e Certificações) ── */}
         <header className="border-b-2 border-[#18221F] pb-6">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
@@ -439,13 +485,25 @@ function CasesPortfolioPage() {
             </dd>
           </div>
           <div className="lg:border-l lg:border-[#DCE2DD] lg:pl-5">
-            <dt className="text-[#55635D]">Clima real (Canela-RS)</dt>
+            <dt className="text-[#55635D]">Clima de referência (Canela-RS)</dt>
             <dd className="mt-1 font-medium text-[#18221F]">
-              Mín. 8,2 °C (jul) · 82% UR · 2.390 mm/ano
+              Mín. {formatarNumeroBr(dadosCaso.mesMaisFrio?.tempMin ?? 8.2, 1)} °C em jul (
+              {dadosCaso.estacao
+                ? fonteDaGrandeza(dadosCaso.estacao, "temperatura")
+                : "INMET · 2021–2025"}
+              ) · {formatarNumeroBr(dadosCaso.urMediaMensalInmet, 1)}% UR (
+              {dadosCaso.estacao
+                ? fonteDaGrandeza(dadosCaso.estacao, "umidade")
+                : "INMET · 2021–2025"}
+              ) · {formatarNumeroBr(dadosCaso.chuvaAnualMm, 0)} mm/ano (
+              {dadosCaso.estacao
+                ? fonteDaGrandeza(dadosCaso.estacao, "chuva")
+                : "BR-DWGD 1991–2020"}
+              )
             </dd>
           </div>
           <div className="lg:border-l lg:border-[#DCE2DD] lg:pl-5">
-            <dt className="text-[#55635D]">Ambientes auditados</dt>
+            <dt className="text-[#55635D]">Ambientes simulados</dt>
             <dd className="mt-1 font-medium text-[#18221F]">
               Suíte Master (60,9 m³) e Home Office (41,8 m³)
             </dd>
@@ -468,11 +526,16 @@ function CasesPortfolioPage() {
 
             <div className="lg:px-6">
               <p className="text-xs font-semibold text-[#C86D51]">Higrotermia (ISO 13788)</p>
-              <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#255841]">
-                0 / 12
+              <p className="mt-1.5 text-sm font-semibold leading-snug text-[#7A5414]">
+                0/12 no cenário simulado, no limite e sem margem de segurança
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-[#4A5853]">
-                Meses em risco de mofo a 80% UR após isolamento contínuo (ante 12/12 sem isolante).
+                Em julho, o canto isolado fica a{" "}
+                <strong>{formatarNumeroBr(dadosCaso.tempCantoIsoladoFrioExatoC, 2)} °C</strong>{" "}
+                contra o limiar de{" "}
+                <strong>{formatarNumeroBr(dadosCaso.limiarMofoExatoC, 2)} °C</strong> (folga de{" "}
+                <strong>+{formatarNumeroBr(dadosCaso.folgaMofoIsoladoC, 2)} °C</strong>; ante 12/12
+                sem isolante).
               </p>
             </div>
 
@@ -514,13 +577,20 @@ function CasesPortfolioPage() {
                 Por que o mofo nasce 3,5 °C antes da parede “suar”
               </h2>
               <p className="mt-2.5 text-sm leading-relaxed text-[#4A5853]">
-                Na Serra Gaúcha, a umidade relativa média anual supera <strong>80%</strong> nos 12
-                meses. Enquanto a condensação líquida (100% UR) surge a{" "}
+                Em Canela (estação INMET A879, série mensal 2021–2025), a umidade relativa média é
+                de <strong>{formatarNumeroBr(dadosCaso.urMediaMensalInmet, 1)}%</strong>, ficando
+                acima de <strong>80%</strong> em{" "}
+                <strong>
+                  {dadosCaso.mesesUrAcima80} dos {dadosCaso.totalMesesUr} meses
+                </strong>
+                . Enquanto a condensação líquida (100% UR) surge a{" "}
                 <strong>{pontoOrvalho.toFixed(1).replace(".", ",")} °C</strong>, a ISO 13788:2012
                 estabelece que o bolor já germina quando a superfície atinge 80% UR — a{" "}
-                <strong>{limiarMofo.toFixed(1).replace(".", ",")} °C</strong>. Em concreto aparente
-                sem isolamento contínuo (U = 3,70 W/m²·K), cantos frios na face Sul caem a{" "}
-                <strong>12,4 °C</strong> em julho.
+                <strong>{formatarNumeroBr(dadosCaso.limiarMofoExatoC, 2)} °C</strong>. Em concreto
+                aparente sem isolamento contínuo (U = 3,70 W/m²·K), cantos frios na face Sul caem a{" "}
+                <strong>12,4 °C</strong> em julho (mínima média externa de{" "}
+                {formatarNumeroBr(dadosCaso.mesMaisFrio?.tempMin ?? 8.2, 1)} °C, INMET A879
+                2021–2025).
               </p>
             </div>
             <span className="shrink-0 font-mono text-xs text-[#55635D]">
@@ -619,17 +689,22 @@ function CasesPortfolioPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[#C9DDD1] bg-[#EDF5F0] p-5">
-                <span className="text-xs font-semibold text-[#255841]">
+              <div className="rounded-xl border border-[#E3D2AE] bg-[#FBF7EE] p-5">
+                <span className="text-xs font-semibold text-[#7A5414]">
                   Intervenção — isolamento contínuo (U 0,60)
                 </span>
-                <p className="mt-1.5 font-mono text-2xl font-semibold text-[#255841]">
-                  18,3 °C em julho
+                <p className="mt-1.5 font-mono text-2xl font-semibold text-[#7A5414]">
+                  {formatarNumeroBr(dadosCaso.tempCantoIsoladoFrioExatoC, 2)} °C em julho
                 </p>
                 <p className="mt-2 text-xs leading-relaxed text-[#4A5853]">
-                  Fator fRsi = <strong>0,86</strong>. Com drywall + 50 mm de lã mineral (ou EIFS
-                  externo) e afastamento ventilado da marcenaria na face Sul, o risco cai para{" "}
-                  <strong>0/12 meses</strong>.
+                  Fator fRsi = <strong>0,86</strong> (limiar crítico:{" "}
+                  <strong>{formatarNumeroBr(dadosCaso.limiarMofoExatoC, 2)} °C</strong>, folga de{" "}
+                  <strong>{formatarNumeroBr(dadosCaso.folgaMofoIsoladoC, 2)} °C</strong>). Com
+                  drywall + 50 mm de lã mineral (ou EIFS externo) e afastamento ventilado da
+                  marcenaria, fica em{" "}
+                  <strong>0/12 no cenário simulado, no limite e sem margem de segurança</strong> —
+                  qualquer aumento da umidade interna ou queda abaixo da mínima média exige isolante
+                  mais espesso ou desumidificação.
                 </p>
               </div>
             </div>
@@ -901,7 +976,7 @@ function CasesPortfolioPage() {
                     <span className="block text-[11px] text-[#55635D]">Sem ERV (4h / 8h)</span>
                     <span className="font-mono text-base font-semibold text-[#A84432]">
                       {dadosCaso.resumoCo2.officeSemErv4h.toLocaleString("pt-BR")} /{" "}
-                      {dadosCaso.resumoCo2.officeSemErv8h.toLocaleString("pt-BR")}
+                      {dadosCaso.resumoCo2.officeSemErv8h.toLocaleString("pt-BR")} ppm
                     </span>
                   </div>
                   <div className="text-right">
@@ -1051,21 +1126,38 @@ function CasesPortfolioPage() {
                   Autossuficiência não potável e amortecimento de chuvas
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-[#4A5853]">
-                  Com <strong>2.390 mm/ano</strong> em Canela e cobertura de <strong>220 m²</strong>{" "}
-                  (C = 0,80 · filtro 0,90), a residência capta{" "}
+                  Com <strong>{formatarNumeroBr(dadosCaso.chuvaAnualMm, 0)} mm/ano</strong> em
+                  Canela (média 1991–2020 · grade BR-DWGD / Xavier et al., 2022) e cobertura de{" "}
+                  <strong>220 m²</strong> (C = 0,80 · filtro 0,90), a residência capta{" "}
                   <strong>
-                    {Math.round(dadosCaso.pluvial?.volumeCaptavelM3Ano ?? 379)} m³/ano
+                    {Math.round(dadosCaso.pluvial?.volumeCaptavelM3Ano ?? 277)} m³/ano
                   </strong>{" "}
-                  frente à demanda de <strong>73 m³/ano</strong> (4 moradores) — mais de{" "}
-                  <strong>5×</strong> o necessário para bacias, limpeza e paisagismo.
+                  frente à demanda não potável de{" "}
+                  <strong>{Math.round(dadosCaso.pluvial?.demandaNaoPotavelM3Ano ?? 73)} m³/ano</strong>{" "}
+                  (4 moradores) — cerca de{" "}
+                  <strong>
+                    {formatarNumeroBr(
+                      (dadosCaso.pluvial?.volumeCaptavelM3Ano ?? 277.1) /
+                        (dadosCaso.pluvial?.demandaNaoPotavelM3Ano ?? 73),
+                      1,
+                    )}
+                    ×
+                  </strong>{" "}
+                  o necessário para bacias, limpeza e paisagismo.
                 </p>
               </div>
 
               <div className="mt-6 rounded-xl border border-[#D7D2C6] bg-white p-4 text-xs text-[#4A5853]">
-                <p className="font-mono font-semibold text-[#18221F]">Pico de maio: 310 mm/mês</p>
+                <p className="font-mono font-semibold text-[#18221F]">
+                  Pico em{" "}
+                  {(dadosCaso.captacaoSazonal?.mesMaisChuvoso.mesNome ?? "Outubro").toLowerCase()}:{" "}
+                  {formatarNumeroBr(dadosCaso.captacaoSazonal?.mesMaisChuvoso.chuvaMm ?? 183.4, 0)}{" "}
+                  mm/mês (1991–2020)
+                </p>
                 <p className="mt-1 leading-relaxed">
+                  Fonte: grade BR-DWGD 1991–2020 (Xavier et al., 2022) no município de Canela.
                   Recomenda-se cisterna com <em>first flush</em> e volume dedicado de detenção
-                  pluvial para proteger taludes e a drenagem do condomínio.
+                  pluvial para proteger taludes e a drenagem do lote.
                 </p>
               </div>
             </div>

@@ -44,8 +44,8 @@ const METODO_ETAPAS = [
   {
     passo: "01",
     titulo: "Clima e zoneamento oficial",
-    desc: "Cruzamos a coordenada exata com as 12 subzonas da ABNT NBR 15220-3:2024 e a série histórica real de 2021–2025 das 521 estações do INMET.",
-    norma: "ABNT NBR 15220-3:2024 · INMET",
+    desc: "Cruzamos a coordenada exata com as 12 subzonas da ABNT NBR 15220-3:2024 (LabEEE/UFSC), as Normais Climatológicas INMET 1991–2020, a grade pluviométrica BR-DWGD 1991–2020 e as medições 2021–2025 das 521 estações automáticas do INMET.",
+    norma: "ABNT NBR 15220-3:2024 · INMET 1991–2020 / 2021–2025",
   },
   {
     passo: "02",
@@ -364,7 +364,7 @@ function SobrePage() {
             {
               valor: String(ESTACOES_INMET.length),
               rotulo: "Estações oficiais INMET",
-              detalhe: "Série mensal 2021–2025",
+              detalhe: "Normais 1991–2020 + série 2021–2025",
             },
             {
               valor: "3D DSM",

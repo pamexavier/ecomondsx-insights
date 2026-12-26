@@ -366,8 +366,8 @@ export default function PaginaParecerFinal(props: PaginaParecerFinalProps) {
                 </p>
               ) : (
                 <p className="text-[8.5px] text-emerald-100/85 mt-0.5 leading-snug">
-                  Precisa aprofundar o estudo para projeto executivo, simulação térmica horária ou
-                  certificação (Casa Azul, EDGE, AQUA-HQE, LEED ou WELL)? Fale com a nossa equipe.
+                  Quer aprofundar o estudo? Fale com a EcomindsX. Projeto e responsabilidade técnica
+                  devem ser feitos por profissional habilitado.
                 </p>
               )}
 

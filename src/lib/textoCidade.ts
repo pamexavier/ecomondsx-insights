@@ -6,10 +6,11 @@ import {
   ajusteAltitudeDaEstacao,
   avaliarRepresentatividadeEstacao,
   calcularCaptacaoChuva,
+  calcularDistanciaCoordenadasKm,
   FONTE_BRDWGD,
   FONTE_NORMAL_9120,
   fonteDaGrandeza,
-  formatarDistanciaKm,
+  formatarDistanciaComAlvo,
   formatarNumeroBr,
   formatarTempC,
   MUNICIPIOS_BRASIL,
@@ -279,10 +280,16 @@ export function resumoCidade(m: MunicipioClima): ResumoCidade {
     `A temperatura média anual é de ${formatarTempC(m.tempMediaAnual)}, ${comparacao}, e a umidade relativa média é de ${formatarNumeroBr(m.umidadeMediaAnual, 0)}%.`,
   );
 
-  const distancia =
-    m.distanciaEstacaoKm < 1 ? "" : `, a ${formatarDistanciaKm(m.distanciaEstacaoKm)}`;
+  const nfTemp = est.normal9120?.temperatura ? est.normal9120 : null;
+  const nomeEstTemp = nfTemp
+    ? `${nfTemp.nome} — ${nfTemp.codigo}, Normal 1991–2020`
+    : `${est.nome} — ${est.codigoWmo}, série 2021–2025`;
+  const distTempKm =
+    nfTemp && typeof nfTemp.latitude === "number" && typeof nfTemp.longitude === "number"
+      ? calcularDistanciaCoordenadasKm(m.latitude, m.longitude, nfTemp.latitude, nfTemp.longitude)
+      : m.distanciaEstacaoKm;
   frases.push(
-    `Na estação INMET de referência (${est.nome}${distancia}), a mínima média de ${mes(maisFrio)} é de ${formatarTempC(maisFrio.tempMin)} e a máxima média de ${mes(maisQuente)} chega a ${formatarTempC(maisQuente.tempMax)}.`,
+    `Na estação INMET de referência (${nomeEstTemp}, ${formatarDistanciaComAlvo(distTempKm, "cidade")}), a mínima média de ${mes(maisFrio)} é de ${formatarTempC(maisFrio.tempMin)} e a máxima média de ${mes(maisQuente)} chega a ${formatarTempC(maisQuente.tempMax)}.`,
   );
 
   const pico = chuva.mesMaisChuvoso;

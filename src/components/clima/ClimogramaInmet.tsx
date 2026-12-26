@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CloudRain, Droplets, Thermometer } from "lucide-react";
 import {
   avaliarRepresentatividadeEstacao,
+  calcularDistanciaCoordenadasKm,
   formatarChuvaAnual,
   formatarChuvaMm,
-  formatarDistanciaKm,
+  formatarDistanciaComAlvo,
   formatarNumeroBr,
   formatarUmidade,
   descreverFonteDados,
   notasDadosEstimados,
   periodoDadosEstacao,
   type EstacaoInmetResumo,
+  type ReferenciaDistanciaClima,
 } from "@/lib/climaBrasil";
 
 interface ClimogramaInmetProps {
@@ -19,6 +21,8 @@ interface ClimogramaInmetProps {
   cidadeNome: string;
   /** Altitude do município (m), para avisar quando difere muito da estação. */
   altitudeLocalM?: number | null;
+  /** Coordenadas do centro da cidade ou do imóvel para calcular e rotular a distância real de cada estação. */
+  referenciaDistancia?: ReferenciaDistanciaClima | null;
   compactoPdf?: boolean;
 }
 
@@ -27,6 +31,7 @@ export default function ClimogramaInmet({
   distanciaKm,
   cidadeNome,
   altitudeLocalM,
+  referenciaDistancia = null,
   compactoPdf = false,
 }: ClimogramaInmetProps) {
   const [mesAtivoIdx, setMesAtivoIdx] = useState<number>(0);
@@ -37,12 +42,51 @@ export default function ClimogramaInmet({
     altitudeLocalM,
     estacao.altitude,
   );
-  const textoDistancia = distanciaKm < 1 ? "no município" : `a ${formatarDistanciaKm(distanciaKm)}`;
+  const alvo = referenciaDistancia?.alvo ?? "cidade";
+  const nfPrincipal =
+    estacao.normal9120 &&
+    (estacao.normal9120.temperatura || estacao.normal9120.umidade || estacao.normal9120.chuva)
+      ? estacao.normal9120
+      : null;
+  const distanciaPrincipalKm =
+    nfPrincipal &&
+    referenciaDistancia &&
+    typeof nfPrincipal.latitude === "number" &&
+    typeof nfPrincipal.longitude === "number"
+      ? calcularDistanciaCoordenadasKm(
+          referenciaDistancia.lat,
+          referenciaDistancia.lng,
+          nfPrincipal.latitude,
+          nfPrincipal.longitude,
+        )
+      : referenciaDistancia
+        ? calcularDistanciaCoordenadasKm(
+            referenciaDistancia.lat,
+            referenciaDistancia.lng,
+            estacao.latitude,
+            estacao.longitude,
+          )
+        : distanciaKm;
+  const rotuloEstacaoCabecalho = nfPrincipal
+    ? `${nfPrincipal.nome} (${nfPrincipal.codigo}, Normal 1991–2020)`
+    : `${estacao.nome} (${estacao.codigoWmo})`;
+  const textoDistancia = formatarDistanciaComAlvo(distanciaPrincipalKm, alvo);
+  const distanciaAutoKm = referenciaDistancia
+    ? calcularDistanciaCoordenadasKm(
+        referenciaDistancia.lat,
+        referenciaDistancia.lng,
+        estacao.latitude,
+        estacao.longitude,
+      )
+    : distanciaKm;
+  const complementoAutomatica = nfPrincipal
+    ? ` · Vento/orvalho: ${estacao.nome} (${estacao.codigoWmo}, 2021–2025, ${formatarDistanciaComAlvo(distanciaAutoKm, alvo)})`
+    : "";
   const textoAltitude =
     estacao.altitude != null ? ` · Alt. ${formatarNumeroBr(estacao.altitude, 0)} m` : "";
   const notasEstimativas = notasDadosEstimados(estacao);
   const periodo = periodoDadosEstacao(estacao);
-  const fonteDados = descreverFonteDados(estacao);
+  const fonteDados = descreverFonteDados(estacao, referenciaDistancia);
 
   const mesMaisQuente = meses.reduce((best, m) => (m.tempMax > best.tempMax ? m : best), meses[0]);
   const mesMaisFrio = meses.reduce((best, m) => (m.tempMin < best.tempMin ? m : best), meses[0]);
@@ -103,8 +147,9 @@ export default function ClimogramaInmet({
               Climograma Real · 12 Meses ({periodo})
             </p>
             <p className="text-[11px] font-bold text-[#18221F] mt-0.5">
-              Estação {estacao.nome} ({estacao.codigoWmo}) · {textoDistancia}
+              Estação {rotuloEstacaoCabecalho} · {textoDistancia}
               {textoAltitude}
+              {complementoAutomatica}
             </p>
             {representatividade.aviso && (
               <p className="mt-0.5 text-[8.5px] font-semibold leading-snug text-amber-800">
@@ -379,11 +424,9 @@ export default function ClimogramaInmet({
           </h2>
           <p className="mt-1 text-xs text-[#52605B]">
             Estação de referência:{" "}
-            <strong className="text-[#18221F]">
-              {estacao.nome} ({estacao.codigoWmo})
-            </strong>{" "}
-            · {textoDistancia}
+            <strong className="text-[#18221F]">{rotuloEstacaoCabecalho}</strong> · {textoDistancia}
             {textoAltitude}
+            {complementoAutomatica}
           </p>
           {representatividade.aviso && (
             <p
