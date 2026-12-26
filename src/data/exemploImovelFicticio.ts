@@ -48,9 +48,50 @@ export interface QuarteiraoFicticioSpec {
   arvores: ArvoreFicticia[];
 }
 
+/** Converte coordenadas locais do quarteirão (u = ao longo da rua/fachada, v = normal da fachada) para mundo (x = Leste, y = Norte). */
+function localParaMundo(u: number, v: number, azimuteGraus: number): [number, number] {
+  const rad = azimuteGraus * RAD;
+  const nx = Math.sin(rad);
+  const ny = Math.cos(rad);
+  const tx = Math.cos(rad);
+  const ty = -Math.sin(rad);
+  return [
+    Math.round((u * tx + v * nx) * 100) / 100,
+    Math.round((u * ty + v * ny) * 100) / 100,
+  ];
+}
+
+function predioLocal(
+  id: string,
+  nome: string,
+  u: number,
+  v: number,
+  larguraM: number,
+  profundidadeM: number,
+  alturaM: number,
+  rotacaoGraus = 40,
+): VolumePredioFicticio {
+  const [cx, cy] = localParaMundo(u, v, rotacaoGraus);
+  return { id, nome, cx, cy, larguraM, profundidadeM, alturaM, rotacaoGraus };
+}
+
+function arvoreLocal(
+  id: string,
+  nome: string,
+  u: number,
+  v: number,
+  raioCopaM: number,
+  alturaM: number,
+  rotacaoGraus = 40,
+): ArvoreFicticia {
+  const [cx, cy] = localParaMundo(u, v, rotacaoGraus);
+  return { id, nome, cx, cy, raioCopaM, alturaM };
+}
+
 /**
  * Quarteirão inteiramente fictício para o exemplo público do Vector-X.
- * Não copia geometria de nenhum registro real do banco e não é salvo no Supabase.
+ * Todo o quarteirão (imóvel, ruas, calçadas, praça, vizinhos e árvores) segue alinhado a 40° (fachada NE),
+ * com o norte geográfico apontando para cima. Nenhum prédio avança sobre as ruas.
  * Clima e zona bioclimática (2R) usam a estação real INMET de Porto Alegre/RS.
  */
 export const QUARTEIRAO_FICTICIO: QuarteiraoFicticioSpec = {
@@ -64,136 +105,80 @@ export const QUARTEIRAO_FICTICIO: QuarteiraoFicticioSpec = {
   azimuteFachada: 40,
   rotuloFachada: "Nordeste (40°)",
   fachadaInformada: "Nordeste",
-  // Imóvel retangular de 16 × 12 m rotacionado 40°, com o observador (0, 0) no centro da fachada NE
-  poligonoImovelXY: (() => {
-    const rad = 40 * RAD;
-    // Normal da fachada NE: (sin 40°, cos 40°); tangente: (cos 40°, -sin 40°)
-    const nx = Math.sin(rad);
-    const ny = Math.cos(rad);
-    const tx = Math.cos(rad);
-    const ty = -Math.sin(rad);
-    const meiaLarg = 8;
-    const prof = 12;
-    const pt = (alongT: number, alongN: number): [number, number] => [
-      Math.round((alongT * tx + alongN * nx) * 100) / 100,
-      Math.round((alongT * ty + alongN * ny) * 100) / 100,
-    ];
-    return [
-      pt(-meiaLarg, 0),
-      pt(meiaLarg, 0),
-      pt(meiaLarg, -prof),
-      pt(-meiaLarg, -prof),
-    ];
-  })(),
+  // Imóvel retangular de 16 × 12 m alinhado a 40°, com o observador (0, 0) no centro da fachada NE (v = 0)
+  // Recuo frontal v ∈ [0, 4], calçada v ∈ [4, 7], Rua Principal v ∈ [7, 17], calçada oposta v ∈ [17, 20]
+  // Rua Lateral u ∈ [17, 25] (calçadas u ∈ [14, 17] e u ∈ [25, 28])
+  poligonoImovelXY: [
+    localParaMundo(-8, 0, 40),
+    localParaMundo(8, 0, 40),
+    localParaMundo(8, -12, 40),
+    localParaMundo(-8, -12, 40),
+  ],
   alturaImovelM: 18,
   prediosVizinhos: [
-    {
-      id: "torre-norte",
-      nome: "Torre Norte (8 pav.)",
-      cx: -3,
-      cy: 27,
-      larguraM: 18,
-      profundidadeM: 12,
-      alturaM: 27,
-      rotacaoGraus: 0,
-    },
-    {
-      id: "edif-leste",
-      nome: "Edifício Leste (7 pav.)",
-      cx: 26,
-      cy: 8,
-      larguraM: 13,
-      profundidadeM: 18,
-      alturaM: 22.5,
-      rotacaoGraus: 0,
-    },
-    {
-      id: "res-nordeste",
-      nome: "Residencial Nordeste (6 pav.)",
-      cx: 25,
-      cy: 28,
-      larguraM: 14,
-      profundidadeM: 12,
-      alturaM: 19.5,
-      rotacaoGraus: 0,
-    },
-    {
-      id: "casa-sudeste",
-      nome: "Casa Sudeste (2 pav.)",
-      cx: 18,
-      cy: -16,
-      larguraM: 12,
-      profundidadeM: 10,
-      alturaM: 8.5,
-      rotacaoGraus: 0,
-    },
-    {
-      id: "edif-oeste",
-      nome: "Edifício Oeste (7 pav.)",
-      cx: -30,
-      cy: 2,
-      larguraM: 14,
-      profundidadeM: 16,
-      alturaM: 23,
-      rotacaoGraus: 0,
-    },
+    // Do outro lado da Rua Principal (v >= 20), levemente à esquerda da fachada
+    predioLocal("torre-norte", "Torre Norte (8 pav.)", -10, 28, 18, 12, 26, 40),
+    // Esquina oposta (além da Rua Principal v >= 20 e da Rua Lateral u >= 28)
+    predioLocal("res-nordeste", "Residencial Nordeste (6 pav.)", 37, 28, 14, 12, 19.5, 40),
+    // Do outro lado da Rua Lateral (u >= 28), à direita da fachada
+    predioLocal("edif-leste", "Edifício Leste (7 pav.)", 36, -4, 12, 18, 22.5, 40),
+    // Mesmo quarteirão à esquerda (u <= -19)
+    predioLocal("edif-oeste", "Edifício Oeste (7 pav.)", -26, -4, 14, 16, 23, 40),
+    // Fundos do quarteirão (v <= -19)
+    predioLocal("casa-sudeste", "Casa Fundos (2 pav.)", 2, -24, 12, 10, 8.5, 40),
   ],
   arvores: [
-    {
-      id: "tipuana-ne",
-      nome: "Árvore de porte alto (NE)",
-      cx: 10,
-      cy: 13,
-      raioCopaM: 4.2,
-      alturaM: 14.5,
-    },
-    {
-      id: "jacaranda-nno",
-      nome: "Árvore da calçada (NNO)",
-      cx: -13,
-      cy: 16,
-      raioCopaM: 3.6,
-      alturaM: 12.5,
-    },
-    {
-      id: "figueira-lse",
-      nome: "Árvore da praça (ESE)",
-      cx: 20,
-      cy: -5,
-      raioCopaM: 4.8,
-      alturaM: 15.5,
-    },
+    // Calçada/recuo frontal à direita
+    arvoreLocal("tipuana-ne", "Árvore da calçada (Leste)", 11, 5.5, 3.2, 13.5, 40),
+    // Calçada oposta à frente
+    arvoreLocal("jacaranda-nno", "Árvore da calçada oposta (NNE)", 6, 19.5, 3.6, 12.5, 40),
+    // Praça arborizada no quadrante SE (u ∈ [28, 48], v ∈ [-32, -16])
+    arvoreLocal("figueira-lse", "Árvore da praça (Sudeste)", 35, -22, 4.5, 15.0, 40),
   ],
 };
 
-/** Distância de interseção entre raio (0,0) + t*(dx,dy) (t > 0) e retângulo alinhado (cx,cy,w,h). */
+/**
+ * Distância de interseção entre raio (0,0) + t*(dx,dy) (t > 0) e retângulo girado
+ * centrado em (cx,cy), com larguraM (eixo local u), profundidadeM (eixo local v) e rotacaoGraus.
+ */
 function intersecaoRaioRetangulo(
   dx: number,
   dy: number,
   p: VolumePredioFicticio,
 ): number | null {
-  const minX = p.cx - p.larguraM / 2;
-  const maxX = p.cx + p.larguraM / 2;
-  const minY = p.cy - p.profundidadeM / 2;
-  const maxY = p.cy + p.profundidadeM / 2;
+  const rot = (p.rotacaoGraus ?? 0) * RAD;
+  // Eixos locais do retângulo: nv = direção da profundidade (azimute = rot), nu = direção da largura (rot + 90°)
+  const nvx = Math.sin(rot);
+  const nvy = Math.cos(rot);
+  const nux = Math.cos(rot);
+  const nuy = -Math.sin(rot);
+
+  // Origem do raio (0,0) e direção (dx,dy) no referencial local do retângulo
+  const oU = -p.cx * nux - p.cy * nuy;
+  const oV = -p.cx * nvx - p.cy * nvy;
+  const dU = dx * nux + dy * nuy;
+  const dV = dx * nvx + dy * nvy;
+
+  const halfU = p.larguraM / 2;
+  const halfV = p.profundidadeM / 2;
 
   let tMin = -Infinity;
   let tMax = Infinity;
 
-  if (Math.abs(dx) < 1e-9) {
-    if (0 < minX || 0 > maxX) return null;
+  if (Math.abs(dU) < 1e-9) {
+    if (oU < -halfU || oU > halfU) return null;
   } else {
-    const t1 = minX / dx;
-    const t2 = maxX / dx;
+    const t1 = (-halfU - oU) / dU;
+    const t2 = (halfU - oU) / dU;
     tMin = Math.max(tMin, Math.min(t1, t2));
     tMax = Math.min(tMax, Math.max(t1, t2));
   }
 
-  if (Math.abs(dy) < 1e-9) {
-    if (0 < minY || 0 > maxY) return null;
+  if (Math.abs(dV) < 1e-9) {
+    if (oV < -halfV || oV > halfV) return null;
   } else {
-    const t1 = minY / dy;
-    const t2 = maxY / dy;
+    const t1 = (-halfV - oV) / dV;
+    const t2 = (halfV - oV) / dV;
     tMin = Math.max(tMin, Math.min(t1, t2));
     tMax = Math.min(tMax, Math.max(t1, t2));
   }
@@ -227,8 +212,91 @@ export interface PontoPerfilFicticio {
 }
 
 /**
+ * Calcula o ângulo de obstrução exato (sem discretização de perfil) para um azimute qualquer
+ * sobre os volumes girados e árvores do quarteirão fictício.
+ */
+export function anguloObstrucaoExatoQuarteirao(
+  azimuteGraus: number,
+  spec: QuarteiraoFicticioSpec = QUARTEIRAO_FICTICIO,
+): { angulo: number; distancia: number | null; altura: number | null; nome: string | null; tipo: "construido" | "vegetacao" | null } {
+  const dx = Math.sin(azimuteGraus * RAD);
+  const dy = Math.cos(azimuteGraus * RAD);
+
+  let melhorAng = 0;
+  let melhorDist: number | null = null;
+  let melhorAlt: number | null = null;
+  let melhorNome: string | null = null;
+  let melhorTipo: "construido" | "vegetacao" | null = null;
+
+  for (const pr of spec.prediosVizinhos) {
+    const dist = intersecaoRaioRetangulo(dx, dy, pr);
+    if (dist == null || dist > 80) continue;
+    const dh = pr.alturaM - spec.alturaJanelaM;
+    const ang = dh > 0 ? Math.atan2(dh, dist) * DEG : 0;
+    if (ang > melhorAng) {
+      melhorAng = ang;
+      melhorDist = dist;
+      melhorAlt = pr.alturaM;
+      melhorNome = pr.nome;
+      melhorTipo = "construido";
+    }
+  }
+
+  for (const arv of spec.arvores) {
+    const dist = intersecaoRaioCirculo(dx, dy, arv);
+    if (dist == null || dist > 80) continue;
+    const dh = arv.alturaM - spec.alturaJanelaM;
+    const ang = dh > 0 ? Math.atan2(dh, dist) * DEG : 0;
+    if (ang > melhorAng) {
+      melhorAng = ang;
+      melhorDist = dist;
+      melhorAlt = arv.alturaM;
+      melhorNome = arv.nome;
+      melhorTipo = "vegetacao";
+    }
+  }
+
+  return { angulo: melhorAng, distancia: melhorDist, altura: melhorAlt, nome: melhorNome, tipo: melhorTipo };
+}
+
+/**
+ * Calcula a duração exata de sol direto em um dia (raio em cada minuto do sol, sem perfil)
+ * diretamente contra os volumes 3D girados do quarteirão fictício.
+ */
+export function calcularDuracaoExataQuarteiraoDia(
+  spec: QuarteiraoFicticioSpec,
+  mes: number,
+  dia: number,
+): { horasSemVizinhos: number; horasComVizinhos: number } {
+  const tz = fusoHorarioBrasil(spec.uf, spec.lng);
+  let sem = 0;
+  let com = 0;
+  for (let min = 0; min < 1440; min++) {
+    const pos = calcularPosicaoSolarNOAA({
+      ano: 2026,
+      mes,
+      dia,
+      horaCivil: min / 60,
+      lat: spec.lat,
+      lng: spec.lng,
+      tzOffsetHoras: tz,
+    });
+    if (pos.elevacao <= 0) continue;
+    const inc = calcularIncidenciaFachada(pos.elevacao, pos.azimute, spec.azimuteFachada);
+    if (!inc.direto) continue;
+    sem += 1 / 60;
+    const obs = anguloObstrucaoExatoQuarteirao(pos.azimute, spec);
+    if (pos.elevacao > obs.angulo) com += 1 / 60;
+  }
+  return {
+    horasSemVizinhos: Math.round(sem * 100) / 100,
+    horasComVizinhos: Math.round(com * 100) / 100,
+  };
+}
+
+/**
  * Calcula o perfil de horizonte (36 direções, passo 10°) diretamente a partir dos volumes 3D
- * do quarteirão fictício (raycasting exato). Nenhum ângulo é digitado à mão.
+ * girados do quarteirão fictício (raycasting exato). Nenhum ângulo é digitado à mão.
  */
 export function calcularPerfilQuarteiraoFicticio(
   spec: QuarteiraoFicticioSpec = QUARTEIRAO_FICTICIO,
@@ -237,51 +305,20 @@ export function calcularPerfilQuarteiraoFicticio(
   for (let az = 0; az < 360; az += 10) {
     const dx = Math.sin(az * RAD);
     const dy = Math.cos(az * RAD);
-
-    let melhorAng = 0;
-    let melhorDist: number | null = null;
-    let melhorAlt: number | null = null;
-    let melhorTipo: "construido" | "vegetacao" | null = null;
-
-    for (const pr of spec.prediosVizinhos) {
-      const dist = intersecaoRaioRetangulo(dx, dy, pr);
-      if (dist == null || dist > 80) continue;
-      const dh = pr.alturaM - spec.alturaJanelaM;
-      const ang = dh > 0 ? Math.atan2(dh, dist) * DEG : 0;
-      if (ang > melhorAng) {
-        melhorAng = ang;
-        melhorDist = dist;
-        melhorAlt = pr.alturaM;
-        melhorTipo = "construido";
-      }
-    }
-
-    for (const arv of spec.arvores) {
-      const dist = intersecaoRaioCirculo(dx, dy, arv);
-      if (dist == null || dist > 80) continue;
-      const dh = arv.alturaM - spec.alturaJanelaM;
-      const ang = dh > 0 ? Math.atan2(dh, dist) * DEG : 0;
-      if (ang > melhorAng) {
-        melhorAng = ang;
-        melhorDist = dist;
-        melhorAlt = arv.alturaM;
-        melhorTipo = "vegetacao";
-      }
-    }
-
+    const obs = anguloObstrucaoExatoQuarteirao(az, spec);
     pontos.push({
       azimute: az,
-      anguloObstrucaoGraus: Math.round(melhorAng * 10) / 10,
-      distanciaObstaculoMetros: melhorDist != null ? Math.round(melhorDist * 10) / 10 : null,
-      alturaObstaculoAcimaDoSoloMetros: melhorAlt != null ? Math.round(melhorAlt * 10) / 10 : null,
+      anguloObstrucaoGraus: Math.round(obs.angulo * 10) / 10,
+      distanciaObstaculoMetros: obs.distancia != null ? Math.round(obs.distancia * 10) / 10 : null,
+      alturaObstaculoAcimaDoSoloMetros: obs.altura != null ? Math.round(obs.altura * 10) / 10 : null,
       ponto:
-        melhorDist != null
+        obs.distancia != null
           ? {
-              x: Math.round(dx * melhorDist * 100) / 100,
-              y: Math.round(dy * melhorDist * 100) / 100,
+              x: Math.round(dx * obs.distancia * 100) / 100,
+              y: Math.round(dy * obs.distancia * 100) / 100,
             }
           : null,
-      tipoObstaculo: melhorTipo,
+      tipoObstaculo: obs.tipo,
       referenciaNaoEncontrada: false,
     });
   }

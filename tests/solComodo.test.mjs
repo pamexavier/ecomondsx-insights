@@ -228,12 +228,12 @@ test("Recado 19 · Quarteirão fictício gera perfil de 36 direções e classifi
   const fict = loadTsModule("src/data/exemploImovelFicticio.ts");
   const perfil = fict.calcularPerfilQuarteiraoFicticio();
   assert.equal(perfil.length, 36);
-  // Torre Norte (cx=-3, cy=27, h=27m) a ~0° deve gerar obstrução > 30° acima da janela (10,5m)
-  const pNorte = perfil.find((p) => p.azimute === 0);
-  assert.ok(pNorte && pNorte.anguloObstrucaoGraus > 30 && pNorte.distanciaObstaculoMetros < 25);
-  // Edifício Leste (cx=26, cy=8, h=22.5m) a ~70°..80° deve gerar obstrução > 25°
-  const pLeste = perfil.find((p) => p.azimute === 70);
-  assert.ok(pLeste && pLeste.anguloObstrucaoGraus > 20 && pLeste.distanciaObstaculoMetros < 25);
+  // Torre Norte girada 40° (cx=10.34, cy=27.88, h=26m) a ~20°..30° gera obstrução > 30° acima da janela (10,5m)
+  const pFrente = perfil.find((p) => p.azimute === 30);
+  assert.ok(pFrente && pFrente.anguloObstrucaoGraus > 30 && pFrente.distanciaObstaculoMetros < 25);
+  // Árvore da calçada / vizinhos à frente no quadrante Leste/NE
+  const pDir = perfil.find((p) => p.azimute === 100);
+  assert.ok(pDir && pDir.anguloObstrucaoGraus > 10 && pDir.distanciaObstaculoMetros < 25);
 
   const { classificacao, percentualIluminacao } = fict.calcularClassificacaoQuarteiraoFicticio(
     fict.QUARTEIRAO_FICTICIO,
@@ -322,4 +322,88 @@ test("Recado 21 e 23 · A1 (5 fachadas verão vs anual + temp compatível), A2 (
   assert.match(descSul.motivoRessalva, /05h25–10h25 e 18h45–19h04/);
   assert.match(descSul.resumoSolTexto, /05h25–10h25 e 18h45–19h04/);
   assert.match(descSul.motivoIdeais, /05h25–10h25 e 18h45–19h04/);
+});
+
+test("Recado 27 (Fechamento V1): quarteirão girado 40°, comparação por andar idêntica ao relatório e conservação 100% piso+paredes", () => {
+  const exemplo = loadTsModule("src/data/exemploImovelFicticio.ts");
+  const duracaoSolar = loadTsModule("src/utils/duracaoSolar.ts");
+  const compAndares = loadTsModule("src/utils/comparacaoAndares.ts");
+  const solComodo = loadTsModule("src/utils/solComodo.ts");
+
+  // 1) Todos os prédios vizinhos do quarteirão fictício estão girados a 40° (alinhados com a fachada NE)
+  for (const pr of exemplo.QUARTEIRAO_FICTICIO.prediosVizinhos) {
+    assert.equal(pr.rotacaoGraus, 40, `Prédio ${pr.id} fora do ângulo do quarteirão`);
+  }
+
+  // 2) Comparação por andar: andar analisado (3º) bate exatamente com calcularDuracaoSolarEstacoes
+  const perfilFict = exemplo.calcularPerfilQuarteiraoFicticio(exemplo.QUARTEIRAO_FICTICIO);
+  const durFict = duracaoSolar.calcularDuracaoSolarEstacoes({
+    lat: exemplo.QUARTEIRAO_FICTICIO.lat,
+    lng: exemplo.QUARTEIRAO_FICTICIO.lng,
+    uf: exemplo.QUARTEIRAO_FICTICIO.uf,
+    azimuteFachada: exemplo.QUARTEIRAO_FICTICIO.azimuteFachada,
+    perfilHorizonte: perfilFict,
+    passoMin: 1,
+  });
+  const compFict = compAndares.calcularComparacaoAndares({
+    lat: exemplo.QUARTEIRAO_FICTICIO.lat,
+    lng: exemplo.QUARTEIRAO_FICTICIO.lng,
+    uf: exemplo.QUARTEIRAO_FICTICIO.uf,
+    azimuteFachada: exemplo.QUARTEIRAO_FICTICIO.azimuteFachada,
+    andarAtual: exemplo.QUARTEIRAO_FICTICIO.andar,
+    alturaJanelaM: exemplo.QUARTEIRAO_FICTICIO.alturaJanelaM,
+    perfilHorizonte: perfilFict,
+    exemploFicticio: true,
+  });
+  assert.equal(compFict.ehEstimativa, false);
+  const linhaAnalisada = compFict.linhasAndares.find((l) => l.analisado);
+  assert.ok(linhaAnalisada);
+  assert.equal(linhaAnalisada.veraoH, durFict.Verao.horasSolComVizinhos);
+  assert.equal(linhaAnalisada.equinocioH, durFict.Outono.horasSolComVizinhos);
+  assert.equal(linhaAnalisada.invernoH, durFict.Inverno.horasSolComVizinhos);
+
+  // 3) Em endereço real com perfil só na fachada analisada (19 pts), os outros 3 lados marcam semLeitura
+  const perfilSoSul = Array.from({ length: 19 }, (_, i) => ({
+    azimute: (162 - 90 + i * 10 + 360) % 360,
+    anguloObstrucaoGraus: 15,
+    distanciaObstaculoMetros: 20,
+    alturaObstaculoAcimaDoSoloMetros: 12,
+  }));
+  const compReal = compAndares.calcularComparacaoAndares({
+    lat: -30.03,
+    lng: -51.22,
+    uf: "RS",
+    azimuteFachada: 162,
+    andarAtual: 2,
+    alturaJanelaM: 7.5,
+    perfilHorizonte: perfilSoSul,
+    exemploFicticio: false,
+  });
+  assert.equal(compReal.ehEstimativa, true);
+  assert.equal(compReal.ladosPredio.filter((l) => l.semLeitura).length, 3);
+
+  // 4) Conservação exata de 100% em piso + parede lateral + parede do fundo mesmo em ângulos rasantes/baixos
+  for (const [elev, azSol] of [[6, 55], [8, 12], [15, 70], [45, 45]]) {
+    const pen = solComodo.calcularPenetracaoHorario({
+      hora: 8,
+      elevacaoGraus: elev,
+      azimuteSolarGraus: azSol,
+      azimuteFachada: 45,
+      dimensoes: {
+        larguraM: 4.0,
+        comprimentoM: 3.2,
+        peDireitoM: 2.7,
+        larguraJanelaM: 1.5,
+        peitorilM: 0.9,
+        topoJanelaM: 2.1,
+        posicaoJanela: "centro",
+      },
+    });
+    assert.ok(pen);
+    assert.equal(
+      pen.percentualNoPiso + pen.percentualNaParedeLateral + pen.percentualNaParedeFundo,
+      100,
+      `Soma != 100% em elev=${elev} az=${azSol}`,
+    );
+  }
 });

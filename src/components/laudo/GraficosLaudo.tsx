@@ -805,11 +805,12 @@ export function ImagemQuarteiraoFicticio({
 }) {
   const W = 720;
   const H = 264;
-  // ~40 m de raio preenchendo toda a largura (sem faixas vazias nas laterais)
-  const S = 5.4;
+  // ~44 m de raio preenchendo toda a largura com folga para o quarteirão girado
+  const S = 4.6;
   const cx0 = W * 0.48;
-  const cy0 = H * 0.68;
+  const cy0 = H * 0.62;
   const XY = (x: number, y: number): Par => [cx0 + x * S, cy0 - y * S];
+  const rotBloco = spec.azimuteFachada;
 
   const [ox, oy] = XY(0, 0);
   const coneR = 36 * S;
@@ -870,45 +871,50 @@ export function ImagemQuarteiraoFicticio({
         {/* Solo/terrenos em tons naturais de foto aérea */}
         <rect x="0" y="0" width={W} height={H} fill="url(#vxr-terreno)" />
 
-        {/* Calçadas e passeios em concreto claro */}
-        <rect x="0" y={cy0 - 18.2 * S} width={W} height={10.8 * S} fill="#A7A59B" />
-        <rect x={cx0 + 11.8 * S} y="0" width={10.4 * S} height={H} fill="#A7A59B" />
+        {/* Sistema viário girado junto com o quarteirão (40°): calçadas, ruas e praça alinhadas ao prédio */}
+        <g transform={`translate(${cx0}, ${cy0}) rotate(${rotBloco})`}>
+          {/* Calçadas da Rua Principal (v ∈ [4, 20]) e da Rua Lateral (u ∈ [14, 28]) */}
+          <rect x={-140 * S} y={-20 * S} width={280 * S} height={16 * S} fill="#A7A59B" />
+          <rect x={14 * S} y={-120 * S} width={14 * S} height={240 * S} fill="#A7A59B" />
 
-        {/* Ruas em asfalto escuro com eixo viário */}
-        <rect x="0" y={cy0 - 16.5 * S} width={W} height={7.4 * S} fill="url(#vxr-asfalto)" />
-        <line
-          x1="0"
-          y1={cy0 - 12.8 * S}
-          x2={W}
-          y2={cy0 - 12.8 * S}
-          stroke="#CFCAC0"
-          strokeOpacity="0.45"
-          strokeWidth="1.4"
-          strokeDasharray="12 10"
-        />
-        <rect x={cx0 + 13.4 * S} y="0" width={7.2 * S} height={H} fill="url(#vxr-asfalto)" />
-        <line
-          x1={cx0 + 17.0 * S}
-          y1="0"
-          x2={cx0 + 17.0 * S}
-          y2={H}
-          stroke="#CFCAC0"
-          strokeOpacity="0.45"
-          strokeWidth="1.4"
-          strokeDasharray="12 10"
-        />
+          {/* Rua Principal (v ∈ [7, 17], 10 m de asfalto em frente à fachada) */}
+          <rect x={-140 * S} y={-17 * S} width={280 * S} height={10 * S} fill="url(#vxr-asfalto)" />
+          <line
+            x1={-140 * S}
+            y1={-12 * S}
+            x2={140 * S}
+            y2={-12 * S}
+            stroke="#CFCAC0"
+            strokeOpacity="0.45"
+            strokeWidth="1.4"
+            strokeDasharray="12 10"
+          />
 
-        {/* Praça arborizada a Leste/Sudeste */}
-        <rect
-          x={cx0 + 22.5 * S}
-          y={cy0 - 8.5 * S}
-          width={38 * S}
-          height={26 * S}
-          rx="8"
-          fill="#4A6E44"
-          stroke="#98978D"
-          strokeWidth="2"
-        />
+          {/* Rua Lateral (u ∈ [17, 25], 8 m de asfalto) */}
+          <rect x={17 * S} y={-120 * S} width={8 * S} height={240 * S} fill="url(#vxr-asfalto)" />
+          <line
+            x1={21 * S}
+            y1={-120 * S}
+            x2={21 * S}
+            y2={120 * S}
+            stroke="#CFCAC0"
+            strokeOpacity="0.45"
+            strokeWidth="1.4"
+            strokeDasharray="12 10"
+          />
+
+          {/* Praça arborizada no quadrante Sudeste (u ∈ [28, 48], v ∈ [-32, -16]) */}
+          <rect
+            x={28 * S}
+            y={16 * S}
+            width={20 * S}
+            height={16 * S}
+            rx="6"
+            fill="#4A6E44"
+            stroke="#98978D"
+            strokeWidth="2"
+          />
+        </g>
 
         {/* Cone da fachada analisada */}
         <path
@@ -935,9 +941,10 @@ export function ImagemQuarteiraoFicticio({
           />
         ))}
 
-        {/* Prédios vizinhos em 3D visto de cima (sombra projetada + cobertura + platibanda/casa de máquinas) */}
+        {/* Prédios vizinhos em 3D visto de cima — alinhados no mesmo ângulo do quarteirão */}
         {spec.prediosVizinhos.map((pr, idx) => {
-          const [px, py] = XY(pr.cx - pr.larguraM / 2, pr.cy + pr.profundidadeM / 2);
+          const rot = pr.rotacaoGraus ?? 0;
+          const [pcx, pcy] = XY(pr.cx, pr.cy);
           const pw = pr.larguraM * S;
           const ph = pr.profundidadeM * S;
           const sx = pr.alturaM * sombraDx * (S * 0.32);
@@ -945,55 +952,54 @@ export function ImagemQuarteiraoFicticio({
           const ehCasa = pr.alturaM <= 10;
           return (
             <g key={pr.id}>
-              {/* Sombra projetada no terreno */}
-              <polygon
-                points={`${px},${py} ${px + pw},${py} ${px + pw + sx},${py + sy} ${px + pw + sx},${py + ph + sy} ${px + sx},${py + ph + sy} ${px},${py + ph}`}
-                fill="#141A16"
-                fillOpacity="0.34"
-              />
-              {/* Cobertura */}
-              <rect
-                x={px}
-                y={py}
-                width={pw}
-                height={ph}
-                rx="1.5"
-                fill={ehCasa ? "url(#vxr-telhado-terracota)" : "url(#vxr-telhado-cinza)"}
-                stroke="#4F4C45"
-                strokeWidth="1.2"
-              />
-              {/* Platibanda e volume técnico da cobertura */}
-              <rect
-                x={px + 4}
-                y={py + 4}
-                width={Math.max(4, pw - 8)}
-                height={Math.max(4, ph - 8)}
-                fill="none"
-                stroke="#DCD7CC"
-                strokeOpacity="0.55"
-                strokeWidth="1"
-              />
-              {!ehCasa && (
+              {/* Sombra projetada no terreno em coordenadas do mundo */}
+              <g transform={`translate(${pcx + sx}, ${pcy + sy}) rotate(${rot})`}>
+                <rect x={-pw / 2} y={-ph / 2} width={pw} height={ph} rx="1.5" fill="#141A16" fillOpacity="0.34" />
+              </g>
+              {/* Cobertura e platibanda alinhadas ao quarteirão */}
+              <g transform={`translate(${pcx}, ${pcy}) rotate(${rot})`}>
                 <rect
-                  x={px + pw * (idx % 2 === 0 ? 0.25 : 0.45)}
-                  y={py + ph * 0.28}
-                  width={pw * 0.3}
-                  height={ph * 0.32}
-                  fill="#7A766D"
-                  stroke="#57544D"
-                  strokeWidth="0.8"
+                  x={-pw / 2}
+                  y={-ph / 2}
+                  width={pw}
+                  height={ph}
+                  rx="1.5"
+                  fill={ehCasa ? "url(#vxr-telhado-terracota)" : "url(#vxr-telhado-cinza)"}
+                  stroke="#4F4C45"
+                  strokeWidth="1.2"
                 />
-              )}
-              {ehCasa && (
-                <line
-                  x1={px + 2}
-                  y1={py + ph / 2}
-                  x2={px + pw - 2}
-                  y2={py + ph / 2}
-                  stroke="#6A3320"
-                  strokeWidth="1.4"
+                <rect
+                  x={-pw / 2 + 4}
+                  y={-ph / 2 + 4}
+                  width={Math.max(4, pw - 8)}
+                  height={Math.max(4, ph - 8)}
+                  fill="none"
+                  stroke="#DCD7CC"
+                  strokeOpacity="0.55"
+                  strokeWidth="1"
                 />
-              )}
+                {!ehCasa && (
+                  <rect
+                    x={-pw / 2 + pw * (idx % 2 === 0 ? 0.25 : 0.45)}
+                    y={-ph / 2 + ph * 0.28}
+                    width={pw * 0.3}
+                    height={ph * 0.32}
+                    fill="#7A766D"
+                    stroke="#57544D"
+                    strokeWidth="0.8"
+                  />
+                )}
+                {ehCasa && (
+                  <line
+                    x1={-pw / 2 + 2}
+                    y1={0}
+                    x2={pw / 2 - 2}
+                    y2={0}
+                    stroke="#6A3320"
+                    strokeWidth="1.4"
+                  />
+                )}
+              </g>
             </g>
           );
         })}

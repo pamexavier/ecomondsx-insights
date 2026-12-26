@@ -511,8 +511,15 @@ export function calcularPenetracaoHorario(params: {
       percentualNaParedeLateral = Math.max(0, 100 - percentualNoPiso - percentualNaParedeFundo);
     }
   }
-  if (percentualNaParedeLateral === 0 && percentualNoPiso + percentualNaParedeFundo < 100 && atingeParedeFundo) {
-    percentualNaParedeFundo = Math.max(0, 100 - percentualNoPiso);
+  const restoPct = 100 - percentualNoPiso - percentualNaParedeLateral - percentualNaParedeFundo;
+  if (restoPct > 0) {
+    if (atingeParedeLateral && (poligonoParede.length >= 3 || Math.abs(dxPorY) > 0.15)) {
+      percentualNaParedeLateral += restoPct;
+    } else if (atingeParedeFundo || percentualNaParedeFundo > 0) {
+      percentualNaParedeFundo += restoPct;
+    } else {
+      percentualNaParedeLateral += restoPct;
+    }
   }
   const alcanceParedeProfM =
     poligonoParede.length > 0 ? Math.max(...poligonoParede.map((p) => p.x)) : 0;

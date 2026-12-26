@@ -46,6 +46,7 @@ import {
   type ExtremosMediosClima,
 } from "@/lib/climaBrasil";
 import { formatarMoedaEstimativa, formatarNumero } from "@/utils/calculosBioclimaticos";
+import { calcularComparacaoAndares } from "@/utils/comparacaoAndares";
 import {
   areaPoligonoM2,
   calcularDuracaoSolarEstacoes,
@@ -101,6 +102,7 @@ export function listarPaginasLaudo(p: {
     { id: "laudo-carta", nome: "Carta solar" },
     { id: "laudo-horas", nome: "Sol hora a hora" },
     ...(p.temEntorno ? [{ id: "laudo-entorno", nome: "Entorno" }] : []),
+    ...(p.telhadoCompartilhado ? [{ id: "laudo-andares", nome: "E se fosse outro andar?" }] : []),
     ...(p.temVista3D ? [{ id: "laudo-3d", nome: "Vista 3D" }] : []),
     { id: "laudo-comodos", nome: "Cômodos e materiais" },
     ...p.ambientes.flatMap((a) => [
@@ -459,12 +461,16 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const todas = estacoes.flatMap((e) => horasSol(e).map((h) => h.hora));
   const primeira = todas.length ? Math.min(...todas) : null;
   const ultima = todas.length ? Math.max(...todas) : null;
+  const primeiraEfetivaMin =
+    primeiraMinReal ?? (primeira != null ? primeira * 60 : null);
+  const ultimaEfetivaMin =
+    ultimaMinReal ?? (ultima != null ? ultima * 60 : null);
   const turno =
-    primeira == null || ultima == null
+    primeiraEfetivaMin == null || ultimaEfetivaMin == null
       ? "nenhum"
-      : ultima <= 12
+      : ultimaEfetivaMin <= 12 * 60 + 30
         ? "manhã"
-        : primeira >= 12
+        : primeiraEfetivaMin >= 12 * 60
           ? "tarde"
           : "dia";
   const semSol = estacoes
@@ -734,26 +740,29 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       ? detalhadas.map((d: any) => [d.diretriz, enxugar(d.detalhamento || "")] as [string, string])
       : (Array.isArray(simples) ? simples : []).map((d: string) => [d, texto] as [string, string])
     ).slice(0, limite);
-  const conforto = diretrizes(
+  const filtroApto = (t: string, d: string) =>
+    !/coberturas?|telhados?|caixas?\s*d['’]?\s*[áa]gua|reservat[oó]rios?|isopletas?|anti-arrancamento/i.test(
+      `${t} ${d}`,
+    );
+  const confortoBruto = diretrizes(
     p.dados?.diretrizes_conforto_detalhadas,
     p.dados?.estrategias_conforto,
     "Estratégia passiva recomendada para esta subzona.",
-    3,
+    5,
   );
+  const conforto = (p.telhadoCompartilhado
+    ? confortoBruto.filter(([t, d]) => filtroApto(t, d))
+    : confortoBruto
+  ).slice(0, 3);
   const resilienciaBruta = diretrizes(
     p.dados?.diretrizes_resiliencia_detalhadas,
     p.dados?.estrategias_resiliencia,
     "Medida de resiliência física para o clima regional.",
-    4,
+    5,
   );
-  // C1: em apartamento (telhado compartilhado), filtrar orientações de coberturas metálicas (singular/plural), telhados, caixa d'água e isopletas
+  // C1: em apartamento (telhado compartilhado), filtrar orientações de coberturas, telhados, caixa d'água e isopletas
   const resiliencia = (p.telhadoCompartilhado
-    ? resilienciaBruta.filter(
-        ([t, d]) =>
-          !/coberturas?\s+met[áa]licas?|telhados?|caixas?\s*d['’]?\s*[áa]gua|reservat[oó]rios?|isopletas?|anti-arrancamento/i.test(
-            `${t} ${d}`,
-          ),
-      )
+    ? resilienciaBruta.filter(([t, d]) => filtroApto(t, d))
     : resilienciaBruta
   ).slice(0, 2);
   const faixaTemp: [string, ReactNode, ReactNode] = p.extremos
@@ -1459,6 +1468,82 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       : `Relevo por satélite (DSM)${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, obstáculos analisados até ${n0(alcanceSombraM)} m`,
   );
 
+  /* ── E se fosse outro andar? (somente prédio/apartamento) ── */
+  const compAndares =
+    p.telhadoCompartilhado && valido(p.lat) && valido(p.lng) && p.paginas.some((x) => x.id === "laudo-andares")
+      ? calcularComparacaoAndares({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          andarAtual: p.andar,
+          alturaJanelaM: p.alturaJanelaM,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+          exemploFicticio: Boolean(p.exemploFicticio),
+        })
+      : null;
+
+  const paginaAndares = compAndares
+    ? pagina(
+        "laudo-andares",
+        "E se fosse outro andar?",
+        compAndares.frasePrincipal,
+        <>
+          <Secao
+            titulo={
+              compAndares.ehEstimativa
+                ? "Sol direto por andar (estimativa)"
+                : "Sol direto por andar"
+            }
+          >
+            <Tabela
+              cabecalho={[
+                "Andar",
+                "Altura da janela",
+                "21/dez (verão)",
+                "20/mar (outono)",
+                "21/jun (inverno)",
+                "O que muda",
+              ]}
+              linhas={compAndares.linhasAndares.map((l) => [
+                l.analisado ? (
+                  <b>{`${l.andar}º andar (este)`}</b>
+                ) : (
+                  `${l.andar}º andar`
+                ),
+                `${n1(l.alturaJanelaM)} m`,
+                l.analisado ? <b>{formatarDuracaoHorasBr(l.veraoH)}</b> : formatarDuracaoHorasBr(l.veraoH),
+                l.analisado ? <b>{formatarDuracaoHorasBr(l.equinocioH)}</b> : formatarDuracaoHorasBr(l.equinocioH),
+                l.analisado ? <b>{formatarDuracaoHorasBr(l.invernoH)}</b> : formatarDuracaoHorasBr(l.invernoH),
+                l.observacao,
+              ])}
+            />
+          </Secao>
+
+          <Secao titulo={`Os quatro lados do prédio no ${p.andar}º andar (${n1(p.alturaJanelaM)} m)`}>
+            <Tabela
+              cabecalho={["Fachada", "21/dez (verão)", "20/mar (outono)", "21/jun (inverno)"]}
+              linhas={compAndares.ladosPredio.map((lado) => [
+                lado.analisado ? (
+                  <b>{`${lado.direcao} (${lado.azimute}° · analisada)`}</b>
+                ) : (
+                  `${lado.direcao} (${lado.azimute}°)`
+                ),
+                lado.semLeitura || lado.veraoH == null ? "Sem leitura" : formatarDuracaoHorasBr(lado.veraoH),
+                lado.semLeitura || lado.equinocioH == null ? "Sem leitura" : formatarDuracaoHorasBr(lado.equinocioH),
+                lado.semLeitura || lado.invernoH == null ? "Sem leitura" : formatarDuracaoHorasBr(lado.invernoH),
+              ])}
+            />
+          </Secao>
+
+          <p className="nota">{compAndares.notaMetodologica}</p>
+        </>,
+        compAndares.ehEstimativa
+          ? "Estimativa em passo de 1 min a partir do perfil de relevo do andar analisado"
+          : "Cálculo em passo de 1 min sobre os volumes 3D do quarteirão fictício",
+      )
+    : null;
+
   /* ── Vista 3D ── */
   const v = p.vista3D;
   const vista = v
@@ -1871,7 +1956,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                 : `O vidro previsto já está no nível da alternativa (irradiância de ${d.radiacaoPicoWm2} W/m² em ${d.fonteIrradianciaPico}). Proteção solar externa (brise ou beiral) reduz ainda mais o ganho no verão.`}
             {irradianciaFachada &&
               irradianciaFachada.picoAnualWm2 > irradianciaFachada.picoWm2 + 40 &&
-              ` Nota: o pico anual de irradiância na fachada ocorre fora do verão (${irradianciaFachada.picoAnualWm2} W/m² em ${irradianciaFachada.dataAnualLabel} às ${irradianciaFachada.horaAnualLabel}).`}
+              ` Nota: o pico anual de irradiância na fachada (${irradianciaFachada.picoAnualWm2} W/m²) ocorre em ${irradianciaFachada.dataAnualLabel} às ${irradianciaFachada.horaAnualLabel}, fora da estação quente.`}
           </p>
         </Secao>
         <Secao titulo="Qualidade do ar">
@@ -2322,7 +2407,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         {pe(
           "laudo-capa",
           p.exemploFicticio
-            ? "Trajetória solar calculada sobre quarteirão fictício (clima real INMET Porto Alegre)"
+            ? `Trajetória solar calculada sobre quarteirão fictício (clima real INMET ${estacao ? estacao.nome : p.cidade})`
             : [
                 `${p.relevoReal ? "Trajetória solar e relevo por satélite" : "Trajetória solar calculada"}${
                   p.anoRelevo
@@ -2391,8 +2476,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           {temMapaNaCapa && blocoSumario}
           <p className="nota">
             {p.exemploFicticio
-              ? `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos calculados a partir dos volumes do quarteirão fictício (até ${n0(alcanceSombraM)} m). Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`
-              : `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até ${n0(alcanceSombraM)} m). Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`}
+              ? `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos calculados a partir dos volumes do quarteirão fictício (até ${n0(alcanceSombraM)} m). A leitura dos vizinhos é aproximada. No inverno, o sol real pode ser diferente do indicado. Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`
+              : `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até ${n0(alcanceSombraM)} m). A leitura dos vizinhos é aproximada. No inverno, o sol real pode ser diferente do indicado. Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`}
           </p>
         </>,
         p.exemploFicticio
@@ -2411,6 +2496,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       {carta}
       {horas}
       {entorno}
+      {paginaAndares}
       {vista}
       {comodos}
       {interiores}
