@@ -5,9 +5,7 @@ import {
 } from "@/data/exemploImovelFicticio";
 import {
   calcularDuracaoSolarEstacoes,
-  direcaoCardinalDeAzimute,
   formatarDuracaoHorasBr,
-  verificarCoberturaAngularPerfil,
   type PerfilHorizonteBasico,
 } from "@/utils/duracaoSolar";
 
@@ -21,21 +19,10 @@ export interface LinhaComparacaoAndar {
   observacao: string;
 }
 
-export interface LadoComparacaoPredio {
-  azimute: number;
-  direcao: string;
-  analisado: boolean;
-  semLeitura: boolean;
-  veraoH: number | null;
-  equinocioH: number | null;
-  invernoH: number | null;
-}
-
 export interface ResultadoComparacaoAndares {
   ehEstimativa: boolean;
   frasePrincipal: string;
   linhasAndares: LinhaComparacaoAndar[];
-  ladosPredio: LadoComparacaoPredio[];
   notaMetodologica: string;
 }
 
@@ -205,62 +192,14 @@ export function calcularComparacaoAndares(params: {
     frasePrincipal = `No ${primeiro.andar}º andar (${formatarAltura(primeiro.alturaJanelaM)}), o sol direto é de ${formatarDuracaoHorasBr(primeiro.invernoH)} em junho e ${formatarDuracaoHorasBr(primeiro.veraoH)} em dezembro.`;
   }
 
-  // Os 4 lados do prédio no mesmo andar — só calcula quando houver leitura válida de obstáculos
-  const perfilNoAndar = exemploFicticio
-    ? calcularPerfilQuarteiraoFicticio({ ...specFicticio, alturaJanelaM: altRef })
-    : perfilBase;
-
-  const ladosPredio: LadoComparacaoPredio[] = [0, 90, 180, 270].map((offset) => {
-    const az = (((azimuteFachada + offset) % 360) + 360) % 360;
-    const analisado = offset === 0;
-    const cob = verificarCoberturaAngularPerfil(perfilNoAndar, az);
-    const temPontosValidos = perfilNoAndar.some(
-      (p) => p && !p.referenciaNaoEncontrada && typeof p.azimute === "number",
-    );
-    const semLeitura = !analisado && (!temPontosValidos || !cob.completa);
-
-    if (semLeitura) {
-      return {
-        azimute: Math.round(az),
-        direcao: direcaoCardinalDeAzimute(az),
-        analisado,
-        semLeitura: true,
-        veraoH: null,
-        equinocioH: null,
-        invernoH: null,
-      };
-    }
-
-    const durLado = calcularDuracaoSolarEstacoes({
-      lat,
-      lng,
-      uf,
-      azimuteFachada: az,
-      perfilHorizonte: perfilNoAndar,
-      alturaJanelaM: altRef,
-      alturaBaseM: altRef,
-      passoMin: 1,
-    });
-    return {
-      azimute: Math.round(az),
-      direcao: direcaoCardinalDeAzimute(az),
-      analisado,
-      semLeitura: false,
-      veraoH: durLado?.Verao.horasSolComVizinhos ?? null,
-      equinocioH: durLado?.Outono.horasSolComVizinhos ?? null,
-      invernoH: durLado?.Inverno.horasSolComVizinhos ?? null,
-    };
-  });
-
   const notaMetodologica = exemploFicticio
     ? "No exemplo ilustrativo, cada andar foi recalculado diretamente sobre os volumes 3D do quarteirão (passo solar de 1 minuto, alturas de 3,0 m por pavimento). O andar destacado coincide com os números das demais páginas."
-    : "Estimativa baseada no perfil de obstáculos medido no andar analisado (passo de 1 minuto, projeção de 3,0 m por pavimento). Como cada direção guarda apenas o obstáculo de maior ângulo visto do andar analisado, prédios mais altos ao fundo podem aparecer ao subir. O serviço de relevo suporta múltiplas alturas na mesma leitura em uma próxima atualização. Nos lados sem leitura de relevo, não assumimos sol livre.";
+    : "Estimativa baseada no perfil de obstáculos medido no andar analisado (passo de 1 minuto, projeção de 3,0 m por pavimento). Como cada direção guarda apenas o obstáculo de maior ângulo visto do andar analisado, prédios mais altos ao fundo podem aparecer ao subir. O serviço de relevo suporta múltiplas alturas na mesma leitura em uma próxima atualização.";
 
   return {
     ehEstimativa: !exemploFicticio,
     frasePrincipal,
     linhasAndares,
-    ladosPredio,
     notaMetodologica,
   };
 }

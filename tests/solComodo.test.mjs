@@ -423,7 +423,6 @@ test("Recado 27 (Fechamento V1): quarteirão girado 40°, comparação por andar
     exemploFicticio: false,
   });
   assert.equal(compReal.ehEstimativa, true);
-  assert.equal(compReal.ladosPredio.filter((l) => l.semLeitura).length, 3);
 
   // 4) Conservação exata de 100% em piso + parede lateral + parede do fundo mesmo em ângulos rasantes/baixos
   for (const [elev, azSol] of [[6, 55], [8, 12], [15, 70], [45, 45]]) {
@@ -448,5 +447,36 @@ test("Recado 27 (Fechamento V1): quarteirão girado 40°, comparação por andar
       100,
       `Soma != 100% em elev=${elev} az=${azSol}`,
     );
+  }
+});
+
+test("27: divisão do sol no cômodo segue o primeiro obstáculo de cada raio", () => {
+  const solComodo = loadTsModule("src/utils/solComodo.ts");
+  const dimensoes = {
+    larguraM: 4.0,
+    comprimentoM: 3.2,
+    peDireitoM: 2.7,
+    larguraJanelaM: 1.5,
+    peitorilM: 0.9,
+    topoJanelaM: 2.1,
+    posicaoJanela: "centro",
+  };
+  // [elevação, azimute do sol, piso, lateral, fundo, lado]
+  for (const [elev, az, piso, lateral, fundo, lado] of [
+    [11.7, 66.1, 0, 21, 79, "esquerda"],
+    [41.1, 29.3, 100, 0, 0, null],
+    [40.9, 330.3, 73, 27, 0, "direita"],
+  ]) {
+    const pen = solComodo.calcularPenetracaoHorario({
+      hora: 8,
+      elevacaoGraus: elev,
+      azimuteSolarGraus: az,
+      azimuteFachada: 40,
+      dimensoes,
+    });
+    assert.ok(Math.abs(pen.percentualNoPiso - piso) <= 1, `piso ${pen.percentualNoPiso}`);
+    assert.ok(Math.abs(pen.percentualNaParedeLateral - lateral) <= 1, `lateral ${pen.percentualNaParedeLateral}`);
+    assert.ok(Math.abs(pen.percentualNaParedeFundo - fundo) <= 1, `fundo ${pen.percentualNaParedeFundo}`);
+    assert.equal(pen.ladoParedeLateral, lado);
   }
 });

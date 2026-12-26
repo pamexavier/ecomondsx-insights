@@ -9,8 +9,10 @@ import {
   type ResumoWellnessParecer,
 } from "@/components/laudo/PaginaWellnessInterno";
 import {
+  classificarPeriodosSol,
   descreverPerfilSolarPorIntervalos,
   grupoFachada,
+  MANCHETE_PERIODO_SOL,
   MEDIDAS_UMIDADE,
   montarMateriais,
   montarPlanoAcao,
@@ -430,8 +432,23 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const estacoes = lerEstacoes(p.calculoSolar, p.azimuteFachada, duracoesPorChave);
   const horasSol = (e: EstacaoSolar) => e.horas.filter((h) => h.estado === "sol");
   const porEstacao = estacoes.map((e) => horasSol(e).length);
+  const solMensal =
+    valido(p.lat) && valido(p.lng)
+      ? calcularSolMensalDia15({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+          passoMin: 1,
+        })
+      : null;
+  // Faixa do ano: 4 datas-chave + dia 15 dos 12 meses, para a capa não contradizer a página mensal
   const duracoesLista = duracoesEstacoes
-    ? Object.values(duracoesEstacoes).map((d) => d.horasSolComVizinhos)
+    ? [
+        ...Object.values(duracoesEstacoes).map((d) => d.horasSolComVizinhos),
+        ...(solMensal?.meses.map((m) => m.horasSolComVizinhos) ?? []),
+      ]
     : porEstacao;
   const minDur = Math.min(...duracoesLista);
   const maxDur = Math.max(...duracoesLista);
@@ -451,7 +468,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       ? Math.round((somaSolContinuo / somaDiurnasContinuo) * 1000) / 10
       : null;
   const todosIntervalos = duracoesEstacoes
-    ? Object.values(duracoesEstacoes).flatMap((d) => d.intervalosComVizinhos)
+    ? [
+        ...Object.values(duracoesEstacoes).flatMap((d) => d.intervalosComVizinhos),
+        ...(solMensal?.meses.flatMap((m) => m.intervalosComVizinhos) ?? []),
+      ]
     : [];
   const intervalosManchete = todosIntervalos.filter((i) => i.fimMin - i.inicioMin >= 30);
   const baseManchete = intervalosManchete.length ? intervalosManchete : todosIntervalos;
@@ -525,12 +545,16 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const fraseSolManchete = solCurtoNoVerao
     ? "Sol longo no outono, inverno e primavera; sol alto e rasante no verão"
-    : {
-        manhã: "Sol direto pela manhã",
-        tarde: "Sol direto à tarde",
-        dia: "Sol direto em vários períodos do dia",
-        nenhum: "Luz difusa, sem sol direto",
-      }[turno];
+    : duracoesEstacoes
+      ? maxDur < 0.1
+        ? "Luz difusa, sem sol direto"
+        : MANCHETE_PERIODO_SOL[classificarPeriodosSol(baseManchete).periodo]
+      : {
+          manhã: "Sol direto pela manhã",
+          tarde: "Sol direto à tarde",
+          dia: "Sol direto em vários períodos do dia",
+          nenhum: "Luz difusa, sem sol direto",
+        }[turno];
 
   const manchete = [
     fraseSolManchete,
@@ -590,17 +614,6 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         }
       : p.risco;
 
-  const solMensal =
-    valido(p.lat) && valido(p.lng)
-      ? calcularSolMensalDia15({
-          lat: p.lat,
-          lng: p.lng,
-          uf: p.uf,
-          azimuteFachada: p.azimuteFachada,
-          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
-          passoMin: 1,
-        })
-      : null;
   const mesesSemSolCount = solMensal
     ? solMensal.meses.filter((m) => m.horasSolComVizinhos < 0.08).length
     : 0;
@@ -616,6 +629,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             intervalos: (d?.intervalosComVizinhos ?? []).filter((iv) => iv.fimMin - iv.inicioMin >= 5),
           };
         }),
+        intervalosAno: todosIntervalos.filter((iv) => iv.fimMin - iv.inicioMin >= 5),
         mesesSemSol: mesesSemSolCount,
         periodoAnualTexto: solMensal?.periodoAnual.resumoTexto ?? null,
       })
@@ -650,7 +664,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         ? `Recebe cerca de ${formatarDuracaoHorasBr(durInverno)} de sol direto no inverno e cerca de ${textoEquinocios} nos equinócios, mas apenas ${formatarDuracaoHorasBr(durVerao)} no verão (sol alto e rasante pelo critério de ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°).`
         : descSulVerao
           ? `Recebe cerca de ${formatarDuracaoHorasBr(durVerao)} de sol direto ${descSulVerao.emPeriodo} de verão, ${descSulVerao.fraseEquinocios} e ${descSulVerao.fraseInverno}.`
-          : `Duração estimada de sol direto entre ${textoDuracaoFaixa} por dia, conforme a estação.`
+          : `Duração estimada de sol direto entre ${textoDuracaoFaixa.replace(" a ", " e ")} por dia, conforme a época do ano.`
       : "A fachada recebe luz difusa ao longo do ano, sem incidência solar direta prolongada.",
     riscoRelatorio
       ? riscoRelatorio.mediaMensal.concreto72.mesesRiscoMofo > 0
@@ -1062,7 +1076,12 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                   ? "O sol direto chega de manhã"
                   : turno === "tarde"
                     ? "O sol direto chega à tarde"
-                    : "O sol direto aparece em vários momentos do dia"
+                    : duracoesEstacoes && baseManchete.length
+                      ? MANCHETE_PERIODO_SOL[classificarPeriodosSol(baseManchete).periodo].replace(
+                          "Sol direto",
+                          "O sol direto chega",
+                        )
+                      : "O sol direto aparece em vários momentos do dia"
               }${
                 semSol.length
                   ? `, mas não ${listar(semSol.map((s) => (s === "primavera" ? "na primavera" : `no ${s}`)))}.`
@@ -1195,11 +1214,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const doisPeriodosSeparados =
     manhaVisiveis.length > 0 && tardeVisiveis.length > 0 && meioDiaVisiveis.length === 0;
   const leadHoras = doisPeriodosSeparados
-    ? `O sol direto entra na fachada ${fachadaCurta} em dois períodos, de manhã (${formatarMinutosHHMM(Math.min(...manhaVisiveis.map((i) => i.inicioMin)))}–${formatarMinutosHHMM(Math.max(...manhaVisiveis.map((i) => i.fimMin)))}) e no fim da tarde (${formatarMinutosHHMM(Math.min(...tardeVisiveis.map((i) => i.inicioMin)))}–${formatarMinutosHHMM(Math.max(...tardeVisiveis.map((i) => i.fimMin)))}), conforme a estação.`
+    ? `O sol direto entra na fachada ${fachadaCurta} em dois períodos, de manhã (${formatarMinutosHHMM(Math.min(...manhaVisiveis.map((i) => i.inicioMin)))}–${formatarMinutosHHMM(Math.max(...manhaVisiveis.map((i) => i.fimMin)))}) e no fim da tarde (${formatarMinutosHHMM(Math.min(...tardeVisiveis.map((i) => i.inicioMin)))}–${formatarMinutosHHMM(Math.max(...tardeVisiveis.map((i) => i.fimMin)))}), conforme a época do ano.`
     : intervalosVisiveisTodos.length > 0
-      ? `O sol direto entra na fachada ${fachadaCurta} entre ${formatarMinutosHHMM(Math.min(...intervalosVisiveisTodos.map((i) => i.inicioMin)))} e ${formatarMinutosHHMM(Math.max(...intervalosVisiveisTodos.map((i) => i.fimMin)))}, conforme a estação.`
+      ? `O sol direto entra na fachada ${fachadaCurta} entre ${formatarMinutosHHMM(Math.min(...intervalosVisiveisTodos.map((i) => i.inicioMin)))} e ${formatarMinutosHHMM(Math.max(...intervalosVisiveisTodos.map((i) => i.fimMin)))}, conforme a época do ano.`
       : primeiraMinReal != null && ultimaMinReal != null
-        ? `O sol direto entra na fachada ${fachadaCurta} entre ${formatarMinutosHHMM(primeiraMinReal)} e ${formatarMinutosHHMM(ultimaMinReal)}, conforme a estação.`
+        ? `O sol direto entra na fachada ${fachadaCurta} entre ${formatarMinutosHHMM(primeiraMinReal)} e ${formatarMinutosHHMM(ultimaMinReal)}, conforme a época do ano.`
         : primeira == null
           ? `A fachada ${fachadaCurta} não recebe sol direto nos horários avaliados: a luz é difusa o dia todo.`
           : primeira === ultima
@@ -1526,22 +1545,6 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             />
           </Secao>
 
-          <Secao titulo={`Os quatro lados do prédio no ${p.andar}º andar (${n1(p.alturaJanelaM)} m)`}>
-            <Tabela
-              cabecalho={["Fachada", "21/dez (verão)", "20/mar (outono)", "21/jun (inverno)"]}
-              linhas={compAndares.ladosPredio.map((lado) => [
-                lado.analisado ? (
-                  <b>{`${lado.direcao} (${lado.azimute}° · analisada)`}</b>
-                ) : (
-                  `${lado.direcao} (${lado.azimute}°)`
-                ),
-                lado.semLeitura || lado.veraoH == null ? "Sem leitura" : formatarDuracaoHorasBr(lado.veraoH),
-                lado.semLeitura || lado.equinocioH == null ? "Sem leitura" : formatarDuracaoHorasBr(lado.equinocioH),
-                lado.semLeitura || lado.invernoH == null ? "Sem leitura" : formatarDuracaoHorasBr(lado.invernoH),
-              ])}
-            />
-          </Secao>
-
           <p className="nota">{compAndares.notaMetodologica}</p>
         </>,
         compAndares.ehEstimativa
@@ -1735,16 +1738,20 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       }
       const hs = analiseSol.horariosDestaque;
       const partes = hs.map((h) => {
-        const extras: string[] = [];
-        if (h.percentualNaParedeLateral > 0 && h.ladoParedeLateral) {
-          extras.push(`${h.percentualNaParedeLateral}% na parede ${h.ladoParedeLateral}`);
-        }
-        if (h.percentualNaParedeFundo > 0) {
-          extras.push(`${h.percentualNaParedeFundo}% na parede do fundo`);
-        }
-        return extras.length > 0
-          ? `às ${h.horaLabel}, ${h.percentualNoPiso}% no piso e ${extras.join(" e ")}`
-          : `às ${h.horaLabel}, 100% no piso (até ${n1(h.alcanceRealPisoM)} m)`;
+        // Só as superfícies que recebem sol, da maior para a menor parcela
+        const superficies = (
+          [
+            [h.percentualNoPiso, "no piso"],
+            [h.percentualNaParedeLateral, `na parede ${h.ladoParedeLateral}`],
+            [h.percentualNaParedeFundo, "na parede do fundo"],
+          ] as [number, string][]
+        )
+          .filter(([pct]) => pct > 0)
+          .sort((x, y) => y[0] - x[0])
+          .map(([pct, onde]) => `${pct}% ${onde}`);
+        return h.percentualNoPiso === 100
+          ? `às ${h.horaLabel}, 100% no piso (até ${n1(h.alcanceRealPisoM)} m)`
+          : `às ${h.horaLabel}, ${listar(superficies)}`;
       });
       return `Em ${analiseSol.dataReferenciaLabel}: ${partes.join("; ")}.`;
     })();
@@ -1796,7 +1803,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                     `${n1(Math.abs(h.hsaGraus))}°`,
                     `${n1(h.elevacaoGraus)}°`,
                     `${n1(h.alcancePerpendicularSemRecorteM)} m`,
-                    <b>{`${h.percentualNoPiso}% (até ${n1(h.alcanceRealPisoM)} m)`}</b>,
+                    <b>{h.percentualNoPiso > 0 ? `${h.percentualNoPiso}% (até ${n1(h.alcanceRealPisoM)} m)` : "0%"}</b>,
                     destParedes.length > 0 ? destParedes.join("; ") : "Não atinge paredes",
                   ];
                 })}
@@ -1972,16 +1979,16 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                 "CO₂ após 8 horas",
                 `${n0(d.co2FinalPpm)} ppm`,
                 d.statusCo2 === "otimo"
-                  ? "dentro da meta WELL v2 (até 800 ppm)"
+                  ? "dentro da meta WELL v1 (até 800 ppm)"
                   : d.statusCo2 === "atencao"
-                    ? "acima da meta WELL (800 ppm), dentro da referência adotada"
+                    ? "acima da meta WELL v1 (800 ppm), dentro da referência adotada"
                     : "acima da referência adotada (Δ 700 ppm acima do ar externo)",
               ],
               ["Renovação adotada", `${dec(d.achAtual)} ACH`, "trocas de ar por hora"],
               [
                 "Vazão recomendada",
                 `${d.vazaoRecomendadaM3h} m³/h`,
-                `${dec(d.achRecomendado)} ACH, para a meta WELL de 800 ppm`,
+                `${dec(d.achRecomendado)} ACH, para a meta WELL v1 de 800 ppm`,
               ],
             ]}
           />
@@ -1995,7 +2002,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           não residenciais climatizados).
         </p>
       </>,
-      `EN 410, EN 673, WELL v2 (ref. Δ 700 ppm inspirada na NBR 17037). Base: 20 °C int., ${n1(d.tempProjInvernoC)} °C inv. (${d.fonteTemperaturas})`,
+      `EN 410, EN 673, WELL v1 (800 ppm) e ref. Δ 700 ppm inspirada na NBR 17037. Base: 20 °C int., ${n1(d.tempProjInvernoC)} °C inv. (${d.fonteTemperaturas})`,
     );
 
     return [pagSolComodo, pagLuz, pagAr];
@@ -2329,7 +2336,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               [
                 "Sol direto",
                 textoDuracaoFaixa,
-                maxDur < 0.1 ? "a fachada recebe luz difusa" : "por dia, conforme a estação",
+                maxDur < 0.1 ? "a fachada recebe luz difusa" : "por dia, conforme a época do ano",
               ],
               riscoEfetivo
                 ? [

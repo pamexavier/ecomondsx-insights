@@ -701,11 +701,11 @@ export function PlantaSolComodo({
                 strokeWidth="4.5"
               />
             )}
-            {h.percentualNaParedeFundo > 0 && (
+            {h.fundoXInicioM != null && h.fundoXFimM != null && (
               <line
-                x1={ox + Math.min(...h.poligonoPiso.map((p) => p.x)) * escala}
+                x1={ox + h.fundoXInicioM * escala}
                 y1={oy + rh}
-                x2={ox + Math.max(...h.poligonoPiso.map((p) => p.x)) * escala}
+                x2={ox + h.fundoXFimM * escala}
                 y2={oy + rh}
                 stroke="#C9581A"
                 strokeWidth="4.5"
@@ -727,17 +727,26 @@ export function PlantaSolComodo({
               {`Prof. ${formatarNumero(comprimentoM, 1)} m`}
             </text>
             <text x={cx} y={oy + rh + 28} textAnchor="middle" className="b">
-              {`Piso: ${h.percentualNoPiso}% (até ${formatarNumero(h.alcanceRealPisoM, 1)} m)`}
+              {h.percentualNoPiso > 0
+                ? `Piso: ${h.percentualNoPiso}% (até ${formatarNumero(h.alcanceRealPisoM, 1)} m)`
+                : "Piso: 0%"}
             </text>
 
             {temParede && (
               <g>
                 <text x={cx} y={wy - 6} textAnchor="middle">
-                  {h.percentualNaParedeLateral > 0 && h.poligonoParede.length >= 3
-                    ? `Parede ${h.ladoParedeLateral}: ${h.percentualNaParedeLateral}% do sol`
-                    : h.percentualNaParedeFundo > 0
-                      ? `Parede do fundo: ${h.percentualNaParedeFundo}% do sol`
-                      : "Todo o sol cai no piso"}
+                  {h.percentualNaParedeLateral + h.percentualNaParedeFundo === 0
+                    ? "Todo o sol cai no piso"
+                    : (
+                        [
+                          [h.percentualNaParedeLateral, `parede ${h.ladoParedeLateral}`],
+                          [h.percentualNaParedeFundo, "fundo"],
+                        ] as [number, string][]
+                      )
+                        .filter(([pct]) => pct > 0)
+                        .sort((a, b) => b[0] - a[0])
+                        .map(([pct, onde]) => `${pct}% ${onde}`)
+                        .join(" · ")}
                 </text>
                 {h.percentualNaParedeLateral > 0 && h.poligonoParede.length >= 3 && (
                   <>

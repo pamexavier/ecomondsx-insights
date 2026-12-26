@@ -320,6 +320,9 @@ export interface PenetracaoSolarHorario {
   atingeParedeLateral: boolean;
   ladoParedeLateral: "esquerda" | "direita" | null;
   atingeParedeFundo: boolean;
+  /** Trecho iluminado da parede do fundo (x ao longo da largura), quando há. */
+  fundoXInicioM: number | null;
+  fundoXFimM: number | null;
   areaManchaPisoM2: number;
   percentualNoPiso: number;
   percentualNaParedeLateral: number;
@@ -467,31 +470,44 @@ export function calcularPenetracaoHorario(params: {
   const poligonoPiso = recortarPoligonoRetangulo(bruto, larg, comp);
   const alcanceRealPisoM =
     poligonoPiso.length > 0 ? Math.max(...poligonoPiso.map((p) => p.y)) : 0;
-  const atingeEsquerda = bruto.some((p) => p.x < -0.01);
-  const atingeDireita = bruto.some((p) => p.x > larg + 0.01);
-  const atingeParedeLateral = atingeEsquerda || atingeDireita;
-  const ladoParedeLateral = atingeEsquerda ? "esquerda" : atingeDireita ? "direita" : null;
-  const atingeParedeFundo =
-    bruto.some((p) => p.y > comp + 0.01) && alcanceRealPisoM >= comp - 0.05;
-
-  const areaBrutaM2 = areaPoligono2D(bruto);
   const areaPisoM2 = areaPoligono2D(poligonoPiso);
-  const percentualNoPiso =
-    areaBrutaM2 > 1e-4 ? Math.max(0, Math.min(100, Math.round((areaPisoM2 / areaBrutaM2) * 100))) : 0;
 
-  // Fração que atinge a parede do fundo (x em [0, larg] e y > comp)
-  const brutoTranslFundo = bruto.map((p) => ({ x: p.x, y: p.y - comp }));
-  const polyFundoProj = recortarPoligonoRetangulo(brutoTranslFundo, larg, 1e5);
-  const areaFundoProjM2 = areaPoligono2D(polyFundoProj);
-  let percentualNaParedeFundo =
-    areaBrutaM2 > 1e-4
-      ? Math.max(0, Math.min(100 - percentualNoPiso, Math.round((areaFundoProjM2 / areaBrutaM2) * 100)))
-      : 0;
+  // Cada ponto do vidro lança um raio: vale a primeira superfície atingida (piso, parede lateral ou fundo).
+  // Por coluna do vidro, a altura "corte" separa os raios que caem no piso dos que chegam a uma parede.
+  const N = 2000;
+  let fPiso = 0;
+  let fLateral = 0;
+  let fFundo = 0;
+  let fundoXInicioM = Infinity;
+  let fundoXFimM = -Infinity;
+  for (let i = 0; i < N; i++) {
+    const xw = janelaXInicioM + ((i + 0.5) / N) * largJan;
+    const yLateral =
+      dxPorY > 1e-9 ? (larg - xw) / dxPorY : dxPorY < -1e-9 ? xw / -dxPorY : Infinity;
+    const corte = Math.min(yLateral, comp) * tanVsa;
+    const noPiso = Math.max(0, Math.min(1, (corte - peit) / (topo - peit)));
+    fPiso += noPiso / N;
+    if (noPiso >= 1) continue;
+    if (yLateral <= comp) {
+      fLateral += (1 - noPiso) / N;
+    } else {
+      fFundo += (1 - noPiso) / N;
+      const x = xw + comp * dxPorY;
+      fundoXInicioM = Math.min(fundoXInicioM, x);
+      fundoXFimM = Math.max(fundoXFimM, x);
+    }
+  }
+  // Arredonda mantendo a soma em 100%: a sobra vai para a maior parcela
+  const pct = [fPiso, fLateral, fFundo].map((f) => Math.round(f * 100));
+  pct[pct.indexOf(Math.max(...pct))] += 100 - pct.reduce((x, y) => x + y, 0);
+  const [percentualNoPiso, percentualNaParedeLateral, percentualNaParedeFundo] = pct;
+  const atingeParedeLateral = percentualNaParedeLateral > 0;
+  const atingeParedeFundo = percentualNaParedeFundo > 0;
+  const ladoParedeLateral = !atingeParedeLateral ? null : dxPorY < 0 ? "esquerda" : "direita";
 
   // Projeção do vão da janela sobre a parede lateral atingida (x = larg para direita, x = 0 para esquerda)
   // Coordenadas no plano da parede: x = profundidade y [0..comp], y = altura z [0..peDireito]
   let poligonoParede: Ponto2D[] = [];
-  let percentualNaParedeLateral = 0;
   if (atingeParedeLateral && Math.abs(dxPorY) > 1e-4) {
     const xParede = ladoParedeLateral === "direita" ? larg : 0;
     const pd = Math.max(topo, dimensoes.peDireitoM);
@@ -507,19 +523,6 @@ export function calcularPenetracaoHorario(params: {
       projetarNaParede(janelaXInicioM, topo),
     ];
     poligonoParede = recortarPoligonoRetangulo(brutoParede, comp, pd);
-    if (poligonoParede.length >= 3) {
-      percentualNaParedeLateral = Math.max(0, 100 - percentualNoPiso - percentualNaParedeFundo);
-    }
-  }
-  const restoPct = 100 - percentualNoPiso - percentualNaParedeLateral - percentualNaParedeFundo;
-  if (restoPct > 0) {
-    if (atingeParedeLateral && (poligonoParede.length >= 3 || Math.abs(dxPorY) > 0.15)) {
-      percentualNaParedeLateral += restoPct;
-    } else if (atingeParedeFundo || percentualNaParedeFundo > 0) {
-      percentualNaParedeFundo += restoPct;
-    } else {
-      percentualNaParedeLateral += restoPct;
-    }
   }
   const alcanceParedeProfM =
     poligonoParede.length > 0 ? Math.max(...poligonoParede.map((p) => p.x)) : 0;
@@ -537,9 +540,11 @@ export function calcularPenetracaoHorario(params: {
     alcancePeitorilSemRecorteM: Math.round(alcancePeitorilSemRecorteM * 100) / 100,
     deslocamentoLateralM: Math.round(deslocamentoLateralM * 100) / 100,
     alcanceRealPisoM: Math.round(alcanceRealPisoM * 100) / 100,
-    atingeParedeLateral: atingeParedeLateral && percentualNaParedeLateral > 0,
-    ladoParedeLateral: percentualNaParedeLateral > 0 ? ladoParedeLateral : null,
-    atingeParedeFundo: atingeParedeFundo || percentualNaParedeFundo > 0,
+    atingeParedeLateral,
+    ladoParedeLateral,
+    atingeParedeFundo,
+    fundoXInicioM: atingeParedeFundo ? Math.round(fundoXInicioM * 100) / 100 : null,
+    fundoXFimM: atingeParedeFundo ? Math.round(fundoXFimM * 100) / 100 : null,
     areaManchaPisoM2: Math.round(areaPisoM2 * 100) / 100,
     percentualNoPiso,
     percentualNaParedeLateral,

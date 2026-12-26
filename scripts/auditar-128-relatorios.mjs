@@ -109,6 +109,7 @@ const server = await createServer({
 try {
   const climaMod = await server.ssrLoadModule("/src/lib/climaBrasil.ts");
   const fictMod = await server.ssrLoadModule("/src/data/exemploImovelFicticio.ts");
+  const solMod = await server.ssrLoadModule("/src/utils/solComodo.ts");
   const durMod = await server.ssrLoadModule("/src/utils/duracaoSolar.ts");
   const wellMod = await server.ssrLoadModule("/src/components/laudo/PaginaWellnessInterno.tsx");
   const relMod = await server.ssrLoadModule("/src/components/laudo/RelatorioLaudo.tsx");
@@ -365,19 +366,47 @@ try {
               if (!pgAndares.texto.includes(verEsp) || !pgAndares.texto.includes(invEsp)) {
                 fail("R2_numero_diferente_andares", `esperado ver=${verEsp} inv=${invEsp}`);
               }
-              // Extrair a linha do andar analisado ("(este)") e checar se bate com a faixa da capa
-              const valsEst = [
-                duracoes.Verao.horasSolComVizinhos,
-                duracoes.Outono.horasSolComVizinhos,
-                duracoes.Inverno.horasSolComVizinhos,
-                duracoes.Primavera.horasSolComVizinhos,
-              ];
-              const minEst = Math.min(...valsEst);
-              const maxEst = Math.max(...valsEst);
-              const maxCapaFmt = durMod.formatarDuracaoHorasBr(maxEst);
-              if (maxEst >= 0.1 && !capa.texto.includes(maxCapaFmt)) {
-                fail("R2_capa_diverge_andares", `capa sem max=${maxCapaFmt} (min=${minEst.toFixed(1)})`);
+            }
+
+            // Regra 10 (Recado 31): a capa cobre as 4 datas-chave e o dia 15 dos 12 meses
+            const mensal = solMod.calcularSolMensalDia15({
+              lat: cidade.lat,
+              lng: cidade.lng,
+              uf: cidade.uf,
+              azimuteFachada: az,
+              perfilHorizonte: perfil,
+              passoMin: 1,
+            });
+            const dias = [...Object.values(duracoes), ...mensal.meses];
+            const maxAno = Math.max(...dias.map((d) => d.horasSolComVizinhos));
+            const minAno = Math.min(...dias.map((d) => d.horasSolComVizinhos));
+            if (capa && maxAno >= 0.1) {
+              const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
+              const maxFmt = durMod.formatarDuracaoHorasBr(maxAno);
+              const faixa = maxAno - minAno < 0.15 ? maxFmt : `${f1(minAno)} a ${maxFmt}`;
+              if (!capa.texto.includes(faixa)) fail("R10_faixa_capa", `esperado "${faixa}"`);
+
+              // Nenhum horário mensal (>= 5 min) fora do que a página "Quando o sol entra" anuncia
+              const lead = pags.find((p) => p.id === "laudo-horas")?.html.match(/class="lead">([^<]*)</)?.[1] ?? "";
+              const ditos = [...lead.matchAll(/(\d{2})h(\d{2})/g)].map((m) => Number(m[1]) * 60 + Number(m[2]));
+              const ivs = dias.flatMap((d) => d.intervalosComVizinhos).filter((iv) => iv.fimMin - iv.inicioMin >= 5);
+              if (
+                ditos.length &&
+                ivs.length &&
+                (Math.min(...ivs.map((i) => i.inicioMin)) < Math.min(...ditos) ||
+                  Math.max(...ivs.map((i) => i.fimMin)) > Math.max(...ditos))
+              ) {
+                fail("R10_horario_fora", `lead "${lead}"`);
               }
+              // Regra 12: não falar em sombra no meio do dia se há sol entre 12h e 13h em alguma época
+              if (ivs.some((i) => i.inicioMin < 13 * 60 && i.fimMin > 12 * 60)) {
+                const pg = pags.find((p) => /sombra no meio do dia/.test(p.texto));
+                if (pg) fail("R12_sombra_meio_dia", `[${pg.id}] há sol entre 12h e 13h`);
+              }
+              if (/vários períodos do dia/.test(capa.texto)) fail("R11_manchete_vaga", "manchete genérica");
+              const manchete = capa.texto.match(/Sol direto (da manhã[^,]*?),/)?.[1];
+              const bloco = capa.texto.match(/Sol (da manhã[^(]*?) \(/)?.[1];
+              if (manchete && bloco && manchete !== bloco) fail("R11_manchete_diverge", `"${manchete}" x "${bloco}"`);
             }
 
             // Regra 5: "verão" com data fora de dez-fev ou "inverno" fora de jun-ago
@@ -400,12 +429,13 @@ try {
 
             // Regra 6: soma piso + paredes = 100%
             for (const pg of pags.filter((p) => p.id.startsWith("laudo-sol-comodo-"))) {
-              const rePiso = /(\d+)%\s*no\s*piso(?:,\s*(\d+)%\s*na\s*parede\s*lateral(?:\s*\([^)]*\))?)?(?:\s*(?:e|,)\s*(\d+)%\s*na\s*parede\s*do\s*fundo)?/gi;
-              let pm;
-              while ((pm = rePiso.exec(pg.texto)) !== null) {
-                const soma = Number(pm[1] || 0) + Number(pm[2] || 0) + Number(pm[3] || 0);
-                if (soma !== 100 && (pm[2] || pm[3])) {
-                  fail("R6_soma_diferente_100", `[${pg.id}] "${pm[0]}" soma=${soma}%`);
+              // Cada horário da frase de abertura ("às 08h, 79% ... e 21% ...") precisa somar 100%
+              const lead = pg.html.match(/class="lead">([^<]*)</)?.[1] ?? "";
+              for (const trecho of lead.split(";")) {
+                const partes = [...trecho.matchAll(/(\d+)%/g)].map((m) => Number(m[1]));
+                const soma = partes.reduce((x, y) => x + y, 0);
+                if (partes.length && soma !== 100) {
+                  fail("R6_soma_diferente_100", `[${pg.id}] "${trecho}" soma=${soma}%`);
                 }
               }
             }
