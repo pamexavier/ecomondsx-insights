@@ -1407,6 +1407,119 @@ export function calcularRiscoCondensacao(
   };
 }
 
+export interface CenarioMofoCalculado {
+  mesesRiscoMofo: number;
+  mesesCondensacao: number;
+  tempCantoFrioC: number;
+  pontoOrvalhoC: number;
+  tempCriticaMofoC: number;
+}
+
+export interface RiscoCondensacaoRelatorio {
+  nivel: "alto" | "moderado" | "baixo";
+  mesMaisFrio: NormalMensal;
+  ajusteAltitudeC: number;
+  /** Resultado principal: média mensal das temperaturas externas (conforme lógica de médias mensais). */
+  mediaMensal: {
+    concreto72: CenarioMofoCalculado;
+    blocoCeramico72: CenarioMofoCalculado;
+    concreto60: CenarioMofoCalculado;
+    blocoCeramico60: CenarioMofoCalculado;
+  };
+  /** Cenário severo à parte: mínima média mensal (noite fria). */
+  noiteFria: {
+    concreto72: CenarioMofoCalculado;
+    blocoCeramico72: CenarioMofoCalculado;
+    concreto60: CenarioMofoCalculado;
+  };
+}
+
+/**
+ * Cálculo simplificado de bolor e condensação para o relatório, usando o limite de 80% UR
+ * superficial da ISO 13788:2012.
+ * - Base principal: média mensal externa (T_med = (T_min + T_max)/2).
+ * - Cenário severo à parte: noite fria (mínima média mensal).
+ * - Compara parede de concreto (U = 3,70) e bloco cerâmico (U = 2,40), além de 72% UR vs. 60% UR interna.
+ */
+export function calcularRiscoCondensacaoRelatorio(
+  estacao: EstacaoInmetResumo,
+  altitudeLocalM?: number | null,
+): RiscoCondensacaoRelatorio {
+  const tInt = 20.0;
+  const a = 17.625;
+  const b = 243.04;
+  const umaCasa = (v: number) => Math.round(v * 10) / 10;
+  const ajusteAltitudeC = ajusteAltitudeDaEstacao(estacao.altitude, altitudeLocalM);
+
+  const meses = estacao.meses.map((m) => {
+    const tMin = umaCasa(m.tempMin + ajusteAltitudeC);
+    const tMax = umaCasa(m.tempMax + ajusteAltitudeC);
+    const tMed = Number.isFinite(m.tempMedia)
+      ? umaCasa(m.tempMedia + ajusteAltitudeC)
+      : umaCasa((tMin + tMax) / 2);
+    return { ...m, tempMin: tMin, tempMax: tMax, tempMedia: tMed };
+  });
+
+  const mesMaisFrio = meses.reduce((acc, m) => (m.tempMedia < acc.tempMedia ? m : acc), meses[0]);
+
+  const avaliar = (uParede: number, urInt: number, usarMinima: boolean): CenarioMofoCalculado => {
+    const gammaOrv = Math.log(urInt) + (a * tInt) / (b + tInt);
+    const pontoOrvalhoC = (b * gammaOrv) / (a - gammaOrv);
+    const gammaMofo = Math.log(urInt / 0.8) + (a * tInt) / (b + tInt);
+    const tempCriticaMofoC = (b * gammaMofo) / (a - gammaMofo);
+    const rTotalCanto = 1 / uParede - 0.13 + 0.25;
+
+    let mesesRiscoMofo = 0;
+    let mesesCondensacao = 0;
+    let menorCanto = Infinity;
+
+    for (const m of meses) {
+      const tExt = usarMinima ? m.tempMin : m.tempMedia;
+      const tCanto = tInt - (0.25 / rTotalCanto) * (tInt - tExt);
+      if (tCanto < menorCanto) menorCanto = tCanto;
+      if (umaCasa(tCanto) < umaCasa(tempCriticaMofoC)) mesesRiscoMofo += 1;
+      if (umaCasa(tCanto) <= umaCasa(pontoOrvalhoC)) mesesCondensacao += 1;
+    }
+
+    return {
+      mesesRiscoMofo,
+      mesesCondensacao,
+      tempCantoFrioC: umaCasa(menorCanto),
+      pontoOrvalhoC: umaCasa(pontoOrvalhoC),
+      tempCriticaMofoC: umaCasa(tempCriticaMofoC),
+    };
+  };
+
+  const mediaMensal = {
+    concreto72: avaliar(3.7, 0.72, false),
+    blocoCeramico72: avaliar(2.4, 0.72, false),
+    concreto60: avaliar(3.7, 0.6, false),
+    blocoCeramico60: avaliar(2.4, 0.6, false),
+  };
+  const noiteFria = {
+    concreto72: avaliar(3.7, 0.72, true),
+    blocoCeramico72: avaliar(2.4, 0.72, true),
+    concreto60: avaliar(3.7, 0.6, true),
+  };
+
+  // Nível recalibrado sobre a média mensal (concreto U=3,70, 72% UR):
+  // >= 4 meses ou condensação na média mensal -> alto; 1..3 meses -> moderado; 0 -> baixo.
+  const nivel: "alto" | "moderado" | "baixo" =
+    mediaMensal.concreto72.mesesCondensacao >= 1 || mediaMensal.concreto72.mesesRiscoMofo >= 4
+      ? "alto"
+      : mediaMensal.concreto72.mesesRiscoMofo >= 1
+        ? "moderado"
+        : "baixo";
+
+  return {
+    nivel,
+    mesMaisFrio,
+    ajusteAltitudeC,
+    mediaMensal,
+    noiteFria,
+  };
+}
+
 /** Análise sazonal de captação de chuva (cisterna) usando os 12 meses reais da estação INMET */
 export function calcularCaptacaoChuva(estacao: EstacaoInmetResumo, areaTelhadoM2: number) {
   const coefEscoamento = 0.8; // telhado cerâmico/metálico padrão NBR 15527

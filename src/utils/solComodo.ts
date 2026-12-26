@@ -323,6 +323,7 @@ export interface PenetracaoSolarHorario {
   areaManchaPisoM2: number;
   percentualNoPiso: number;
   percentualNaParedeLateral: number;
+  percentualNaParedeFundo: number;
   poligonoPiso: Ponto2D[];
   /** Polígono iluminado na parede lateral (x = distância da janela [0..prof], y = altura [0..pd]). */
   poligonoParede: Ponto2D[];
@@ -478,6 +479,15 @@ export function calcularPenetracaoHorario(params: {
   const percentualNoPiso =
     areaBrutaM2 > 1e-4 ? Math.max(0, Math.min(100, Math.round((areaPisoM2 / areaBrutaM2) * 100))) : 0;
 
+  // Fração que atinge a parede do fundo (x em [0, larg] e y > comp)
+  const brutoTranslFundo = bruto.map((p) => ({ x: p.x, y: p.y - comp }));
+  const polyFundoProj = recortarPoligonoRetangulo(brutoTranslFundo, larg, 1e5);
+  const areaFundoProjM2 = areaPoligono2D(polyFundoProj);
+  let percentualNaParedeFundo =
+    areaBrutaM2 > 1e-4
+      ? Math.max(0, Math.min(100 - percentualNoPiso, Math.round((areaFundoProjM2 / areaBrutaM2) * 100)))
+      : 0;
+
   // Projeção do vão da janela sobre a parede lateral atingida (x = larg para direita, x = 0 para esquerda)
   // Coordenadas no plano da parede: x = profundidade y [0..comp], y = altura z [0..peDireito]
   let poligonoParede: Ponto2D[] = [];
@@ -498,10 +508,11 @@ export function calcularPenetracaoHorario(params: {
     ];
     poligonoParede = recortarPoligonoRetangulo(brutoParede, comp, pd);
     if (poligonoParede.length >= 3) {
-      percentualNaParedeLateral = atingeParedeFundo
-        ? Math.max(0, 100 - percentualNoPiso)
-        : Math.max(0, 100 - percentualNoPiso);
+      percentualNaParedeLateral = Math.max(0, 100 - percentualNoPiso - percentualNaParedeFundo);
     }
+  }
+  if (percentualNaParedeLateral === 0 && percentualNoPiso + percentualNaParedeFundo < 100 && atingeParedeFundo) {
+    percentualNaParedeFundo = Math.max(0, 100 - percentualNoPiso);
   }
   const alcanceParedeProfM =
     poligonoParede.length > 0 ? Math.max(...poligonoParede.map((p) => p.x)) : 0;
@@ -519,12 +530,13 @@ export function calcularPenetracaoHorario(params: {
     alcancePeitorilSemRecorteM: Math.round(alcancePeitorilSemRecorteM * 100) / 100,
     deslocamentoLateralM: Math.round(deslocamentoLateralM * 100) / 100,
     alcanceRealPisoM: Math.round(alcanceRealPisoM * 100) / 100,
-    atingeParedeLateral,
-    ladoParedeLateral,
-    atingeParedeFundo,
+    atingeParedeLateral: atingeParedeLateral && percentualNaParedeLateral > 0,
+    ladoParedeLateral: percentualNaParedeLateral > 0 ? ladoParedeLateral : null,
+    atingeParedeFundo: atingeParedeFundo || percentualNaParedeFundo > 0,
     areaManchaPisoM2: Math.round(areaPisoM2 * 100) / 100,
     percentualNoPiso,
     percentualNaParedeLateral,
+    percentualNaParedeFundo,
     poligonoPiso,
     poligonoParede,
     alcanceParedeProfM: Math.round(alcanceParedeProfM * 100) / 100,
@@ -650,9 +662,31 @@ export function calcularAnaliseSolComodo(params: {
 }
 
 /**
- * Estima a irradiância solar de pico na fachada (W/m²) em céu claro pelo modelo de Meinel
- * (DNI = 1361 * 0,7^(AM^0,678)) projetado na normal da fachada (cos θ3D) + parcela difusa vertical (~110 W/m²).
- * Evita valores fixos arbitrários por ponto cardeal (como 420 W/m² na fachada sul).
+ * Estima a temperatura externa compatível com a hora do dia no verão (curva senoidal diurna:
+ * mínima às 5h, máxima às 15h), evitando somar a máxima da tarde (ex.: 31 °C) a um pico solar matinal (ex.: 7h15).
+ */
+export function estimarTemperaturaExternaNaHora(
+  horaCivil: number,
+  tempMinC: number,
+  tempMaxC: number,
+): number {
+  const h = ((horaCivil % 24) + 24) % 24;
+  let frac: number;
+  if (h >= 5 && h <= 15) {
+    frac = 0.5 * (1 - Math.cos((Math.PI * (h - 5)) / 10));
+  } else {
+    const dt = h > 15 ? h - 15 : h + 9;
+    frac = 0.5 * (1 + Math.cos((Math.PI * dt) / 14));
+  }
+  return Math.round((tempMinC + (tempMaxC - tempMinC) * Math.max(0, Math.min(1, frac))) * 10) / 10;
+}
+
+/**
+ * Calcula a irradiância solar de pico na fachada (W/m²) em céu claro pelo modelo de Meinel
+ * (DNI = 1361 * 0,7^(AM^0,678)) projetado na normal da fachada (cos θ3D) + premissa adotada de 110 W/m²
+ * de radiação difusa vertical.
+ * Separa o pico de VERÃO (dezembro a fevereiro) do pico ANUAL (incluindo equinócios e inverno),
+ * informando data e horário exatos.
  */
 export function calcularIrradianciaPicoFachadaWm2(params: {
   lat: number;
@@ -663,49 +697,130 @@ export function calcularIrradianciaPicoFachadaWm2(params: {
   alturaJanelaM?: number | null;
   alturaBaseM?: number | null;
   ano?: number;
-}): { picoWm2: number; fonte: string } {
+}): {
+  picoWm2: number;
+  dataVeraoLabel: string;
+  horaVeraoLabel: string;
+  horaVeraoNum: number;
+  picoAnualWm2: number;
+  dataAnualLabel: string;
+  horaAnualLabel: string;
+  fonte: string;
+} {
   const { lat, lng, uf, azimuteFachada, perfilHorizonte, alturaJanelaM, alturaBaseM } = params;
   const difusaVerticalWm2 = 110;
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(azimuteFachada)) {
     return {
       picoWm2: difusaVerticalWm2,
-      fonte: "difusa vertical de referência (Meinel)",
+      dataVeraoLabel: "21/12",
+      horaVeraoLabel: "12h00",
+      horaVeraoNum: 12,
+      picoAnualWm2: difusaVerticalWm2,
+      dataAnualLabel: "21/12",
+      horaAnualLabel: "12h00",
+      fonte: "premissa adotada de 110 W/m² de difusa vertical (sem coordenadas)",
     };
   }
   const ano = params.ano ?? 2026;
   const tz = fusoHorarioBrasil(uf, lng);
-  const datas = [
+
+  const varrerDatas = (datas: [number, number][]) => {
+    let best = { wm2: difusaVerticalWm2, mes: datas[0][0], dia: datas[0][1], min: 12 * 60 };
+    for (const [mes, dia] of datas) {
+      for (let min = 5 * 60; min <= 19 * 60; min += 15) {
+        const { elevacao, azimute } = calcularPosicaoSolarNOAA({
+          ano,
+          mes,
+          dia,
+          horaCivil: min / 60,
+          lat,
+          lng,
+          tzOffsetHoras: tz,
+        });
+        if (elevacao <= 2) continue;
+        const inc = calcularIncidenciaFachada(elevacao, azimute, azimuteFachada);
+        if (!inc.direto) continue;
+        if (obstruidoPeloPerfil(azimute, elevacao, perfilHorizonte, alturaJanelaM, alturaBaseM)) {
+          continue;
+        }
+        const am = 1 / (Math.sin(elevacao * RAD) + 0.50572 * Math.pow(elevacao + 6.07995, -1.6364));
+        const dni = 1361 * Math.pow(0.7, Math.pow(Math.max(1, am), 0.678));
+        const total = dni * Math.cos(inc.theta3D * RAD) + difusaVerticalWm2;
+        if (total > best.wm2) {
+          best = { wm2: total, mes, dia, min };
+        }
+      }
+    }
+    return {
+      wm2: Math.round(best.wm2),
+      dataLabel: `${String(best.dia).padStart(2, "0")}/${String(best.mes).padStart(2, "0")}`,
+      horaLabel: formatarMinutosHHMM(best.min),
+      horaNum: best.min / 60,
+    };
+  };
+
+  // Pico de verão: apenas datas de verão (dezembro a fevereiro)
+  const verao = varrerDatas([
     [12, 21],
+    [1, 15],
+    [2, 15],
+  ]);
+  // Pico anual: inclui também equinócio e solstício de inverno
+  const anual = varrerDatas([
+    [12, 21],
+    [1, 15],
+    [2, 15],
     [3, 21],
     [6, 21],
-  ];
-  let maxWm2 = difusaVerticalWm2;
-  for (const [mes, dia] of datas) {
-    for (let min = 5 * 60; min <= 19 * 60; min += 15) {
-      const { elevacao, azimute } = calcularPosicaoSolarNOAA({
-        ano,
-        mes,
-        dia,
-        horaCivil: min / 60,
-        lat,
-        lng,
-        tzOffsetHoras: tz,
-      });
-      if (elevacao <= 2) continue;
-      const inc = calcularIncidenciaFachada(elevacao, azimute, azimuteFachada);
-      if (!inc.direto) continue;
-      if (obstruidoPeloPerfil(azimute, elevacao, perfilHorizonte, alturaJanelaM, alturaBaseM)) {
-        continue;
-      }
-      const am = 1 / (Math.sin(elevacao * RAD) + 0.50572 * Math.pow(elevacao + 6.07995, -1.6364));
-      const dni = 1361 * Math.pow(0.7, Math.pow(Math.max(1, am), 0.678));
-      const diretaFachada = dni * Math.cos(inc.theta3D * RAD);
-      const total = diretaFachada + difusaVerticalWm2;
-      if (total > maxWm2) maxWm2 = total;
-    }
+  ]);
+
+  return {
+    picoWm2: verao.wm2,
+    dataVeraoLabel: verao.dataLabel,
+    horaVeraoLabel: verao.horaLabel,
+    horaVeraoNum: verao.horaNum,
+    picoAnualWm2: anual.wm2,
+    dataAnualLabel: anual.dataLabel,
+    horaAnualLabel: anual.horaLabel,
+    fonte: `céu claro no verão (${verao.dataLabel} às ${verao.horaLabel}, modelo Meinel projetado na fachada com obstáculos + premissa adotada de 110 W/m² de difusa vertical)`,
+  };
+}
+
+/**
+ * Calcula o ângulo médio de obstrução em frente à fachada (média ponderada por cos(Δaz) nas
+ * direções válidas dentro de ±60° da normal da fachada), evitando usar um único prédio lateral
+ * como se cobrisse toda a vista da janela no cálculo de FLD.
+ */
+export function calcularAnguloObstrucaoMedioFachada(
+  perfilHorizonte: PerfilHorizonteBasico[] | null | undefined,
+  azimuteFachada: number,
+): { anguloMedioGraus: number | null; amostras: number; criterio: string } {
+  const criterio = "média ponderada por cos(Δaz) nas direções em frente à janela (±60° da fachada)";
+  if (!Array.isArray(perfilHorizonte) || perfilHorizonte.length === 0 || !Number.isFinite(azimuteFachada)) {
+    return { anguloMedioGraus: null, amostras: 0, criterio };
+  }
+  let somaPonderada = 0;
+  let somaPesos = 0;
+  let amostras = 0;
+  for (const pt of perfilHorizonte) {
+    if (pt?.referenciaNaoEncontrada) continue;
+    const az = Number(pt?.azimute);
+    const ang = Number(pt?.anguloObstrucaoGraus);
+    if (!Number.isFinite(az) || !Number.isFinite(ang)) continue;
+    const diff = Math.abs(((az - azimuteFachada + 540) % 360) - 180);
+    if (diff > 60) continue;
+    const peso = Math.cos(diff * RAD);
+    if (peso <= 0) continue;
+    somaPonderada += Math.max(0, ang) * peso;
+    somaPesos += peso;
+    amostras += 1;
+  }
+  if (amostras === 0 || somaPesos <= 0) {
+    return { anguloMedioGraus: null, amostras: 0, criterio };
   }
   return {
-    picoWm2: Math.round(maxWm2),
-    fonte: "céu claro (modelo Meinel projetado na fachada com obstáculos + premissa adotada de 110 W/m² de difusa vertical)",
+    anguloMedioGraus: Math.round((somaPonderada / somaPesos) * 10) / 10,
+    amostras,
+    criterio,
   };
 }

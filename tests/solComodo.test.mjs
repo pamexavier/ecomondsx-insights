@@ -22,7 +22,11 @@ function loadTsModule(relPath, mocks = {}) {
   const customRequire = (spec) => {
     if (spec in mocks) return mocks[spec];
     if (spec.startsWith("@/")) {
-      const target = spec.replace(/^@\//, "src/") + ".ts";
+      const rel = spec.replace(/^@\//, "src/");
+      if (rel.endsWith(".json") && fs.existsSync(path.join(ROOT, rel))) {
+        return JSON.parse(fs.readFileSync(path.join(ROOT, rel), "utf8"));
+      }
+      const target = rel + ".ts";
       if (fs.existsSync(path.join(ROOT, target))) return loadTsModule(target, mocks);
     }
     throw new Error(`Unexpected require in test: ${spec}`);
@@ -237,4 +241,58 @@ test("Recado 19 · Quarteirão fictício gera perfil de 36 direções e classifi
   );
   assert.ok(classificacao.Verao && classificacao.Inverno && classificacao.Outono && classificacao.Primavera);
   assert.ok(percentualIluminacao > 10 && percentualIluminacao < 80);
+
+  // A3: média ponderada de obstrução em frente à janela (±60° de 40°) é menor que o pico isolado (38,2° ao Norte)
+  const obsMedia = solComodo.calcularAnguloObstrucaoMedioFachada(perfil, 40);
+  assert.ok(obsMedia.anguloMedioGraus != null && obsMedia.anguloMedioGraus < 30 && obsMedia.anguloMedioGraus > 10);
+});
+
+test("Recado 21 e 23 · A1 (5 fachadas verão vs anual + temp compatível), A2 (média mensal vs noite fria), 21.1 (sem contradição) e 21.2 (parede do fundo)", () => {
+  // A1: 5 fachadas em Porto Alegre sem obstáculos — pico de verão usa só dez–fev, não junho
+  const poaLat = -30.0346;
+  const poaLng = -51.2177;
+  const n0 = solComodo.calcularIrradianciaPicoFachadaWm2({ lat: poaLat, lng: poaLng, uf: "RS", azimuteFachada: 0 });
+  const ne40 = solComodo.calcularIrradianciaPicoFachadaWm2({ lat: poaLat, lng: poaLng, uf: "RS", azimuteFachada: 40 });
+  const no315 = solComodo.calcularIrradianciaPicoFachadaWm2({ lat: poaLat, lng: poaLng, uf: "RS", azimuteFachada: 315 });
+  const l90 = solComodo.calcularIrradianciaPicoFachadaWm2({ lat: poaLat, lng: poaLng, uf: "RS", azimuteFachada: 90 });
+  const s162 = solComodo.calcularIrradianciaPicoFachadaWm2({ lat: poaLat, lng: poaLng, uf: "RS", azimuteFachada: 162 });
+
+  assert.ok(n0.picoWm2 < 460 && n0.picoAnualWm2 > 700, `Norte 0°: verão=${n0.picoWm2}, anual=${n0.picoAnualWm2}`);
+  assert.ok(ne40.picoWm2 < 650 && ne40.picoAnualWm2 > 700, `NE 40°: verão=${ne40.picoWm2}, anual=${ne40.picoAnualWm2}`);
+  assert.ok(no315.picoWm2 < 650 && no315.picoAnualWm2 > 700, `NO 315°: verão=${no315.picoWm2}, anual=${no315.picoAnualWm2}`);
+  assert.ok(l90.picoWm2 > 700, `Leste 90°: verão=${l90.picoWm2}`);
+  assert.ok(s162.picoWm2 > 420 && s162.picoWm2 < 490, `Sul 162°: verão=${s162.picoWm2}`);
+
+  // Temperatura externa compatível com a hora (7h15 não soma 31 °C)
+  const t715 = solComodo.estimarTemperaturaExternaNaHora(7.25, 20.5, 31.0);
+  assert.ok(t715 < 24, `Temperatura às 7h15 deveria ser < 24 °C, obtida ${t715} °C`);
+  const t15 = solComodo.estimarTemperaturaExternaNaHora(15, 20.5, 31.0);
+  assert.equal(t15, 31.0);
+
+  // A2: média mensal vs noite fria em Porto Alegre
+  const climaBrasil = loadTsModule("src/lib/climaBrasil.ts");
+  const poa = climaBrasil.resolverClimaParaEndereco({ municipio: "Porto Alegre", uf: "RS" });
+  const mofo = climaBrasil.calcularRiscoCondensacaoRelatorio(poa.estacao, poa.municipioMatch?.altitude);
+  assert.equal(mofo.mediaMensal.concreto72.mesesRiscoMofo, 5);
+  assert.equal(mofo.mediaMensal.blocoCeramico72.mesesRiscoMofo, 3);
+  assert.equal(mofo.mediaMensal.concreto60.mesesRiscoMofo, 0);
+  assert.ok(mofo.mediaMensal.concreto72.tempCantoFrioC > mofo.mediaMensal.concreto72.pontoOrvalhoC);
+  assert.equal(mofo.noiteFria.concreto72.mesesRiscoMofo, 8);
+  assert.equal(mofo.noiteFria.blocoCeramico72.mesesRiscoMofo, 6);
+  assert.equal(mofo.noiteFria.concreto60.mesesRiscoMofo, 3);
+
+  // 21.1: sem frases contraditórias nem "saudável" em conteudoLaudo.ts
+  const conteudo = fs.readFileSync(path.join(ROOT, "src/components/laudo/conteudoLaudo.ts"), "utf8");
+  assert.doesNotMatch(conteudo, /sombra fresca à tarde|perde radiação direta após o meio-dia|6h às 9h|saudável/i);
+
+  // 21.2: parede do fundo somada no percentual total (100%)
+  const penFundo = solComodo.calcularPenetracaoHorario({
+    hora: 10,
+    elevacaoGraus: 25,
+    azimuteSolarGraus: 40,
+    azimuteFachada: 40,
+    dimensoes: { larguraM: 4.0, comprimentoM: 3.2, peDireitoM: 2.7, larguraJanelaM: 1.5, peitorilM: 0.9, topoJanelaM: 2.1, posicaoJanela: "centro" },
+  });
+  assert.ok(penFundo && penFundo.percentualNaParedeFundo > 0 && penFundo.percentualNaParedeLateral === 0);
+  assert.equal(penFundo.percentualNoPiso + penFundo.percentualNaParedeLateral + penFundo.percentualNaParedeFundo, 100);
 });

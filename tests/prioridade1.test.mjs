@@ -201,7 +201,7 @@ test("Prioridade 1 · Item 5 e 6: plano de ação em Apartamento omite energia/�
     economiaAgua: { m3Ano: 55, economiaAnualEstimada: 465 },
   });
   assert.equal(acoesApto.length, 2, "Apartamento não deve incluir prioridade de energia/água da cobertura");
-  assert.equal(acoesApto[0].titulo, "Sombreamento de verão que preserve o sol de inverno");
+  assert.equal(acoesApto[0].titulo, "Controle de ofuscamento e calor nos horários de sol direto");
   assert.ok(
     !acoesApto.some((a) => /energia|chuva|cobertura|condom[ií]nio/i.test(a.titulo)),
     "Nenhuma prioridade de cobertura deve aparecer na capa/plano de ação de apartamento",

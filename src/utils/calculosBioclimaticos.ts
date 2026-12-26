@@ -77,8 +77,9 @@ export const PREMISSAS_SOLAR = {
 };
 
 const CHAVES_AREA_TELHADO = [
-  "areaTotalTelhadoM2", "area_total_telhado_m2",
+  "groundAreaMeters2", "ground_area_meters2",
   "areaTelhadoProjecaoM2", "area_telhado_projecao_m2",
+  "areaTotalTelhadoM2", "area_total_telhado_m2",
   "areaTelhadoM2", "area_telhado_m2",
   "superficieTelhadoM2", "superficie_telhado_m2",
   "telhadoM2", "telhado_m2",
@@ -140,10 +141,12 @@ export function obterAreaTelhadoComOrigem(
 
   const areaTotalSolarApiM2 =
     num(
-      wholeRoofStats?.areaMeters2 ??
+      wholeRoofStats?.groundAreaMeters2 ??
+        wholeRoofStats?.areaMeters2 ??
         fotovoltaico?.areaTotalTelhadoM2 ??
         fotovoltaico?.area_total_telhado_m2,
     ) ?? null;
+  const usouGroundArea = Boolean(num(wholeRoofStats?.groundAreaMeters2));
 
   const areaUtilPaineisM2 =
     num(
@@ -186,9 +189,14 @@ export function obterAreaTelhadoComOrigem(
         return {
           areaM2: Math.round(v),
           origem: "medida",
-          fonteDetalhe: fonte === wholeRoofStats || chave === "areaTotalTelhadoM2"
-            ? "área total do telhado (Google Solar API)"
-            : "área medida",
+          fonteDetalhe:
+            fonte === wholeRoofStats && chave === "groundAreaMeters2"
+              ? "projeção horizontal do telhado (Google Solar API)"
+              : fonte === wholeRoofStats || chave === "areaTotalTelhadoM2"
+                ? usouGroundArea
+                  ? "projeção horizontal do telhado (Google Solar API)"
+                  : "área inclinada do telhado (Google Solar API)"
+                : "área medida",
           areaTotalSolarApiM2: areaTotalSolarApiM2 ?? Math.round(v),
           areaUtilPaineisM2,
           areaPoligonoM2,

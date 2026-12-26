@@ -209,10 +209,12 @@ export function calcularDiagnosticoWellnessInterno(params: {
   extremosClima?: ExtremosMediosClima | null;
   /** Duração máxima diária real de sol direto (h/dia), já com azimute real e obstáculos. */
   horasSolDiretoMaxDia?: number | null;
-  /** Irradiância solar de pico na fachada (W/m²) calculada pela geometria solar (modelo Meinel + difusa). */
+  /** Irradiância solar de pico no verão na fachada (W/m²) calculada pela geometria solar (Meinel + difusa). */
   irradianciaPicoFachadaWm2?: number | null;
   /** Fonte/descrição da irradiância de pico utilizada. */
   fonteIrradianciaPico?: string | null;
+  /** Temperatura externa compatível com o horário do pico solar de verão (°C). */
+  tempExternaPicoVeraoC?: number | null;
 }) {
   const { config, fachada, zonaCodigo, anguloObstrucaoDsmGraus, chuvaAnualMm, estacaoInmetNome } =
     params;
@@ -240,9 +242,14 @@ export function calcularDiagnosticoWellnessInterno(params: {
   const vidroAtual = VIDROS[config.tipoVidro];
   const vidroRefLowE = VIDROS.lowE;
 
-  // 1. Vidro: inverno (T_int = 21 °C vs T_proj_inverno) e verão (condução + radiação de pico)
-  const deltaTInv = Math.max(0, 21 - tempProjInvernoC);
-  const deltaTVer = Math.max(0, tempProjVeraoC - 24);
+  // 1. Vidro: inverno (T_int = 20 °C, mesma condição do cálculo de orvalho) e verão (condução compatível com o horário + radiação de pico de verão)
+  const tempInternaInvernoC = 20;
+  const deltaTInv = Math.max(0, tempInternaInvernoC - tempProjInvernoC);
+  const tempVeraoUsadaC =
+    typeof params.tempExternaPicoVeraoC === "number" && Number.isFinite(params.tempExternaPicoVeraoC)
+      ? params.tempExternaPicoVeraoC
+      : tempProjVeraoC;
+  const deltaTVer = Math.max(0, tempVeraoUsadaC - 24);
   const orientChave = orientacaoParaChave(fachada);
   const horasSolMax =
     typeof params.horasSolDiretoMaxDia === "number" && Number.isFinite(params.horasSolDiretoMaxDia)
@@ -288,8 +295,8 @@ export function calcularDiagnosticoWellnessInterno(params: {
       ? Math.round(((ganhoVeraoAtualW - ganhoVeraoLowEW) / ganhoVeraoAtualW) * 100)
       : 0;
 
-  const tempSupVidroAtualC = Number((21 - 0.13 * vidroAtual.u * deltaTInv).toFixed(1));
-  const tempSupVidroLowEC = Number((21 - 0.13 * vidroRefLowE.u * deltaTInv).toFixed(1));
+  const tempSupVidroAtualC = Number((tempInternaInvernoC - 0.13 * vidroAtual.u * deltaTInv).toFixed(1));
+  const tempSupVidroLowEC = Number((tempInternaInvernoC - 0.13 * vidroRefLowE.u * deltaTInv).toFixed(1));
   const vidroCondensaInverno = deltaTInv >= 6 && tempSupVidroAtualC <= pontoOrvalhoC;
 
   // 2. Qualidade do ar interno (CO₂ em 8h — Persily & de Jonge 2017 · NBR 17037:2023 · WELL v2)

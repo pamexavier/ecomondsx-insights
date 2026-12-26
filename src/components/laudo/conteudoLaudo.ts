@@ -27,66 +27,172 @@ export const PERFIL_FACHADA: Record<
 > = {
   norte: {
     resumo: [
-      ["Sol", "Sazonal", "Mais longo no outono, inverno e primavera; mais alto no verão."],
-      ["Ambientes", "Sala e quartos", "Sala de estar, living, varanda gourmet e dormitórios."],
-      ["Proteção", "Brise horizontal", "Brise horizontal fixo e alvenaria com isolamento leve."],
+      ["Sol", "Sazonal", "Insolação direta varia ao longo do ano conforme altura solar e entorno."],
+      ["Ambientes", "Sala e quartos", "Sala de estar, living, varanda e dormitórios."],
+      ["Proteção", "Brise horizontal", "Brise horizontal fixo ou beiral dimensionado."],
     ],
-    perfil: "Fachada de insolação privilegiada no inverno e sol alto no verão.",
+    perfil: "Fachada voltada ao quadrante norte; conferir duração real nos horários calculados.",
     ideais: ["Sala de estar e jantar", "Varanda gourmet ou living", "Dormitórios principais"],
-    motivoIdeais: "Recebe sol de inverno que aquece e ajuda a secar os ambientes de longa permanência.",
+    motivoIdeais: "Permite aproveitar sol de inverno nos ambientes de longa permanência, conforme o entorno.",
     ressalva: ["Home office ou escritório", "Cozinha integrada"],
-    motivoRessalva: "Exige brise horizontal ou cortina tela solar para evitar reflexo em monitores.",
+    motivoRessalva: "Exige controle solar (brise ou cortina tela solar) nos horários de incidência direta sobre telas.",
     evitar: ["Despensa de alimentos", "Adega climatizada na parede externa"],
-    motivoEvitar: "O ganho térmico contínuo exige maior consumo de refrigeração.",
+    motivoEvitar: "O ganho térmico solar nos períodos de insolação direta aumenta a demanda de refrigeração.",
   },
   leste: {
     resumo: [
-      ["Sol", "Manhã", "Sol ameno e saudável no período da manhã."],
+      ["Sol", "Nascente", "Incidência solar predominante conforme os horários calculados."],
       ["Ambientes", "Quartos", "Dormitórios, suíte master, copa e home office."],
-      ["Proteção", "Brise móvel", "Veneziana integrada ou brise móvel, com vidro laminado."],
+      ["Proteção", "Brise móvel", "Veneziana integrada, cortina tela solar ou brise móvel."],
     ],
-    perfil: "Fachada com sol ameno de manhã e sombra fresca à tarde.",
+    perfil: "Fachada voltada ao quadrante leste; conferir início e fim reais do sol na tabela mensal.",
     ideais: ["Suíte master e quartos", "Quartos infantis", "Copa ou café da manhã"],
     motivoIdeais:
-      "O sol matinal ajuda a regular o ciclo circadiano, reduz a umidade interna e o risco de mofo e mantém o quarto fresco à noite.",
+      "Recebe sol direto nos horários calculados, útil para iluminação natural e secagem de ambientes ventilados.",
     ressalva: ["Home office", "Sala de TV"],
-    motivoRessalva: "Controlar o ofuscamento direto nas primeiras horas da manhã (6h às 9h).",
-    evitar: ["Ambientes que dependam de calor no fim da tarde no inverno"],
-    motivoEvitar: "A fachada perde radiação direta após o meio-dia.",
+    motivoRessalva: "Controlar o ofuscamento direto nos horários em que o sol incide na janela.",
+    evitar: ["Ambientes que dependam de sol direto no fim da tarde"],
+    motivoEvitar: "A incidência direta se concentra nos horários calculados, sem sol no fim da tarde.",
   },
   oeste: {
     resumo: [
-      ["Sol", "Tarde", "Sol intenso à tarde, com alto ganho de calor."],
+      ["Sol", "Poente", "Incidência solar à tarde, com maior carga térmica nos horários calculados."],
       ["Ambientes", "Serviço", "Áreas de serviço, circulação, banheiros ou sala com brise."],
-      ["Proteção", "Brise vertical", "Brise vertical, parede com EPS e vidro de controle solar."],
+      ["Proteção", "Brise vertical", "Brise vertical móvel ou vidro de controle solar."],
     ],
-    perfil: "Fachada com sol intenso à tarde, que acumula calor no fim do dia.",
+    perfil: "Fachada voltada ao quadrante oeste; conferir horários reais de sol direto na tabela mensal.",
     ideais: ["Lavanderia e área de serviço", "Banheiros e closet", "Escadas e circulação"],
-    motivoIdeais: "O calor da tarde seca roupas e áreas úmidas rapidamente e protege os quartos.",
+    motivoIdeais: "Concentra o ganho de calor nos horários de sol da tarde fora dos dormitórios.",
     ressalva: ["Sala de estar", "Varanda social"],
     motivoRessalva:
-      "Viável desde que protegida por brises verticais móveis, árvores ou vidro de controle solar.",
-    evitar: ["Dormitórios sem ar-condicionado", "Home office colado à janela"],
-    motivoEvitar: "Forte carga térmica entre 14h e 18h no verão e ofuscamento pelo sol baixo.",
+      "Viável desde que protegida por brises verticais móveis, árvores ou vidro de controle solar nos horários de sol.",
+    evitar: ["Dormitórios sem proteção externa", "Home office colado à janela sem cortina/brise"],
+    motivoEvitar: "Sol baixo nos horários calculados aumenta o ganho de calor e o ofuscamento.",
   },
   sul: {
     resumo: [
-      ["Sol", "Luz difusa", "Luz natural estável, com pouco sol direto no inverno."],
-      ["Ambientes", "Trabalho", "Home office ou estúdio sem reflexo, cozinha, closet e lavabo."],
-      ["Proteção", "Isolamento", "Parede de baixa transmitância (EPS ou bloco celular) e esquadria estanque."],
+      ["Sol", "Luz difusa", "Predomínio de luz difusa, com eventual sol direto apenas nos meses calculados."],
+      ["Ambientes", "Trabalho", "Home office ou estúdio, cozinha, closet e lavabo."],
+      ["Proteção", "Controle térmico", "Boa vedação nas esquadrias e controle de umidade interna."],
     ],
     perfil:
-      "Iluminação natural difusa ao longo do dia, com pouca ou nenhuma radiação direta no inverno.",
+      "Fachada voltada ao quadrante sul; conferir nos meses calculados se há entrada de sol direto no verão.",
     ideais: ["Home office ou estúdio de criação", "Cozinha e área técnica", "Closet, banheiros e lavabo"],
     motivoIdeais:
-      "Luz uniforme o dia inteiro, sem ofuscamento em telas e sem superaquecimento no verão.",
+      "Menor carga térmica ao longo do ano, com luz difusa na maior parte do tempo.",
     ressalva: ["Sala de estar", "Dormitórios"],
     motivoRessalva:
-      "Em climas frios (Zonas 1 a 3), exige parede com melhor isolamento térmico e ventilação higiênica.",
-    evitar: ["Quartos de bebês ou idosos sem calefação ou parede isolada"],
-    motivoEvitar: "Baixo ganho de calor solar passivo durante os meses de inverno.",
+      "Em climas frios (Zonas 1 a 3), exige atenção à perda de calor no inverno e controle da umidade interna.",
+    evitar: ["Quartos de bebês ou idosos sem aquecimento ou bom desempenho térmico"],
+    motivoEvitar: "Baixo ou nulo ganho de calor solar direto nos meses de inverno.",
   },
 };
+
+export interface IntervaloResumoLaudo {
+  inicioMin: number;
+  fimMin: number;
+  inicioTexto: string;
+  fimTexto: string;
+}
+
+export interface EstacaoResumoLaudo {
+  chave: string;
+  nome: string;
+  duracaoHoras: number;
+  intervalos: IntervaloResumoLaudo[];
+}
+
+/**
+ * Gera frases de perfil solar, ressalva e "evitar" diretamente a partir dos intervalos calculados,
+ * impedindo que textos prontos contradigam início/fim ou duração real do sol.
+ */
+export function descreverPerfilSolarPorIntervalos(params: {
+  azimute: number;
+  estacoes: EstacaoResumoLaudo[];
+  mesesSemSol?: number;
+  periodoAnualTexto?: string | null;
+}): {
+  resumoSolTexto: string;
+  perfilTexto: string;
+  motivoIdeais: string;
+  motivoRessalva: string;
+  motivoEvitar: string;
+} {
+  const { estacoes, mesesSemSol = 0, periodoAnualTexto } = params;
+  const comSol = estacoes.filter((e) => e.duracaoHoras >= 0.08 && e.intervalos.length > 0);
+  if (comSol.length === 0) {
+    return {
+      resumoSolTexto: "Sem sol direto calculado nas datas-chave; predomínio de luz difusa.",
+      perfilTexto: "Sem incidência direta calculada nas datas-chave; o ambiente recebe luz difusa.",
+      motivoIdeais: "Luz difusa estável ao longo do dia, sem ofuscamento por sol direto.",
+      motivoRessalva: "Em climas frios, priorizar esquadrias bem vedadas, ventilação e controle de umidade.",
+      motivoEvitar: "Sem ganho de calor solar direto ao longo do ano.",
+    };
+  }
+
+  const todosIvs = comSol.flatMap((e) => e.intervalos);
+  const minInicio = Math.min(...todosIvs.map((i) => i.inicioMin));
+  const maxFim = Math.max(...todosIvs.map((i) => i.fimMin));
+  const fmtHora = (m: number) =>
+    `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
+
+  const passaMeioDia = maxFim > 12 * 60 + 15;
+  const comecaManha = minInicio < 11 * 60 + 30;
+  const vaiTardeAlta = maxFim >= 15 * 60;
+  const faixaPeriodo =
+    comecaManha && vaiTardeAlta
+      ? "Sol da manhã até o meio da tarde"
+      : comecaManha && passaMeioDia
+        ? "Sol da manhã ao começo da tarde"
+        : comecaManha
+          ? "Sol concentrado no período da manhã"
+          : "Sol concentrado no período da tarde";
+
+  const inv = estacoes.find((e) => e.chave === "Inverno");
+  const ver = estacoes.find((e) => e.chave === "Verao");
+  let corteInverno = "";
+  if (inv && inv.intervalos.length >= 2) {
+    const gapIni = inv.intervalos[0].fimTexto;
+    const gapFim = inv.intervalos[1].inicioTexto;
+    corteInverno = ` No inverno, os obstáculos interrompem o sol entre ${gapIni} e ${gapFim}.`;
+  } else if (inv && inv.duracaoHoras < 0.08) {
+    corteInverno = " Não há sol direto no inverno.";
+  }
+
+  const detalheEstacoes = estacoes
+    .map((e) => `${e.nome.toLowerCase()} (${formatarNumero(e.duracaoHoras, 1)} h)`)
+    .join(", ");
+
+  const resumoSolTexto = `${faixaPeriodo} (${fmtHora(minInicio)} a ${fmtHora(maxFim)} conforme a estação).${
+    mesesSemSol > 0 ? ` ${mesesSemSol} ${mesesSemSol === 1 ? "mês" : "meses"} sem sol direto.` : ""
+  }`;
+
+  const perfilTexto = `${faixaPeriodo}: ${detalheEstacoes}.${corteInverno}${
+    periodoAnualTexto ? ` ${periodoAnualTexto}` : ""
+  }`;
+
+  const motivoIdeais =
+    ver && inv && inv.duracaoHoras >= 1
+      ? `Recebe sol direto tanto no verão (${formatarNumero(ver.duracaoHoras, 1)} h) quanto no inverno (${formatarNumero(inv.duracaoHoras, 1)} h), entre ${fmtHora(minInicio)} e ${fmtHora(maxFim)}.`
+      : `Recebe sol direto nos períodos calculados (entre ${fmtHora(minInicio)} e ${fmtHora(maxFim)}), com luz difusa fora dessa faixa.`;
+
+  const motivoRessalva = `Controlar ofuscamento em telas e ganho térmico nos horários de sol direto calculados (entre ${fmtHora(minInicio)} e ${fmtHora(maxFim)}).`;
+
+  const motivoEvitar =
+    inv && inv.duracaoHoras < 0.5
+      ? "Sem ganho significativo de sol direto no inverno; evitar ambientes que dependam de aquecimento solar nessa estação."
+      : maxFim < 16 * 60
+        ? `Sem sol direto após ${fmtHora(maxFim)}; evitar ambientes que dependam de insolação no fim da tarde.`
+        : `Maior exposição solar nos horários calculados até ${fmtHora(maxFim)}; evitar áreas sensíveis ao calor sem proteção externa.`;
+
+  return {
+    resumoSolTexto,
+    perfilTexto,
+    motivoIdeais,
+    motivoRessalva,
+    motivoEvitar,
+  };
+}
 
 export type MaterialLaudo = {
   categoria: string;
@@ -193,20 +299,19 @@ export type RiscoUmidade = {
 
 export const MEDIDAS_UMIDADE: Record<RiscoUmidade["nivel"], string[]> = {
   alto: [
-    "Evitar armários embutidos colados a paredes externas frias sem câmara ventilada.",
-    "Adotar revestimento interno isolante (drywall com lã mineral ou EPS) em pontes térmicas de vigas e pilares.",
-    "Prever renovação de ar mecânica (ERV) ou ventilação higiênica diária em dormitórios.",
-    "Dar atenção à face sul e controlar ativamente a umidade.",
+    "Na visita: observar manchas de bolor em cantos de teto, atrás de armários e ao redor de esquadrias, e verificar se há ventilação cruzada e exaustor nos banheiros.",
+    "Morando: manter a umidade interna perto de 60% UR (ventilar após banho e sono, usar exaustor e, em semanas úmidas, desumidificador) e afastar armários de paredes externas frias.",
+    "Em obra ou projeto: prever revestimento interno isolante (drywall com lã mineral ou EPS) em cantos frios e vigas/pilares, esquadrias bem vedadas e, se o ambiente ficar fechado, renovação mecânica de ar (ERV).",
   ],
   moderado: [
-    "Priorizar ventilação cruzada após banho e sono para manter a umidade interna abaixo de 65% UR.",
-    "Tratar cantos de fachadas sombreadas (sul, sudeste e sudoeste) com argamassa térmica ou parede de menor U.",
-    "Especificar esquadrias com boa estanqueidade e evitar frestas com infiltração de chuva dirigida.",
+    "Na visita: conferir vedação das esquadrias contra chuva dirigida e existência de ventilação/exaustão em banheiros e quartos.",
+    "Morando: priorizar ventilação cruzada diária e exaustor após o banho para manter a umidade interna abaixo de 60–65% UR.",
+    "Em obra ou projeto: tratar cantos de fachadas sombreadas com argamassa térmica ou parede de menor U.",
   ],
   baixo: [
-    "Manter ventilação natural permanente para dissipar a umidade do ar externo.",
-    "Prever exaustão dedicada em banheiros, lavanderias e cozinhas para evitar acúmulo de vapor.",
-    "Especificar tintas minerais ou acrílicas com permeabilidade ao vapor e aditivo antimofo.",
+    "Na visita: conferir se há abertura para ventilação natural e exaustão em banheiros e cozinhas.",
+    "Morando: manter ventilação diária e exaustor ligado durante e após o banho para dissipar vapor.",
+    "Em obra ou projeto: usar tintas permeáveis ao vapor em áreas úmidas.",
   ],
 };
 
@@ -232,24 +337,43 @@ export function montarPlanoAcao(p: {
       : "";
   const n1 = (v: number) => formatarNumero(v, 1);
 
-  const porFachada: Record<GrupoFachada, [string, string]> = {
-    oeste: [
-      "Proteção solar externa contra o sol da tarde",
-      "A orientação recebe radiação de baixo ângulo à tarde, quando o ar já está aquecido. Priorizar brise externo vertical ou móvel, ou vidro espectro-seletivo (fator solar reduzido), sem depender apenas de cortina interna.",
-    ],
-    norte: [
-      "Sombreamento de verão que preserve o sol de inverno",
-      "Fachada com ótimo potencial solar no inverno. Especificar beiral, sacada ou brise horizontal fixo para barrar o sol alto do verão sem bloquear o sol baixo desejável no inverno.",
-    ],
-    sul: [
-      "Isolamento das paredes e esquadrias estanques",
-      "Com pouca insolação direta no inverno, paredes voltadas ao sul tendem a ficar mais frias. Adotar fechamento de menor transmitância térmica (U), evitar pontes térmicas em vigas e pilares e priorizar a luz difusa.",
-    ],
-    leste: [
-      "Controle de ofuscamento matinal e ventilação cruzada",
-      "Sol da manhã saudável e mais ameno. Prever veneziana integrada, tela solar ou brise móvel para conforto visual em dormitórios e home office, sem abrir mão da ventilação natural.",
-    ],
-  };
+  const porFachada: Record<GrupoFachada, [string, string]> = p.telhadoCompartilhado
+    ? {
+        oeste: [
+          "Controle solar externo ou em esquadria contra o sol da tarde",
+          "Na visita: checar se há persiana externa ou espaço para tela solar. Morando: priorizar cortina tela solar/blackout antes do sol bater. Em obra: avaliar vidro de controle solar ou brise permitido pelo condomínio.",
+        ],
+        norte: [
+          "Controle de ofuscamento e calor nos horários de sol direto",
+          "Na visita: observar se há sacada ou aba superior sombreando a janela no verão. Morando: combinar cortina tela solar com ventilação cruzada. Em obra: prever brise ou vidro seletivo se houver superaquecimento.",
+        ],
+        sul: [
+          "Vedação das esquadrias e controle de umidade no inverno",
+          "Na visita: checar vedação das janelas contra vento frio e sinais de bolor nos cantos. Morando: ventilar diariamente, usar exaustor e controlar a umidade interna. Em obra: avaliar vidro duplo ou revestimento isolante interno em paredes frias.",
+        ],
+        leste: [
+          "Controle de ofuscamento nos horários de sol e ventilação cruzada",
+          "Na visita: checar se há persiana integrada ou cortina adequada para telas e dormitórios. Morando: usar tela solar ou persiana nos horários de sol direto e abrir para ventilar. Em obra: prever brise móvel ou esquadria com veneziana.",
+        ],
+      }
+    : {
+        oeste: [
+          "Proteção solar externa contra o sol da tarde",
+          "Na visita/projeto: priorizar brise externo vertical ou móvel, vegetação ou vidro de controle solar (fator solar reduzido), sem depender apenas de cortina interna.",
+        ],
+        norte: [
+          "Sombreamento de verão que preserve o sol de inverno",
+          "Em projeto/obra: especificar beiral, sacada ou brise horizontal fixo para barrar o sol alto do verão sem bloquear o sol baixo no inverno.",
+        ],
+        sul: [
+          "Desempenho térmico das paredes e esquadrias estanques",
+          "Na visita: conferir vedação e umidade. Em obra/projeto: adotar fechamento de menor transmitância térmica (U), tratar pontes térmicas em vigas e pilares e priorizar boa entrada de luz difusa.",
+        ],
+        leste: [
+          "Controle de ofuscamento nos horários de sol e ventilação cruzada",
+          "Morando: controlar o reflexo com persiana ou tela solar nos horários de sol direto. Em projeto/obra: prever veneziana integrada ou brise móvel mantendo a ventilação natural.",
+        ],
+      };
   const [t1, d1] = porFachada[grupoFachada(p.azimute)];
   const acoes: AcaoLaudo[] = [
     { titulo: t1, detalhe: d1, base: `Fachada ${p.rotuloFachada}${insolacao}` },
@@ -258,23 +382,23 @@ export function montarPlanoAcao(p: {
   if (p.risco) {
     const r = p.risco;
     const mes = r.mesMaisFrio.mesNome.toLowerCase();
-    const base = `ISO 13788:2012, risco ${r.nivel}, ${r.mesesRiscoMofo} de 12 meses com risco de bolor`;
+    const base = `Cálculo simplificado (limite de 80% da ISO 13788), risco ${r.nivel}`;
     if (r.nivel === "alto") {
       acoes.push({
         titulo: "Prevenção contra bolor e condensação",
-        detalhe: `Em ${mes}, a parede sem isolante pode atingir ${n1(r.tempCantoFrioC)} °C, abaixo do limiar de mofo da ISO 13788 (${n1(r.tempCriticaMofoC)} °C a 80% UR) e ${r.tempCantoFrioC < r.pontoOrvalhoC ? "do" : "perto do"} ponto de orvalho (${n1(r.pontoOrvalhoC)} °C). Recomenda-se isolamento interno em cantos frios, afastamento da marcenaria de paredes externas e renovação de ar (ERV ou ventilação diária).`,
+        detalhe: `Em ${mes}, a parede de concreto sem isolante (U = 3,70) a 72% UR interna fica abaixo do limite de bolor (${n1(r.tempCriticaMofoC)} °C). Morando: manter a umidade perto de 60% UR (ventilação diária, exaustor em banheiros/cozinha e desumidificador em dias úmidos) e afastar armários de paredes externas. Em obra: avaliar isolamento interno nos cantos frios e, se o quarto ficar fechado, renovação mecânica (ERV).`,
         base,
       });
     } else if (r.nivel === "moderado") {
       acoes.push({
         titulo: "Prevenção de umidade no inverno",
-        detalhe: `Em ${mes}, a superfície estimada sem isolante chega a ${n1(r.tempCantoFrioC)} °C, abaixo do limiar de mofo (${n1(r.tempCriticaMofoC)} °C a 80% UR; orvalho a ${n1(r.pontoOrvalhoC)} °C). Tratar cantos sombreados, priorizar ventilação cruzada após o banho e esquadrias com boa vedação.`,
+        detalhe: `Em ${mes}, cantos frios sem isolante ficam abaixo do limite de bolor (${n1(r.tempCriticaMofoC)} °C) quando a umidade interna sobe para 72% UR. Morando: priorizar ventilação cruzada e exaustor após o banho para manter a umidade perto de 60% UR. Em obra: melhorar a vedação das esquadrias e tratar cantos sombreados.`,
         base,
       });
     } else {
       acoes.push({
-        titulo: "Ventilação permanente",
-        detalhe: `${r.paredeNaoEsfria ? `A parede não esfria o bastante para mofar nem em ${mes}` : "Baixo risco de bolor por parede fria"} (canto a ${n1(r.tempCantoFrioC)} °C, com limite de bolor de ${n1(r.tempCriticaMofoC)} °C). Focar em ventilação natural cruzada e exaustão dedicada em banheiros e cozinhas para manter a UR abaixo de 80% nas superfícies.`,
+        titulo: "Ventilação diária e exaustão em áreas úmidas",
+        detalhe: `${r.paredeNaoEsfria ? `A parede não esfria o bastante para mofar nem em ${mes}` : "Baixo risco de bolor por parede fria"}. Morando: manter ventilação natural e exaustor em banheiros e cozinhas para evitar acúmulo de vapor.`,
         base,
       });
     }
@@ -284,8 +408,8 @@ export function montarPlanoAcao(p: {
       detalhe:
         p.desafioInverno ||
         p.desafioVerao ||
-        "Priorizar ventilação cruzada e exaustão em áreas molhadas para manter a umidade interna em faixa saudável.",
-      base: `Zona ${p.zona}, ISO 13788`,
+        "Priorizar ventilação cruzada e exaustão em áreas molhadas para manter a umidade interna controlada.",
+      base: `Zona ${p.zona}, limite de 80% da ISO 13788`,
     });
   }
 
