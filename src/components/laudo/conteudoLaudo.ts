@@ -212,10 +212,15 @@ export function descreverPerfilSolarPorIntervalos(params: {
   const inv = estacoes.find((e) => e.chave === "Inverno");
   const ver = estacoes.find((e) => e.chave === "Verao");
   let corteInverno = "";
-  if (inv && inv.intervalos.length >= 2) {
-    const gapIni = inv.intervalos[0].fimTexto;
-    const gapFim = inv.intervalos[1].inicioTexto;
-    corteInverno = ` No inverno, os obstáculos interrompem o sol entre ${gapIni} e ${gapFim}.`;
+  if (inv && inv.duracaoHoras >= 0.08 && inv.duracaoHoras < 1.5) {
+    corteInverno = ` No inverno, é pouco: cerca de ${formatarNumero(inv.duracaoHoras, 1)} h por dia, até ${inv.intervalos[inv.intervalos.length - 1].fimTexto}.`;
+  } else if (inv && inv.intervalos.length >= 2) {
+    // Mostra a maior interrupção, não a primeira
+    const { ini, fim } = inv.intervalos
+      .slice(1)
+      .map((iv, k) => ({ ini: inv.intervalos[k], fim: iv }))
+      .reduce((m, g) => (g.fim.inicioMin - g.ini.fimMin > m.fim.inicioMin - m.ini.fimMin ? g : m));
+    corteInverno = ` No inverno, os obstáculos interrompem o sol entre ${ini.fimTexto} e ${fim.inicioTexto}.`;
   } else if (inv && inv.duracaoHoras < 0.08) {
     corteInverno = " Não há sol direto no inverno.";
   }

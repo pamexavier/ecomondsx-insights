@@ -480,3 +480,26 @@ test("27: divisão do sol no cômodo segue o primeiro obstáculo de cada raio", 
     assert.equal(pen.ladoParedeLateral, lado);
   }
 });
+
+test("28: inverno com pouco sol é dito como pouco, e a maior interrupção é a citada", () => {
+  const { descreverPerfilSolarPorIntervalos } = loadTsModule("src/components/laudo/conteudoLaudo.ts", {
+    "@/utils/calculosBioclimaticos": {
+      formatarMoeda: (v) => String(v),
+      formatarNumero: (v, c = 1) => Number(v).toFixed(c).replace(".", ","),
+    },
+  });
+  const iv = (a, b) => {
+    const f = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
+    return { inicioMin: a, fimMin: b, inicioTexto: f(a), fimTexto: f(b) };
+  };
+  const texto = (horas, intervalos) =>
+    descreverPerfilSolarPorIntervalos({
+      azimute: 78,
+      estacoes: [
+        { chave: "Verao", nome: "Verão", duracaoHoras: 4, intervalos: [iv(485, 727)] },
+        { chave: "Inverno", nome: "Inverno", duracaoHoras: horas, intervalos },
+      ],
+    }).perfilTexto;
+  assert.match(texto(0.9, [iv(484, 491), iv(508, 553)]), /No inverno, é pouco: cerca de 0,9 h por dia, até 09h13\./);
+  assert.match(texto(3, [iv(480, 490), iv(500, 560), iv(640, 720)]), /entre 09h20 e 10h40/);
+});

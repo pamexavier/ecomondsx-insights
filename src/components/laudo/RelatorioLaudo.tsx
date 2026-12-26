@@ -1077,15 +1077,14 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                   : turno === "tarde"
                     ? "O sol direto chega à tarde"
                     : duracoesEstacoes && baseManchete.length
-                      ? MANCHETE_PERIODO_SOL[classificarPeriodosSol(baseManchete).periodo].replace(
-                          "Sol direto",
-                          "O sol direto chega",
-                        )
+                      ? `Ao longo do ano, o sol direto chega ${MANCHETE_PERIODO_SOL[
+                          classificarPeriodosSol(baseManchete).periodo
+                        ].replace("Sol direto ", "")}`
                       : "O sol direto aparece em vários momentos do dia"
               }${
                 semSol.length
                   ? `, mas não ${listar(semSol.map((s) => (s === "primavera" ? "na primavera" : `no ${s}`)))}.`
-                  : " em todas as estações."
+                  : ". Há sol direto em todas as estações."
               }`
         }${
           percentualSolContinuo != null
@@ -2307,7 +2306,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const blocoSumario = (
     <Secao titulo="Neste relatório">
-      <div className="sum">
+      <div
+        className="sum"
+        style={{ ["--linhas" as string]: Math.ceil((p.paginas.length - 1) / 2) }}
+      >
         {p.paginas.slice(1).map((x) => (
           <a key={x.id} href={`#${x.id}`}>
             {x.nome}
