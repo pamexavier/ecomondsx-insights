@@ -1,6 +1,5 @@
 /**
- * Estudo de iluminação do living: fotos e números usados tanto na página inicial
- * quanto no simulador. Mudar aqui muda nos dois lugares.
+ * Estudo de iluminação do living: fotos e números usados no Estúdio de iluminação do Educativo.
  */
 export const IMAGENS_LIVING = {
   spots: "/images/educativo/living-luz-spots.jpeg",

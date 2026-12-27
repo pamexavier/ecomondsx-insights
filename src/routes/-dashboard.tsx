@@ -1,8 +1,8 @@
 ﻿import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, Search } from "lucide-react";
-import { ComparadorHeroHome, VitrineEstudosHome } from "@/components/ComparadorHeroHome";
 import { ExemploRelatorioHome } from "@/components/ExemploRelatorioHome";
+import { VitrineEstudosHome } from "@/components/VitrineEstudosHome";
 import {
   buscarMunicipios,
   corBadgeZona,
@@ -100,7 +100,7 @@ export default function Home() {
       />
 
       <main className="relative mx-auto w-full max-w-6xl px-4 sm:px-6 pb-20 sm:pb-28 overflow-x-clip">
-        {/* ── 1. ABERTURA EDITORIAL + AÇÃO PRINCIPAL + COMPARADOR INTERATIVO ── */}
+        {/* ── 1. ABERTURA EDITORIAL + AÇÃO PRINCIPAL + EXEMPLO DO RELATÓRIO ── */}
         <section className="animate-fade-up pt-8 pb-16 sm:pt-12 sm:pb-20">
           <div className="max-w-4xl">
             <h1 className="text-display text-[clamp(2.1rem,3.8vw,3.35rem)] font-medium leading-[1.08] tracking-[-0.025em] text-[#18221F]">
@@ -173,9 +173,39 @@ export default function Home() {
           {/* Exemplo do relatório: maquete, local, alturas do DSM e bloqueios */}
           <ExemploRelatorioHome />
 
-          {/* Comparador arquitetônico interativo */}
-          <div className="mt-14 sm:mt-16">
-            <ComparadorHeroHome />
+          {/* Próximo passo de quem viu o exemplo: o próprio endereço ou o laboratório */}
+          <div className="mt-8 flex flex-col gap-6 sm:mt-10 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+            <div className="max-w-xl">
+              <h2 className="text-display text-[clamp(1.5rem,2.2vw,2rem)] font-medium leading-[1.18] tracking-[-0.02em] text-[#18221F]">
+                {LIBERAR_ANALISES
+                  ? "Agora veja o sol no seu endereço."
+                  : "Agora teste você mesmo no laboratório."}
+              </h2>
+              <p className="mt-2.5 text-base leading-relaxed text-[#55635D]">
+                {LIBERAR_ANALISES &&
+                  "Informe o endereço e veja a sombra dos vizinhos no seu imóvel. Ainda está só explorando? "}
+                No laboratório, você compara fotos de antes e depois e testa luz, calor e mofo.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:shrink-0">
+              {LIBERAR_ANALISES && (
+                <Link
+                  to={ROTA_ANALISE as any}
+                  search={{} as any}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#234B3A] px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3B2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
+                >
+                  <Building2 className="size-4" aria-hidden="true" />
+                  <span>Gerar Estudo Solar 3D</span>
+                </Link>
+              )}
+              <Link
+                to="/educativo"
+                className="inline-flex items-center justify-center rounded-xl border border-[#234B3A]/30 bg-white px-6 py-3.5 text-sm font-semibold text-[#18221F] transition-colors hover:border-[#234B3A] hover:text-[#234B3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
+              >
+                Conhecer o laboratório
+              </Link>
+            </div>
           </div>
         </section>
 
