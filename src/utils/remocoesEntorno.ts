@@ -15,7 +15,11 @@ import {
   type Modelo3DDsm,
   type PredioMaquete,
 } from "@/utils/entornoMaquete";
-import { calcularIncidenciaFachada, obstruidoPeloPerfil } from "@/utils/duracaoSolar";
+import {
+  calcularIncidenciaFachada,
+  encontrarPontoBloqueador,
+  obstruidoPeloPerfil,
+} from "@/utils/duracaoSolar";
 
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
@@ -45,7 +49,7 @@ type ParamsPerfil = {
 
 const paraPontos = (anel: number[][]) => anel.map(([x, y]) => ({ x: Number(x), n: Number(y) }));
 
-function distanciaAoAnel(x: number, y: number, anel: number[][]): number {
+export function distanciaAoAnel(x: number, y: number, anel: number[][]): number {
   if (pontoNoPoligono(x, y, paraPontos(anel))) return 0;
   let menor = Infinity;
   for (let i = 0, j = anel.length - 1; i < anel.length; j = i++) {
@@ -60,15 +64,23 @@ function distanciaAoAnel(x: number, y: number, anel: number[][]): number {
   return menor;
 }
 
+/** Retirar uma árvore não tira o telhado que está embaixo ou ao lado da copa. */
+const valePara = (r: RemocaoEntorno, mascara?: number) => r.tipo !== "arvore" || mascara !== 1;
+
 export function dentroDaRemocao(
   x: number,
   y: number,
   remocoes: RemocaoEntorno[],
   folgaM = FOLGA_M,
+  mascara?: number,
 ): RemocaoEntorno | null {
   return (
     remocoes.find(
-      (r) => r.ativo && r.anel.length >= 3 && distanciaAoAnel(x, y, r.anel) <= folgaM,
+      (r) =>
+        r.ativo &&
+        r.anel.length >= 3 &&
+        valePara(r, mascara) &&
+        distanciaAoAnel(x, y, r.anel) <= folgaM,
     ) ?? null
   );
 }
@@ -78,7 +90,7 @@ export function podeRetirarDoEntorno(modelo: Modelo3DDsm | null | undefined): bo
   return criarAmostrador(modelo) !== null;
 }
 
-function criarAmostrador(modelo: Modelo3DDsm | null | undefined) {
+export function criarAmostrador(modelo: Modelo3DDsm | null | undefined) {
   if (!modelo) return null;
   const W = Number(modelo.largura);
   const H = Number(modelo.altura);
@@ -127,7 +139,7 @@ export function aplicarRemocoesNoPerfil(
     const py = Number(item?.ponto?.y ?? NaN);
     const dist = Number(item?.distanciaObstaculoMetros ?? NaN);
     if (item?.referenciaNaoEncontrada || ![az, px, py, dist].every(Number.isFinite)) return item;
-    const retirado = dentroDaRemocao(px, py, ativas);
+    const retirado = dentroDaRemocao(px, py, ativas, FOLGA_M, item.ponto.mascara);
     if (!retirado) return item;
 
     const dx = Math.sin(az * RAD);
@@ -147,7 +159,7 @@ export function aplicarRemocoesNoPerfil(
       if (avanco <= 0.85) continue;
       if (proprio && avanco <= 1.8 && distanciaAoAnel(x, y, proprio) <= 1) continue;
       if (!temFachada && proprio && distanciaAoAnel(x, y, proprio) <= 1) continue;
-      if (dentroDaRemocao(x, y, ativas)) continue;
+      if (dentroDaRemocao(x, y, ativas, FOLGA_M, a.mascara)) continue;
       const ang = Math.atan2(a.h - p.alturaJanelaM, d) * DEG;
       if (ang > maior) {
         maior = ang;
@@ -266,6 +278,9 @@ export function criarRemocao(
   let anel: [number, number][];
   if (alvo.tipo === "predio") {
     anel = anelLocal(alvo.item.anel, lat, lng);
+  } else if (alvo.item.contorno && alvo.item.contorno.length >= 3) {
+    // Copa irregular: um círculo deixaria pedaços dela fazendo sombra
+    anel = anelLocal(alvo.item.contorno, lat, lng);
   } else {
     const [[cx, cy]] = anelLocal([[alvo.item.lon, alvo.item.lat]], lat, lng);
     const r = Math.max(1.5, alvo.item.copaM / 2);
@@ -288,6 +303,50 @@ export function criarRemocao(
     distanciaM,
     ativo: true,
   };
+}
+
+/**
+ * Depois de uma retirada, o que ainda faz sombra nas horas que continuam bloqueadas. Sem isso,
+ * a pessoa vê a árvore sumir e as horas iguais, sem saber que há outra atrás dela.
+ */
+export function oQueAindaBloqueia(
+  horas: { azimute: number; elevacao: number }[],
+  perfil: any[] | null | undefined,
+  entorno: EntornoMaquete | null,
+  lat: number,
+  lng: number,
+  observador?: { x: number; y: number } | null,
+  alturaJanelaM?: number,
+  alturaBaseM?: number,
+): string[] {
+  const vizinhos = [
+    ...(entorno?.predios ?? []).map((item) => ({ tipo: "predio" as const, item })),
+    ...(entorno?.arvores ?? []).map((item) => ({ tipo: "arvore" as const, item })),
+  ].map((alvo) => criarRemocao(alvo, lat, lng, observador));
+  const nomes = new Set<string>();
+  for (const { azimute, elevacao } of horas) {
+    const item: any = encontrarPontoBloqueador(
+      azimute,
+      elevacao,
+      perfil,
+      alturaJanelaM,
+      alturaBaseM,
+    );
+    const x = Number(item?.ponto?.x ?? NaN);
+    const y = Number(item?.ponto?.y ?? NaN);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    let perto: RemocaoEntorno | null = null;
+    let menor = FOLGA_M;
+    for (const v of vizinhos) {
+      const d = distanciaAoAnel(x, y, v.anel);
+      if (d < menor) {
+        menor = d;
+        perto = v;
+      }
+    }
+    nomes.add(perto?.nome ?? `Obstáculo a ${Math.round(Number(item.distanciaObstaculoMetros))} m`);
+  }
+  return [...nomes];
 }
 
 /** Tira do desenho o que foi retirado (pelo centro de cada volume). */
