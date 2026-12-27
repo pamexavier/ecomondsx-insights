@@ -96,6 +96,12 @@ import {
   type PredioSimulado,
 } from "@/utils/prediosSimulados";
 import {
+  aplicarRemocoesNoPerfil,
+  filtrarEntornoRetirado,
+  recalcularSolarComRemocoes,
+  type RemocaoEntorno,
+} from "@/utils/remocoesEntorno";
+import {
   calcularRiscoCondensacao,
   extremosMediosEstacao,
   periodoDadosEstacao,
@@ -1729,8 +1735,8 @@ export function MapaEntorno({
                         y={-pr.profundidadeMetros / 2}
                         width={pr.larguraMetros}
                         height={pr.profundidadeMetros}
-                        rx={u * 0.35}
-                        fill="#A83246"
+                        rx={pr.tipo === "arvore" ? pr.larguraMetros / 2 : u * 0.35}
+                        fill={pr.tipo === "arvore" ? "#3F8A4C" : "#A83246"}
                         fillOpacity="0.58"
                         stroke="#FFFFFF"
                         strokeWidth={u * 0.45}
@@ -1744,7 +1750,7 @@ export function MapaEntorno({
                         width={u * 12.8}
                         height={u * 2.6}
                         rx={u * 0.7}
-                        fill="#882236"
+                        fill={pr.tipo === "arvore" ? "#2F6B3C" : "#882236"}
                         fillOpacity="0.92"
                         stroke="#FFFFFF"
                         strokeWidth={u * 0.16}
@@ -2205,7 +2211,7 @@ export function MapaEntorno({
         {(prediosSimulados || []).some((pr) => pr.ativo) && (
           <li className="flex items-center gap-1.5">
             <i className="inline-block h-2.5 w-3 rounded-[2px] border border-[#882236] bg-[#A83246]/70" />
-            Prédio simulado
+            Prédio ou árvore inserida
           </li>
         )}
         {estacaoSelecionada !== "Todas" && (
@@ -2918,6 +2924,8 @@ export default function VectorZoneamento() {
   const [exportandoPdf, setExportandoPdf] = useState(false);
   const [modalMarcaAberto, setModalMarcaAberto] = useState(false);
   const [prediosSimulados, setPrediosSimulados] = useState<PredioSimulado[]>([]);
+  const [remocoesEntorno, setRemocoesEntorno] = useState<RemocaoEntorno[]>([]);
+  const painelInserirRef = useRef<HTMLDivElement | null>(null);
   const [simuladorPredioAberto, setSimuladorPredioAberto] = useState(false);
   const [marcaLaudo, setMarcaLaudo] = useState<{
     nomeEscritorio: string;
@@ -3309,7 +3317,31 @@ export default function VectorZoneamento() {
   const alturaJanelaAtiva =
     alturaJanelaSimulada ?? alturaJanelaAnalise;
 
-  const perfilHorizonteBase =
+  const azimuteFachadaAtual = useMemo(() => {
+    if (
+      typeof azimuteConfirmadoUsuario === "number" &&
+      Number.isFinite(azimuteConfirmadoUsuario)
+    ) {
+      return azimuteConfirmadoUsuario;
+    }
+    const real = Number(
+      sombreamentoReal?.azimute_fachada_usado ??
+        sombreamentoReal?.azimuteFachadaUsado,
+    );
+    if (Number.isFinite(real)) return real;
+    const chave = String(fachadaAtual || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    return AZIMUTE_POR_FACHADA[chave] ?? null;
+  }, [
+    azimuteConfirmadoUsuario,
+    fachadaAtual,
+    sombreamentoReal?.azimute_fachada_usado,
+    sombreamentoReal?.azimuteFachadaUsado,
+  ]);
+
+  const perfilHorizonteOriginal =
     dadosBioclimaticos?.horizontePerfil ??
     sombreamentoReal?.perfil_horizonte ??
     sombreamentoReal?.perfil ??
@@ -3319,6 +3351,28 @@ export default function VectorZoneamento() {
     sombreamentoReal?.mapa?.observador ??
     dadosBioclimaticos?.horizonteMapa?.observador ??
     null;
+
+  const mapaDaAnalise = sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa;
+  const modeloDaAnalise =
+    sombreamentoReal?.modelo3D ?? dadosBioclimaticos?.horizonteModelo3D ?? mapaDaAnalise?.modelo3D;
+
+  // As retiradas valem só para o endereço em que foram feitas
+  const chaveLocalAnalise = `${dadosBioclimaticos?.lat ?? form.lat},${dadosBioclimaticos?.lng ?? form.lng}`;
+  useEffect(() => {
+    setRemocoesEntorno([]);
+  }, [chaveLocalAnalise]);
+
+  const perfilHorizonteBase = useMemo(
+    () =>
+      aplicarRemocoesNoPerfil(perfilHorizonteOriginal, remocoesEntorno, {
+        modelo3D: modeloDaAnalise,
+        alturaJanelaM: alturaJanelaAnalise,
+        azimuteFachada: azimuteFachadaAtual,
+        poligonoImovelXY: mapaDaAnalise?.poligonoXY,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dadosBioclimaticos, remocoesEntorno, alturaJanelaAnalise, azimuteFachadaAtual],
+  );
 
   const perfilHorizonteReal = useMemo(
     () =>
@@ -3372,11 +3426,23 @@ export default function VectorZoneamento() {
     }
   };
 
-  const percentualBase = dadosBioclimaticos?.resumo?.percentualIluminacao;
+  const percentualOriginal = dadosBioclimaticos?.resumo?.percentualIluminacao;
   const fonteSombreamentoResumo =
     dadosBioclimaticos?.resumo?.fonteSombreamento;
-  const calculoSolarBase =
+  const calculoSolarOriginal =
     dadosBioclimaticos?.classificacao || dadosBioclimaticos?.calculo_solar;
+  const { calculo: calculoSolarBase, percentual: percentualBase } = useMemo(
+    () =>
+      recalcularSolarComRemocoes(
+        calculoSolarOriginal,
+        perfilHorizonteOriginal,
+        perfilHorizonteBase,
+        azimuteFachadaAtual,
+        percentualOriginal,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [calculoSolarOriginal, perfilHorizonteBase, azimuteFachadaAtual, percentualOriginal],
+  );
 
   const { calculo: calculoSolarAtual, impacto: impactoPredios } = useMemo(
     () =>
@@ -3399,35 +3465,13 @@ export default function VectorZoneamento() {
     [prediosSimulados],
   );
   const resumoPrediosSimulados =
-    prediosSimuladosAtivos.length > 0
-      ? prediosSimuladosAtivos
-          .map((p) => `${p.nome} (${p.alturaMetros} m a ${p.distanciaMetros} m · Az ${p.azimuteGraus}°)`)
-          .join("; ")
-      : null;
-
-  const azimuteFachadaAtual = useMemo(() => {
-    if (
-      typeof azimuteConfirmadoUsuario === "number" &&
-      Number.isFinite(azimuteConfirmadoUsuario)
-    ) {
-      return azimuteConfirmadoUsuario;
-    }
-    const real = Number(
-      sombreamentoReal?.azimute_fachada_usado ??
-        sombreamentoReal?.azimuteFachadaUsado,
-    );
-    if (Number.isFinite(real)) return real;
-    const chave = String(fachadaAtual || "")
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-    return AZIMUTE_POR_FACHADA[chave] ?? null;
-  }, [
-    azimuteConfirmadoUsuario,
-    fachadaAtual,
-    sombreamentoReal?.azimute_fachada_usado,
-    sombreamentoReal?.azimuteFachadaUsado,
-  ]);
+    [
+      ...prediosSimuladosAtivos.map(
+        (p) =>
+          `inserido: ${p.nome} (${p.alturaMetros} m a ${p.distanciaMetros} m · Az ${p.azimuteGraus}°)`,
+      ),
+      ...remocoesEntorno.filter((r) => r.ativo).map((r) => `retirado: ${r.nome}`),
+    ].join("; ") || null;
 
   const calculoSolarNaAlturaAtiva = useMemo(() => {
     if (
@@ -5557,8 +5601,8 @@ export default function VectorZoneamento() {
                             >
                               <Building2 className="size-3.5 mr-1.5" />
                               {prediosSimuladosAtivos.length > 0
-                                ? `Prédios Simulados (${prediosSimuladosAtivos.length})`
-                                : "+ Simular Prédio Novo"}
+                                ? `Inseridos (${prediosSimuladosAtivos.length})`
+                                : "+ Inserir prédio ou árvore"}
                             </Button>
                           )}
                           {moduloPainel === "horarios" && calculoSolarAtual?.Verao && (
@@ -5581,6 +5625,7 @@ export default function VectorZoneamento() {
 
                       {/* Painel Interativo: Simular Prédio Novo / Obra Vizinha */}
                       {moduloPainel === "horarios" && (
+                        <div ref={painelInserirRef} className="scroll-mt-4">
                         <SimuladorPredioNovo
                           aberto={simuladorPredioAberto}
                           onFechar={() => setSimuladorPredioAberto(false)}
@@ -5590,6 +5635,7 @@ export default function VectorZoneamento() {
                           onChangePredios={setPrediosSimulados}
                           impacto={impactoPredios}
                         />
+                        </div>
                       )}
 
                       {/* Cards Clicáveis de Navegação dos Módulos */}
@@ -6683,6 +6729,15 @@ export default function VectorZoneamento() {
                       avisoImageryAntiga={sombreamentoReal?.aviso_imagery_antiga}
                       azimutesBloqueantes={azimutesBloqueantes}
                       prediosSimulados={prediosSimulados}
+                      remocoes={remocoesEntorno}
+                      onChangeRemocoes={setRemocoesEntorno}
+                      onInserir={() => {
+                        setSimuladorPredioAberto(true);
+                        painelInserirRef.current?.scrollIntoView({
+                          behavior: "smooth",
+                          block: "start",
+                        });
+                      }}
                       onEnviarParaLaudo={(captura: CapturaSimulador3D) => {
                         setVista3DLaudo(captura);
                       }}
@@ -6722,7 +6777,15 @@ export default function VectorZoneamento() {
                 azimuteInformado={azimuteNominal(fachadaAtual)}
                 andar={andarAnalise}
                 alturaJanelaM={alturaJanelaAtiva}
-                entornoPlanta={entornoPlanta.entorno}
+                entornoPlanta={
+                  entornoPlanta.entorno &&
+                  filtrarEntornoRetirado(
+                    entornoPlanta.entorno,
+                    remocoesEntorno,
+                    Number(latAnalise),
+                    Number(lngAnalise),
+                  )
+                }
                 clima={climaInmetLaudo}
                 risco={riscoCondensacaoLaudo}
                 extremos={extremosClimaLaudo}

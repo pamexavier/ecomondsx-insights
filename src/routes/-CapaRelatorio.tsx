@@ -409,9 +409,9 @@ export default function CapaRelatorio({
           <div className="rounded-lg border border-[#EABAC3] bg-[#FDF5F6] px-3 py-1.5 flex items-start gap-2 text-[8.2px] text-[#7A1E30] leading-snug">
             <AlertTriangle className="size-3.5 text-[#A83246] shrink-0 mt-0.5" />
             <span>
-              <strong>Cenário simulado com edificação adicionada manualmente:</strong>{" "}
-              {resumoPrediosSimulados}. Os cálculos solares, Carta Solar e Entorno refletem esse
-              cenário simulado.
+              <strong>Entorno alterado manualmente:</strong>{" "}
+              {resumoPrediosSimulados}. Os cálculos solares, Carta Solar e Entorno refletem essa
+              alteração.
             </span>
           </div>
         )}

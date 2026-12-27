@@ -2,6 +2,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, Search } from "lucide-react";
 import { ComparadorHeroHome, VitrineEstudosHome } from "@/components/ComparadorHeroHome";
+import { ExemploRelatorioHome } from "@/components/ExemploRelatorioHome";
 import {
   buscarMunicipios,
   corBadgeZona,
@@ -169,8 +170,13 @@ export default function Home() {
             </div>
           </dl>
 
-          {/* O elemento protagonista da página: comparador arquitetônico interativo */}
-          <ComparadorHeroHome />
+          {/* Exemplo do relatório: maquete, local, alturas do DSM e bloqueios */}
+          <ExemploRelatorioHome />
+
+          {/* Comparador arquitetônico interativo */}
+          <div className="mt-14 sm:mt-16">
+            <ComparadorHeroHome />
+          </div>
         </section>
 
         {/* ── 2. O QUE ENTRA NO RELATÓRIO (COMPOSIÇÃO ASSIMÉTRICA EM 2 COLUNAS, SEM PAREDE DE CARDS) ── */}

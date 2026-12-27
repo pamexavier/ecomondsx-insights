@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from "react";
 import { Loader2, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
-import { criarMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
+import { criarMaquete, type AlvoMaquete, type ControleMaquete } from "@/utils/maqueteCesium";
 import type { EntornoMaquete, LonLat } from "@/utils/entornoMaquete";
 
 const CESIUM_VERSION = "1.124";
@@ -101,6 +101,14 @@ type Props = {
   prediosSimulados?: PredioSimulado[];
   modoMaquete: boolean;
   entornoMaquete: EntornoMaquete | null;
+  /** Posição da janela em metros locais (x = Leste, y = Norte), quando o satélite informou. */
+  observador?: { x: number; y: number } | null;
+  /** Contornos (metros locais) do que foi retirado do entorno. */
+  retirados?: [number, number][][];
+  /** Vizinho selecionado na maquete, para destacar. */
+  vizinhoSelecionado?: AlvoMaquete | null;
+  /** Chamado ao clicar na maquete: o vizinho clicado, ou null fora dele. */
+  onSelecionarVizinho?: (alvo: AlvoMaquete | null) => void;
   estadoEntornoMaquete: "inativo" | "carregando" | "pronto" | "erro";
   mapaPredios: EstadoMapaPredios;
   onTentarEntorno: () => void;
@@ -200,6 +208,10 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       prediosSimulados = [],
       modoMaquete,
       entornoMaquete,
+      observador,
+      retirados,
+      vizinhoSelecionado = null,
+      onSelecionarVizinho,
       estadoEntornoMaquete,
       mapaPredios,
       onTentarEntorno,
@@ -227,6 +239,11 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     const pinoEntityRef = useRef<any>(null);
     const arcosRef = useRef<any[]>([]);
     const maqueteRef = useRef<ControleMaquete | null>(null);
+    const alturaJanelaRef = useRef(alturaJanelaMetros);
+    alturaJanelaRef.current = alturaJanelaMetros;
+    const obsX = Number(observador?.x);
+    const obsY = Number(observador?.y);
+    const temObservador = observador != null && Number.isFinite(obsX) && Number.isFinite(obsY);
     const [imovelComContorno, setImovelComContorno] = useState(false);
     const mostrarSombrasRef = useRef<boolean>(mostrarSombras);
     mostrarSombrasRef.current = mostrarSombras;
@@ -914,15 +931,15 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           alturaSoloM: alturaAlvoRef.current - Math.max(0, alturaPredioMetros),
           raioM: entornoMaquete.raioM,
           imovel: { anel: poligonoImovel, alturaM: alturaPredioMetros },
-          alturaJanelaM: alturaJanelaMetros,
+          alturaJanelaM: alturaJanelaRef.current,
           azimuteFachada,
+          observador: temObservador ? { x: obsX, y: obsY } : null,
           entorno: entornoMaquete,
-          base: null,
+          retirados,
           sombras: mostrarSombrasRef.current,
-          modoArvores: "perene",
           estacao: estacaoRef.current,
         });
-        setImovelComContorno(maqueteRef.current.resumo.imovelComContorno);
+        setImovelComContorno(maqueteRef.current.imovelComContorno);
         maqueteRef.current.mostrar(modoMaqueteRef.current);
         solicitarRender(viewer);
       } catch (err) {
@@ -944,10 +961,46 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       latitude,
       longitude,
       alturaPredioMetros,
-      alturaJanelaMetros,
       azimuteFachada,
       poligonoImovel,
+      temObservador,
+      obsX,
+      obsY,
+      retirados,
     ]);
+
+    // Só a faixa do andar acompanha o controle de altura; prédios e árvores ficam como estão
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      if (!viewer || viewer.isDestroyed() || !maqueteRef.current) return;
+      maqueteRef.current.definirAlturaJanela(alturaJanelaMetros);
+      solicitarRender(viewer);
+    }, [alturaJanelaMetros]);
+
+    // Destaque do vizinho selecionado
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      if (!viewer || viewer.isDestroyed() || !maqueteRef.current) return;
+      maqueteRef.current.destacar(vizinhoSelecionado);
+      solicitarRender(viewer);
+    }, [vizinhoSelecionado, entornoMaquete]);
+
+    // Clique ou toque em um vizinho da maquete
+    const onSelecionarRef = useRef(onSelecionarVizinho);
+    onSelecionarRef.current = onSelecionarVizinho;
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (!modoMaquete || !viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
+      const cliques = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+      cliques.setInputAction((ev: any) => {
+        const alvo = maqueteRef.current?.alvoDoClique(viewer.scene.pick(ev.position)) ?? null;
+        onSelecionarRef.current?.(alvo);
+      }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+      return () => {
+        if (!cliques.isDestroyed()) cliques.destroy();
+      };
+    }, [modoMaquete, status, latitude, longitude]);
 
     useEffect(() => {
       const viewer = viewerRef.current;
@@ -959,7 +1012,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     useEffect(() => {
       const viewer = viewerRef.current;
       if (!viewer || viewer.isDestroyed() || !maqueteRef.current) return;
-      maqueteRef.current.definirArvores("perene", estacao);
+      maqueteRef.current.definirEstacao(estacao);
       solicitarRender(viewer);
     }, [estacao]);
 
@@ -981,7 +1034,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
 
       if (viewer.scene) {
         viewer.scene.backgroundColor = Cesium.Color.fromCssColorString(
-          modoMaquete ? "#E4EAE5" : "#DCEAF5",
+          modoMaquete ? "#EEF1EC" : "#DCEAF5",
         );
         if (viewer.scene.skyAtmosphere) {
           viewer.scene.skyAtmosphere.show = !modoMaquete;
@@ -1001,8 +1054,6 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           ? arcosRef.current.includes(ent) && mostrarArcos
           : true;
       }
-      for (const ent of sunEntitiesRef.current) ent.show = !modoMaquete;
-
       const mudouModo = ultimoModoCameraRef.current !== modoMaquete;
       if (modoMaquete && entornoMaquete && mudouModo) {
         ultimoModoCameraRef.current = modoMaquete;
@@ -1162,23 +1213,49 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         for (const p of ativos) {
           const azRad = rad(p.azimuteGraus);
           const distCentro = p.distanciaMetros + p.profundidadeMetros / 2;
-          const posCentro = enuParaMundo(
-            Math.sin(azRad) * distCentro,
-            Math.cos(azRad) * distCentro,
-            p.alturaMetros / 2,
-          );
-          const posTopo = enuParaMundo(
-            Math.sin(azRad) * distCentro,
-            Math.cos(azRad) * distCentro,
-            p.alturaMetros + 2.5,
-          );
+          // A distância do cálculo conta a partir da janela, não do pino
+          const cx = (temObservador ? obsX : 0) + Math.sin(azRad) * distCentro;
+          const cy = (temObservador ? obsY : 0) + Math.cos(azRad) * distCentro;
+          const sombraDoVolume = mostrarSombrasRef.current
+            ? Cesium.ShadowMode.CAST_ONLY
+            : Cesium.ShadowMode.DISABLED;
+          const posTopo = enuParaMundo(cx, cy, p.alturaMetros + 2.5);
+
+          if (p.tipo === "arvore") {
+            const hTronco = p.alturaMetros * 0.36;
+            const copa = Cesium.Color.fromCssColorString("#4F9A5B");
+            const tronco = viewer.entities.add({
+              position: enuParaMundo(cx, cy, hTronco / 2),
+              cylinder: {
+                length: hTronco,
+                topRadius: 0.25,
+                bottomRadius: 0.35,
+                material: Cesium.Color.fromCssColorString("#8A6A4E"),
+                shadows: sombraDoVolume,
+              },
+            });
+            const folhas = viewer.entities.add({
+              position: enuParaMundo(cx, cy, hTronco + (p.alturaMetros - hTronco) / 2),
+              ellipsoid: {
+                radii: new Cesium.Cartesian3(
+                  p.larguraMetros / 2,
+                  p.larguraMetros / 2,
+                  (p.alturaMetros - hTronco) / 2,
+                ),
+                material: copa,
+                shadows: sombraDoVolume,
+              },
+            });
+            simEntitiesRef.current.push(tronco, folhas);
+          }
+          const posCentro = enuParaMundo(cx, cy, p.alturaMetros / 2);
           const orientation = Cesium.Transforms.headingPitchRollQuaternion(
             posCentro,
             new Cesium.HeadingPitchRoll(rad(p.azimuteGraus), 0, 0),
           );
 
           // Material opaco (alpha=1) com CAST_ONLY evita erro de shader WebGL de sombra translúcida no Cesium
-          const caixa = viewer.entities.add({
+          const caixa = p.tipo === "arvore" ? null : viewer.entities.add({
             position: posCentro,
             orientation,
             box: {
@@ -1191,26 +1268,26 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
               outline: true,
               outlineColor: Cesium.Color.WHITE,
               outlineWidth: 2,
-              shadows: mostrarSombrasRef.current
-                ? Cesium.ShadowMode.CAST_ONLY
-                : Cesium.ShadowMode.DISABLED,
+              shadows: sombraDoVolume,
             },
           });
 
           const rotulo = viewer.entities.add({
             position: posTopo,
             label: {
-              text: `SIMULADO · ${p.nome} (${p.alturaMetros}m)`,
-              font: "700 10px monospace",
+              text: `${p.tipo === "arvore" ? "ÁRVORE NOVA" : "PRÉDIO NOVO"} · ${p.nome} (${p.alturaMetros} m)`,
+              font: "700 12px sans-serif",
               fillColor: Cesium.Color.WHITE,
               showBackground: true,
-              backgroundColor: Cesium.Color.fromCssColorString("#882236").withAlpha(0.92),
+              backgroundColor: Cesium.Color.fromCssColorString(
+                p.tipo === "arvore" ? "#2F6B3C" : "#882236",
+              ).withAlpha(0.92),
               backgroundPadding: new Cesium.Cartesian2(7, 4),
               disableDepthTestDistance: Number.POSITIVE_INFINITY,
             },
           });
 
-          simEntitiesRef.current.push(caixa, rotulo);
+          simEntitiesRef.current.push(...(caixa ? [caixa] : []), rotulo);
         }
       } catch (err) {
         console.warn("[PalcoGoogle3D] Erro ao renderizar prédio simulado:", err);
@@ -1224,6 +1301,9 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       alturaPredioMetros,
       prediosSimulados,
       alturaVersion,
+      temObservador,
+      obsX,
+      obsY,
     ]);
 
     // 3b. Vetor solar dinâmico (disco do sol + raio + cor do pino sem recriar o restante)
@@ -1270,6 +1350,26 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           R * Math.sin(el),
         );
 
+        // Na maquete o raio chega na janela analisada; na foto 3D ele segue apontando para o telhado
+        const naJanela = modoMaquete && temObservador;
+        const chegada = naJanela
+          ? enuParaMundo(obsX, obsY, alturaJanelaMetros - alturaPredioMetros - 2.5)
+          : enuParaMundo(0, 0, -Math.min(deltaJanela, 4));
+        if (naJanela) {
+          sunEntitiesRef.current.push(
+            viewer.entities.add({
+              position: chegada,
+              point: {
+                pixelSize: 13,
+                color: corStatus,
+                outlineColor: Cesium.Color.WHITE,
+                outlineWidth: 3,
+                disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              },
+            }),
+          );
+        }
+
         const solEnt = viewer.entities.add({
           position: pSol,
           point: {
@@ -1281,7 +1381,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         });
         const raioEnt = viewer.entities.add({
           polyline: {
-            positions: [pSol, enuParaMundo(0, 0, -Math.min(deltaJanela, 4))],
+            positions: [pSol, chegada],
             width: estadoHorario === "sol" ? 3.5 : 2.5,
             material:
               estadoHorario === "sol"
@@ -1297,10 +1397,6 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
         sunEntitiesRef.current.push(solEnt, raioEnt);
       }
 
-      if (modoMaquete) {
-        for (const ent of sunEntitiesRef.current) ent.show = false;
-      }
-
       viewer.scene.requestRender();
     }, [
       status,
@@ -1312,6 +1408,9 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       estadoHorario,
       alturaVersion,
       modoMaquete,
+      temObservador,
+      obsX,
+      obsY,
     ]);
 
     return (

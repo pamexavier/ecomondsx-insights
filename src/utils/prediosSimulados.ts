@@ -1,5 +1,7 @@
 export interface PredioSimulado {
   id: string;
+  /** Sem valor = prédio. Na árvore, largura e profundidade são o diâmetro da copa. */
+  tipo?: "predio" | "arvore";
   nome: string;
   azimuteGraus: number; // 0 = Norte, 90 = Leste, 180 = Sul, 270 = Oeste
   distanciaMetros: number; // distância horizontal da fachada até a face frontal do prédio novo
@@ -133,7 +135,7 @@ export function mesclarPerfilComPredios(
         ...(item?.ponto || {}),
         x: px,
         y: py,
-        mascara: 1, // Edificação
+        mascara: vencedor.predio.tipo === "arvore" ? 0 : 1, // 1 = edificação, 0 = vegetação
         simulado: true,
       },
     };
