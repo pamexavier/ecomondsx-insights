@@ -192,3 +192,66 @@ test("Árvore inserida bloqueia como vegetação e só quando passa da altura da
   );
   assert.equal(baixa[1].anguloObstrucaoGraus, 0);
 });
+
+test("Retirar uma copa irregular encostada na casa tira a copa inteira, mantém o telhado e aponta o que ainda faz sombra", () => {
+  // Janela na origem, fachada leste. Copa em L ao norte e, atrás dela, outra árvore mais alta.
+  const naCopa = (x, y) =>
+    (x >= -8 && x <= 3 && y >= 6 && y <= 8) || (x >= 1 && x <= 3 && y >= 2 && y <= 8);
+  const naAlta = (x, y) => Math.abs(x - 4) <= 3 && y >= 14 && y <= 19;
+  const noTelhado = (x, y) => x >= 4 && x <= 9 && y >= 2 && y <= 6;
+  const R = 60;
+  const N = 121;
+  const elevacoesDecimetros = [];
+  const mascaraEdificios = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const [x, y] = [c - R, R - r];
+      const h = naCopa(x, y) ? 8 : naAlta(x, y) ? 14 : noTelhado(x, y) ? 3 : 0;
+      elevacoesDecimetros.push(h * 10);
+      mascaraEdificios.push(noTelhado(x, y) ? 1 : 0);
+    }
+  }
+  const modelo = {
+    largura: N,
+    altura: N,
+    raioMetros: R,
+    passoMetros: 1,
+    elevacoesDecimetros,
+    mascaraEdificios,
+  };
+  const item = (azimute, d, h, mascara) => ({
+    azimute,
+    anguloObstrucaoGraus: Math.round((Math.atan2(h - 1.5, d) * 1800) / Math.PI) / 10,
+    distanciaObstaculoMetros: d,
+    alturaObstaculoAcimaDoSoloMetros: h,
+    ponto: {
+      x: d * Math.sin((azimute * Math.PI) / 180),
+      y: d * Math.cos((azimute * Math.PI) / 180),
+      mascara,
+    },
+  });
+  const perfil = [item(10, 6.5, 8, 0), item(25, 2.5, 8, 0), item(50, 5.5, 3, 1)];
+  const cena = entorno.acrescentarVegetacaoDSM(
+    entorno.extrairEntornoDoModelo3D(modelo, LAT, LNG),
+    perfil,
+    LAT,
+    LNG,
+  );
+  assert.equal(cena.arvores.length, 2, "o perfil não cria uma segunda árvore na mesma copa");
+  const copa = cena.arvores.find((a) => a.alturaM === 8);
+  const remocao = rem.criarRemocao({ tipo: "arvore", item: copa }, LAT, LNG);
+  const depois = rem.aplicarRemocoesNoPerfil(perfil, [remocao], {
+    modelo3D: modelo,
+    alturaJanelaM: 1.5,
+    azimuteFachada: 90,
+  });
+  assert.ok(depois.every((i) => !i.ponto || !naCopa(i.ponto.x, i.ponto.y)));
+  assert.equal(depois[2], perfil[2], "o telhado vizinho fica");
+
+  const visivel = rem.filtrarEntornoRetirado(cena, [remocao], LAT, LNG);
+  assert.equal(visivel.arvores.length, 1);
+  assert.deepEqual(
+    rem.oQueAindaBloqueia([{ azimute: 10, elevacao: 20 }], depois, visivel, LAT, LNG),
+    ["Árvore de 14 m, a 14 m"],
+  );
+});
