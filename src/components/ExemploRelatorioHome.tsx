@@ -181,7 +181,7 @@ export function ExemploRelatorioHome() {
           </figcaption>
         </figure>
 
-        <div className="flex flex-col justify-between gap-6 p-5 sm:p-7 lg:col-span-4">
+        <div className="flex flex-col justify-between gap-8 px-5 pt-4 pb-10 sm:px-7 sm:pt-5 lg:col-span-4 lg:gap-6 lg:py-7">
           <div>
             <h2
               id="exemplo-relatorio-titulo"
@@ -196,7 +196,8 @@ export function ExemploRelatorioHome() {
             </p>
           </div>
 
-          <div>
+          {/* No celular os botões ficam colados na maquete, que é a imagem que eles mudam */}
+          <div className="order-first lg:order-none">
             <p className="text-sm font-medium text-[#18221F]">Veja a sombra andar</p>
             <div
               role="group"
