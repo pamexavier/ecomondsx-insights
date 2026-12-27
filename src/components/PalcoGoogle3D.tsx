@@ -65,6 +65,16 @@ export function precarregarCesium(): void {
 
 export type VistaGoogle3D = "perspectiva" | "fachada" | "topo" | "vizinhanca";
 
+/**
+ * No 3D Real a malha vem de fotos aéreas: mais perto que isto ela perde a forma ("derrete").
+ * Distâncias em metros até o imóvel e, na altura, acima dele.
+ */
+const DIST_MIN_3D_REAL_M = 80;
+const ALTURA_MIN_3D_REAL_M = 20;
+/** Na maquete, as formas são desenhadas e continuam nítidas de perto. */
+const DIST_MIN_MAQUETE_M = 12;
+const DIST_DE_PERTO_MAQUETE_M = 62;
+
 export type PalcoGoogle3DHandle = {
   irParaVista: (vista: VistaGoogle3D) => void;
   girar: (deltaGraus: number) => void;
@@ -114,6 +124,8 @@ type Props = {
   onTentarEntorno: () => void;
   poligonoImovel: LonLat[];
   onFallbackSatelite?: () => void;
+  /** Troca para a maquete, mantendo o ângulo, quando o 3D Real chega ao limite de aproximação. */
+  onVerNaMaquete?: () => void;
 };
 
 const DATA_ESTACAO: Record<Props["estacao"], [number, number, number]> = {
@@ -217,6 +229,7 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       onTentarEntorno,
       poligonoImovel,
       onFallbackSatelite,
+      onVerNaMaquete,
     },
     ref,
   ) {
@@ -255,6 +268,8 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
     const tilesetCleanupRef = useRef<(() => void) | null>(null);
     const agendarRefinoTilesetRef = useRef<(() => void) | null>(null);
     const ultimoModoCameraRef = useRef<boolean | null>(null);
+    const manterAnguloRef = useRef(false);
+    const [noLimite3dReal, setNoLimite3dReal] = useState(false);
 
     const [status, setStatus] = useState<"carregando" | "pronto" | "erro">(
       "carregando",
@@ -1016,6 +1031,48 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
       solicitarRender(viewer);
     }, [estacao]);
 
+    // No 3D Real, segura a câmera antes do ponto em que a malha do Google perde a forma
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      setNoLimite3dReal(false);
+      if (!viewer || viewer.isDestroyed() || !Cesium || status !== "pronto") return;
+      const ctrl = viewer.scene.screenSpaceCameraController;
+      ctrl.minimumZoomDistance = modoMaquete ? DIST_MIN_MAQUETE_M : DIST_MIN_3D_REAL_M;
+      if (modoMaquete) return;
+
+      const remover = viewer.scene.preRender.addEventListener(() => {
+        const camera = viewer.camera;
+        const alvo = Cesium.Cartesian3.fromDegrees(longitude, latitude, alturaAlvoRef.current);
+        const paraCamera = Cesium.Cartesian3.subtract(
+          camera.positionWC,
+          alvo,
+          new Cesium.Cartesian3(),
+        );
+        const distancia = Cesium.Cartesian3.magnitude(paraCamera);
+        if (distancia > 0 && distancia < DIST_MIN_3D_REAL_M) {
+          Cesium.Cartesian3.multiplyByScalar(
+            paraCamera,
+            DIST_MIN_3D_REAL_M / distancia,
+            paraCamera,
+          );
+          camera.position = Cesium.Cartesian3.add(alvo, paraCamera, new Cesium.Cartesian3());
+        }
+        const carto = Cesium.Cartographic.fromCartesian(camera.positionWC);
+        const acima = carto.height - alturaAlvoRef.current;
+        if (acima < ALTURA_MIN_3D_REAL_M) {
+          camera.position = Cesium.Cartesian3.fromRadians(
+            carto.longitude,
+            carto.latitude,
+            alturaAlvoRef.current + ALTURA_MIN_3D_REAL_M,
+          );
+        }
+        // A altura cobre quem se aproximou de um vizinho, e não do próprio imóvel
+        setNoLimite3dReal(distancia < DIST_MIN_3D_REAL_M * 1.12 || acima < 46);
+      });
+      return () => remover();
+    }, [status, modoMaquete, latitude, longitude]);
+
     // 2c. Alternância instantânea entre Maquete e 3D Real mantendo ambos carregados na memória
     useEffect(() => {
       const viewer = viewerRef.current;
@@ -1062,13 +1119,22 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
           latitude,
           alturaAlvoRef.current - Math.min(3.5, Math.max(0, alturaPredioMetros) * 0.25),
         );
-        const headingDeg = norm360(azimuteFachada + 180 - 38);
-        const range = Math.max(145, entornoMaquete.raioM * 1.35);
-        cameraStateRef.current = { headingDeg, pitchDeg: -42, range };
+        const manterAngulo = manterAnguloRef.current;
+        manterAnguloRef.current = false;
+        const headingDeg = manterAngulo
+          ? Cesium.Math.toDegrees(viewer.camera.heading)
+          : norm360(azimuteFachada + 180 - 38);
+        const pitchDeg = manterAngulo
+          ? Math.max(-85, Math.min(-12, Cesium.Math.toDegrees(viewer.camera.pitch)))
+          : -42;
+        const range = manterAngulo
+          ? DIST_DE_PERTO_MAQUETE_M
+          : Math.max(145, entornoMaquete.raioM * 1.35);
+        cameraStateRef.current = { headingDeg, pitchDeg, range };
         viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(alvo, 12), {
           offset: new Cesium.HeadingPitchRange(
             Cesium.Math.toRadians(headingDeg),
-            Cesium.Math.toRadians(-42),
+            Cesium.Math.toRadians(pitchDeg),
             range,
           ),
           duration: 0.75,
@@ -1590,6 +1656,25 @@ const PalcoGoogle3D = forwardRef<PalcoGoogle3DHandle, Props>(
                 {DICAS_3D[etapaLoad3d]}
               </div>
             </div>
+          </div>
+        )}
+
+        {status === "pronto" && noLimite3dReal && !modoMaquete && onVerNaMaquete && (
+          <div
+            role="status"
+            className="absolute left-1/2 top-16 z-10 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl border border-[#D5DED2] bg-white px-3 py-2 text-xs text-[#18221F] shadow-md"
+          >
+            <span>Daqui para perto, a foto aérea perde a forma.</span>
+            <button
+              type="button"
+              onClick={() => {
+                manterAnguloRef.current = true;
+                onVerNaMaquete();
+              }}
+              className="min-h-10 cursor-pointer rounded-lg bg-[#255841] px-3.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
+            >
+              Ver de perto na maquete
+            </button>
           </div>
         )}
 
