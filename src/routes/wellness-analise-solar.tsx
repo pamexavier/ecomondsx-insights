@@ -4602,7 +4602,7 @@ export default function VectorZoneamento() {
                           Tipologia
                         </span>
                         <strong className="mt-0.5 block font-semibold text-[#18221F]">
-                          {form.tipoImovel} · {labelModalidade}
+                          {[form.tipoImovel, labelModalidade].filter(Boolean).join(" · ")}
                         </strong>
                       </div>
                     )}
@@ -6700,10 +6700,12 @@ export default function VectorZoneamento() {
                 paginas={paginasLaudo}
                 nomeProjeto={form.nomeProjeto || "Projeto Bioclimático"}
                 endereco={
-                  dadosBioclimaticos.endereco ||
-                  `${form.logradouro}${form.numero ? ", " + form.numero : ""}${
-                    form.bairro ? " - " + form.bairro : ""
-                  }, ${form.cidade} - ${form.uf}`
+                  // O serviço reaproveita a leitura do mesmo ponto; o endereço dele pode ser de outro pedido
+                  form.logradouro
+                    ? `${form.logradouro}${form.numero ? ", " + form.numero : ""}${
+                        form.bairro ? " - " + form.bairro : ""
+                      }, ${form.cidade} - ${form.uf}`
+                    : dadosBioclimaticos.endereco || `${form.cidade} - ${form.uf}`
                 }
                 cidade={dadosBioclimaticos.municipio || form.cidade}
                 uf={dadosBioclimaticos.uf || form.uf}
