@@ -294,6 +294,12 @@ test("Prioridade 1 · Revisão 10: cobertura angular ±85° sem falso aviso em 0
   assert.equal(cobBuraco.completa, false);
   assert.ok(cobBuraco.azimutesFaltantes.length > 0);
   assert.match(cobBuraco.aviso, /Parte do campo de visão não tem leitura de obstáculos/);
+
+  // Nenhuma direção medida também é falta de leitura, e não céu livre
+  const semLeitura = perfil.map((p) => ({ ...p, anguloObstrucaoGraus: null }));
+  const cobVazia = duracaoSolar.verificarCoberturaAngularPerfil(semLeitura, 347.2);
+  assert.equal(cobVazia.completa, false);
+  assert.match(cobVazia.aviso, /menos sol do que o mostrado/);
 });
 
 test("Prioridade 1 · Revisão 10: perda atribuída ao ponto do perfil que bloqueia (252° -> Oeste, não Sudoeste)", () => {

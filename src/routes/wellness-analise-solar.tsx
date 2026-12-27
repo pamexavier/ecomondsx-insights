@@ -5227,7 +5227,7 @@ export default function VectorZoneamento() {
                       if (comSol.length > 0) {
                         return {
                           tipo: "sol" as const,
-                          texto: `Sol (${comSol[0]}–${comSol[comSol.length - 1]})`,
+                          texto: `Sol (${comSol.length === 1 ? comSol[0] : `${comSol[0]}–${comSol[comSol.length - 1]}`})`,
                         };
                       }
                       if (bloq.length > 0) {
@@ -5246,8 +5246,10 @@ export default function VectorZoneamento() {
                       .filter((e) => e.estado === "sol")
                       .map((e) => e.hora);
                     const janelaTexto =
-                      todasComSol.length > 0
-                        ? `Registros de ${todasComSol[0]}h a ${todasComSol[todasComSol.length - 1]}h (${todasComSol.length} ${todasComSol.length === 1 ? "horário" : "horários"})`
+                      todasComSol.length === 1
+                        ? `Registro às ${todasComSol[0]}h (1 horário)`
+                        : todasComSol.length > 1
+                        ? `Registros de ${todasComSol[0]}h a ${todasComSol[todasComSol.length - 1]}h (${todasComSol.length} horários)`
                         : "Sem incidência direta (100% luz difusa)";
 
                     return {

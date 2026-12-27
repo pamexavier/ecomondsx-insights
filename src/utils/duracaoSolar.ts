@@ -645,10 +645,6 @@ export function verificarCoberturaAngularPerfil(
         typeof p.anguloObstrucaoGraus === "number",
     )
     .map((p) => p.azimute as number);
-  if (validos.length === 0) {
-    return { completa: true, azimutesFaltantes: [], direcoesFaltantes: [], aviso: null };
-  }
-
   const janela = janelaAngularDoPerfil(perfil);
   const azimutesFaltantes: number[] = [];
   const direcoesSet = new Set<string>();
@@ -671,7 +667,7 @@ export function verificarCoberturaAngularPerfil(
     completa: false,
     azimutesFaltantes,
     direcoesFaltantes,
-    aviso: `Parte do campo de visão não tem leitura de obstáculos (direções sem leitura: ${listaDir}; azimutes ${azimutesFaltantes.map((a) => `${a}°`).join(", ")}).`,
+    aviso: `Parte do campo de visão não tem leitura de obstáculos (direções sem leitura: ${listaDir}; azimutes ${azimutesFaltantes.map((a) => `${a}°`).join(", ")}). O cálculo não vê o que há ali, então a janela pode receber menos sol do que o mostrado.`,
   };
 }
 
