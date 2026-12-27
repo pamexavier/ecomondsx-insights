@@ -45,7 +45,7 @@ type ParamsPerfil = {
 
 const paraPontos = (anel: number[][]) => anel.map(([x, y]) => ({ x: Number(x), n: Number(y) }));
 
-function distanciaAoAnel(x: number, y: number, anel: number[][]): number {
+export function distanciaAoAnel(x: number, y: number, anel: number[][]): number {
   if (pontoNoPoligono(x, y, paraPontos(anel))) return 0;
   let menor = Infinity;
   for (let i = 0, j = anel.length - 1; i < anel.length; j = i++) {
@@ -78,7 +78,7 @@ export function podeRetirarDoEntorno(modelo: Modelo3DDsm | null | undefined): bo
   return criarAmostrador(modelo) !== null;
 }
 
-function criarAmostrador(modelo: Modelo3DDsm | null | undefined) {
+export function criarAmostrador(modelo: Modelo3DDsm | null | undefined) {
   if (!modelo) return null;
   const W = Number(modelo.largura);
   const H = Number(modelo.altura);

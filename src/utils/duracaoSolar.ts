@@ -8,6 +8,8 @@
 export const LIMITE_INCIDENCIA_VECTORX_GRAUS = 85;
 
 export interface PerfilHorizonteBasico {
+  /** O mapa não tem altura na maior parte desta direção: pode haver obstáculo que ele não mostra. */
+  medidaIncompleta?: boolean;
   referenciaNaoEncontrada?: boolean;
   azimute?: number;
   anguloObstrucaoGraus?: number | null;
@@ -641,14 +643,11 @@ export function verificarCoberturaAngularPerfil(
       (p) =>
         p &&
         !p.referenciaNaoEncontrada &&
+        !p.medidaIncompleta &&
         typeof p.azimute === "number" &&
         typeof p.anguloObstrucaoGraus === "number",
     )
     .map((p) => p.azimute as number);
-  if (validos.length === 0) {
-    return { completa: true, azimutesFaltantes: [], direcoesFaltantes: [], aviso: null };
-  }
-
   const janela = janelaAngularDoPerfil(perfil);
   const azimutesFaltantes: number[] = [];
   const direcoesSet = new Set<string>();
@@ -671,7 +670,7 @@ export function verificarCoberturaAngularPerfil(
     completa: false,
     azimutesFaltantes,
     direcoesFaltantes,
-    aviso: `Parte do campo de visão não tem leitura de obstáculos (direções sem leitura: ${listaDir}; azimutes ${azimutesFaltantes.map((a) => `${a}°`).join(", ")}).`,
+    aviso: `Parte do campo de visão não tem leitura de obstáculos (direções sem leitura: ${listaDir}; azimutes ${azimutesFaltantes.map((a) => `${a}°`).join(", ")}). O cálculo não vê o que há ali, então a janela pode receber menos sol do que o mostrado.`,
   };
 }
 

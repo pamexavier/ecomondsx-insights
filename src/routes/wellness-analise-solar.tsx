@@ -102,6 +102,15 @@ import {
   type RemocaoEntorno,
 } from "@/utils/remocoesEntorno";
 import {
+  MEIO_DA_PAREDE,
+  faixaDeSolNaParede,
+  lerEntornoNaJanela,
+  obstaculoPertoDaJanela,
+  paredeDaFachada,
+  precisaRelerEntorno,
+  recalcularSolarNaJanela,
+} from "@/utils/janelaParede";
+import {
   calcularRiscoCondensacao,
   extremosMediosEstacao,
   periodoDadosEstacao,
@@ -2925,6 +2934,9 @@ export default function VectorZoneamento() {
   const [modalMarcaAberto, setModalMarcaAberto] = useState(false);
   const [prediosSimulados, setPrediosSimulados] = useState<PredioSimulado[]>([]);
   const [remocoesEntorno, setRemocoesEntorno] = useState<RemocaoEntorno[]>([]);
+  /** Onde fica a janela na parede (0 a 1); null = não informado, usa o meio. */
+  const [posicaoJanela, setPosicaoJanela] = useState<number | null>(null);
+  const [obstaculosConfirmados, setObstaculosConfirmados] = useState<string[]>([]);
   const painelInserirRef = useRef<HTMLDivElement | null>(null);
   const [simuladorPredioAberto, setSimuladorPredioAberto] = useState(false);
   const [marcaLaudo, setMarcaLaudo] = useState<{
@@ -3341,16 +3353,11 @@ export default function VectorZoneamento() {
     sombreamentoReal?.azimuteFachadaUsado,
   ]);
 
-  const perfilHorizonteOriginal =
+  const perfilHorizonteServico =
     dadosBioclimaticos?.horizontePerfil ??
     sombreamentoReal?.perfil_horizonte ??
     sombreamentoReal?.perfil ??
     [];
-
-  const observadorEntorno =
-    sombreamentoReal?.mapa?.observador ??
-    dadosBioclimaticos?.horizonteMapa?.observador ??
-    null;
 
   const mapaDaAnalise = sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa;
   const modeloDaAnalise =
@@ -3360,7 +3367,48 @@ export default function VectorZoneamento() {
   const chaveLocalAnalise = `${dadosBioclimaticos?.lat ?? form.lat},${dadosBioclimaticos?.lng ?? form.lng}`;
   useEffect(() => {
     setRemocoesEntorno([]);
+    setPosicaoJanela(null);
+    setObstaculosConfirmados([]);
   }, [chaveLocalAnalise]);
+
+  const paramsJanela = useMemo(() => {
+    const azimuteFachada = azimuteFachadaAtual;
+    const parede = paredeDaFachada(
+      mapaDaAnalise?.poligonoXY,
+      azimuteFachada,
+      mapaDaAnalise?.observador,
+    );
+    const lat = Number(dadosBioclimaticos?.lat ?? form.lat);
+    const lng = Number(dadosBioclimaticos?.lng ?? form.lng);
+    if (!parede || azimuteFachada === null || !lat || !lng) return null;
+    return {
+      modelo3D: modeloDaAnalise,
+      poligonoXY: mapaDaAnalise?.poligonoXY as number[][],
+      parede,
+      azimuteFachada,
+      alturaJanelaM: alturaJanelaAnalise,
+      lat,
+      lng,
+      uf: (dadosBioclimaticos?.uf || form.uf) as string,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dadosBioclimaticos, azimuteFachadaAtual, alturaJanelaAnalise]);
+
+  // Sem relevo ou sem contorno do prédio, fica valendo a leitura do serviço
+  const leituraNaJanela = useMemo(
+    () =>
+      paramsJanela && precisaRelerEntorno(perfilHorizonteServico, posicaoJanela !== null)
+        ? lerEntornoNaJanela(paramsJanela, posicaoJanela ?? MEIO_DA_PAREDE)
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paramsJanela, posicaoJanela],
+  );
+  const perfilHorizonteOriginal = leituraNaJanela?.perfil ?? perfilHorizonteServico;
+  const observadorEntorno =
+    leituraNaJanela?.observador ??
+    sombreamentoReal?.mapa?.observador ??
+    dadosBioclimaticos?.horizonteMapa?.observador ??
+    null;
 
   const perfilHorizonteBase = useMemo(
     () =>
@@ -3371,7 +3419,13 @@ export default function VectorZoneamento() {
         poligonoImovelXY: mapaDaAnalise?.poligonoXY,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dadosBioclimaticos, remocoesEntorno, alturaJanelaAnalise, azimuteFachadaAtual],
+    [
+      dadosBioclimaticos,
+      leituraNaJanela,
+      remocoesEntorno,
+      alturaJanelaAnalise,
+      azimuteFachadaAtual,
+    ],
   );
 
   const perfilHorizonteReal = useMemo(
@@ -3384,6 +3438,61 @@ export default function VectorZoneamento() {
       ),
     [perfilHorizonteBase, prediosSimulados, alturaJanelaAnalise, observadorEntorno],
   );
+
+  /** Mesmas retiradas e volumes inseridos, aplicados a outra leitura do entorno. */
+  const ajustarPerfil = (
+    perfil: any[],
+    observador: { x: number; y: number } | null,
+    remocoes: RemocaoEntorno[],
+  ) =>
+    mesclarPerfilComPredios(
+      aplicarRemocoesNoPerfil(perfil, remocoes, {
+        modelo3D: modeloDaAnalise,
+        alturaJanelaM: alturaJanelaAnalise,
+        azimuteFachada: azimuteFachadaAtual,
+        poligonoImovelXY: mapaDaAnalise?.poligonoXY,
+      }),
+      prediosSimulados,
+      alturaJanelaAnalise,
+      observador,
+    );
+
+  const faixaParede = useMemo(
+    () =>
+      paramsJanela
+        ? faixaDeSolNaParede(paramsJanela, (l) =>
+            ajustarPerfil(l.perfil, l.observador, remocoesEntorno),
+          )
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paramsJanela, remocoesEntorno, prediosSimulados],
+  );
+  // Com a janela marcada o resultado já é o daquele ponto; a faixa só vale sem marcação
+  const estacoesIncertas =
+    posicaoJanela === null ? (faixaParede ?? []).filter((e) => e.variaMuito) : [];
+
+  const obstaculoPerto = useMemo(
+    () =>
+      paramsJanela
+        ? obstaculoPertoDaJanela(paramsJanela, perfilHorizonteReal, (remocao) =>
+            ajustarPerfil(perfilHorizonteOriginal, observadorEntorno, [
+              ...remocoesEntorno,
+              remocao,
+            ]),
+          )
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paramsJanela, perfilHorizonteReal],
+  );
+  const perguntarObstaculo =
+    obstaculoPerto && !obstaculosConfirmados.includes(obstaculoPerto.remocao.id)
+      ? obstaculoPerto
+      : null;
+  const descricaoJanela = !paramsJanela
+    ? null
+    : posicaoJanela === null
+      ? "meio da parede (posição da janela não informada)"
+      : `marcada a ${formatarNumero(posicaoJanela * paramsJanela.parede.comprimentoM, 1)} m da ponta ${paramsJanela.parede.ladoA.toLowerCase()} da parede`;
 
   const telhadoCompartilhado = telhadoEhCompartilhado(
     form.tipoImovel,
@@ -3426,11 +3535,22 @@ export default function VectorZoneamento() {
     }
   };
 
-  const percentualOriginal = dadosBioclimaticos?.resumo?.percentualIluminacao;
+  const percentualServico = dadosBioclimaticos?.resumo?.percentualIluminacao;
   const fonteSombreamentoResumo =
     dadosBioclimaticos?.resumo?.fonteSombreamento;
-  const calculoSolarOriginal =
+  const calculoSolarServico =
     dadosBioclimaticos?.classificacao || dadosBioclimaticos?.calculo_solar;
+  const { calculo: calculoSolarOriginal, percentual: percentualOriginal } = useMemo(() => {
+    if (!leituraNaJanela || azimuteFachadaAtual === null) {
+      return { calculo: calculoSolarServico, percentual: percentualServico };
+    }
+    const r = recalcularSolarNaJanela(
+      calculoSolarServico,
+      leituraNaJanela.perfil,
+      azimuteFachadaAtual,
+    );
+    return { calculo: r.calculo, percentual: r.percentual ?? percentualServico };
+  }, [calculoSolarServico, percentualServico, leituraNaJanela, azimuteFachadaAtual]);
   const { calculo: calculoSolarBase, percentual: percentualBase } = useMemo(
     () =>
       recalcularSolarComRemocoes(
@@ -3654,8 +3774,10 @@ export default function VectorZoneamento() {
     dadosBioclimaticos?.horizonteFluxoSolar ??
     dadosBioclimaticos?.horizonteMapa?.fluxoSolar ??
     null;
-  const mapaEntornoAtual =
-    sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa ?? null;
+  const mapaEntornoAtual = useMemo(() => {
+    const mapa = sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa ?? null;
+    return mapa && leituraNaJanela ? { ...mapa, observador: leituraNaJanela.observador } : mapa;
+  }, [sombreamentoReal?.mapa, dadosBioclimaticos?.horizonteMapa, leituraNaJanela]);
   const sugestaoBordaReal = useMemo(
     () =>
       sugerirBordaRealDoPoligono(
@@ -5013,6 +5135,122 @@ export default function VectorZoneamento() {
                       <strong>Simulador 3D Real abaixo costuma ser mais atualizada</strong> — use o modo{" "}
                       <strong>3D Real</strong> ou <strong>Lado a Lado</strong> para conferir prédios novos e sombras recentes (e anexe a cena ao PDF em <em>+ Relatório</em>).
                     </p>
+                  </div>
+                )}
+
+                {/* Ponto da janela e avisos que mudam o resultado do sol */}
+                {(paramsJanela || !coberturaPerfilAtual.completa) && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                {paramsJanela && (
+                  <div className="rounded-2xl border border-[#DCE4DF] bg-white px-4 py-3 text-xs leading-snug text-[#18221F] space-y-2">
+                    <label htmlFor="posicao-janela" className="font-semibold block">
+                      Onde fica a janela nesta parede?
+                    </label>
+                    <input
+                      id="posicao-janela"
+                      type="range"
+                      min={5}
+                      max={95}
+                      step={5}
+                      value={Math.round((posicaoJanela ?? MEIO_DA_PAREDE) * 100)}
+                      onChange={(e) => setPosicaoJanela(Number(e.target.value) / 100)}
+                      aria-valuetext={`Janela: ${descricaoJanela}`}
+                      className="w-full h-6 accent-[#255841] cursor-pointer"
+                    />
+                    <div className="flex justify-between text-xs text-[#52605B]">
+                      <span>Ponta {paramsJanela.parede.ladoA.toLowerCase()}</span>
+                      <span>Ponta {paramsJanela.parede.ladoB.toLowerCase()}</span>
+                    </div>
+                    <p className="text-[#52605B]">
+                      Janela: {descricaoJanela}.{" "}
+                      {posicaoJanela !== null && (
+                        <button
+                          type="button"
+                          onClick={() => setPosicaoJanela(null)}
+                          className="font-semibold text-[#255841] underline cursor-pointer"
+                        >
+                          Voltar ao meio
+                        </button>
+                      )}
+                    </p>
+                    {estacoesIncertas.length > 0 && (
+                      <div className="rounded-lg border border-[#E3D2AE] bg-[#FBF7EE] px-2.5 py-2 text-[#5C4114]">
+                        <p className="font-semibold">O sol muda bastante ao longo desta parede</p>
+                        <ul className="mt-1 space-y-0.5">
+                          {estacoesIncertas.map((e) => (
+                            <li key={e.chave}>
+                              {ROTULO_ESTACAO[e.chave]}: de {formatarNumero(e.minHoras, 1)} a{" "}
+                              {formatarNumero(e.maxHoras, 1)} h por dia
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-1">Marque a janela acima para um resultado mais certo.</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {perguntarObstaculo && (
+                  <div className="rounded-2xl border border-[#E3D2AE] bg-[#FBF7EE] px-4 py-3 text-xs leading-snug text-[#5C4114] space-y-2">
+                    <p>
+                      <strong>
+                        O mapa{anoImagemDsm ? ` de ${anoImagemDsm}` : ""} mostra algo com cerca de{" "}
+                        {perguntarObstaculo.remocao.alturaM} m de altura a uns{" "}
+                        {perguntarObstaculo.remocao.distanciaM} m da janela, na direção{" "}
+                        {perguntarObstaculo.direcao.toLowerCase()}. Ainda existe?
+                      </strong>{" "}
+                      Pode ser árvore, muro ou construção. Sem ele, a janela ganha cerca de{" "}
+                      {formatarNumero(perguntarObstaculo.horasGanhas, 1)} h de sol por dia (
+                      {perguntarObstaculo.estacaoMaisAfetada}).
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setObstaculosConfirmados((l) => [...l, perguntarObstaculo.remocao.id])
+                        }
+                        className="min-h-9 rounded-lg border border-[#C9B483] bg-white px-3 font-semibold cursor-pointer"
+                      >
+                        Ainda existe
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRemocoesEntorno((l) => [...l, perguntarObstaculo.remocao])
+                        }
+                        className="min-h-9 rounded-lg bg-[#255841] px-3 font-semibold text-white cursor-pointer"
+                      >
+                        Não existe mais
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {remocoesEntorno
+                  .filter((r) => r.ativo && r.id.startsWith("perto:"))
+                  .map((r) => (
+                    <p
+                      key={r.id}
+                      className="rounded-xl border border-[#C7D9CE] bg-[#EBF3EE] px-3 py-2 text-xs text-[#1F4031]"
+                    >
+                      Fora do cálculo: {r.nome}.{" "}
+                      <button
+                        type="button"
+                        onClick={() => setRemocoesEntorno((l) => l.filter((o) => o.id !== r.id))}
+                        className="font-semibold underline cursor-pointer"
+                      >
+                        Desfazer
+                      </button>
+                    </p>
+                  ))}
+
+                {azimuteConfirmadoUsuario === null &&
+                  !coberturaPerfilAtual.completa &&
+                  coberturaPerfilAtual.aviso && (
+                    <p className="rounded-xl border border-[#E3D2AE] bg-[#FBF7EE] px-3 py-2 text-xs text-[#5C4114]">
+                      {coberturaPerfilAtual.aviso}
+                    </p>
+                  )}
                   </div>
                 )}
 
@@ -6719,12 +6957,12 @@ export default function VectorZoneamento() {
                       perfilHorizonte={perfilHorizonteReal}
                       horizonte={{
                         ...(sombreamentoReal || {}),
-                        mapa: sombreamentoReal?.mapa ?? dadosBioclimaticos?.horizonteMapa,
+                        mapa: mapaEntornoAtual,
                         modelo3D:
                           sombreamentoReal?.modelo3D ??
                           dadosBioclimaticos?.horizonteModelo3D,
                       }}
-                      observador={sombreamentoReal?.mapa?.observador ?? null}
+                      observador={observadorEntorno}
                       azimuteFachadaUsado={azimuteFachadaAtual}
                       avisoImageryAntiga={sombreamentoReal?.aviso_imagery_antiga}
                       azimutesBloqueantes={azimutesBloqueantes}
@@ -6817,6 +7055,8 @@ export default function VectorZoneamento() {
                 anoRelevo={anoImagemDsm}
                 mesRelevo={imageryDateResumo?.month}
                 relevoAntigo={imagemDsmAntiga}
+                descricaoJanela={descricaoJanela}
+                estacoesIncertas={estacoesIncertas}
                 coberturaMascara={coberturaMascaraResumo}
                 cotaBaseM={cotaBaseResumo}
                 prediosSimulados={prediosSimulados}

@@ -758,7 +758,7 @@ export function decodificarElevacoesDsm(modelo: Modelo3DDsm): Float32Array | nul
   return null;
 }
 
-function fechoConvexo(pts: Local[]): Local[] {
+export function fechoConvexo(pts: Local[]): Local[] {
   if (pts.length <= 3) return pts;
   const ord = [...pts].sort((a, b) => (a.x === b.x ? a.n - b.n : a.x - b.x));
   const cross = (o: Local, a: Local, b: Local) =>
