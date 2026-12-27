@@ -873,12 +873,7 @@ export default function SimuladorSombreamento3D({
           latNum,
           lngNum,
         );
-        const osmComDSM = acrescentarVegetacaoDSM(
-          { ...entorno, predios: prediosCalibrados },
-          perfilDSM,
-          latNum,
-          lngNum,
-        );
+        const osmCalibrado = { ...entorno, predios: prediosCalibrados };
 
         // Preenche todos os lotes não mapeados no OpenStreetMap com os volumes reais da matriz DSM
         const dsmMatriz = extrairEntornoDoModelo3D(
@@ -890,16 +885,16 @@ export default function SimuladorSombreamento3D({
         const dsmComplementar =
           dsmMatriz && (dsmMatriz.predios.length > 0 || dsmMatriz.arvores.length > 0)
             ? dsmMatriz
-            : osmComDSM.predios.length < 3 && perfilDSM.length > 0
+            : osmCalibrado.predios.length < 3 && perfilDSM.length > 0
               ? criarEntornoMaqueteDoPerfil(perfilDSM, latNum, lngNum, entorno.raioM)
               : null;
 
-        const visual = mesclarEntornoOsmComDsm(
-          osmComDSM,
-          dsmComplementar,
+        // As copas da grade entram antes das do perfil, para a mesma árvore não aparecer duas vezes
+        const visual = acrescentarVegetacaoDSM(
+          mesclarEntornoOsmComDsm(osmCalibrado, dsmComplementar, latNum, lngNum, polyAtual),
+          perfilDSM,
           latNum,
           lngNum,
-          polyAtual,
         );
 
         if (

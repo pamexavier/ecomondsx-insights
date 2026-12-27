@@ -31,6 +31,8 @@ export type ArvoreMaquete = {
   ciclo: "evergreen" | "deciduous" | null;
   /** true para árvores geradas dentro de parques e matas (desenho simplificado). */
   leve: boolean;
+  /** Contorno real da copa na grade do satélite, quando há. O desenho usa só centro e copaM. */
+  contorno?: LonLat[];
 };
 
 export type AreaVerdeMaquete = {
@@ -628,6 +630,12 @@ export function acrescentarVegetacaoDSM(
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
   const existentes = [...entorno.arvores];
+  const mLon = metrosPorGrauLon(lat);
+  const copas = existentes.flatMap((a) =>
+    a.contorno && a.contorno.length >= 3
+      ? [a.contorno.map(([lo, la]) => ({ x: (lo - lng) * mLon, n: (la - lat) * M_LAT }))]
+      : [],
+  );
   for (const p of perfil ?? []) {
     const classe = textoVegetacao(p);
     const vegetacaoPorMascara =
@@ -642,6 +650,10 @@ export function acrescentarVegetacaoDSM(
     const y = Number(p.ponto?.y);
     const altura = Number(p.alturaObstaculoAcimaDoSoloMetros);
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(altura) || altura < 2) continue;
+    // O raio bateu em uma copa já desenhada: seria uma segunda árvore no mesmo lugar
+    if (copas.some((c) => pontoNoPoligono(x, y, c) || distanciaPontoAoAnelLocal(x, y, c) <= 1.5)) {
+      continue;
+    }
     const [lon, treeLat] = xyLocalParaLonLat(x, y, null, lat, lng);
     if (existentes.some((a) => Math.hypot((a.lon - lon) * metrosPorGrauLon(lat), (a.lat - treeLat) * M_LAT) < 3)) {
       continue;
@@ -1052,6 +1064,7 @@ export function extrairEntornoDoModelo3D(
         visitado[idx0] = 1;
 
         const alturasComp: number[] = [];
+        const celulas: Local[] = [];
         let sumX = 0;
         let sumY = 0;
         let count = 0;
@@ -1064,6 +1077,7 @@ export function extrairEntornoDoModelo3D(
           const y = R - r * passo;
 
           alturasComp.push(elev[idx] - soloRef);
+          celulas.push({ x, n: y });
           sumX += x;
           sumY += y;
           count++;
@@ -1105,6 +1119,7 @@ export function extrairEntornoDoModelo3D(
           copaM,
           ciclo: null,
           leve: false,
+          contorno: fechoConvexo(celulas).map((p) => paraLonLat(p.x, p.n)),
         });
       }
     }
@@ -1182,11 +1197,13 @@ export function mesclarEntornoOsmComDsm(
     const an = (arv.lat - lat) * M_LAT;
     if (anelProprio.length >= 3 && pontoNoPoligono(ax, an, anelProprio)) continue;
     if (osmLocais.some((o) => pontoNoPoligono(ax, an, o.anel))) continue;
-    const jaExiste = arvoresCombinadas.some(
+    const jaExiste = arvoresCombinadas.findIndex(
       (e) => Math.hypot((e.lon - arv.lon) * mLon, (e.lat - arv.lat) * M_LAT) < 3.5,
     );
-    if (!jaExiste) {
+    if (jaExiste < 0) {
       arvoresCombinadas.push(arv);
+    } else if (arv.contorno && !arvoresCombinadas[jaExiste].contorno) {
+      arvoresCombinadas[jaExiste] = { ...arvoresCombinadas[jaExiste], contorno: arv.contorno };
     }
   }
 

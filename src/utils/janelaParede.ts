@@ -1,9 +1,9 @@
 /**
  * Ponto da janela na parede analisada.
  *
- * O serviço de relevo usava o ponto da parede mais perto do pino. Em casas com algo alto quase
- * encostado, andar 1 ou 2 m pela parede mudava horas de sol no inverno. Aqui o ponto é o que a
- * pessoa marca ou, sem marcação, sempre o meio da parede, e o entorno é lido a cada 2°.
+ * O serviço de relevo lê o entorno no ponto da parede mais perto do pino, então pôr o pino na
+ * janela já dá o resultado dela. Aqui a pessoa também pode marcar a janela ao longo da parede, e o
+ * entorno é relido nesse ponto a cada 2°. Com algo alto quase encostado, 1 ou 2 m mudam horas de sol.
  *
  * Sistema local: x = Leste (m), y = Norte (m), origem no pino do imóvel.
  */
@@ -13,7 +13,6 @@ import {
   areaPoligonoM2,
   calcularDuracaoSolarEstacoes,
   calcularIncidenciaFachada,
-  detectarPassoPerfil,
   diferencaAngularGraus,
   direcaoCardinalDeAzimute,
   formatarMinutosHHMM,
@@ -24,7 +23,8 @@ import {
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
 
-export const MEIO_DA_PAREDE = 0.5;
+/** Folga entre o pino e o contorno: mapa e satélite costumam ficar desalinhados por cerca de 1 m. */
+const PINO_NA_PAREDE_M = 1.5;
 export const PASSO_AZIMUTE_GRAUS = 2;
 const PASSO_RAIO_M = 0.5;
 const DIST_MAX_M = 80;
@@ -178,14 +178,24 @@ export function lerEntornoNaJanela(p: ParametrosJanela, posicao: number): Leitur
   return { observador: { x: ox, y: oy }, perfil };
 }
 
-/**
- * Decide se vale reler o entorno no navegador. Leitura fina do serviço (2°) já parte do meio da
- * parede e tem mais detalhe, então só é refeita quando a pessoa marca a janela.
- */
-export function precisaRelerEntorno(perfilServico: any[], janelaMarcada: boolean): boolean {
-  if (janelaMarcada) return true;
-  const passo = detectarPassoPerfil(perfilServico);
-  return passo === null || passo > 2.5;
+export interface PinoNaParede {
+  /** Posição do pino ao longo da parede (0 = ponta A, 1 = ponta B). */
+  posicao: number;
+  /** O pino está sobre a parede, então deve ter sido posto na janela de propósito. */
+  naParede: boolean;
+}
+
+/** Projeta o pino (origem do sistema local) na parede. */
+export function pinoNaParede(parede: ParedeFachada): PinoNaParede {
+  const { a, b, comprimentoM } = parede;
+  const ux = (b[0] - a[0]) / comprimentoM;
+  const uy = (b[1] - a[1]) / comprimentoM;
+  const ao = -a[0] * ux - a[1] * uy;
+  const afastado = Math.abs(a[0] * uy - a[1] * ux);
+  return {
+    posicao: Math.max(0.05, Math.min(0.95, ao / comprimentoM)),
+    naParede: afastado <= PINO_NA_PAREDE_M && ao >= 0 && ao <= comprimentoM,
+  };
 }
 
 const ESTACOES = ["Verao", "Outono", "Inverno", "Primavera"] as const;
@@ -294,6 +304,7 @@ export function obstaculoPertoDaJanela(
   p: ParametrosJanela & { lat: number; lng: number; uf?: string | null },
   perfil: any[],
   recalcular: (remocao: RemocaoEntorno) => any[],
+  confirmados: string[] = [],
 ): ObstaculoPerto | null {
   const amostrar = criarAmostrador(p.modelo3D);
   const pol = p.poligonoXY;
@@ -348,6 +359,8 @@ export function obstaculoPertoDaJanela(
       distanciaM,
       ativo: true,
     };
+    // A pessoa já disse que este existe: a pergunta passa para o próximo
+    if (confirmados.includes(remocao.id)) continue;
     const depois = duracao(recalcular(remocao));
     if (!depois) continue;
     for (const est of ESTACOES) {

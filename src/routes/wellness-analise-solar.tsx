@@ -102,12 +102,11 @@ import {
   type RemocaoEntorno,
 } from "@/utils/remocoesEntorno";
 import {
-  MEIO_DA_PAREDE,
   faixaDeSolNaParede,
   lerEntornoNaJanela,
   obstaculoPertoDaJanela,
   paredeDaFachada,
-  precisaRelerEntorno,
+  pinoNaParede,
   recalcularSolarNaJanela,
 } from "@/utils/janelaParede";
 import {
@@ -2934,7 +2933,7 @@ export default function VectorZoneamento() {
   const [modalMarcaAberto, setModalMarcaAberto] = useState(false);
   const [prediosSimulados, setPrediosSimulados] = useState<PredioSimulado[]>([]);
   const [remocoesEntorno, setRemocoesEntorno] = useState<RemocaoEntorno[]>([]);
-  /** Onde fica a janela na parede (0 a 1); null = não informado, usa o meio. */
+  /** Onde fica a janela na parede (0 a 1); null = vale o ponto do pino. */
   const [posicaoJanela, setPosicaoJanela] = useState<number | null>(null);
   const [obstaculosConfirmados, setObstaculosConfirmados] = useState<string[]>([]);
   const painelInserirRef = useRef<HTMLDivElement | null>(null);
@@ -3394,13 +3393,13 @@ export default function VectorZoneamento() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dadosBioclimaticos, azimuteFachadaAtual, alturaJanelaAnalise]);
 
-  // Sem relevo ou sem contorno do prédio, fica valendo a leitura do serviço
+  // Sem marcação vale a leitura do serviço, feita no ponto do pino
+  const pino = paramsJanela ? pinoNaParede(paramsJanela.parede) : null;
   const leituraNaJanela = useMemo(
     () =>
-      paramsJanela && precisaRelerEntorno(perfilHorizonteServico, posicaoJanela !== null)
-        ? lerEntornoNaJanela(paramsJanela, posicaoJanela ?? MEIO_DA_PAREDE)
+      paramsJanela && posicaoJanela !== null
+        ? lerEntornoNaJanela(paramsJanela, posicaoJanela)
         : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [paramsJanela, posicaoJanela],
   );
   const perfilHorizonteOriginal = leituraNaJanela?.perfil ?? perfilHorizonteServico;
@@ -3467,31 +3466,33 @@ export default function VectorZoneamento() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [paramsJanela, remocoesEntorno, prediosSimulados],
   );
-  // Com a janela marcada o resultado já é o daquele ponto; a faixa só vale sem marcação
+  // Com a janela marcada, ou o pino sobre a parede, o resultado já é o daquele ponto
   const estacoesIncertas =
-    posicaoJanela === null ? (faixaParede ?? []).filter((e) => e.variaMuito) : [];
+    posicaoJanela === null && !pino?.naParede ? (faixaParede ?? []).filter((e) => e.variaMuito) : [];
 
-  const obstaculoPerto = useMemo(
+  const perguntarObstaculo = useMemo(
     () =>
       paramsJanela
-        ? obstaculoPertoDaJanela(paramsJanela, perfilHorizonteReal, (remocao) =>
-            ajustarPerfil(perfilHorizonteOriginal, observadorEntorno, [
-              ...remocoesEntorno,
-              remocao,
-            ]),
+        ? obstaculoPertoDaJanela(
+            paramsJanela,
+            perfilHorizonteReal,
+            (remocao) =>
+              ajustarPerfil(perfilHorizonteOriginal, observadorEntorno, [
+                ...remocoesEntorno,
+                remocao,
+              ]),
+            obstaculosConfirmados,
           )
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [paramsJanela, perfilHorizonteReal],
+    [paramsJanela, perfilHorizonteReal, obstaculosConfirmados],
   );
-  const perguntarObstaculo =
-    obstaculoPerto && !obstaculosConfirmados.includes(obstaculoPerto.remocao.id)
-      ? obstaculoPerto
-      : null;
   const descricaoJanela = !paramsJanela
     ? null
     : posicaoJanela === null
-      ? "meio da parede (posição da janela não informada)"
+      ? pino?.naParede
+        ? "no ponto do pino"
+        : "ponto da parede mais perto do pino (o pino não está sobre ela)"
       : `marcada a ${formatarNumero(posicaoJanela * paramsJanela.parede.comprimentoM, 1)} m da ponta ${paramsJanela.parede.ladoA.toLowerCase()} da parede`;
 
   const telhadoCompartilhado = telhadoEhCompartilhado(
@@ -5152,7 +5153,7 @@ export default function VectorZoneamento() {
                       min={5}
                       max={95}
                       step={5}
-                      value={Math.round((posicaoJanela ?? MEIO_DA_PAREDE) * 100)}
+                      value={Math.round((posicaoJanela ?? pino?.posicao ?? 0.5) * 100)}
                       onChange={(e) => setPosicaoJanela(Number(e.target.value) / 100)}
                       aria-valuetext={`Janela: ${descricaoJanela}`}
                       className="w-full h-6 accent-[#255841] cursor-pointer"
@@ -5169,7 +5170,7 @@ export default function VectorZoneamento() {
                           onClick={() => setPosicaoJanela(null)}
                           className="font-semibold text-[#255841] underline cursor-pointer"
                         >
-                          Voltar ao meio
+                          Voltar ao pino
                         </button>
                       )}
                     </p>
@@ -5465,7 +5466,7 @@ export default function VectorZoneamento() {
                       if (comSol.length > 0) {
                         return {
                           tipo: "sol" as const,
-                          texto: `Sol (${comSol[0]}–${comSol[comSol.length - 1]})`,
+                          texto: `Sol (${comSol.length === 1 ? comSol[0] : `${comSol[0]}–${comSol[comSol.length - 1]}`})`,
                         };
                       }
                       if (bloq.length > 0) {

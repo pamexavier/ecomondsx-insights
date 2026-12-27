@@ -60,15 +60,23 @@ export function distanciaAoAnel(x: number, y: number, anel: number[][]): number 
   return menor;
 }
 
+/** Retirar uma árvore não tira o telhado que está embaixo ou ao lado da copa. */
+const valePara = (r: RemocaoEntorno, mascara?: number) => r.tipo !== "arvore" || mascara !== 1;
+
 export function dentroDaRemocao(
   x: number,
   y: number,
   remocoes: RemocaoEntorno[],
   folgaM = FOLGA_M,
+  mascara?: number,
 ): RemocaoEntorno | null {
   return (
     remocoes.find(
-      (r) => r.ativo && r.anel.length >= 3 && distanciaAoAnel(x, y, r.anel) <= folgaM,
+      (r) =>
+        r.ativo &&
+        r.anel.length >= 3 &&
+        valePara(r, mascara) &&
+        distanciaAoAnel(x, y, r.anel) <= folgaM,
     ) ?? null
   );
 }
@@ -127,7 +135,7 @@ export function aplicarRemocoesNoPerfil(
     const py = Number(item?.ponto?.y ?? NaN);
     const dist = Number(item?.distanciaObstaculoMetros ?? NaN);
     if (item?.referenciaNaoEncontrada || ![az, px, py, dist].every(Number.isFinite)) return item;
-    const retirado = dentroDaRemocao(px, py, ativas);
+    const retirado = dentroDaRemocao(px, py, ativas, FOLGA_M, item.ponto.mascara);
     if (!retirado) return item;
 
     const dx = Math.sin(az * RAD);
@@ -147,7 +155,7 @@ export function aplicarRemocoesNoPerfil(
       if (avanco <= 0.85) continue;
       if (proprio && avanco <= 1.8 && distanciaAoAnel(x, y, proprio) <= 1) continue;
       if (!temFachada && proprio && distanciaAoAnel(x, y, proprio) <= 1) continue;
-      if (dentroDaRemocao(x, y, ativas)) continue;
+      if (dentroDaRemocao(x, y, ativas, FOLGA_M, a.mascara)) continue;
       const ang = Math.atan2(a.h - p.alturaJanelaM, d) * DEG;
       if (ang > maior) {
         maior = ang;
@@ -266,6 +274,9 @@ export function criarRemocao(
   let anel: [number, number][];
   if (alvo.tipo === "predio") {
     anel = anelLocal(alvo.item.anel, lat, lng);
+  } else if (alvo.item.contorno && alvo.item.contorno.length >= 3) {
+    // Copa irregular: um círculo deixaria pedaços dela fazendo sombra
+    anel = anelLocal(alvo.item.contorno, lat, lng);
   } else {
     const [[cx, cy]] = anelLocal([[alvo.item.lon, alvo.item.lat]], lat, lng);
     const r = Math.max(1.5, alvo.item.copaM / 2);

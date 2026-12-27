@@ -33,6 +33,7 @@ function loadTsModule(relPath) {
 
 const jan = loadTsModule("src/utils/janelaParede.ts");
 const rem = loadTsModule("src/utils/remocoesEntorno.ts");
+const entorno = loadTsModule("src/utils/entornoMaquete.ts");
 const solar = loadTsModule("src/utils/duracaoSolar.ts");
 
 // Casa fictícia: parede leste de 8 m e, a nordeste, uma copa de 6 m quase encostada nela.
@@ -100,13 +101,21 @@ test("A parede da fachada sai do contorno, com as pontas nomeadas", () => {
   assert.equal(jan.paredeDaFachada(null, 90), null);
 });
 
-test("O meio da parede não depende de onde o pino caiu, e a leitura é a cada 2°", () => {
-  const a = jan.lerEntornoNaJanela(params(undefined, { x: 1, y: -3 }), 0.5);
-  const b = jan.lerEntornoNaJanela(params(undefined, { x: 1, y: 3 }), 0.5);
-  assert.deepEqual(a, b);
-  assert.equal(a.perfil.length, 91);
-  assert.equal(solar.detectarPassoPerfil(a.perfil), 2);
-  assert.ok(Math.abs(a.observador.y) < 0.01);
+test("O ponto padrão é o do pino, e a leitura na janela é a cada 2°", () => {
+  // O pino é a origem; aqui ele fica 0,5 m fora da parede, a 6 m da ponta sul
+  const deslocar = (dx, dy) => POLIGONO.map(([x, y]) => [x + dx, y + dy]);
+  const perto = jan.paredeDaFachada(deslocar(-0.5, -2), 90);
+  const p = jan.pinoNaParede(perto);
+  assert.equal(p.naParede, true);
+  const doSul = perto.ladoA === "Sul" ? p.posicao : 1 - p.posicao;
+  assert.ok(Math.abs(doSul - 0.75) < 0.01);
+  // No meio do telhado ou além da ponta, não dá para saber qual é a janela
+  assert.equal(jan.pinoNaParede(jan.paredeDaFachada(deslocar(3, 0), 90)).naParede, false);
+  assert.equal(jan.pinoNaParede(jan.paredeDaFachada(deslocar(0, 6), 90)).naParede, false);
+
+  const leitura = jan.lerEntornoNaJanela(params(), 0.5);
+  assert.equal(leitura.perfil.length, 91);
+  assert.equal(solar.detectarPassoPerfil(leitura.perfil), 2);
 });
 
 test("Sol muito diferente ao longo da parede vira faixa; parede livre não vira", () => {
@@ -131,6 +140,8 @@ test("Pergunta sobre a copa perto da janela e, sem ela, devolve o sol de inverno
   assert.ok(achado);
   assert.equal(achado.remocao.alturaM, 6);
   assert.match(achado.direcao, /Norte|Nordeste/);
+  // Confirmado que ele existe, a pergunta não se repete
+  assert.equal(jan.obstaculoPertoDaJanela(p, perfil, semEle, [achado.remocao.id]), null);
   const livre = jan.lerEntornoNaJanela(params(criarModelo({ copa: false })), 0.7).perfil;
   assert.ok(inverno(perfil) < inverno(livre) - 0.5);
   assert.ok(Math.abs(inverno(semEle(achado.remocao)) - inverno(livre)) < 0.1);
@@ -178,10 +189,39 @@ test("As horas do serviço são refeitas com o entorno lido na janela", () => {
   assert.equal(r.percentual, 33.3);
 });
 
-test("Leitura fina do serviço é mantida, salvo quando a janela é marcada", () => {
-  const passo = (g) =>
-    Array.from({ length: 10 }, (_, i) => ({ azimute: i * g, anguloObstrucaoGraus: 0 }));
-  assert.equal(jan.precisaRelerEntorno(passo(10), false), true);
-  assert.equal(jan.precisaRelerEntorno(passo(2), false), false);
-  assert.equal(jan.precisaRelerEntorno(passo(2), true), true);
+test("Clicar em uma copa comprida encostada na casa retira a copa inteira, e não o telhado", () => {
+  // Copa de 9 m por 3 m: um círculo com a mesma área deixaria as pontas fazendo sombra
+  const modelo = criarModelo({ copa: false });
+  const { largura: N, passoMetros: passo } = modelo;
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const x = -60 + c * passo;
+      const y = 60 - r * passo;
+      if (x >= -3 && x <= 6 && y >= 6 && y <= 9) modelo.elevacoesDecimetros[r * N + c] = 60;
+      if (x >= -3 && x <= 6 && y > 9 && y <= 12) {
+        modelo.elevacoesDecimetros[r * N + c] = 40;
+        modelo.mascaraEdificios[r * N + c] = 1;
+      }
+    }
+  }
+  const { perfil } = jan.lerEntornoNaJanela(params(modelo), 0.7);
+  const cena = entorno.acrescentarVegetacaoDSM(
+    entorno.extrairEntornoDoModelo3D(modelo, -30, -51, POLIGONO),
+    perfil,
+    -30,
+    -51,
+  );
+  assert.equal(cena.arvores.length, 1);
+  const remocao = rem.criarRemocao({ tipo: "arvore", item: cena.arvores[0] }, -30, -51);
+  const depois = rem.aplicarRemocoesNoPerfil(perfil, [remocao], {
+    modelo3D: modelo,
+    alturaJanelaM: 1.5,
+    azimuteFachada: 90,
+    poligonoImovelXY: POLIGONO,
+  });
+  const comPonto = depois.filter((i) => i.ponto);
+  assert.ok(perfil.some((i) => i.ponto && i.ponto.mascara !== 1));
+  assert.ok(comPonto.length > 0);
+  assert.ok(comPonto.every((i) => i.ponto.mascara === 1));
+  assert.equal(rem.filtrarEntornoRetirado(cena, [remocao], -30, -51).arvores.length, 0);
 });

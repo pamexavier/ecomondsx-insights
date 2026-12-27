@@ -274,9 +274,7 @@ function agruparParedesPoligono(anel, comprimentoMinM = 2.2) {
 }
 
 // Escolhe a aresta real do polígono que melhor representa a fachada informada pelo usuário.
-// O ponto da janela é o informado em posicaoParede (0 a 1) ou, sem ele, o meio da parede: usar o
-// ponto mais perto do pino fazia o sol de inverno mudar muito com 1 ou 2 m de diferença no mapa.
-function escolherArestaFachada(anel, azInformado, pinoXY = [0, 0], posicaoParede = 0.5) {
+function escolherArestaFachada(anel, azInformado, pinoXY = [0, 0]) {
   const arestas = extrairArestasPoligono(anel, 2.2);
   if (!arestas.length) return null;
   const candidatas = arestas
@@ -291,12 +289,11 @@ function escolherArestaFachada(anel, azInformado, pinoXY = [0, 0], posicaoParede
           : 0.5;
       const px = ar.a[0] + t * dx;
       const py = ar.a[1] + t * dy;
-      const tj = Math.max(0, Math.min(1, posicaoParede));
       const distPino = Math.hypot(pinoXY[0] - px, pinoXY[1] - py);
       const pesoComp = Math.min(18, ar.comp) / 18;
       const pesoAng = Math.cos(rad(Math.min(90, dif)));
       const score = pesoAng * (0.65 + 0.35 * pesoComp) - distPino * 0.003;
-      return { ...ar, dif, pontoNaAresta: [ar.a[0] + tj * dx, ar.a[1] + tj * dy], distPino, score };
+      return { ...ar, dif, pontoNaAresta: [px, py], distPino, score };
     })
     .filter((ar) => ar.dif <= 42);
   if (!candidatas.length) return null;
@@ -434,13 +431,11 @@ function lancarRaio(amostrar, ox, oy, az, cfg) {
   let maiorAngulo = 0, distMaior = null, alturaMaior = null;
   let pontoMaior = null;
   let autoSombraMaior = false;
-  let amostras = 0, semMedida = 0; // só os primeiros 40 m: mais longe, a falta de medida pesa pouco
 
   for (let d = Math.max(passo, saida.dInicio); d <= distMax; d += passo) {
     const x = ox + dx * d;
     const y = oy + dy * d;
     const p = amostrar(x, y);
-    if (d <= 40) { amostras++; if (!p) semMedida++; }
     if (!p) continue;
 
     if (planoFachada) {
@@ -488,15 +483,11 @@ function lancarRaio(amostrar, ox, oy, az, cfg) {
     }
   }
 
-  // Sem medida na maior parte do raio não é o mesmo que céu livre
-  if (maiorAngulo === 0 && semMedida > amostras / 2) return semDado("sem medida de altura nesta direção");
-
   return {
     ponto: pontoMaior
   ? { x: Math.round(pontoMaior.x * 10) / 10, y: Math.round(pontoMaior.y * 10) / 10, mascara: pontoMaior.tel }
   : null,
     azimute: az,
-    ...(semMedida > amostras / 2 ? { medidaIncompleta: true } : {}),
     anguloObstrucaoGraus: Math.round(maiorAngulo * 10) / 10,
     distanciaObstaculoMetros: distMaior,
     alturaObstaculoMetros: alturaMaior !== null ? Math.round(alturaMaior * 10) / 10 : null, // cota absoluta (nível do mar)
@@ -720,7 +711,7 @@ function resolverPredio(body) {
 }
 
 // 5) Orquestra tudo
-function calcularHorizonte(amostrar, { alturaJanela = 1.5, azimuteFachada, azimutes = [], snapFachada = true, debug = false, limitePredio = null, poligono = null, toleranciaPinoM = 3, metodoIdentificacao = "poligono", posicaoParede = 0.5 }) {
+function calcularHorizonte(amostrar, { alturaJanela = 1.5, azimuteFachada, azimutes = [], snapFachada = true, debug = false, limitePredio = null, poligono = null, toleranciaPinoM = 3, metodoIdentificacao = "poligono" }) {
   const avisos = [];
 
   // 1) Identificar o imóvel-alvo
@@ -758,7 +749,7 @@ function calcularHorizonte(amostrar, { alturaJanela = 1.5, azimuteFachada, azimu
 
     const usaPoligonoReal = Boolean(poligono && metodoIdentificacao === "poligono");
     let arestaFachada = usaPoligonoReal
-      ? escolherArestaFachada(poligono, azimuteFachada, [origem.x, origem.y], posicaoParede)
+      ? escolherArestaFachada(poligono, azimuteFachada, [origem.x, origem.y])
       : null;
 
     // O azimute informado costuma ser aproximado ("Sul" = 180°). Ajusta para a aresta real do polígono (se houver) ou para o retângulo mínimo do telhado.
@@ -790,7 +781,7 @@ function calcularHorizonte(amostrar, { alturaJanela = 1.5, azimuteFachada, azimu
       arestaFachada = null;
     }
 
-    lista = Array.from({ length: 91 }, (_, i) => (((azFachada - 90 + i * 2) % 360) + 360) % 360);
+    lista = Array.from({ length: 19 }, (_, i) => (((azFachada - 90 + i * 10) % 360) + 360) % 360);
 
     let planoFachada = null;
     let posicionou = false;
@@ -1356,7 +1347,6 @@ function gerarModelo3DCompleto(amostrar, { raioMetros = 70, resolucaoMetros = 0.
 
 function montarResposta(body, dados) {
   const { alturaJanela = 1.5, azimuteFachada, azimutesFachada, snapFachada = true, debug = false, toleranciaPinoM = 3 } = body;
-  const posicaoParede = Number.isFinite(body.posicaoParede) ? body.posicaoParede : 0.5;
   const { amostrar, resolucaoMetros, imageryDate } = dados;
   const raioCena = Math.min(70, Math.max(10, (Number(body.radiusMeters) || 100) / Math.SQRT2 - 1));
   const base = { disponivel: true, tecnologia: "Mask-Aware Ray-Casting v3 (Vector-X)", imageryDate, resolucaoMetros };
@@ -1364,7 +1354,7 @@ function montarResposta(body, dados) {
 
   const predio = resolverPredio(body);
   if (predio.erro) return predio.erro;
-  const comum = { snapFachada, debug, limitePredio: predio.limitePredio, poligono: predio.poligono, toleranciaPinoM, metodoIdentificacao: predio.metodo, posicaoParede };
+  const comum = { snapFachada, debug, limitePredio: predio.limitePredio, poligono: predio.poligono, toleranciaPinoM, metodoIdentificacao: predio.metodo };
 
   const ehFrente = (v) => v === "frente" || v?.azimute === "frente";
   let frente = null;
