@@ -6,6 +6,7 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  TreeDeciduous,
   X,
 } from "lucide-react";
 import {
@@ -33,6 +34,12 @@ const PRESETS_PREDIO = [
   { label: "Sobrado vizinho", andares: 2, dist: 8, larg: 10, prof: 10 },
 ] as const;
 
+const PRESETS_ARVORE = [
+  { label: "Árvore pequena", altura: 5, dist: 5, copa: 4 },
+  { label: "Árvore média", altura: 9, dist: 8, copa: 7 },
+  { label: "Árvore grande", altura: 15, dist: 12, copa: 12 },
+] as const;
+
 export function SimuladorPredioNovo({
   aberto,
   onFechar,
@@ -50,6 +57,8 @@ export function SimuladorPredioNovo({
   onChangePredios: (lista: PredioSimulado[]) => void;
   impacto: ImpactoPrediosSimulados;
 }) {
+  const [tipo, setTipo] = useState<"predio" | "arvore">("predio");
+  const ehArvore = tipo === "arvore";
   const [nome, setNome] = useState("Torre Vizinha");
   const [azimute, setAzimute] = useState<number>(Math.round(((azimutePadrao % 360) + 360) % 360));
   const [andares, setAndares] = useState<number>(12);
@@ -58,11 +67,32 @@ export function SimuladorPredioNovo({
   const [larguraM, setLarguraM] = useState<number>(20);
   const [profundidadeM, setProfundidadeM] = useState<number>(14);
 
+  const escolherTipo = (novo: "predio" | "arvore") => {
+    if (novo === tipo) return;
+    setTipo(novo);
+    if (novo === "arvore") {
+      const m = PRESETS_ARVORE[1];
+      setNome("Árvore nova");
+      setAlturaM(m.altura);
+      setDistanciaM(m.dist);
+      setLarguraM(m.copa);
+    } else {
+      const m = PRESETS_PREDIO[0];
+      setNome("Torre Vizinha");
+      setAndares(m.andares);
+      setAlturaM(m.andares * 3);
+      setDistanciaM(m.dist);
+      setLarguraM(m.larg);
+      setProfundidadeM(m.prof);
+    }
+  };
+
   if (!aberto && predios.length === 0) return null;
 
   const previewGeom = calcularGeometriaPredio(
     {
       id: "preview",
+      tipo,
       nome,
       azimuteGraus: azimute,
       distanciaMetros: distanciaM,
@@ -77,16 +107,23 @@ export function SimuladorPredioNovo({
   const adicionarPredio = () => {
     const novo: PredioSimulado = {
       id: `sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      nome: nome.trim() || `Edificação ${predios.length + 1}`,
+      tipo,
+      nome: nome.trim() || `${ehArvore ? "Árvore" : "Edificação"} ${predios.length + 1}`,
       azimuteGraus: ((Math.round(azimute) % 360) + 360) % 360,
       distanciaMetros: Math.max(2, Math.min(80, Number(distanciaM) || 20)),
-      alturaMetros: Math.max(3, Math.min(200, Number(alturaM) || 30)),
-      larguraMetros: Math.max(4, Math.min(100, Number(larguraM) || 18)),
-      profundidadeMetros: Math.max(4, Math.min(60, Number(profundidadeM) || 14)),
+      alturaMetros: ehArvore
+        ? Math.max(2, Math.min(40, Number(alturaM) || 9))
+        : Math.max(3, Math.min(200, Number(alturaM) || 30)),
+      larguraMetros: ehArvore
+        ? Math.max(2, Math.min(25, Number(larguraM) || 7))
+        : Math.max(4, Math.min(100, Number(larguraM) || 18)),
+      profundidadeMetros: ehArvore
+        ? Math.max(2, Math.min(25, Number(larguraM) || 7))
+        : Math.max(4, Math.min(60, Number(profundidadeM) || 14)),
       ativo: true,
     };
     onChangePredios([...predios, novo]);
-    setNome(`Torre Vizinha ${predios.length + 2}`);
+    setNome(`${ehArvore ? "Árvore nova" : "Torre Vizinha"} ${predios.length + 2}`);
   };
 
   const togglePredio = (id: string) => {
@@ -110,10 +147,10 @@ export function SimuladorPredioNovo({
           </span>
           <div>
             <p className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#8A6728]">
-              Simulador de Cenário Futuro ou Obra Recente
+              Testar uma mudança na vizinhança
             </p>
             <h4 className="text-sm sm:text-base font-bold text-[#14261E]">
-              Adicionar prédio novo no entorno (recalcula sol, Carta Solar, 3D e PDF na hora)
+              Inserir prédio ou árvore (o sol, a maquete e o PDF são recalculados)
             </h4>
           </div>
         </div>
@@ -128,14 +165,14 @@ export function SimuladorPredioNovo({
                       ? ` (${impacto.percentualAntes}% → ${impacto.percentualDepois}%)`
                       : ""
                   }`
-                : `${ativos.length} prédio(s) ativo(s) · sem perda adicional de sol`}
+                : `${ativos.length} item(ns) ativo(s) · sem perda adicional de sol`}
             </span>
           )}
           {aberto && (
             <button
               type="button"
               onClick={onFechar}
-              aria-label="Recolher formulário de prédio novo"
+              aria-label="Recolher formulário"
               className="rounded-lg border border-[#DCE4DF] bg-white p-1.5 text-[#52605B] hover:text-[#14261E] cursor-pointer"
             >
               <X className="size-4" />
@@ -147,12 +184,57 @@ export function SimuladorPredioNovo({
       {/* Formulário para adicionar novo prédio */}
       {aberto && (
         <div className="rounded-2xl border border-[#DCE4DF] bg-white p-4 space-y-3.5">
+          <div role="group" aria-label="O que inserir" className="flex gap-2">
+            {(
+              [
+                ["predio", "Prédio", Building2],
+                ["arvore", "Árvore", TreeDeciduous],
+              ] as const
+            ).map(([valor, rotulo, Icone]) => (
+              <button
+                key={valor}
+                type="button"
+                aria-pressed={tipo === valor}
+                onClick={() => escolherTipo(valor)}
+                className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition cursor-pointer ${
+                  tipo === valor
+                    ? "border-[#255841] bg-[#255841] text-white"
+                    : "border-[#CFDAD1] bg-white text-[#18221F] hover:border-[#255841]"
+                }`}
+              >
+                <Icone className="size-4" /> {rotulo}
+              </button>
+            ))}
+          </div>
+          {ehArvore && (
+            <p className="text-xs leading-snug text-[#52605B]">
+              O cálculo trata a copa como fechada o ano todo. Se a árvore perde as folhas no inverno,
+              a janela pode receber mais sol do que o resultado mostra.
+            </p>
+          )}
+
           {/* Presets rápidos */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#6B7570] mr-1">
               Atalhos:
             </span>
-            {PRESETS_PREDIO.map((pr) => (
+            {ehArvore &&
+              PRESETS_ARVORE.map((pr) => (
+                <button
+                  key={pr.label}
+                  type="button"
+                  onClick={() => {
+                    setNome(pr.label);
+                    setAlturaM(pr.altura);
+                    setDistanciaM(pr.dist);
+                    setLarguraM(pr.copa);
+                  }}
+                  className="rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] px-2.5 py-1 text-[11px] font-semibold text-[#18221F] hover:border-[#255841] hover:text-[#255841] transition cursor-pointer"
+                >
+                  {pr.label} ({pr.altura} m · a {pr.dist} m)
+                </button>
+              ))}
+            {!ehArvore && PRESETS_PREDIO.map((pr) => (
               <button
                 key={pr.label}
                 type="button"
@@ -174,7 +256,7 @@ export function SimuladorPredioNovo({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <label className="lg:col-span-2 block">
               <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#52605B] mb-1">
-                Nome da edificação
+                {ehArvore ? "Nome da árvore" : "Nome da edificação"}
               </span>
               <input
                 type="text"
@@ -185,7 +267,7 @@ export function SimuladorPredioNovo({
               />
             </label>
 
-            <label className="block">
+            {!ehArvore && <label className="block">
               <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#52605B] mb-1">
                 Andares (~3 m/and.)
               </span>
@@ -201,7 +283,7 @@ export function SimuladorPredioNovo({
                 }}
                 className="w-full rounded-xl border border-[#CFDAD1] bg-[#FAFBF9] px-3 py-2 font-mono text-xs font-bold text-[#18221F] focus:border-[#255841] focus:outline-none"
               />
-            </label>
+            </label>}
 
             <label className="block">
               <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#52605B] mb-1">
@@ -209,13 +291,15 @@ export function SimuladorPredioNovo({
               </span>
               <input
                 type="number"
-                min={3}
-                max={200}
+                min={ehArvore ? 2 : 3}
+                max={ehArvore ? 40 : 200}
                 value={alturaM}
                 onChange={(e) => {
-                  const v = Math.max(3, Math.min(200, Number(e.target.value) || 3));
+                  const v = ehArvore
+                    ? Math.max(2, Math.min(40, Number(e.target.value) || 2))
+                    : Math.max(3, Math.min(200, Number(e.target.value) || 3));
                   setAlturaM(v);
-                  setAndares(Math.max(1, Math.round(v / 3)));
+                  if (!ehArvore) setAndares(Math.max(1, Math.round(v / 3)));
                 }}
                 className="w-full rounded-xl border border-[#CFDAD1] bg-[#FAFBF9] px-3 py-2 font-mono text-xs font-bold text-[#18221F] focus:border-[#255841] focus:outline-none"
               />
@@ -239,15 +323,19 @@ export function SimuladorPredioNovo({
 
             <label className="block">
               <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#52605B] mb-1">
-                Largura fachada (m)
+                {ehArvore ? "Largura da copa (m)" : "Largura fachada (m)"}
               </span>
               <input
                 type="number"
-                min={4}
-                max={100}
+                min={ehArvore ? 2 : 4}
+                max={ehArvore ? 25 : 100}
                 value={larguraM}
                 onChange={(e) =>
-                  setLarguraM(Math.max(4, Math.min(100, Number(e.target.value) || 4)))
+                  setLarguraM(
+                    ehArvore
+                      ? Math.max(2, Math.min(25, Number(e.target.value) || 2))
+                      : Math.max(4, Math.min(100, Number(e.target.value) || 4)),
+                  )
                 }
                 className="w-full rounded-xl border border-[#CFDAD1] bg-[#FAFBF9] px-3 py-2 font-mono text-xs font-bold text-[#18221F] focus:border-[#255841] focus:outline-none"
               />
@@ -300,6 +388,11 @@ export function SimuladorPredioNovo({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              {previewGeom.anguloVerticalGraus <= 0 && (
+                <span className="text-xs text-[#6B4A0E]">
+                  Fica abaixo da janela, então não faz sombra nela. Aumente a altura para testar.
+                </span>
+              )}
               <span className="font-mono text-[10.5px] text-[#52605B]">
                 Bloqueio calculado:{" "}
                 <strong className="text-[#14261E]">
@@ -337,7 +430,7 @@ export function SimuladorPredioNovo({
                 <button
                   type="button"
                   onClick={() => togglePredio(p.id)}
-                  title={p.ativo ? "Desativar para ver cenário original" : "Reativar prédio simulado"}
+                  title={p.ativo ? "Desativar para ver cenário original" : "Mostrar de novo na simulação"}
                   className={`inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase cursor-pointer ${
                     p.ativo ? "text-[#882236]" : "text-[#6B7570]"
                   }`}

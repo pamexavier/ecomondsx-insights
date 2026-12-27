@@ -32,6 +32,15 @@ import {
 } from "lucide-react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
 import { obterEstadoBloqueioSolarNaAltura } from "@/utils/estadoBloqueioSolar";
+import type { AlvoMaquete } from "@/utils/maqueteCesium";
+import {
+  alturaDoImovelNoModelo,
+  criarRemocao,
+  desnivelDoTerreno,
+  filtrarEntornoRetirado,
+  podeRetirarDoEntorno,
+  type RemocaoEntorno,
+} from "@/utils/remocoesEntorno";
 import PalcoGoogle3D, {
   type EstadoMapaPredios,
   type PalcoGoogle3DHandle,
@@ -139,6 +148,10 @@ type ObstaculoMapa = {
   distancia: number;
   angulo: number;
 };
+
+const SEM_REMOCOES: RemocaoEntorno[] = [];
+/** A partir deste desnível, a maquete plana pode desenhar sombras diferentes do cálculo. */
+const DESNIVEL_AVISO_M = 4;
 
 /** Abaixo disso a maquete parece vazia e o usuário precisa ser avisado. */
 const MIN_PREDIOS_ENTORNO = 3;
@@ -622,7 +635,7 @@ function GraficoHorizonteSemicircular({
         </span>
         <span className="flex items-center gap-1">
           <i className="size-2 rounded-xs bg-rose-400" />
-          Obstrução DSM
+          Vizinhos
         </span>
         <span className="flex items-center gap-1">
           <i className="w-3 h-0.5 rounded-full" style={{ backgroundColor: corArco }} />
@@ -656,6 +669,9 @@ export default function SimuladorSombreamento3D({
   onAlturaJanelaChange,
   horizonte,
   prediosSimulados,
+  remocoes = SEM_REMOCOES,
+  onChangeRemocoes,
+  onInserir,
   onEnviarParaLaudo,
 }: any) {
   const runtimeConfig = useSimulacaoRuntimeConfig();
@@ -772,6 +788,34 @@ export default function SimuladorSombreamento3D({
         : [],
     [mapaHorizonte?.poligonoXY],
   );
+  const [vizinhoSelecionado, setVizinhoSelecionado] = useState<AlvoMaquete | null>(null);
+  const podeRetirar = useMemo(() => podeRetirarDoEntorno(modelo3D), [modelo3D]);
+  const desnivelM = useMemo(() => desnivelDoTerreno(modelo3D), [modelo3D]);
+  const remocoesAtivas = useMemo(
+    () => (remocoes as RemocaoEntorno[]).filter((r) => r.ativo),
+    [remocoes],
+  );
+  const entornoVisivel = useMemo(
+    () =>
+      entornoMaquete
+        ? filtrarEntornoRetirado(entornoMaquete, remocoesAtivas, latNum, lngNum)
+        : null,
+    [entornoMaquete, remocoesAtivas, latNum, lngNum],
+  );
+  const contornosRetirados = useMemo(() => remocoesAtivas.map((r) => r.anel), [remocoesAtivas]);
+  useEffect(() => {
+    setVizinhoSelecionado(null);
+  }, [entornoVisivel, modoMaquete]);
+
+  const observadorMapa = mapaHorizonte?.observador ?? null;
+  const remocaoSelecionada = useMemo(
+    () =>
+      vizinhoSelecionado
+        ? criarRemocao(vizinhoSelecionado, latNum, lngNum, observadorMapa)
+        : null,
+    [vizinhoSelecionado, latNum, lngNum, observadorMapa],
+  );
+
   const poligonoXYRef = useRef(poligonoXYBruto);
   poligonoXYRef.current = poligonoXYBruto;
 
@@ -987,11 +1031,16 @@ export default function SimuladorSombreamento3D({
     const informada = Number(
       modelo3D?.alturaPredioMetros ?? mapaHorizonte?.alturaPredioMetros,
     );
-    if (Number.isFinite(informada) && informada >= 2.5) {
-      return Math.min(45, informada);
-    }
-    return Math.max(4.5, alturaJanelaSim + 2.5);
-  }, [modelo3D?.alturaPredioMetros, mapaHorizonte?.alturaPredioMetros, alturaJanelaSim]);
+    if (Number.isFinite(informada) && informada >= 2.5) return informada;
+    // Sem altura informada: lê no satélite; se não der, supõe um andar acima da janela original.
+    // Não acompanha o controle de andar, senão o imóvel cresceria junto com o teste.
+    return Math.max(
+      alturaDoImovelNoModelo(modelo3D, poligonoXY) ?? 0,
+      alturaBaseInicial + 2.5,
+      4.5,
+    );
+  }, [modelo3D, mapaHorizonte?.alturaPredioMetros, poligonoXY, alturaBaseInicial]);
+  const alturaMaxJanelaM = Math.ceil(Math.max(36, alturaPredioM, alturaBaseInicial + 6));
 
   // Centro do imóvel e posição da janela em coordenadas SVG (x = +E, y = -N)
   const centroSvg = useMemo(() => {
@@ -1548,7 +1597,7 @@ export default function SimuladorSombreamento3D({
           : estadoHorario === "bloqueado"
             ? tipoBloqueador
               ? `Sombra por ${ROTULO_TIPO[tipoBloqueador]}`
-              : "Sombra do Entorno (DSM)"
+              : "Sombra do Entorno"
             : "Sombra Própria";
 
       const payload: CapturaSimulador3D = {
@@ -1690,6 +1739,15 @@ export default function SimuladorSombreamento3D({
     setHoraSlider(Math.max(horaMin, Math.min(horaMax, alvo)));
   };
   const resumoAtualEstacao = resumoEstacoes[estacao];
+  const fraseResumo = `${estacao === "Primavera" ? "Na" : "No"} ${ROTULO_ESTACAO[
+    estacao
+  ].toLowerCase()}, esta janela recebe ${
+    resumoAtualEstacao.sol ? `cerca de ${resumoAtualEstacao.sol} h de sol direto` : "nenhum sol direto"
+  }.${
+    resumoAtualEstacao.bloqueado
+      ? ` A sombra dos vizinhos tira cerca de ${resumoAtualEstacao.bloqueado} h.`
+      : ""
+  }`;
   const horaFormatada = formatarHoraDecimal(horaSlider);
   const pavimentoRelativo = (alturaJanelaSim - 1.5) / 3;
   const rotuloPavimento = (pavimento: number) =>
@@ -1697,7 +1755,7 @@ export default function SimuladorSombreamento3D({
   const rotuloAndarAtual =
     Math.abs(pavimentoRelativo - Math.round(pavimentoRelativo)) < 0.05
       ? rotuloPavimento(Math.round(pavimentoRelativo))
-      : "Altura intermediária";
+      : `perto: ${rotuloPavimento(Math.max(0, Math.round(pavimentoRelativo)))}`;
   const corEstacaoAtiva = CORES_ESTACAO[estacao];
   const escalaMetros = viewW > 85 ? 20 : viewW > 45 ? 10 : 5;
   const ehMapaClaro = camadaSvgAtiva === "tecnico";
@@ -1800,7 +1858,7 @@ export default function SimuladorSombreamento3D({
                       ? "bg-[#255841] text-white shadow-xs"
                       : "text-[#52605B] hover:bg-white hover:text-[#18221F]"
                   }`}
-                  title="Maquete vetorial do entorno com sombras solares e dados calibrados pelo DSM"
+                  title="Maquete do entorno, com o sol e as sombras de cada hora"
                 >
                   <Layers className="size-3 shrink-0" />
                   Maquete
@@ -1933,7 +1991,7 @@ export default function SimuladorSombreamento3D({
                       ? "bg-rose-600 text-white"
                       : "text-[#52605B] hover:bg-white"
                   }`}
-                  title="Mostrar/ocultar leque de raios de obstrução DSM"
+                  title="Mostrar ou ocultar as linhas até cada obstáculo"
                 >
                   <Eye className="size-3" />
                   <span>Raios</span>
@@ -2086,16 +2144,14 @@ export default function SimuladorSombreamento3D({
                       <span className="text-[10px] font-bold truncate">
                         {ROTULO_ESTACAO[est]}
                       </span>
-                      {res.bloqueado > 0 && (
-                        <span
-                          className={`text-[8.5px] font-mono font-black shrink-0 ${
-                            ativo ? "text-rose-200" : "text-rose-600"
-                          }`}
-                          title={`${res.bloqueado}h bloqueada(s) pelo entorno`}
-                        >
-                          ·{res.bloqueado}b
-                        </span>
-                      )}
+                      <span
+                        className={`text-[10.5px] font-semibold shrink-0 ${
+                          ativo ? "text-white/85" : "text-[#52605B]"
+                        }`}
+                        title={`${res.sol} h de sol direto`}
+                      >
+                        {res.sol}h
+                      </span>
                     </div>
                   </button>
                 );
@@ -2105,7 +2161,7 @@ export default function SimuladorSombreamento3D({
 
           <div
             className={`relative w-full overflow-hidden select-none ${
-              telaCheia ? "flex-1 min-h-0" : "h-[250px] sm:h-[490px] xl:h-[540px]"
+              telaCheia ? "flex-1 min-h-0" : "h-[52svh] min-h-[320px] sm:h-[490px] xl:h-[540px]"
             }`}
           >
             {/* Palco Principal: Google 3D (persistente, 1 sessão) + Mapa Aéreo SunCalc (ou Lado a Lado) */}
@@ -2144,7 +2200,11 @@ export default function SimuladorSombreamento3D({
                     mostrarArcos={mostrarArcos}
                     prediosSimulados={prediosSimulados}
                     modoMaquete={modoMaquete}
-                    entornoMaquete={entornoMaquete}
+                    entornoMaquete={entornoVisivel}
+                    observador={observadorMapa}
+                    retirados={contornosRetirados}
+                    vizinhoSelecionado={vizinhoSelecionado}
+                    onSelecionarVizinho={setVizinhoSelecionado}
                     estadoEntornoMaquete={estadoEntornoMaquete}
                     mapaPredios={mapaPredios}
                     onTentarEntorno={() => setTentativaEntorno((n) => n + 1)}
@@ -2712,14 +2772,66 @@ export default function SimuladorSombreamento3D({
                   </strong>
                 </div>
                 {solInterpolado && (
-                  <span className="hidden sm:block text-[9px] font-mono text-[#52605B] mt-0.5">
-                    Az {formatarNumero(solInterpolado.azimute, 0)}° · El{" "}
-                    {formatarNumero(solInterpolado.elevacao, 1)}° · Janela{" "}
-                    {formatarNumero(alturaJanelaSim, 1)}m
+                  <span className="hidden sm:block text-[10.5px] text-[#52605B] mt-0.5">
+Janela a {formatarNumero(alturaJanelaSim, 1)} m · {rotuloAndarAtual}
                   </span>
                 )}
               </div>
             </div>
+
+            {/* Vizinho clicado na maquete */}
+            {ehGoogle3D && modoMaquete && vizinhoSelecionado && remocaoSelecionada && (
+              <div
+                role="dialog"
+                aria-label="Vizinho selecionado"
+                className="absolute inset-x-2 bottom-2 z-20 rounded-xl border border-[#D5DED2] bg-white p-3 text-[#18221F] shadow-lg sm:inset-x-auto sm:left-3 sm:top-16 sm:bottom-auto sm:w-72"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-semibold">{remocaoSelecionada.nome}</p>
+                  <button
+                    type="button"
+                    onClick={() => setVizinhoSelecionado(null)}
+                    aria-label="Fechar"
+                    className="-m-1 grid size-8 place-items-center rounded-lg text-[#52605B] hover:bg-[#F4F7F3] cursor-pointer"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+                {!podeRetirar || typeof onChangeRemocoes !== "function" ? (
+                  <p className="mt-1 text-xs leading-snug text-[#52605B]">
+                    Não dá para retirar neste endereço: falta a leitura do satélite para saber o que
+                    há atrás.
+                  </p>
+                ) : mapaPredios === "buscando" ? (
+                  <p className="mt-1 text-xs leading-snug text-[#52605B]">
+                    Espere o mapa dos vizinhos terminar de carregar para retirar.
+                  </p>
+                ) : (
+                  <>
+                    <p className="mt-1 text-xs leading-snug text-[#52605B]">
+                      {vizinhoSelecionado.tipo === "predio"
+                        ? "Este prédio não existe mais? Retire e o sol é recalculado."
+                        : "Esta árvore não existe mais? Retire e o sol é recalculado."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeRemocoes([
+                          ...(remocoes as RemocaoEntorno[]).filter(
+                            (r) => r.id !== remocaoSelecionada.id,
+                          ),
+                          remocaoSelecionada,
+                        ]);
+                        setVizinhoSelecionado(null);
+                      }}
+                      className="mt-2.5 min-h-10 w-full rounded-lg bg-[#255841] px-3 text-sm font-semibold text-white hover:bg-[#1D4633] cursor-pointer"
+                    >
+                      {vizinhoSelecionado.tipo === "predio" ? "Retirar prédio" : "Retirar árvore"}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Controles ultradiscretos no Mobile (apenas Centralizar + Tela Cheia — sem tampar o prédio!) */}
             <div className="flex sm:hidden absolute right-2 top-2 z-10 items-center gap-1 rounded-xl bg-white/88 backdrop-blur-md border border-[#DCE4DF] p-0.5 shadow-sm pointer-events-auto">
@@ -2739,6 +2851,21 @@ export default function SimuladorSombreamento3D({
               >
                 <RotateCcw className="size-3.5" />
               </button>
+              {mostrarPainel3D &&
+                ([
+                  [-45, "⟲", "Girar para a esquerda"],
+                  [45, "⟳", "Girar para a direita"],
+                ] as Array<[number, string, string]>).map(([graus, sinal, rotulo]) => (
+                  <button
+                    key={graus}
+                    type="button"
+                    onClick={() => google3DRef.current?.girar(graus)}
+                    className="size-8 rounded-lg text-base font-bold leading-none text-[#18221F] active:bg-[#F4F7F3] cursor-pointer"
+                    aria-label={rotulo}
+                  >
+                    {sinal}
+                  </button>
+                ))}
               <button
                 type="button"
                 onClick={alternarTelaCheia}
@@ -2921,7 +3048,7 @@ export default function SimuladorSombreamento3D({
                     type="button"
                     onClick={() => aplicarEnquadramento("entorno")}
                     className={btnFoco(enquadramento === "entorno")}
-                    title="Raio completo do levantamento DSM (Tecla 3)"
+                    title="Toda a área lida pelo satélite (Tecla 3)"
                   >
                     Entorno {Math.round(raioMapa)}m
                   </button>
@@ -2932,7 +3059,7 @@ export default function SimuladorSombreamento3D({
                 <div className="flex items-center gap-2.5 rounded-xl bg-white/94 backdrop-blur-md border border-[#DCE4DF] px-3 py-1.5 text-[9px] font-mono text-[#18221F] shadow-md">
                   {ehGoogle3D ? (
                     <span className="text-[#52605B]">
-                      Arraste: mover · Botão direito / ⟲⟳: girar · Roda: zoom
+                      {modoMaquete ? "Clique em um vizinho para retirar · " : ""}Arraste: mover · Botão direito: girar · Roda: zoom
                     </span>
                   ) : (
                     <>
@@ -2954,6 +3081,49 @@ export default function SimuladorSombreamento3D({
 
           {/* ── CONSOLE INFERIOR DE LINHA DO TEMPO SOLAR ── */}
           <div className="bg-white px-2.5 sm:px-4 py-1.5 sm:py-3 border-t border-[#DCE4DF] space-y-1.5 sm:space-y-2.5 shrink-0">
+            <p className="text-[13px] sm:text-sm leading-snug text-[#18221F]" aria-live="polite">
+              {fraseResumo}
+            </p>
+            {ehGoogle3D && modoMaquete && desnivelM !== null && desnivelM >= DESNIVEL_AVISO_M && (
+              <p className="rounded-lg bg-[#FBF3DF] px-2.5 py-1.5 text-xs leading-snug text-[#6B4A0E]">
+                O terreno aqui tem cerca de {formatarNumero(desnivelM, 0)} m de desnível. A maquete
+                desenha o chão plano, então a sombra na imagem pode variar. As horas de sol usam o
+                relevo do satélite.
+              </p>
+            )}
+            {(remocoes.length > 0 || typeof onInserir === "function") && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {typeof onInserir === "function" && (
+                  <button
+                    type="button"
+                    onClick={onInserir}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#C9D6CD] bg-white px-2.5 text-xs font-semibold text-[#255841] hover:bg-[#EBF3EE] cursor-pointer"
+                  >
+                    <Plus className="size-3.5" /> Inserir prédio ou árvore
+                  </button>
+                )}
+                {(remocoes as RemocaoEntorno[]).map((r) => (
+                  <span
+                    key={r.id}
+                    className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#F6ECE5] pl-2.5 pr-1 text-xs text-[#6E3420]"
+                  >
+                    Retirado: {r.nome}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeRemocoes?.(
+                          (remocoes as RemocaoEntorno[]).filter((x) => x.id !== r.id),
+                        )
+                      }
+                      className="min-h-8 rounded-md px-1.5 font-semibold underline underline-offset-2 cursor-pointer"
+                    >
+                      Devolver
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
             {/* Versão Mobile Ultracompacta (Play + Hora + Slider na mesma linha — cabe tudo sem rolar!) */}
             <div className="flex sm:hidden items-center gap-2">
               <button
@@ -3007,7 +3177,7 @@ export default function SimuladorSombreamento3D({
                     >
                       <span className={`w-full h-1.5 rounded-full ${corBarra}`} />
                       <span
-                        className={`text-[7.5px] font-mono leading-none ${
+                        className={`text-[11px] font-mono leading-none ${
                           selecionado ? "font-black text-[#255841]" : "text-[#7A8883]"
                         }`}
                       >
@@ -3019,7 +3189,19 @@ export default function SimuladorSombreamento3D({
               </div>
             )}
 
-            {/* Versão Desktop Completa (intacta) */}
+            <div className="flex sm:hidden flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[#52605B]">
+              <span className="flex items-center gap-1">
+                <i className="size-2 rounded-full bg-amber-400" /> Sol direto
+              </span>
+              <span className="flex items-center gap-1">
+                <i className="size-2 rounded-full bg-rose-400" /> Sombra do vizinho
+              </span>
+              <span className="flex items-center gap-1">
+                <i className="size-2 rounded-full bg-slate-300" /> Sombra do próprio prédio
+              </span>
+            </div>
+
+            {/* Versão Desktop Completa */}
             <div className="hidden sm:flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
@@ -3102,8 +3284,8 @@ export default function SimuladorSombreamento3D({
                           item.estado === "sol"
                             ? "Sol direto na fachada"
                             : item.estado === "bloqueado"
-                              ? "Bloqueado por entorno (DSM)"
-                              : "Sombra própria"
+                              ? "Sombra do vizinho"
+                              : "Sombra do próprio prédio"
                         }`}
                         className={`flex-1 flex flex-col items-center gap-0.5 py-0.5 rounded transition-all cursor-pointer ${
                           selecionado ? "ring-1 ring-[#255841] bg-[#EBF3EE]/70" : ""
@@ -3111,7 +3293,7 @@ export default function SimuladorSombreamento3D({
                       >
                         <span className={`w-full h-2 rounded-full ${corBarra}`} />
                         <span
-                          className={`text-[8.5px] font-mono leading-none ${
+                          className={`text-[11px] font-mono leading-none ${
                             selecionado
                               ? "font-black text-[#255841]"
                               : "text-[#7A8883]"
@@ -3138,16 +3320,16 @@ export default function SimuladorSombreamento3D({
                   className="w-full accent-[#255841] cursor-pointer h-1.5"
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] text-[#7A8883]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52605B]">
                   <div className="flex items-center gap-3 font-medium">
                     <span className="flex items-center gap-1">
                       <i className="size-2 rounded-full bg-amber-400" /> Sol direto
                     </span>
                     <span className="flex items-center gap-1">
-                      <i className="size-2 rounded-full bg-rose-400" /> Bloqueado (DSM)
+                      <i className="size-2 rounded-full bg-rose-400" /> Sombra do vizinho
                     </span>
                     <span className="flex items-center gap-1">
-                      <i className="size-2 rounded-full bg-slate-300" /> Sombra própria
+                      <i className="size-2 rounded-full bg-slate-300" /> Sombra do próprio prédio
                     </span>
                   </div>
                   <span className="font-mono hidden sm:inline">
@@ -3176,14 +3358,14 @@ export default function SimuladorSombreamento3D({
               <Building2 className="size-3.5 text-[#3A7D5E] shrink-0" />
               <div className="min-w-0">
                 <p className="text-[11px] font-bold text-[#18221F] truncate">
-                  Andar ({rotuloAndarAtual}) e diagnóstico técnico
+                  Trocar de andar ({rotuloAndarAtual}) e ver detalhes
                 </p>
                 <p className="text-[9.5px] text-[#52605B] truncate">
                   {estadoHorario === "sol"
                     ? "Sol direto na fachada"
                     : estadoHorario === "bloqueado"
-                      ? "Bloqueado pelo entorno (DSM)"
-                      : "Sombra própria"}{" "}
+                      ? "Sombra do vizinho"
+                      : "Sombra do próprio prédio"}{" "}
                   · {formatarNumero(alturaJanelaSim, 1)}m
                 </p>
               </div>
@@ -3252,7 +3434,7 @@ export default function SimuladorSombreamento3D({
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <p className="text-[9.5px] font-black uppercase tracking-wider text-[#52605B] flex items-center gap-1.5">
                 <Building2 className="size-3.5 text-[#3A7D5E]" />
-                Elevação da Janela
+                Em que andar você está?
               </p>
               <span className="rounded-md bg-[#EBF3EE] border border-[#3A7D5E]/20 px-2 py-0.5 text-[10px] font-mono font-black text-[#255841]">
                 {formatarNumero(alturaJanelaSim, 1)} m · {rotuloAndarAtual}
@@ -3274,7 +3456,7 @@ export default function SimuladorSombreamento3D({
               <input
                 type="range"
                 min={1.5}
-                max={36}
+                max={alturaMaxJanelaM}
                 step={0.5}
                 value={alturaJanelaSim}
                 onChange={(e) =>
@@ -3287,7 +3469,7 @@ export default function SimuladorSombreamento3D({
                 type="button"
                 onClick={() =>
                   onAlturaJanelaChange(
-                    Math.min(36, Number((alturaJanelaSim + 1.5).toFixed(1))),
+                    Math.min(alturaMaxJanelaM, Number((alturaJanelaSim + 1.5).toFixed(1))),
                   )
                 }
                 className="p-1.5 rounded-lg border border-[#DCE4DF] bg-[#F7FAF8] hover:bg-[#EBF3EE] text-[#18221F] cursor-pointer"
@@ -3343,25 +3525,29 @@ export default function SimuladorSombreamento3D({
               <div className="min-w-0 flex-1">
                 <p className="text-[11.5px] font-black text-[#18221F] leading-tight">
                   {estadoHorario === "sol"
-                    ? "Sol Direto na Fachada"
+                    ? "Sol direto na janela"
                     : estadoHorario === "bloqueado"
                       ? tipoBloqueador
                         ? `Sombra por ${ROTULO_TIPO[tipoBloqueador]}`
-                        : "Sombra do Entorno (DSM)"
-                      : "Sombra Própria"}
+                        : "Sombra do vizinho"
+                      : "Sombra do próprio prédio"}
                 </p>
                 <p className="text-[10px] text-[#52605B] mt-0.5 leading-snug">
                   {estadoHorario === "sol"
-                    ? `Incidência direta às ${horaFormatada}h na fachada ${nomeOrient.toLowerCase()}, superando a linha do horizonte.`
+                    ? `Às ${horaFormatada}, o sol bate direto na fachada ${nomeOrient.toLowerCase()}.`
                     : estadoHorario === "bloqueado"
-                      ? `O sol estaria na fachada às ${horaFormatada}h, mas é interceptado por obstáculo real a ${formatarNumero(obstaculoDirecional?.distancia ?? principalObs?.distancia, 0)}m.`
-                      : `Às ${horaFormatada}h o sol está atrás do plano da fachada (${Math.round(azReal)}°), entregando luz difusa.`}
+                      ? `Às ${horaFormatada}, o sol bateria na janela, mas há um obstáculo a ${formatarNumero(obstaculoDirecional?.distancia ?? principalObs?.distancia, 0)} m.`
+                      : `Às ${horaFormatada}, o sol está atrás do prédio. A janela recebe só claridade.`}
                 </p>
               </div>
             </div>
 
             {solInterpolado && (
-              <div className="grid grid-cols-3 gap-1.5 mt-2.5 pt-2 border-t border-black/5 text-center">
+              <details className="mt-2.5 border-t border-black/5 pt-2">
+              <summary className="cursor-pointer text-[11px] font-semibold text-[#52605B]">
+                Detalhes técnicos
+              </summary>
+              <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
                 <div className="rounded-lg bg-white/80 px-1.5 py-1">
                   <p className="text-[8px] font-bold uppercase text-[#7A8883]">Azimute</p>
                   <p className="text-[11px] font-mono font-black text-[#18221F]">
@@ -3388,6 +3574,7 @@ export default function SimuladorSombreamento3D({
                   </p>
                 </div>
               </div>
+              </details>
             )}
           </div>
 

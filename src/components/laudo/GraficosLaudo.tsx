@@ -522,9 +522,10 @@ export function PlantaEntorno({
                 y={(-p.profundidadeMetros / 2) * S}
                 width={p.larguraMetros * S}
                 height={p.profundidadeMetros * S}
+                rx={p.tipo === "arvore" ? (p.larguraMetros / 2) * S : undefined}
                 transform={`translate(${x} ${y}) rotate(${p.azimuteGraus})`}
-                fill="#A86A78"
-                stroke="#6E3C48"
+                fill={p.tipo === "arvore" ? "#8DB489" : "#A86A78"}
+                stroke={p.tipo === "arvore" ? "#3F6B3F" : "#6E3C48"}
                 strokeDasharray="4 3"
               />
             );

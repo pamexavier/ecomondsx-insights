@@ -747,7 +747,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const avisoPredios = p.resumoPredios && (
     <p className="aviso">
-      <b>Cenário simulado com prédio adicionado manualmente:</b> {p.resumoPredios}. O sol, a carta
+      <b>Entorno alterado manualmente:</b> {p.resumoPredios}. O sol, a carta
       solar e o entorno deste relatório consideram esse cenário.
     </p>
   );
@@ -2242,7 +2242,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       </div>
     )),
     p.resumoPredios
-      ? "Com base nesta análise, com prédio simulado"
+      ? "Com base nesta análise, com o entorno alterado manualmente"
       : "Com base nos dados desta análise",
   );
 
