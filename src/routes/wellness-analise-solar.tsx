@@ -4602,7 +4602,7 @@ export default function VectorZoneamento() {
                           Tipologia
                         </span>
                         <strong className="mt-0.5 block font-semibold text-[#18221F]">
-                          {form.tipoImovel} · {labelModalidade}
+                          {[form.tipoImovel, labelModalidade].filter(Boolean).join(" · ")}
                         </strong>
                       </div>
                     )}
