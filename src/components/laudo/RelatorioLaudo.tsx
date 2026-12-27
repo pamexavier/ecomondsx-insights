@@ -62,7 +62,6 @@ import {
   LIMITE_INCIDENCIA_VECTORX_GRAUS,
   verificarCoberturaAngularPerfil,
 } from "@/utils/duracaoSolar";
-import type { FaixaEstacao } from "@/utils/janelaParede";
 import {
   calcularAnaliseSolComodo,
   calcularAnguloObstrucaoMedioFachada,
@@ -183,10 +182,6 @@ export type RelatorioLaudoProps = {
   anoRelevo: number | null;
   mesRelevo?: number | null;
   relevoAntigo: boolean;
-  /** Ponto da parede usado no cálculo, em palavras. */
-  descricaoJanela?: string | null;
-  /** Estações em que o sol muda muito ao longo da parede (só quando a janela não foi marcada). */
-  estacoesIncertas?: FaixaEstacao[];
   coberturaMascara?: number | null;
   cotaBaseM?: number | null;
   prediosSimulados: PredioSimulado[];
@@ -1247,35 +1242,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     <>
       <Secao titulo={`Sol direto na fachada, janela a ${n1(p.alturaJanelaM)} m`}>
         <HorasDeSol estacoes={estacoes} />
-        {(p.descricaoJanela || (p.relevoAntigo && p.anoRelevo)) && (
-          <p className="nota">
-            {p.descricaoJanela && `Ponto calculado: ${p.descricaoJanela}. `}
-            {p.relevoAntigo &&
-              p.anoRelevo &&
-              `O mapa de alturas é de ${p.anoRelevo}: prédios e árvores que mudaram depois podem alterar estes horários.`}
-          </p>
-        )}
       </Secao>
-      {Boolean(p.estacoesIncertas?.length) && (
-        <p className="aviso">
-          <b>O sol muda bastante ao longo desta parede.</b> Horas por dia, conforme o lugar da janela:{" "}
-          {p.estacoesIncertas!
-            .map(
-              (e) =>
-                `${e.nome}, de ${n1(e.minHoras)} a ${n1(e.maxHoras)} h${
-                  e.inicioTexto && e.fimTexto ? ` (${e.inicioTexto}–${e.fimTexto})` : ""
-                }`,
-            )
-            .join("; ")}
-          . Marque a posição da janela para um resultado mais certo.
-        </p>
-      )}
-      {!coberturaPerfil.completa && (
-        <p className="aviso">
-          Faltam medidas de altura em parte do entorno ({listar(coberturaPerfil.direcoesFaltantes).toLowerCase()}).
-          Nessas direções o cálculo não vê obstáculos, então a janela pode receber menos sol.
-        </p>
-      )}
       <Secao titulo="Por turno do dia">
         <div className="rolar">
           <Tabela

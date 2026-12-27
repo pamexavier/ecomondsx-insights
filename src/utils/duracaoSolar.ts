@@ -8,8 +8,6 @@
 export const LIMITE_INCIDENCIA_VECTORX_GRAUS = 85;
 
 export interface PerfilHorizonteBasico {
-  /** O mapa não tem altura na maior parte desta direção: pode haver obstáculo que ele não mostra. */
-  medidaIncompleta?: boolean;
   referenciaNaoEncontrada?: boolean;
   azimute?: number;
   anguloObstrucaoGraus?: number | null;
@@ -643,7 +641,6 @@ export function verificarCoberturaAngularPerfil(
       (p) =>
         p &&
         !p.referenciaNaoEncontrada &&
-        !p.medidaIncompleta &&
         typeof p.azimute === "number" &&
         typeof p.anguloObstrucaoGraus === "number",
     )
