@@ -76,6 +76,23 @@ export const PREMISSAS_SOLAR = {
   potenciaPainelReferenciaKw: 0.4, // Painel padrão 400 Wp da Google Solar API
 };
 
+/** Tarifas residenciais conferidas em 27/12/2026, sem impostos. Rever a cada reajuste. */
+const TARIFAS_LOCAIS: Record<
+  string,
+  { tarifaKwh: number; fonteKwh: string; tarifaM3: number; fonteM3: string }
+> = {
+  "porto alegre-rs": {
+    tarifaKwh: 1.0, // B1 convencional: TUSD 0,615 + TE 0,389, vigente desde 22/11/2026
+    fonteKwh: "CEEE Equatorial, desde 22/11/2026, sem impostos",
+    tarifaM3: 5.5, // preço básico da água, Decreto 23.639/2026; esgoto não entra na economia
+    fonteM3: "água, DMAE 2026, sem esgoto",
+  },
+};
+
+export function tarifasDoMunicipio(municipio?: string | null, uf?: string | null) {
+  return TARIFAS_LOCAIS[`${String(municipio ?? "").trim()}-${String(uf ?? "").trim()}`.toLowerCase()];
+}
+
 const CHAVES_AREA_TELHADO = [
   "groundAreaMeters2", "ground_area_meters2",
   "areaTelhadoProjecaoM2", "area_telhado_projecao_m2",
@@ -261,7 +278,12 @@ export function obterAreaTelhadoComOrigem(
 export function calcularEconomiaAgua(
   precipitacaoMmAno: number | string | null | undefined,
   areaTelhadoRefM2: number = 100,
-  opcoes?: { moradores?: number; demandaNaoPotavelM3Ano?: number },
+  opcoes?: {
+    moradores?: number;
+    demandaNaoPotavelM3Ano?: number;
+    tarifaM3?: number;
+    fonteM3?: string;
+  },
 ) {
   const chuva = num(precipitacaoMmAno);
   const area = num(areaTelhadoRefM2);
@@ -271,6 +293,7 @@ export function calcularEconomiaAgua(
   const volumeCaptavelM3Ano =
     (chuva * area * P.coefEscoamento * P.eficienciaFiltroDescarte) / 1000;
 
+  const tarifaM3 = opcoes?.tarifaM3 ?? P.tarifaM3;
   const moradores = opcoes?.moradores ?? P.moradoresReferencia;
   const demandaNaoPotavelM3Ano =
     opcoes?.demandaNaoPotavelM3Ano ??
@@ -289,7 +312,7 @@ export function calcularEconomiaAgua(
     demandaNaoPotavelM3Ano,
     limitadoPelaDemanda,
     coberturaDemandaPct,
-    economiaAnualEstimada: m3Ano * P.tarifaM3,
+    economiaAnualEstimada: m3Ano * tarifaM3,
     alertaChuva:
       chuva > P.chuvaAnualAtipicaMm
         ? `Chuva anual de ${formatarNumero(chuva, 0)} mm está acima do esperado para a região; revise a série da estação.`
@@ -299,7 +322,7 @@ export function calcularEconomiaAgua(
       `Telhado ${formatarNumero(area, 0)} m² (projeção horizontal)`,
       `Escoamento ${formatarNumero(P.coefEscoamento, 2)} · filtro/descarte ${formatarNumero(P.eficienciaFiltroDescarte, 2)}`,
       `Demanda não potável ${formatarNumero(demandaNaoPotavelM3Ano, 0)} m³/ano (${moradores} moradores × ${P.litrosNaoPotavelPessoaDia} L/dia)`,
-      `Tarifa ${formatarMoeda(P.tarifaM3)}/m³`,
+      `Tarifa ${formatarMoeda(tarifaM3)}/m³ (${opcoes?.fonteM3 ?? "valor de referência"})`,
     ],
     textoImpacto: limitadoPelaDemanda
       ? "O telhado capta mais do que a casa usa em descarga, limpeza e rega; o excedente transborda da cisterna."
@@ -415,6 +438,7 @@ export function normalizarPotencialFotovoltaico(
 export function calcularEconomiaSolar(
   geracaoKwhAcAno: number | string,
   consumoAnualKwh?: number | null,
+  opcoes?: { tarifaKwh?: number; fonteKwh?: string },
 ) {
   const geracaoAc = num(geracaoKwhAcAno);
   if (!geracaoAc || geracaoAc <= 0) return null;
@@ -426,7 +450,8 @@ export function calcularEconomiaSolar(
       : S.consumoCasaKwhAno;
   const limitadoPeloConsumo = geracaoAc > consumoRef;
   const aproveitada = Math.min(geracaoAc, consumoRef);
-  const tarifaLiquida = S.tarifaKwh * S.fatorAproveitamentoLei14300;
+  const tarifaKwh = opcoes?.tarifaKwh ?? S.tarifaKwh;
+  const tarifaLiquida = tarifaKwh * S.fatorAproveitamentoLei14300;
   const economiaAnualEstimada = aproveitada * tarifaLiquida;
   const economiaMensalEstimada = economiaAnualEstimada / 12;
   const casasAbastecidasAno = geracaoAc / S.consumoCasaKwhAno;
@@ -440,7 +465,7 @@ export function calcularEconomiaSolar(
     casasAbastecidasAno,
     premissas: [
       `Base líquida AC (PR ${Math.round(S.fatorDcParaAc * 100)}%)`,
-      `Tarifa ${formatarMoeda(S.tarifaKwh)}/kWh · aproveitamento ${Math.round(S.fatorAproveitamentoLei14300 * 100)}% (Lei 14.300/Fio B)`,
+      `Tarifa ${formatarMoeda(tarifaKwh)}/kWh (${opcoes?.fonteKwh ?? "valor de referência"}) · aproveitamento ${Math.round(S.fatorAproveitamentoLei14300 * 100)}% (Lei 14.300/Fio B)`,
       limitadoPeloConsumo
         ? `Limitada ao consumo residencial de referência (${formatarNumero(consumoRef / 12, 0)} kWh/mês)`
         : `Atende ~${Math.round((geracaoAc / consumoRef) * 100)}% do consumo de referência (${formatarNumero(consumoRef / 12, 0)} kWh/mês)`,

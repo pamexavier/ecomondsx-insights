@@ -52,8 +52,12 @@
   color: #18221f;
   font-size: 11pt;
 }
+.vxr .manchete span {
+  display: block;
+}
 .vxr .topo .fim {
-  margin-left: auto;
+  flex: 1;
+  min-width: 0;
   text-align: right;
 }
 .vxr h1,

@@ -278,6 +278,8 @@ export function montarMateriais(
   opcoes?: {
     temSolVerao?: boolean;
     periodoSolVerao?: "manhãs" | "tardes" | "manhãs e fins de tarde";
+    /** Casa ou cobertura: o telhado é do imóvel e entra na lista. */
+    comTelhado?: boolean;
   },
 ): MaterialLaudo[] {
   const g = grupoFachada(azimute);
@@ -305,6 +307,19 @@ export function montarMateriais(
           ? "Reduz a perda de calor interno no inverno e evita condensação superficial."
           : "Amortece a onda de calor externo e estabiliza a temperatura interna.",
     },
+    ...(opcoes?.comTelhado
+      ? [
+          {
+            categoria: "Cobertura",
+            nome: "Telhado claro com forro ou laje e isolamento (manta, lã ou EPS)",
+            especificacao: /^[12]/.test(String(dados?.zona ?? ""))
+              ? "Transmitância U ≤ 2,30 W/(m²·K)"
+              : "Transmitância U ≤ 2,30 W/(m²·K) com telhado claro; U ≤ 1,50 com telhado escuro",
+            beneficio:
+              "É a parte da casa que mais recebe sol no verão. O isolamento segura o calor e reduz a perda no inverno.",
+          },
+        ]
+      : []),
     {
       categoria: "Vidros e esquadrias",
       nome:
