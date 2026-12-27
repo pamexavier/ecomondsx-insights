@@ -523,3 +523,22 @@ test("30: a cobertura só aparece nos materiais quando o telhado é do imóvel",
   assert.ok(nomes({ comTelhado: true }).includes("Cobertura"));
   assert.ok(!nomes({ comTelhado: false }).includes("Cobertura"));
 });
+
+test("31: sem obstáculo medido, a página de andares não fala em bloqueio nem garante os andares de baixo", () => {
+  const { calcularComparacaoAndares } = loadTsModule("src/utils/comparacaoAndares.ts");
+  const perfil = Array.from({ length: 36 }, (_, i) => ({
+    azimute: i * 10,
+    anguloObstrucaoGraus: 0,
+    distanciaObstaculoMetros: null,
+    alturaObstaculoAcimaDoSoloMetros: null,
+  }));
+  const base = { lat: -30.0125, lng: -51.1646, uf: "RS", azimuteFachada: 356, andarAtual: 5, alturaJanelaM: 16.5 };
+  const livre = calcularComparacaoAndares({ ...base, perfilHorizonte: perfil });
+  const textos = livre.linhasAndares.map((l) => l.observacao);
+  assert.ok(textos.every((t) => !/bloqueio/.test(t)));
+  assert.match(textos[0], /não medida/);
+  assert.match(livre.frasePrincipal, /nada tapa o sol/);
+  // Obstáculo com ângulo e sem altura não é céu livre
+  const comObst = perfil.map((p, i) => (i < 3 ? { ...p, anguloObstrucaoGraus: 30 } : p));
+  assert.doesNotMatch(calcularComparacaoAndares({ ...base, perfilHorizonte: comObst }).frasePrincipal, /nada tapa/);
+});
