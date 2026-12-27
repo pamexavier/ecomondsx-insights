@@ -15,7 +15,11 @@ import {
   type Modelo3DDsm,
   type PredioMaquete,
 } from "@/utils/entornoMaquete";
-import { calcularIncidenciaFachada, obstruidoPeloPerfil } from "@/utils/duracaoSolar";
+import {
+  calcularIncidenciaFachada,
+  encontrarPontoBloqueador,
+  obstruidoPeloPerfil,
+} from "@/utils/duracaoSolar";
 
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
@@ -299,6 +303,50 @@ export function criarRemocao(
     distanciaM,
     ativo: true,
   };
+}
+
+/**
+ * Depois de uma retirada, o que ainda faz sombra nas horas que continuam bloqueadas. Sem isso,
+ * a pessoa vê a árvore sumir e as horas iguais, sem saber que há outra atrás dela.
+ */
+export function oQueAindaBloqueia(
+  horas: { azimute: number; elevacao: number }[],
+  perfil: any[] | null | undefined,
+  entorno: EntornoMaquete | null,
+  lat: number,
+  lng: number,
+  observador?: { x: number; y: number } | null,
+  alturaJanelaM?: number,
+  alturaBaseM?: number,
+): string[] {
+  const vizinhos = [
+    ...(entorno?.predios ?? []).map((item) => ({ tipo: "predio" as const, item })),
+    ...(entorno?.arvores ?? []).map((item) => ({ tipo: "arvore" as const, item })),
+  ].map((alvo) => criarRemocao(alvo, lat, lng, observador));
+  const nomes = new Set<string>();
+  for (const { azimute, elevacao } of horas) {
+    const item: any = encontrarPontoBloqueador(
+      azimute,
+      elevacao,
+      perfil,
+      alturaJanelaM,
+      alturaBaseM,
+    );
+    const x = Number(item?.ponto?.x ?? NaN);
+    const y = Number(item?.ponto?.y ?? NaN);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    let perto: RemocaoEntorno | null = null;
+    let menor = FOLGA_M;
+    for (const v of vizinhos) {
+      const d = distanciaAoAnel(x, y, v.anel);
+      if (d < menor) {
+        menor = d;
+        perto = v;
+      }
+    }
+    nomes.add(perto?.nome ?? `Obstáculo a ${Math.round(Number(item.distanciaObstaculoMetros))} m`);
+  }
+  return [...nomes];
 }
 
 /** Tira do desenho o que foi retirado (pelo centro de cada volume). */

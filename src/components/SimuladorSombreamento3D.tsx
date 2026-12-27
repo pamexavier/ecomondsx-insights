@@ -38,6 +38,7 @@ import {
   criarRemocao,
   desnivelDoTerreno,
   filtrarEntornoRetirado,
+  oQueAindaBloqueia,
   podeRetirarDoEntorno,
   type RemocaoEntorno,
 } from "@/utils/remocoesEntorno";
@@ -1261,6 +1262,36 @@ export default function SimuladorSombreamento3D({
       })),
     [amostrasEstacao, avaliarEstadoNoInstante],
   );
+
+  const avisoRetirada = useMemo(() => {
+    if (!remocoesAtivas.length) return null;
+    const bloqueadas = timelineHoras.filter((h) => h.estado === "bloqueado");
+    const nomes = oQueAindaBloqueia(
+      bloqueadas,
+      perfilHorizonte,
+      entornoVisivel,
+      latNum,
+      lngNum,
+      observadorMapa,
+      alturaJanelaSim,
+      alturaBaseInicial,
+    );
+    if (!nomes.length) return null;
+    const horas = bloqueadas.map((h) => `${h.hora}h`).join(", ");
+    const quando = `${estacao === "Primavera" ? "Na" : "No"} ${ROTULO_ESTACAO[estacao].toLowerCase()}`;
+    return `${quando}, ainda há sombra às ${horas}: ${nomes.join("; ")}. Se algum não existe mais, retire também.`;
+  }, [
+    remocoesAtivas,
+    timelineHoras,
+    perfilHorizonte,
+    entornoVisivel,
+    latNum,
+    lngNum,
+    observadorMapa,
+    alturaJanelaSim,
+    alturaBaseInicial,
+    estacao,
+  ]);
 
   const resumoEstacoes = useMemo(() => {
     const out: Record<
@@ -3116,6 +3147,9 @@ Janela a {formatarNumero(alturaJanelaSim, 1)} m · {rotuloAndarAtual}
                     </button>
                   </span>
                 ))}
+                {avisoRetirada && (
+                  <p className="basis-full text-xs leading-snug text-[#52605B]">{avisoRetirada}</p>
+                )}
               </div>
             )}
 

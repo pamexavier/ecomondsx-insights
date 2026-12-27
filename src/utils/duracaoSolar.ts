@@ -231,7 +231,7 @@ export function janelaAngularDoPerfil(
   return Math.max(1.5, Math.min(8.5, Math.round(passo * 0.85 * 10) / 10));
 }
 
-function encontrarPontoBloqueador(
+export function encontrarPontoBloqueador(
   azimuteSol: number,
   elevacaoSol: number,
   perfil: PerfilHorizonteBasico[] | null | undefined,
