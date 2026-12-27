@@ -62,7 +62,6 @@ const COR = {
   parque: hex("#B4D0A3"),
   mata: hex("#A3C095"),
   tronco: hex("#8A6A4E"),
-  galho: hex("#A08669"),
   imovel: hex("#D0694A"),
   cobertura: hex("#E8957A"),
   destaque: hex("#F2B632"),
@@ -71,6 +70,7 @@ const PAREDES = ["#FBF9F4", "#F4EFE5", "#EDEEE9", "#F7F2EA", "#E9E6DD"].map(hex)
 const TELHAS = ["#D9BFA8", "#CFB49E", "#DEC8B4"].map(hex);
 const COPAS = ["#7FA86F", "#8FB67A", "#6F9A68", "#9ABD80"].map(hex);
 const COPAS_CADUCAS = ["#B5BE72", "#C2C47C", "#A9B56B"].map(hex);
+const COPAS_SECAS = ["#C6AE86", "#BFA27A", "#CDB994"].map(hex);
 
 /* ───────────────────────── Aparência (luz, janelas) ───────────────────────── */
 
@@ -679,7 +679,6 @@ export function criarMaquete(Cesium: any, viewer: any, p: ParamsMaquete): Contro
       const r = Math.max(1, a.copaM / 2);
       const h = Math.max(2, a.alturaM);
       const s = sorteio(x, y, 3) * 10;
-      const nua = a.ciclo === "deciduous" && estacao === "Inverno";
       const zCopa = h * (a.leve ? 0.26 : 0.34);
       const chave = `a${i}`;
       const cores: Array<[string, Cor]> = [];
@@ -689,44 +688,29 @@ export function criarMaquete(Cesium: any, viewer: any, p: ParamsMaquete): Contro
       };
       const tronco = new Malha();
       const rt = Math.max(0.16, a.copaM / 26);
-      if (nua) {
-        tronco.haste([x, y, 0], [x, y, h * 0.55], rt, rt * 0.6);
-        for (let k = 0; k < 7; k++) {
-          const t = (k / 7) * Math.PI * 2 + s;
-          const z0 = h * (0.34 + 0.03 * k);
-          tronco.haste(
-            [x, y, z0],
-            [x + Math.cos(t) * r * 0.8, y + Math.sin(t) * r * 0.8, Math.min(h, z0 + h * 0.42)],
-            rt * 0.5,
-            0.04,
-            4,
+      const paleta =
+        a.ciclo !== "deciduous" ? COPAS : estacao === "Inverno" ? COPAS_SECAS : COPAS_CADUCAS;
+      const verde = new Malha();
+      const hz = (h - zCopa) / 2;
+      if (a.leve) {
+        copa(verde, [x, y, zCopa + hz], r, hz, s);
+      } else {
+        tronco.haste([x, y, 0], [x, y, zCopa + hz * 0.6], rt, rt * 0.7);
+        peca("t", tronco, COR.tronco);
+        copa(verde, [x, y, zCopa + hz * 1.12], r * 0.78, hz * 0.88, s);
+        for (let k = 0; k < 3; k++) {
+          const t = s + (k * Math.PI * 2) / 3;
+          const d = r * 0.42;
+          copa(
+            verde,
+            [x + Math.cos(t) * d, y + Math.sin(t) * d, zCopa + hz * (0.72 + 0.12 * k)],
+            r * 0.58,
+            hz * 0.62,
+            s + k + 1,
           );
         }
-        peca("t", tronco, COR.galho);
-      } else {
-        const paleta = a.ciclo === "deciduous" ? COPAS_CADUCAS : COPAS;
-        const verde = new Malha();
-        const hz = (h - zCopa) / 2;
-        if (a.leve) {
-          copa(verde, [x, y, zCopa + hz], r, hz, s);
-        } else {
-          tronco.haste([x, y, 0], [x, y, zCopa + hz * 0.6], rt, rt * 0.7);
-          peca("t", tronco, COR.tronco);
-          copa(verde, [x, y, zCopa + hz * 1.12], r * 0.78, hz * 0.88, s);
-          for (let k = 0; k < 3; k++) {
-            const t = s + (k * Math.PI * 2) / 3;
-            const d = r * 0.42;
-            copa(
-              verde,
-              [x + Math.cos(t) * d, y + Math.sin(t) * d, zCopa + hz * (0.72 + 0.12 * k)],
-              r * 0.58,
-              hz * 0.62,
-              s + k + 1,
-            );
-          }
-        }
-        peca("c", verde, paleta[Math.floor(sorteio(x, y, 4) * paleta.length)]);
       }
+      peca("c", verde, paleta[Math.floor(sorteio(x, y, 4) * paleta.length)]);
       alvos.set(chave, { alvo: { tipo: "arvore", item: a }, cores });
     });
     return pecas;
