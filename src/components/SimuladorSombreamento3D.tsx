@@ -2235,6 +2235,11 @@ export default function SimuladorSombreamento3D({
                     mapaPredios={mapaPredios}
                     onTentarEntorno={() => setTentativaEntorno((n) => n + 1)}
                     poligonoImovel={poligonoImovelLL}
+                    onVerNaMaquete={() => {
+                      setLadoALado(false);
+                      setModoMaquete(true);
+                      setCamadaMapa("google3d");
+                    }}
                     onFallbackSatelite={() => {
                       const prox = temSateliteRGB ? "satelite" : "tecnico";
                       setLadoALado(false);
