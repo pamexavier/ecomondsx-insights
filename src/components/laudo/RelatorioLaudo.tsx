@@ -375,8 +375,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const nomeMarca = p.marca?.nomeEscritorio?.trim() || "";
   const registro = p.marca?.registroProfissional?.trim() || "";
-  const logo = p.marca?.logoDataUrl || "";
-  const propria = Boolean(nomeMarca || logo);
+  // "EcomindsX" ou "Vector-X" no campo de marca é a própria casa: mantém logo e contato
+  const marcaDaCasa = /^(ecominds?[\s-]?x|vector[\s-]?x)$/i.test(nomeMarca) && !registro;
+  const logo = marcaDaCasa ? "" : p.marca?.logoDataUrl || "";
+  const propria = !marcaDaCasa && Boolean(nomeMarca || logo);
 
   const topo = (texto: string) => (
     <header className="topo">
@@ -536,7 +538,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const grupo = grupoFachada(p.azimuteFachada);
   const perfil = PERFIL_FACHADA[grupo];
   const solCurtoNoVerao =
-    grupo === "norte" && durVerao <= 4.5 && Math.max(durOutono, durInverno, durPrimavera) >= 6;
+    grupo === "norte" &&
+    durVerao <= 4.5 &&
+    Math.max(durOutono, durPrimavera) >= 6 &&
+    // Com vizinho tapando o sol de inverno, a frase "sol longo no inverno" seria falsa
+    durInverno >= Math.max(4.5, durVerao + 1);
 
   const andarTexto =
     p.andar > 0
@@ -556,7 +562,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           nenhum: "Luz difusa, sem sol direto",
         }[turno];
 
-  const manchete = [
+  const partesManchete = [
     fraseSolManchete,
     p.risco
       ? { alto: "com atenção à umidade no inverno", moderado: "com cuidado com a umidade no inverno", baixo: "com baixo risco de parede fria" }[
@@ -564,8 +570,14 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         ]
       : "",
   ]
-    .filter(Boolean)
-    .join(", ");
+    .filter(Boolean);
+  // Quebra fixa: por conta própria, o texto podia quebrar só na captura do PDF e cobrir os números
+  const manchete = partesManchete.map((parte, i) => (
+    <span key={parte}>
+      {parte}
+      {i < partesManchete.length - 1 ? ", " : ""}
+    </span>
+  ));
 
   const estacao = p.clima?.estacao ?? null;
   const mediaTempInmet =
@@ -584,7 +596,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       : temDuracaoContinua
         ? Math.abs(maxDur - minDur) < 0.15
           ? formatarDuracaoHorasBr(maxDur)
-          : `${n1(minDur)} a ${formatarDuracaoHorasBr(maxDur)}`
+          : `${minDur < 0.05 ? "0" : n1(minDur)} a ${formatarDuracaoHorasBr(maxDur)}`
         : minDur === maxDur
           ? horarios(maxDur)
           : `${minDur} a ${horarios(maxDur)}`;
@@ -1077,15 +1089,14 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                   : turno === "tarde"
                     ? "O sol direto chega à tarde"
                     : duracoesEstacoes && baseManchete.length
-                      ? MANCHETE_PERIODO_SOL[classificarPeriodosSol(baseManchete).periodo].replace(
-                          "Sol direto",
-                          "O sol direto chega",
-                        )
+                      ? `Ao longo do ano, o sol direto chega ${MANCHETE_PERIODO_SOL[
+                          classificarPeriodosSol(baseManchete).periodo
+                        ].replace("Sol direto ", "")}`
                       : "O sol direto aparece em vários momentos do dia"
               }${
                 semSol.length
                   ? `, mas não ${listar(semSol.map((s) => (s === "primavera" ? "na primavera" : `no ${s}`)))}.`
-                  : " em todas as estações."
+                  : ". Há sol direto em todas as estações."
               }`
         }${
           percentualSolContinuo != null
@@ -1485,6 +1496,15 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         sem essa medição, o relatório não usa a cota de elevação no lugar.
         {p.relevoAntigo &&
           ` Edificações ou árvores alteradas desde ${p.anoRelevo} não aparecem: confira no Simulador 3D Real e em vistoria.`}
+        {!p.exemploFicticio &&
+          principal?.pico?.distanciaObstaculoMetros != null &&
+          principal.pico.distanciaObstaculoMetros < 5 && (
+            <b>
+              {" "}
+              O principal obstáculo está a menos de 5 m da janela: pode ser muro, árvore ou parte do próprio
+              imóvel. Confira no local, porque ele muda bastante o resultado.
+            </b>
+          )}
         {!p.mapaAereo && p.entornoPlanta && " © OpenStreetMap contributors."}
       </p>
     </>,
@@ -1633,6 +1653,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             linhas={montarMateriais(p.dados, p.azimuteFachada, {
               temSolVerao: sulComSolVerao,
               periodoSolVerao: descSulVerao?.periodo,
+              comTelhado: !p.telhadoCompartilhado,
             }).map((m) => [
               <b key="c">{m.categoria}</b>,
               m.nome,
@@ -2012,7 +2033,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const f = p.fotovoltaico;
   const kwhAno = positivo(f?.geracaoAnualMaximaKwh);
   const kwhMes = positivo(f?.geracaoMensalMediaKwh);
-  const reaisSolar = positivo(p.economiaSolar?.economiaAnualEstimada);
+  const reaisSolar = kwhAno == null ? null : positivo(p.economiaSolar?.economiaAnualEstimada);
   const reaisAgua = positivo(p.economiaAgua?.economiaAnualEstimada);
   const soma = (reaisSolar ?? 0) + (reaisAgua ?? 0);
   const m3 = valido(p.economiaAgua?.m3Ano) ? p.economiaAgua.m3Ano : null;
@@ -2026,8 +2047,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       : null;
   const sazonalidade = fluxo && (
     <Secao
-      titulo={`Sazonalidade solar (kWh/kW por mês${
-        valido(p.fluxoSolar?.mediaAnualKwhKw) ? `; ${n0(p.fluxoSolar.mediaAnualKwhKw)} no ano` : ""
+      titulo={`Sol que chega ao telhado (kWh/kW por mês, antes das perdas${
+        valido(p.fluxoSolar?.mediaAnualKwhKw)
+          ? `; média do telhado: ${n0(p.fluxoSolar.mediaAnualKwhKw)} no ano`
+          : ""
       })`}
     >
       <GraficoBarras
@@ -2051,9 +2074,24 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       ? [["Telhado total (Solar API)", `${n0(f.areaTotalTelhadoM2)} m²`]]
       : []),
     ...(positivo(f?.rendimentoEspecificoKwhKwp)
-      ? [["Rendimento", `${n0(f.rendimentoEspecificoKwhKwp)} kWh/kWp por ano`]]
+      ? [
+          [
+            "Rendimento",
+            `${n0(f.rendimentoEspecificoKwhKwp)} kWh/kWp por ano, onde cabem os painéis${
+              f.fatorDcParaAcAplicado < 1
+                ? `, já com ${Math.round((1 - f.fatorDcParaAcAplicado) * 100)}% de perdas`
+                : ""
+            }`,
+          ],
+        ]
       : []),
   ];
+  // A economia se limita ao consumo da casa: mostra quantos painéis bastam para ele
+  const consumoRefAno = positivo(p.economiaSolar?.consumoReferenciaKwhAno);
+  const paineisParaConsumo =
+    p.economiaSolar?.limitadoPeloConsumo && consumoRefAno && kwhAno && positivo(f?.maxPaineis)
+      ? Math.ceil((consumoRefAno / kwhAno) * f.maxPaineis)
+      : null;
   const notaSolar = f
     ? `Energia: base líquida AC (PR de ${Math.round((f.fatorDcParaAcAplicado ?? 0.85) * 100)}% sobre ${f.baseOriginalFonte || "DC"}).`
     : "";
@@ -2130,6 +2168,14 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               cabecalho={["Energia solar", ""]}
               linhas={[
                 ...linhasSolar,
+                ...(paineisParaConsumo && consumoRefAno
+                  ? [
+                      [
+                        "Para esta conta",
+                        `Consumo de ${n0(consumoRefAno / 12)} kWh por mês; cerca de ${paineisParaConsumo} painéis bastam`,
+                      ],
+                    ]
+                  : []),
                 [
                   "Economia estimada",
                   reaisSolar ? (
@@ -2172,9 +2218,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             {notaSolar} {premissas(p.economiaSolar, 1, 3)}{" "}
             {p.economiaAgua && `Água: ${premissas(p.economiaAgua, 0, 5)} `}
             Valores anuais arredondados com tarifa constante; não descontam custo de instalação nem manutenção.
+            {reaisAgua ? " A água supõe cisterna que atravesse os períodos secos." : ""} Troque pelas tarifas e pelo
+            consumo da sua conta para ajustar.
           </p>
         </>,
-        "Google Solar, Lei 14.300 e ABNT NBR 15527",
+        f ? "Google Solar, Lei 14.300 e ABNT NBR 15527" : "ABNT NBR 15527",
       );
 
   /* ── Plano de ação ── */
@@ -2307,7 +2355,10 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const blocoSumario = (
     <Secao titulo="Neste relatório">
-      <div className="sum">
+      <div
+        className="sum"
+        style={{ ["--linhas" as string]: Math.ceil((p.paginas.length - 1) / 2) }}
+      >
         {p.paginas.slice(1).map((x) => (
           <a key={x.id} href={`#${x.id}`}>
             {x.nome}
@@ -2329,7 +2380,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             {p.endereco}. {andarTexto}, fachada {fachada}. Zona Bioclimática {p.zona}.
           </p>
           {avisoTeste}
-          <h2>{manchete}</h2>
+          <h2 className="manchete">{manchete}</h2>
           <Numeros
             itens={[
               ["Zona bioclimática", p.zona, "ABNT NBR 15220-3:2024"],

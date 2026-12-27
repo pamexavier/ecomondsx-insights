@@ -48,6 +48,7 @@ import {
   formatarMoeda,
   calcularEconomiaAgua,
   calcularEconomiaSolar,
+  tarifasDoMunicipio,
   telhadoEhCompartilhado,
   normalizarPotencialFotovoltaico,
   obterAreaTelhadoComOrigem,
@@ -3324,11 +3325,15 @@ export default function VectorZoneamento() {
     form.tipoImovel,
     andarAnalise,
   );
+  const tarifas = tarifasDoMunicipio(
+    dadosBioclimaticos?.municipio || form.cidade,
+    dadosBioclimaticos?.uf || form.uf,
+  );
   const economiaAgua = telhadoCompartilhado
     ? null
-    : calcularEconomiaAgua(chuvaMilimetros, areaTelhado.areaM2);
+    : calcularEconomiaAgua(chuvaMilimetros, areaTelhado.areaM2, tarifas);
   const economiaSolar = potencialFotovoltaico && !telhadoCompartilhado
-    ? calcularEconomiaSolar(potencialFotovoltaico.geracaoAnualMaximaKwh)
+    ? calcularEconomiaSolar(potencialFotovoltaico.geracaoAnualMaximaKwh, null, tarifas)
     : null;
 
   const exportarPDF = async () => {

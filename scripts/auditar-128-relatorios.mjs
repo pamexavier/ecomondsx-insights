@@ -383,7 +383,7 @@ try {
             if (capa && maxAno >= 0.1) {
               const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
               const maxFmt = durMod.formatarDuracaoHorasBr(maxAno);
-              const faixa = maxAno - minAno < 0.15 ? maxFmt : `${f1(minAno)} a ${maxFmt}`;
+              const faixa = maxAno - minAno < 0.15 ? maxFmt : `${minAno < 0.05 ? "0" : f1(minAno)} a ${maxFmt}`;
               if (!capa.texto.includes(faixa)) fail("R10_faixa_capa", `esperado "${faixa}"`);
 
               // Nenhum horário mensal (>= 5 min) fora do que a página "Quando o sol entra" anuncia

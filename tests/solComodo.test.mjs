@@ -480,3 +480,46 @@ test("27: divisão do sol no cômodo segue o primeiro obstáculo de cada raio", 
     assert.equal(pen.ladoParedeLateral, lado);
   }
 });
+
+test("28: inverno com pouco sol é dito como pouco, e a maior interrupção é a citada", () => {
+  const { descreverPerfilSolarPorIntervalos } = loadTsModule("src/components/laudo/conteudoLaudo.ts", {
+    "@/utils/calculosBioclimaticos": {
+      formatarMoeda: (v) => String(v),
+      formatarNumero: (v, c = 1) => Number(v).toFixed(c).replace(".", ","),
+    },
+  });
+  const iv = (a, b) => {
+    const f = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
+    return { inicioMin: a, fimMin: b, inicioTexto: f(a), fimTexto: f(b) };
+  };
+  const texto = (horas, intervalos) =>
+    descreverPerfilSolarPorIntervalos({
+      azimute: 78,
+      estacoes: [
+        { chave: "Verao", nome: "Verão", duracaoHoras: 4, intervalos: [iv(485, 727)] },
+        { chave: "Inverno", nome: "Inverno", duracaoHoras: horas, intervalos },
+      ],
+    }).perfilTexto;
+  assert.match(texto(0.9, [iv(484, 491), iv(508, 553)]), /No inverno, é pouco: cerca de 0,9 h por dia, até 09h13\./);
+  assert.match(texto(3, [iv(480, 490), iv(500, 560), iv(640, 720)]), /entre 09h20 e 10h40/);
+});
+
+test("29: tarifas de Porto Alegre entram na conta e as outras cidades ficam na referência", () => {
+  const c = loadTsModule("src/utils/calculosBioclimaticos.ts");
+  const poa = c.tarifasDoMunicipio("Porto Alegre", "RS");
+  const solar = c.calcularEconomiaSolar(8102, null, poa);
+  assert.ok(Math.abs(solar.economiaAnualEstimada - 4800 * 1.0 * 0.85) < 0.01);
+  const agua = c.calcularEconomiaAgua(1495, 62, poa);
+  assert.ok(Math.abs(agua.economiaAnualEstimada - 54.75 * 5.5) < 0.01);
+  assert.equal(c.tarifasDoMunicipio("Canoas", "RS"), undefined);
+  assert.match(c.calcularEconomiaSolar(8102, null, undefined).premissas.join(" "), /valor de referência/);
+});
+
+test("30: a cobertura só aparece nos materiais quando o telhado é do imóvel", () => {
+  const { montarMateriais } = loadTsModule("src/components/laudo/conteudoLaudo.ts", {
+    "@/utils/calculosBioclimaticos": { formatarMoeda: String, formatarNumero: String },
+  });
+  const nomes = (o) => montarMateriais({ zona: 2 }, 78, o).map((m) => m.categoria);
+  assert.ok(nomes({ comTelhado: true }).includes("Cobertura"));
+  assert.ok(!nomes({ comTelhado: false }).includes("Cobertura"));
+});
