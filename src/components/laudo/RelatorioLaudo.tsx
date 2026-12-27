@@ -1119,7 +1119,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           <div>
             <h3>Como ler</h3>
             <p>
-              O centro é o céu acima da casa e a borda é o horizonte. A parte verde é o que a janela
+              O centro é o céu acima do imóvel e a borda é o horizonte. A parte verde é o que a janela
               enxerga. A faixa cinza é o céu tapado por prédios ou árvores.
             </p>
             {(
@@ -1464,7 +1464,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                     ? `${n1(s.pico.alturaObstaculoAcimaDoSoloMetros)}\u00a0m`
                     : "–",
                 ),
-                s.origem.rotulo,
+                // Ângulo zero: nada acima da linha da janela nessa direção
+                s.pico && s.pico.anguloObstrucaoGraus <= 0 ? "Céu livre" : s.origem.rotulo,
                 forte(
                   textoPerda
                     ? textoPerda

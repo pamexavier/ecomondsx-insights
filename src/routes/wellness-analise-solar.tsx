@@ -516,7 +516,17 @@ function SeletorLocalizacao({
                 centroMapaRef.current = coordenadas;
                 mapa.panTo(location);
                 mapa.setZoom(19);
-                moverPino(coordenadas, true);
+                const componentes = resultados[0].address_components || [];
+                const temRua = componentes.some((c: any) => c.types?.includes("route"));
+                moverPino(coordenadas, !temRua);
+                // Completa rua, bairro, cidade e UF mesmo quando a pessoa não escolheu uma sugestão
+                if (temRua)
+                  callbacksRef.current.onLocalSelecionado({
+                    ponto: coordenadas,
+                    placeId: resultados[0].place_id || "",
+                    componentes,
+                    endereco: resultados[0].formatted_address || logradouro,
+                  });
               }
             },
           );
@@ -3079,7 +3089,7 @@ export default function VectorZoneamento() {
     if (typeof window !== "undefined" && window.innerWidth >= 768) {
       precarregarCesium();
     }
-    const enderecoCompleto = `${form.logradouro}, ${form.numero}${
+    const enderecoCompleto = `${form.logradouro}${form.numero ? ", " + form.numero : ""}${
       form.bairro ? " - " + form.bairro : ""
     }, ${form.cidade} - ${form.uf}, Brasil`;
 
@@ -3549,6 +3559,16 @@ export default function VectorZoneamento() {
   );
 
   const temPaginaEntorno = leituraSolar.pontosComDado > 0;
+  // Mesma média dos 12 meses que o relatório mostra; sem ela, usa a do serviço
+  const mesesClima = climaInmetLaudo?.estacao?.meses ?? [];
+  const mesesComUmidade = mesesClima.filter((m) => m.umidadePct != null);
+  const temperaturaPainel = mesesClima.length
+    ? mesesClima.reduce((s, m) => s + m.tempMedia, 0) / mesesClima.length
+    : (dadosBioclimaticos?.temp_media ?? dadosBioclimaticos?.temperatura_media ?? null);
+  const umidadePainel = mesesComUmidade.length
+    ? mesesComUmidade.reduce((s, m) => s + Number(m.umidadePct), 0) / mesesComUmidade.length
+    : (dadosBioclimaticos?.umidade_media ?? null);
+
   const temPaginaClima = Boolean(climaInmetLaudo && riscoCondensacaoLaudo);
   const ambientesWellnessAtivos = useMemo(
     () => ambientesWellness.filter((ambiente) => ambiente.config.ativo),
@@ -3703,7 +3723,7 @@ export default function VectorZoneamento() {
               uf={form.uf}
               fachada={form.fachada}
               andar={form.andar}
-              modalidade={form.modalidade}
+              modalidade={form.finalidadeAnalise === "projeto" ? form.modalidade : undefined}
             />
           </div>
         </div>
@@ -4383,7 +4403,11 @@ export default function VectorZoneamento() {
                   ? "Projeto / antes de construir"
                   : "Imóvel existente";
               const labelModalidade =
-                form.modalidade === "reforma" ? "Reforma" : "Obra nova";
+                form.finalidadeAnalise !== "projeto"
+                  ? ""
+                  : form.modalidade === "reforma"
+                    ? "Reforma"
+                    : "Obra nova";
 
               return (
                 <div className="bg-white border border-[#DCE2DD] rounded-2xl p-4 space-y-3.5 text-sm text-[#4A5853]">
@@ -4619,6 +4643,7 @@ export default function VectorZoneamento() {
               onClick={() => {
                 setAlturaJanelaSimulada(null);
                 setDadosBioclimaticos(null);
+                setLocalConfirmado(false);
                 setForm({
                   cep: "",
                   logradouro: "",
@@ -4977,25 +5002,20 @@ export default function VectorZoneamento() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EEF2EF] text-[11px] font-mono text-[#52605B] w-full">
-                      {(dadosBioclimaticos.temp_media ??
-                        dadosBioclimaticos.temperatura_media) != null && (
+                      {temperaturaPainel != null && (
                         <span>
                           T. méd:{" "}
                           <strong className="text-[#18221F]">
-                            {formatarNumero(
-                              dadosBioclimaticos.temp_media ??
-                                dadosBioclimaticos.temperatura_media,
-                              1,
-                            )}
+                            {formatarNumero(temperaturaPainel, 1)}
                             °C
                           </strong>
                         </span>
                       )}
-                      {dadosBioclimaticos.umidade_media != null && (
+                      {umidadePainel != null && (
                         <span>
                           · UR:{" "}
                           <strong className="text-[#18221F]">
-                            {formatarNumero(dadosBioclimaticos.umidade_media, 0)}%
+                            {formatarNumero(umidadePainel, 0)}%
                           </strong>
                         </span>
                       )}

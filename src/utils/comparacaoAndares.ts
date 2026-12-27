@@ -91,6 +91,11 @@ export function calcularComparacaoAndares(params: {
       null,
     );
 
+  const lidos = perfilBase.filter(
+    (p) => p && !p.referenciaNaoEncontrada && typeof p.anguloObstrucaoGraus === "number",
+  );
+  const ceuLivre = lidos.length > 0 && lidos.every((p) => (p.anguloObstrucaoGraus ?? 0) <= 0);
+
   const linhasAndares: LinhaComparacaoAndar[] = andares.map((andar) => {
     const alt = Math.max(
       1.5,
@@ -152,6 +157,11 @@ export function calcularComparacaoAndares(params: {
         observacao = "Andar analisado neste relatório";
       } else if (Number.isFinite(altObst) && altObst > 0 && alt >= altObst) {
         observacao = `Acima do obstáculo principal medido (${formatarAltura(altObst)})`;
+      } else if (ceuLivre) {
+        observacao =
+          andar > andarRef
+            ? "Sem obstáculo medido"
+            : "Pode ter sombra de vizinhos baixos (não medida)";
       } else if (andar > andarRef) {
         observacao = "Ângulo de bloqueio reduzido (estimativa)";
       } else {
@@ -192,9 +202,18 @@ export function calcularComparacaoAndares(params: {
     frasePrincipal = `No ${primeiro.andar}º andar (${formatarAltura(primeiro.alturaJanelaM)}), o sol direto é de ${formatarDuracaoHorasBr(primeiro.invernoH)} em junho e ${formatarDuracaoHorasBr(primeiro.veraoH)} em dezembro.`;
   }
 
+  // Sem obstáculo no andar analisado, o relevo não diz a altura dos vizinhos mais baixos
+  if (!exemploFicticio && ceuLivre && primeiro) {
+    frasePrincipal = `No ${andarRef}º andar, nada tapa o sol desta fachada. Nos andares acima, a conta é a mesma${
+      primeiro.andar < andarRef
+        ? "; nos de baixo, vizinhos mais baixos podem fazer sombra que esta leitura não mede"
+        : ""
+    }.`;
+  }
+
   const notaMetodologica = exemploFicticio
     ? "No exemplo ilustrativo, cada andar foi recalculado diretamente sobre os volumes 3D do quarteirão (passo solar de 1 minuto, alturas de 3,0 m por pavimento). O andar destacado coincide com os números das demais páginas."
-    : "Estimativa baseada no perfil de obstáculos medido no andar analisado (passo de 1 minuto, projeção de 3,0 m por pavimento). Como cada direção guarda apenas o obstáculo de maior ângulo visto do andar analisado, prédios mais altos ao fundo podem aparecer ao subir. O serviço de relevo suporta múltiplas alturas na mesma leitura em uma próxima atualização.";
+    : "Estimativa baseada no perfil de obstáculos medido no andar analisado (passo de 1 minuto, projeção de 3,0 m por pavimento). Como cada direção guarda apenas o obstáculo de maior ângulo visto do andar analisado, prédios mais altos ao fundo podem aparecer ao subir.";
 
   return {
     ehEstimativa: !exemploFicticio,
