@@ -26,7 +26,7 @@ function carregar(rel, mocks = {}) {
   return mod.exports;
 }
 
-const { gerarDossieComparativo, paredeSoInterna } = carregar(
+const { gerarDossieComparativo, paredeSoInterna, exigenciaDoClima } = carregar(
   "src/utils/analiseComparativaMateriais.ts",
   { jspdf: { jsPDF: class {} } },
 );
@@ -95,4 +95,32 @@ test("parede com face externa cimentícia segue como fachada", () => {
   const d = gerarDossieComparativo(bloco, cimenticia, poa, "", []);
   assert.equal(d.avisoParedeInterna, null);
   assert.equal(d.impactosFisicos.length, 2);
+});
+
+test("a nota de telhado muda com a zona e é menor onde o clima exige mais", () => {
+  const telhado = (nome, u, ct) => ({ ...parede(nome, nome, u, ct), categoria: "Coberturas" });
+  const comum = telhado("Laje + telhado cerâmico", 1.64, 185);
+  const isolado = telhado("Telha sanduíche PUR", 0.59, 230);
+  const nota = (zona, subzona) => {
+    const cidade = { id: 0, nome: "Cidade sem cadastro", uf: "XX", zona, subzona };
+    const d = gerarDossieComparativo(comum, isolado, cidade, "", []);
+    assert.equal(d.vencedorGeral, "B");
+    assert.equal(d.scoreB, 10);
+    return d.scoreA;
+  };
+  const amena = nota(3, "A");
+  assert.ok(amena - nota(1, "R") > 1, "zona fria deve pesar mais que a amena");
+  assert.ok(amena - nota(6, "B") > 1, "zona muito quente deve pesar mais que a amena");
+  assert.notEqual(nota(1, "R"), nota(2, "M"));
+});
+
+test("exigência do clima fica entre 0 e 1", () => {
+  assert.equal(exigenciaDoClima(20, 24), 0);
+  assert.equal(exigenciaDoClima(-5, 45), 1);
+});
+
+test("concreto sem isolamento não passa na frente da parede isolada em zona amena", () => {
+  const concreto = parede("Concreto", "Concreto maciço 10 cm", 4.68, 240);
+  const cidade = { id: 0, nome: "Cidade sem cadastro", uf: "XX", zona: 3, subzona: "B" };
+  assert.equal(gerarDossieComparativo(concreto, cimenticia, cidade, "", []).vencedorGeral, "B");
 });
