@@ -153,12 +153,9 @@ export function ExemploRelatorioHome() {
   ];
 
   return (
-    <article
-      aria-labelledby="exemplo-relatorio-titulo"
-      className="overflow-hidden rounded-2xl border border-[#D7E0D9] bg-white"
-    >
-      <div className="grid lg:grid-cols-12">
-        <figure className="relative lg:col-span-8">
+    <article aria-labelledby="exemplo-relatorio-titulo">
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-center lg:gap-10">
+        <figure className="relative overflow-hidden rounded-2xl border border-[#D7E0D9] lg:col-span-8">
           {HORAS.map((h) => (
             <img
               key={h}
@@ -181,7 +178,7 @@ export function ExemploRelatorioHome() {
           </figcaption>
         </figure>
 
-        <div className="flex flex-col justify-between gap-8 px-5 pt-4 pb-10 sm:px-7 sm:pt-5 lg:col-span-4 lg:gap-6 lg:py-7">
+        <div className="flex flex-col gap-8 lg:col-span-4">
           <div>
             <h2
               id="exemplo-relatorio-titulo"
@@ -191,8 +188,11 @@ export function ExemploRelatorioHome() {
             </h2>
             <p className="mt-4 text-base leading-relaxed text-[#18221F]">
               Em 21 de junho, esta janela do {Q.andar}º andar recebe{" "}
-              <strong>{porExtenso(exemplo.horasComVizinhos)} de sol</strong>. Os vizinhos tiram{" "}
-              <strong>{porExtenso(exemplo.perdidas)}</strong>.
+              <strong className="whitespace-nowrap">
+                {porExtenso(exemplo.horasComVizinhos)} de sol
+              </strong>
+              . Os vizinhos tiram{" "}
+              <strong className="whitespace-nowrap">{porExtenso(exemplo.perdidas)}</strong>.
             </p>
           </div>
 
@@ -232,14 +232,13 @@ export function ExemploRelatorioHome() {
         </div>
       </div>
 
-      <div className="grid border-t border-[#D7E0D9] sm:grid-cols-3 sm:divide-x sm:divide-[#D7E0D9]">
+      <div className="mt-12 grid gap-10 sm:grid-cols-3 sm:gap-6 lg:mt-14 lg:gap-8">
         {paineis.map((p) => (
-          <figure
-            key={p.titulo}
-            className="border-b border-[#D7E0D9] last:border-b-0 sm:border-b-0"
-          >
-            <div className="aspect-[4/3] overflow-hidden bg-[#EEF3F0]">{p.conteudo}</div>
-            <figcaption className="px-5 py-4">
+          <figure key={p.titulo}>
+            <div className="aspect-[4/3] overflow-hidden rounded-2xl border border-[#D7E0D9] bg-[#EEF3F0]">
+              {p.conteudo}
+            </div>
+            <figcaption className="mt-4">
               <h3 className="text-sm font-semibold text-[#18221F]">{p.titulo}</h3>
               <p className="mt-1 text-sm leading-relaxed text-[#55635D]">{p.texto}</p>
             </figcaption>
