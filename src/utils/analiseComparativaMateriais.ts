@@ -182,6 +182,8 @@ export type DossieComparativoCompleto = {
   emComum: string[];
   /** Preenchido quando nenhum critério tem vencedor. */
   avisoEmpate: string | null;
+  /** Preenchido quando algum dos dois é parede só para divisória interna. */
+  avisoParedeInterna: string | null;
   checklistObra: string[];
   zonaResumo: {
     codigo: string;
@@ -253,6 +255,25 @@ function detectarCategoria(a: Material): "Paredes" | "Coberturas" | "Vidros" | "
   if (/parede|alvenaria|drywall/.test(cat)) return "Paredes";
   return "Outro";
 }
+
+/**
+ * Chapa de gesso nas duas faces: sistema de divisória interna, que não pode ficar exposto à
+ * chuva. As contas de sol e os limites da NBR 15575 para parede externa não valem para ele.
+ */
+export function paredeSoInterna(material: Material): boolean {
+  if (detectarCategoria(material) !== "Paredes") return false;
+  const camadas = textoCampo(material, "composicao_exata").split("+").map((c) => c.trim());
+  const chapaDeGesso = /^(chapa|placa)( de)? gesso/i;
+  return (
+    camadas.length > 1 &&
+    chapaDeGesso.test(camadas[0]) &&
+    chapaDeGesso.test(camadas[camadas.length - 1])
+  );
+}
+
+/** A nota é calculada em relação ao melhor valor da dupla, não a uma escala fixa. */
+export const EXPLICACAO_NOTA =
+  "A nota compara só estes dois materiais. Se você trocar um deles, a nota do outro pode mudar.";
 
 /** Diferença relativa até a qual dois valores são tratados como iguais (critério do Vector-X). */
 const MARGEM_EMPATE = 0.05;
@@ -408,6 +429,9 @@ export function gerarDossieComparativo(
 
   const nomeA = nomeMaterial(a);
   const nomeB = nomeMaterial(b);
+  const internaA = paredeSoInterna(a);
+  const internaB = paredeSoInterna(b);
+  const temParedeInterna = internaA || internaB;
 
   const uA = numeroCampo(a.u_w_m2k);
   const uB = numeroCampo(b.u_w_m2k);
@@ -497,7 +521,7 @@ export function gerarDossieComparativo(
         vencedor: vencLsg,
       });
     }
-  } else if (uA !== null && uB !== null) {
+  } else if (!temParedeInterna && uA !== null && uB !== null) {
     // Envoltória opaca (Parede 20 m² ou Cobertura 40 m²): temperatura sol-ar no verão
     const areaRef = categoria === "Coberturas" ? 40 : 20;
     const tempSolAr =
@@ -533,7 +557,7 @@ export function gerarDossieComparativo(
   }
 
   // Temperatura superficial interna no inverno / risco de mofo (ISO 13788) — adaptado à Zona
-  if (uA !== null && uB !== null) {
+  if (!temParedeInterna && uA !== null && uB !== null) {
     if (ehZonaMuitoQuente && tempExtInverno >= 18) {
       // Em zonas 5 e 6 o inverno frio é inexistente; simulamos diferencial térmico com ar-condicionado (T_int 23 °C vs T_ext projeto)
       const tIntAc = 23;
@@ -615,17 +639,19 @@ export function gerarDossieComparativo(
 
   // Sem cidade escolhida não há zona, então não há limite a verificar.
   const fonteLimites =
-    "valores da edição de 2021, zonas de 2024 conforme projeto de emenda do LabEEE/UFSC";
+    "edição de 2021, com as zonas de 2024 conforme o projeto da Emenda 1; confira o texto final na ABNT";
 
-  if (cidade && categoria === "Paredes") {
+  if (cidade && categoria === "Paredes" && !(internaA && internaB)) {
+    const seExterna = (interna: boolean, status: StatusConformidade) =>
+      interna ? "N/A" : status;
     if (uA !== null && uB !== null) {
       conformidade.push({
         criterio: `Transmitância térmica de parede externa (U) · ${labelZona}`,
         referencia: ehZonaFria
           ? `≤ 2,7 W/m²K (NBR 15575-4, ${fonteLimites})`
           : `≤ 3,7 W/m²K com absortância até 0,6; ≤ 2,5 acima disso (NBR 15575-4, ${fonteLimites})`,
-        statusA: avaliarUParede(uA, zonaNum),
-        statusB: avaliarUParede(uB, zonaNum),
+        statusA: seExterna(internaA, avaliarUParede(uA, zonaNum)),
+        statusB: seExterna(internaB, avaliarUParede(uB, zonaNum)),
         nota: ehZonaFria
           ? "Acima do limite, a norma pede avaliação por simulação computacional."
           : "\"Atenção\" = só atende com pintura externa clara (absortância até 0,6).",
@@ -638,8 +664,8 @@ export function gerarDossieComparativo(
           zonaNum >= 5
             ? `Sem exigência nas zonas 5 e 6 (NBR 15575-4, ${fonteLimites})`
             : `≥ 130 kJ/m²K nas zonas 1 a 4 (NBR 15575-4, ${fonteLimites})`,
-        statusA: avaliarCtParede(ctA, zonaNum),
-        statusB: avaliarCtParede(ctB, zonaNum),
+        statusA: seExterna(internaA, avaliarCtParede(ctA, zonaNum)),
+        statusB: seExterna(internaB, avaliarCtParede(ctB, zonaNum)),
         nota:
           zonaNum >= 5
             ? "O critério não se aplica a esta zona."
@@ -750,8 +776,10 @@ export function gerarDossieComparativo(
 
   const scoreA = pesoTotal > 0 ? Math.round((ptsA / pesoTotal) * 100) / 10 : 7.5;
   const scoreB = pesoTotal > 0 ? Math.round((ptsB / pesoTotal) * 100) / 10 : 7.5;
+  // Divisória interna e parede de fachada não disputam o mesmo lugar na obra
+  const usosDiferentes = internaA !== internaB;
   const vencedorGeral: "A" | "B" | "empate" =
-    Math.abs(scoreA - scoreB) < 0.3 ? "empate" : scoreA > scoreB ? "A" : "B";
+    usosDiferentes || Math.abs(scoreA - scoreB) < 0.3 ? "empate" : scoreA > scoreB ? "A" : "B";
 
   const venceA = placar.some((i) => i.vencedor === "A");
   const venceB = placar.some((i) => i.vencedor === "B");
@@ -763,8 +791,16 @@ export function gerarDossieComparativo(
       : "ficam muito próximos, com diferença pequena no total";
 
   const nomeVencedor = vencedorGeral === "A" ? nomeA : nomeB;
-  const tituloVeredito =
-    vencedorGeral === "empate"
+  const nomeInterna = internaA ? nomeA : nomeB;
+  const nomeExterna = internaA ? nomeB : nomeA;
+  const avisoParedeInterna = !temParedeInterna
+    ? null
+    : usosDiferentes
+      ? `${nomeInterna} tem gesso dos dois lados: é parede para dentro de casa e não pode ser usada como fachada. Por isso não mostramos aqui o calor do sol nem o risco de mofo.`
+      : "Os dois têm gesso dos dois lados: são paredes para dentro de casa e não podem ser usados como fachada. Por isso não mostramos aqui o calor do sol, o risco de mofo nem os limites para parede externa.";
+  const tituloVeredito = usosDiferentes
+    ? `Para fachada, só serve: ${nomeExterna}`
+    : vencedorGeral === "empate"
       ? "Empate técnico — escolha conforme prioridade de obra e orçamento"
       : `${nomeVencedor} entrega melhor desempenho técnico para este cenário`;
 
@@ -772,8 +808,9 @@ export function gerarDossieComparativo(
     ? `${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}${clima ? ` · T_máx ${formatarNumeroBr(clima.tempMaxVerao, 1)} °C / T_mín ${formatarNumeroBr(clima.tempMinInverno, 1)} °C INMET${clima.ajusteAltitudeC ? " ajustado à altitude" : ""}` : ""})`
     : "cenário bioclimático brasileiro padrão (selecione uma cidade para personalizar)";
 
-  const resumoExecutivo =
-    vencedorGeral === "empate"
+  const resumoExecutivo = usosDiferentes
+    ? `${nomeInterna} é parede interna, então não há vencedor geral. As notas (${formatarNumeroBr(scoreA, 1)} para A e ${formatarNumeroBr(scoreB, 1)} para B) comparam só os números de isolamento e inércia.`
+    : vencedorGeral === "empate"
       ? `Avaliando ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeA} (${formatarNumeroBr(scoreA, 1)}/10) e ${nomeB} (${formatarNumeroBr(scoreB, 1)}/10) ${leituraEmpate}.`
       : `Para ${contextoLocal}${orientacao ? ` na fachada ${orientacao}` : ""}, ${nomeVencedor} atingiu ${formatarNumeroBr(Math.max(scoreA, scoreB), 1)}/10 contra ${formatarNumeroBr(Math.min(scoreA, scoreB), 1)}/10 do concorrente, pelos critérios de pontuação do Vector-X, que não substituem a verificação de norma.`;
 
@@ -826,6 +863,11 @@ export function gerarDossieComparativo(
     if (custoA) quandoEscolherA.push(`Faixa de custo: ${custoA}`);
     if (custoB) quandoEscolherB.push(`Faixa de custo: ${custoB}`);
   }
+
+  const usoInterno = "Paredes dentro de casa, como a divisória entre dois cômodos";
+  if (internaA && internaB) emComum.push(usoInterno);
+  else if (internaA) quandoEscolherA.unshift(usoInterno);
+  else if (internaB) quandoEscolherB.unshift(usoInterno);
 
   const outrosCriterios =
     categoria === "Coberturas"
@@ -903,6 +945,7 @@ export function gerarDossieComparativo(
     quandoEscolherB,
     emComum,
     avisoEmpate,
+    avisoParedeInterna,
     checklistObra,
     zonaResumo: zonaInfo
       ? {
@@ -972,6 +1015,7 @@ export function exportarDossiePdfAvancado(
 
   let y = 0;
   let paginaAtual = 1;
+  let secao = 0;
 
   const desenharRodape = () => {
     pdf.setDrawColor(220, 229, 221);
@@ -1071,14 +1115,23 @@ export function exportarDossiePdfAvancado(
   pdf.text("/ 10", boxX + 8.5, y + 28);
   pdf.text("/ 10", boxX + 34.5, y + 28);
 
-  y += 45;
+  y += 43;
+  pdf.setFont("helvetica", "normal");
+  pdf.setTextColor(...muted);
+  y = escreverParagrafo(pdf, EXPLICACAO_NOTA, margin, y, contentW, 7.5);
+  if (dossie.avisoParedeInterna) {
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(...terracotta);
+    y = escreverParagrafo(pdf, dossie.avisoParedeInterna, margin, y + 1, contentW, 8.5);
+  }
+  y += 5;
 
   // Seção 1: Simulação Física Real (Impacto no Dia a Dia)
   if (dossie.impactosFisicos.length > 0) {
     pdf.setTextColor(...green);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
-    pdf.text("1. Simulação Física no Dia a Dia (Impacto Estimado)", margin, y);
+    pdf.text(`${++secao}. Simulação Física no Dia a Dia (Impacto Estimado)`, margin, y);
     y += 6;
 
     for (const card of dossie.impactosFisicos) {
@@ -1118,7 +1171,7 @@ export function exportarDossiePdfAvancado(
     pdf.setTextColor(...green);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
-    pdf.text("2. Placar Técnico Lado a Lado", margin, y);
+    pdf.text(`${++secao}. Placar Técnico Lado a Lado`, margin, y);
     y += 6;
 
     for (const item of dossie.placar) {
@@ -1166,7 +1219,7 @@ export function exportarDossiePdfAvancado(
     pdf.setTextColor(...green);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
-    pdf.text("3. Verificação pela NBR 15575 (zonas da NBR 15220-3:2024)", margin, y);
+    pdf.text(`${++secao}. Verificação pela NBR 15575 (zonas da NBR 15220-3:2024)`, margin, y);
     y += 6;
 
     pdf.setFillColor(245, 246, 242);
@@ -1206,7 +1259,7 @@ export function exportarDossiePdfAvancado(
   pdf.setTextColor(...green);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(11);
-  pdf.text("4. Guia de Decisão & Recomendações de Obra", margin, y);
+  pdf.text(`${++secao}. Guia de Decisão & Recomendações de Obra`, margin, y);
   y += 6;
 
   pdf.setFontSize(8.5);
@@ -1257,7 +1310,7 @@ export function exportarDossiePdfAvancado(
   pdf.setTextColor(...green);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(11);
-  pdf.text("5. Fichas Técnicas, Fontes e Rastreabilidade", margin, y);
+  pdf.text(`${++secao}. Fichas Técnicas, Fontes e Rastreabilidade`, margin, y);
   y += 7;
 
   [a, b].forEach((material, index) => {
@@ -1300,7 +1353,7 @@ export function exportarDossiePdfAvancado(
   pdf.setTextColor(...muted);
   escreverParagrafo(
     pdf,
-    "Nota técnica: estudo orientativo gerado com base na ABNT NBR 15220-3:2024, NBR 15575, ISO 13788, séries climatológicas do INMET e fichas técnicas. Limites da NBR 15575 conforme projeto de emenda; confira a edição publicada antes de usar em laudo. Recomenda-se compatibilização pelo responsável técnico em projeto executivo.",
+    "Nota técnica: estudo orientativo gerado com base na ABNT NBR 15220-3:2024, NBR 15575, ISO 13788, séries climatológicas do INMET e fichas técnicas. Limites da NBR 15575: edição de 2021, com as zonas de 2024 conforme o projeto da Emenda 1; confira o texto final na ABNT antes de usar em laudo. Recomenda-se compatibilização pelo responsável técnico em projeto executivo.",
     margin,
     y,
     contentW,

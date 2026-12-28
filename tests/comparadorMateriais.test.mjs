@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import ts from "typescript";
+
+function carregar(rel, mocks = {}) {
+  const arquivo = path.join(process.cwd(), rel);
+  const { outputText } = ts.transpileModule(fs.readFileSync(arquivo, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+  const mod = { exports: {} };
+  const req = (spec) => {
+    if (spec in mocks) return mocks[spec];
+    const alvo = spec.replace(/^@\//, "src/");
+    return alvo.endsWith(".json")
+      ? JSON.parse(fs.readFileSync(alvo, "utf8"))
+      : carregar(`${alvo}.ts`, mocks);
+  };
+  vm.runInThisContext(`(function(require,module,exports){${outputText}\n})`)(req, mod, mod.exports);
+  return mod.exports;
+}
+
+const { gerarDossieComparativo, paredeSoInterna } = carregar(
+  "src/utils/analiseComparativaMateriais.ts",
+  { jspdf: { jsPDF: class {} } },
+);
+
+const parede = (nome, composicao, u, ct) => ({
+  id: nome,
+  categoria: "Paredes",
+  nome_simples: nome,
+  composicao_exata: composicao,
+  u_w_m2k: u,
+  ct_kj_m2k: ct,
+});
+const bloco = parede(
+  "Bloco",
+  "Argamassa 2,5 cm + Bloco Cerâmico 14 cm + Argamassa 2,5 cm",
+  1.73,
+  161,
+);
+const drywall = parede(
+  "Drywall",
+  "Chapa Gesso 12,5 mm + Lã de Vidro 75 mm + Chapa Gesso 12,5 mm",
+  0.48,
+  19,
+);
+const drywall2 = parede(
+  "Drywall 100",
+  "Chapa de gesso 12,5 mm + Lã de vidro 100 mm + Chapa de gesso 12,5 mm",
+  0.37,
+  19.6,
+);
+const cimenticia = parede(
+  "Cimentícia",
+  "Placa de gesso 1,25 cm + Lã de rocha 9 cm + Placa cimentícia 1 cm",
+  0.41,
+  33,
+);
+const poa = { id: 1, nome: "Porto Alegre", uf: "RS", zona: 2, subzona: "R" };
+
+test("só gesso nas duas faces conta como parede interna", () => {
+  assert.equal(paredeSoInterna(drywall), true);
+  assert.equal(paredeSoInterna(drywall2), true);
+  assert.equal(paredeSoInterna(cimenticia), false);
+  assert.equal(paredeSoInterna(bloco), false);
+});
+
+test("drywall não vence como fachada nem recebe conta de sol ou limite de parede externa", () => {
+  const d = gerarDossieComparativo(bloco, drywall, poa, "", []);
+  assert.equal(d.vencedorGeral, "empate");
+  assert.match(d.tituloVeredito, /só serve: Bloco/);
+  assert.ok(d.avisoParedeInterna);
+  assert.equal(d.impactosFisicos.length, 0);
+  assert.ok(d.conformidade.length > 0);
+  for (const linha of d.conformidade) {
+    assert.equal(linha.statusA, "Atende");
+    assert.equal(linha.statusB, "N/A");
+  }
+});
+
+test("dois drywalls: sem limite de parede externa", () => {
+  const d = gerarDossieComparativo(drywall, drywall2, poa, "", []);
+  assert.equal(d.conformidade.length, 0);
+  assert.equal(d.impactosFisicos.length, 0);
+});
+
+test("parede com face externa cimentícia segue como fachada", () => {
+  const d = gerarDossieComparativo(bloco, cimenticia, poa, "", []);
+  assert.equal(d.avisoParedeInterna, null);
+  assert.equal(d.impactosFisicos.length, 2);
+});
