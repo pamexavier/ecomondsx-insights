@@ -66,7 +66,7 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
     titulo: "Telha cerâmica vs Telha sanduíche PUR",
     destaque: "Qual barra mais calor entrando pelo telhado?",
     matchA: /telha cer[aâ]mica/i,
-    matchB: /sandu[ií]che/i,
+    matchB: /sandu[ií]che PUR/i,
   },
   {
     id: "controle-solar-vs-duplo-lowe",
