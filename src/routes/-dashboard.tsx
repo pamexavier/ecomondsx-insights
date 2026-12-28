@@ -174,7 +174,7 @@ export default function Home() {
           <ExemploRelatorioHome />
 
           {/* Próximo passo de quem viu o exemplo: o próprio endereço ou o laboratório */}
-          <div className="mt-8 flex flex-col gap-6 sm:mt-10 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+          <div className="mt-12 flex flex-col gap-6 border-t border-[#D7E0D9] pt-10 lg:mt-14 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
             <div className="max-w-xl">
               <h2 className="text-display text-[clamp(1.5rem,2.2vw,2rem)] font-medium leading-[1.18] tracking-[-0.02em] text-[#18221F]">
                 {LIBERAR_ANALISES
