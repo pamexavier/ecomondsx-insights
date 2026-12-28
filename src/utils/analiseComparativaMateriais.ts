@@ -273,7 +273,27 @@ export function paredeSoInterna(material: Material): boolean {
 
 /** A nota é calculada em relação ao melhor valor da dupla, não a uma escala fixa. */
 export const EXPLICACAO_NOTA =
-  "A nota compara só estes dois materiais. Se você trocar um deles, a nota do outro pode mudar.";
+  "A nota compara só estes dois materiais. Se você trocar um deles, a nota do outro pode mudar. Com a cidade escolhida, a diferença entre eles pesa mais onde o frio ou o calor é mais forte. O que for melhor em tudo fica com 10 em qualquer cidade.";
+
+// Extremos de referência: medianas INMET da subzona mais fria (1R) e da mais quente (6B)
+const TEMP_CONFORTO_INVERNO_C = 20;
+const TEMP_CONFORTO_VERAO_C = 24;
+
+/**
+ * Quanto o clima exige da envoltória, de 0 a 1, comparado à zona mais fria e à mais quente
+ * do país. Critério de pontuação do Vector-X, não é exigência de norma.
+ */
+export function exigenciaDoClima(tempMinInverno: number, tempMaxVerao: number): number {
+  const maisFria = referenciaClimaticaDaZona("1R")?.minInvernoC ?? 8.1;
+  const maisQuente = referenciaClimaticaDaZona("6B")?.maxVeraoC ?? 37.4;
+  const fracao = (valor: number, maximo: number) => Math.min(1, Math.max(0, valor / maximo));
+  const frio = fracao(
+    TEMP_CONFORTO_INVERNO_C - tempMinInverno,
+    TEMP_CONFORTO_INVERNO_C - maisFria,
+  );
+  const calor = fracao(tempMaxVerao - TEMP_CONFORTO_VERAO_C, maisQuente - TEMP_CONFORTO_VERAO_C);
+  return Math.max(frio, calor);
+}
 
 /** Diferença relativa até a qual dois valores são tratados como iguais (critério do Vector-X). */
 const MARGEM_EMPATE = 0.05;
@@ -774,8 +794,19 @@ export function gerarDossieComparativo(
   pontuarMaiorMelhor(tlA, tlB, pesoTL);
   pontuarMaiorMelhor(rwA, rwB, pesoRw);
 
-  const scoreA = pesoTotal > 0 ? Math.round((ptsA / pesoTotal) * 100) / 10 : 7.5;
-  const scoreB = pesoTotal > 0 ? Math.round((ptsB / pesoTotal) * 100) / 10 : 7.5;
+  // Só pesos por zona não bastam: com um critério dominante (telhados), a nota ficava igual em
+  // todo o país. Os pontos perdidos crescem com a exigência do clima da cidade, na mesma
+  // proporção para os dois materiais, então o ajuste não inverte o vencedor.
+  const tempMinCidade = clima?.tempMinInverno ?? tempProjInverno;
+  const tempMaxCidade = clima?.tempMaxVerao ?? tempProjVerao;
+  const exigencia =
+    tempMinCidade !== null && tempMaxCidade !== null
+      ? exigenciaDoClima(tempMinCidade, tempMaxCidade)
+      : 1;
+  const notaFinal = (pts: number) =>
+    pesoTotal > 0 ? Math.round((1 - (1 - pts / pesoTotal) * exigencia) * 100) / 10 : 7.5;
+  const scoreA = notaFinal(ptsA);
+  const scoreB = notaFinal(ptsB);
   // Divisória interna e parede de fachada não disputam o mesmo lugar na obra
   const usosDiferentes = internaA !== internaB;
   const vencedorGeral: "A" | "B" | "empate" =
