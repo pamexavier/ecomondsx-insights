@@ -24,6 +24,7 @@ import { SeletorMateriais, type Material } from "@/components/SeletorMateriais";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
+  EXPLICACAO_NOTA,
   exportarDossiePdfAvancado,
   formatarMetrica,
   formatarNumeroBr,
@@ -52,12 +53,12 @@ type DueloPreset = {
 
 const DUELOS_POPULARES: readonly DueloPreset[] = [
   {
-    id: "alvenaria-vs-drywall-la",
+    id: "alvenaria-vs-cimenticia-la",
     categoria: "Paredes",
-    titulo: "Bloco cerâmico vs Drywall com lã de vidro",
+    titulo: "Bloco cerâmico vs Placa cimentícia com lã de rocha",
     destaque: "Isolamento e inércia térmica lado a lado",
     matchA: /bloco cer[aâ]mico/i,
-    matchB: /drywall.*l[aã]/i,
+    matchB: /placa ciment[ií]cia.*l[aã] de rocha/i,
   },
   {
     id: "ceramica-vs-sanduiche",
@@ -396,7 +397,7 @@ function ComparadorMateriaisPage() {
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-[#526157]">
               Escolha dois materiais e a cidade da obra. A comparação completa aparece na hora, de
-              graça: nota de 0 a 10, calor estimado em Watts/BTU, risco de mofo (ISO 13788),
+              graça: nota de 0 a 10 entre os dois, calor estimado em Watts/BTU, risco de mofo (ISO 13788),
               verificação pela NBR 15575 e checklist de obra.
             </p>
           </div>
@@ -702,7 +703,17 @@ function ComparadorMateriaisPage() {
                       ))}
                     </div>
                   </div>
+                  <p className="mt-4 text-xs text-[#526157]">{EXPLICACAO_NOTA}</p>
                 </div>
+                {dossieCompleto.avisoParedeInterna && (
+                  <p
+                    role="note"
+                    className="flex gap-2 rounded-2xl border border-[#C86D51]/40 bg-[#FBF2EF] p-4 text-sm leading-relaxed text-[#7a3b28]"
+                  >
+                    <CircleAlert size={18} className="mt-0.5 shrink-0" />
+                    <span>{dossieCompleto.avisoParedeInterna}</span>
+                  </p>
+                )}
 
                 {/* 2. Simulação Física Real no Dia a Dia */}
                 {dossieCompleto.impactosFisicos.length > 0 && (
