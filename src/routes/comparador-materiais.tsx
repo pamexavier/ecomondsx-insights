@@ -714,6 +714,15 @@ function ComparadorMateriaisPage() {
                     <span>{dossieCompleto.avisoParedeInterna}</span>
                   </p>
                 )}
+                {dossieCompleto.avisoNorma && (
+                  <p
+                    role="note"
+                    className="flex gap-2 rounded-2xl border border-[#C86D51]/40 bg-[#FBF2EF] p-4 text-sm leading-relaxed text-[#7a3b28]"
+                  >
+                    <CircleAlert size={18} className="mt-0.5 shrink-0" />
+                    <span>{dossieCompleto.avisoNorma}</span>
+                  </p>
+                )}
 
                 {/* 2. Simulação Física Real no Dia a Dia */}
                 {dossieCompleto.impactosFisicos.length > 0 && (
