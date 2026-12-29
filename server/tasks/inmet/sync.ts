@@ -103,13 +103,13 @@ export default defineTask({
             textos.set(pagina, textoDaPaginaDeAviso(await resp.text()));
           }),
         );
-        alertasDefesaCivil = parsearAlertasDefesaCivilRs(html, agora, textos);
-
         const { data: salvos, error: salvosError } = await database
           .from("alertas_inmet")
           .select("id, evento, inicio, fim, link")
           .like("id", "dcrs-%");
         if (salvosError) throw new Error(salvosError.message);
+        alertasDefesaCivil = parsearAlertasDefesaCivilRs(html, agora, textos, salvos ?? []);
+
         const fora = avisosForaDaLista(salvos ?? [], alertasDefesaCivil, html, agora);
         // Só sai antes do prazo se a Defesa Civil tiver retirado a página do aviso.
         const mantidos = await Promise.all(
