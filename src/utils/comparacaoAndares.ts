@@ -84,6 +84,8 @@ export function calcularComparacaoAndares(params: {
   exemploFicticio?: boolean;
   specFicticio?: QuarteiraoFicticioSpec;
   tipo?: TipoComparacaoAndares;
+  /** Altura do obstáculo principal mostrado no relatório, para as páginas não divergirem */
+  alturaObstaculoPrincipalM?: number | null;
 }): ResultadoComparacaoAndares {
   const {
     lat,
@@ -184,7 +186,9 @@ export function calcularComparacaoAndares(params: {
         observacao = "Maior sombra das árvores e prédios à frente";
       }
     } else {
-      const altObst = Number(obstaculoPrincipalReal?.alturaObstaculoAcimaDoSoloMetros);
+      const altObst = Number(
+        params.alturaObstaculoPrincipalM ?? obstaculoPrincipalReal?.alturaObstaculoAcimaDoSoloMetros,
+      );
       if (analisado) {
         observacao = "Andar analisado neste relatório";
       } else if (Number.isFinite(altObst) && altObst > 0 && alt >= altObst) {
