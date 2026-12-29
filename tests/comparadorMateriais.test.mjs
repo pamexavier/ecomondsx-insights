@@ -124,3 +124,21 @@ test("concreto sem isolamento não passa na frente da parede isolada em zona ame
   const cidade = { id: 0, nome: "Cidade sem cadastro", uf: "XX", zona: 3, subzona: "B" };
   assert.equal(gerarDossieComparativo(concreto, cimenticia, cidade, "", []).vencedorGeral, "B");
 });
+
+test("vencedor que passa do limite da norma recebe aviso", () => {
+  const concreto9 = parede("Concreto 9", "Argamassa + Bloco de concreto + Argamassa", 2.72, 209);
+  const semReboco = parede("Sem reboco", "Bloco cerâmico 9x9x24 cm", 2.7, 42);
+  const d = gerarDossieComparativo(concreto9, semReboco, poa, "", []);
+  assert.equal(d.vencedorGeral, "A");
+  assert.match(d.tituloVeredito, /passa do limite da norma/);
+  assert.match(d.avisoNorma, /NBR 15575 para a Zona 2R/);
+  assert.doesNotMatch(gerarDossieComparativo(bloco, semReboco, poa, "", []).tituloVeredito, /limite/);
+});
+
+test("as contas usam a temperatura real da cidade", () => {
+  const cidade = (nome, uf, zona, subzona) => ({ id: 0, nome, uf, zona, subzona });
+  const serra = gerarDossieComparativo(bloco, cimenticia, cidade("São Joaquim", "SC", 1, "R"), "", []);
+  assert.match(serra.impactosFisicos[0].subtitulo, /22,8 °C/);
+  const litoral = gerarDossieComparativo(bloco, cimenticia, cidade("Rio de Janeiro", "RJ", 4, "A"), "", []);
+  assert.equal(litoral.impactosFisicos[1].id, "temperatura-superficie-calor");
+});

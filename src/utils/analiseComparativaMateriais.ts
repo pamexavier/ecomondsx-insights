@@ -184,6 +184,8 @@ export type DossieComparativoCompleto = {
   avisoEmpate: string | null;
   /** Preenchido quando algum dos dois é parede só para divisória interna. */
   avisoParedeInterna: string | null;
+  /** Preenchido quando o vencedor passa do limite de U da norma na zona da cidade. */
+  avisoNorma: string | null;
   checklistObra: string[];
   zonaResumo: {
     codigo: string;
@@ -484,7 +486,7 @@ export function gerarDossieComparativo(
   // ── 1. Simulação Física Real (Impacto no Dia a Dia) ──
   const impactosFisicos: CardImpactoFisico[] = [];
   const tempExtVerao = clima
-    ? Math.max(28, clima.tempMaxVerao)
+    ? clima.tempMaxVerao
     : tempProjVerao !== null
       ? tempProjVerao
       : 34;
@@ -550,7 +552,7 @@ export function gerarDossieComparativo(
         : orientacao === "Oeste"
           ? tempExtVerao + 12
           : tempExtVerao + 8;
-    const deltaT = Math.max(8, tempSolAr - 24);
+    const deltaT = Math.max(1, tempSolAr - 24);
     const wattsA = Math.round(uA * deltaT * areaRef);
     const wattsB = Math.round(uB * deltaT * areaRef);
     const btuDiff = Math.round(Math.abs(wattsA - wattsB) * 3.412);
@@ -578,8 +580,8 @@ export function gerarDossieComparativo(
 
   // Temperatura superficial interna no inverno / risco de mofo (ISO 13788) — adaptado à Zona
   if (!temParedeInterna && uA !== null && uB !== null) {
-    if (ehZonaMuitoQuente && tempExtInverno >= 18) {
-      // Em zonas 5 e 6 o inverno frio é inexistente; simulamos diferencial térmico com ar-condicionado (T_int 23 °C vs T_ext projeto)
+    if (tempExtInverno >= 18) {
+      // Sem frio na cidade não há o que testar no inverno; simulamos diferencial térmico com ar-condicionado (T_int 23 °C vs T_ext projeto)
       const tIntAc = 23;
       // Rsi da NBR 15220-2:2022, Tabela 7: fluxo descendente 0,17 (cobertura) e horizontal 0,13
       const rsi = categoria === "Coberturas" ? 0.17 : 0.13;
@@ -590,7 +592,7 @@ export function gerarDossieComparativo(
       impactosFisicos.push({
         id: "temperatura-superficie-calor",
         titulo: `Temperatura da face interna no calor (Zona ${codigoZona})`,
-        subtitulo: `Ambiente climatizado (23 °C) vs exterior (${formatarNumeroBr(tempExtVerao, 1)} °C) · Sem inverno rigoroso na zona`,
+        subtitulo: `Ambiente climatizado (23 °C) vs exterior (${formatarNumeroBr(tempExtVerao, 1)} °C) · Sem inverno frio na cidade`,
         valorA: `${formatarNumeroBr(tsiA, 1)} °C`,
         valorB: `${formatarNumeroBr(tsiB, 1)} °C`,
         destaque:
@@ -604,7 +606,7 @@ export function gerarDossieComparativo(
       });
     } else {
       const tInt = 20;
-      const tExtSim = Math.min(17, tempExtInverno);
+      const tExtSim = tempExtInverno;
       const tsiA = temperaturaSuperficialInverno(uA, categoria, tInt, tExtSim);
       const tsiB = temperaturaSuperficialInverno(uB, categoria, tInt, tExtSim);
       const diffTsi = Math.abs(tsiA - tsiB);
@@ -829,15 +831,25 @@ export function gerarDossieComparativo(
     : usosDiferentes
       ? `${nomeInterna} tem gesso dos dois lados: é parede para dentro de casa e não pode ser usada como fachada. Por isso não mostramos aqui o calor do sol nem o risco de mofo.`
       : "Os dois têm gesso dos dois lados: são paredes para dentro de casa e não podem ser usados como fachada. Por isso não mostramos aqui o calor do sol, o risco de mofo nem os limites para parede externa.";
+  // A nota só compara os dois: o melhor do par ainda pode passar do limite da norma.
+  const statusVencedor = (i: ItemConformidade) =>
+    vencedorGeral === "A" ? i.statusA : vencedorGeral === "B" ? i.statusB : "N/A";
+  const vencedorForaDaNorma = conformidade.some((i) => statusVencedor(i) === "Crítico");
   const tituloVeredito = usosDiferentes
     ? `Para fachada, só serve: ${nomeExterna}`
     : vencedorGeral === "empate"
       ? "Empate técnico — escolha conforme prioridade de obra e orçamento"
-      : `${nomeVencedor} entrega melhor desempenho técnico para este cenário`;
+      : vencedorForaDaNorma
+        ? `${nomeVencedor} tem a melhor nota, mas passa do limite da norma`
+        : `${nomeVencedor} entrega melhor desempenho técnico para este cenário`;
 
   const contextoLocal = cidade
     ? `${cidade.nome}/${cidade.uf} (Zona ${cidade.zona}${cidade.subzona}${clima ? ` · T_máx ${formatarNumeroBr(clima.tempMaxVerao, 1)} °C / T_mín ${formatarNumeroBr(clima.tempMinInverno, 1)} °C INMET${clima.ajusteAltitudeC ? " ajustado à altitude" : ""}` : ""})`
     : "cenário bioclimático brasileiro padrão (selecione uma cidade para personalizar)";
+
+  const avisoNorma = vencedorForaDaNorma
+    ? `${nomeVencedor} passa do limite de transmitância térmica (U) da NBR 15575 para a ${labelZona}. Antes de escolher, acrescente isolamento ou peça a avaliação por simulação.`
+    : null;
 
   const resumoExecutivo = usosDiferentes
     ? `${nomeInterna} é parede interna, então não há vencedor geral. As notas (${formatarNumeroBr(scoreA, 1)} para A e ${formatarNumeroBr(scoreB, 1)} para B) comparam só os números de isolamento e inércia.`
@@ -977,6 +989,7 @@ export function gerarDossieComparativo(
     emComum,
     avisoEmpate,
     avisoParedeInterna,
+    avisoNorma,
     checklistObra,
     zonaResumo: zonaInfo
       ? {
@@ -1150,10 +1163,11 @@ export function exportarDossiePdfAvancado(
   pdf.setFont("helvetica", "normal");
   pdf.setTextColor(...muted);
   y = escreverParagrafo(pdf, EXPLICACAO_NOTA, margin, y, contentW, 7.5);
-  if (dossie.avisoParedeInterna) {
+  for (const aviso of [dossie.avisoParedeInterna, dossie.avisoNorma]) {
+    if (!aviso) continue;
     pdf.setFont("helvetica", "bold");
     pdf.setTextColor(...terracotta);
-    y = escreverParagrafo(pdf, dossie.avisoParedeInterna, margin, y + 1, contentW, 8.5);
+    y = escreverParagrafo(pdf, aviso, margin, y + 1, contentW, 8.5);
   }
   y += 5;
 
