@@ -396,7 +396,7 @@ function SobrePage() {
             <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
               Quem faz
             </h2>
-            <p className="mt-4 text-base font-semibold text-[#18221F]">Pamella</p>
+            <p className="mt-4 text-base font-semibold text-[#18221F]">Pamella Ávila</p>
             <p className="text-sm text-[#55635D]">Estudante de Engenharia Ambiental</p>
             <p className="mt-3 text-sm leading-relaxed text-[#4A5853] sm:text-base">
               Criou a EcomindsX e o Vector-X, e assina os estudos. Eles são um apoio para decidir
