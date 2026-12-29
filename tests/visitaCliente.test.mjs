@@ -171,3 +171,29 @@ test("o prazo que só está na página do aviso da Defesa Civil é usado", () =>
   assert.equal(ler(29, "2026-12-29T20:59:00Z").length, 1);
   assert.equal(ler(29, "2026-12-29T21:01:00Z").length, 0);
 });
+
+test("aviso em vigor continua no site depois de sair da lista de 4 da Defesa Civil", () => {
+  const agora = new Date("2026-12-30T12:00:00Z");
+  const aviso = (id, extra = {}) => ({
+    id: `dcrs-${id}`,
+    evento: id,
+    inicio: "2026-12-29T21:00:00+00:00",
+    fim: "2026-12-30T21:00:00+00:00",
+    link: `https://www.defesacivil.rs.gov.br/${id}`,
+    ...extra,
+  });
+  const novo = aviso("novo", { inicio: "2026-12-30T11:00:00.000Z" });
+  const salvos = [
+    novo,
+    aviso("em-vigor"),
+    aviso("vencido", { fim: "2026-12-30T11:59:00+00:00" }),
+    aviso("copia", { evento: "em-vigor" }),
+    aviso("copia-do-novo", { evento: "novo", inicio: "2026-12-30T11:00:00+00:00" }),
+    aviso("na-lista"),
+  ];
+  const html = '<a href="/novo">x</a><a href="/na-lista">x</a>';
+  assert.deepEqual(
+    alertas.avisosForaDaLista(salvos, [novo], html, agora).map((a) => a.id),
+    ["dcrs-em-vigor"],
+  );
+});
