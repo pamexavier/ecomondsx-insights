@@ -154,18 +154,18 @@ const REFERENCIAS_GLOBAIS = [
       "Central própria de trigeração (energia, aquecimento e resfriamento) e estação interna de reciclagem de águas negras para irrigação e bacias sanitárias",
       "Eleito Melhor Edifício Alto do Mundo pelo CTBUH em 2014 e primeira torre residencial de Sydney a atingir 6 estrelas no sistema australiano Green Star",
     ],
-    imagem: "/images/wellness/ocp-1.jpg",
+    imagem: "/images/wellness/ocp-1.webp",
     imagens: [
       {
-        url: "/images/wellness/ocp-1.jpg",
+        url: "/images/wellness/ocp-1.webp",
         legenda: "Vista geral das torres e do cantilever com refletores solares",
       },
       {
-        url: "/images/wellness/ocp-2.jpg",
+        url: "/images/wellness/ocp-2.webp",
         legenda: "Detalhe da fachada biofílica e integração com iluminação natural",
       },
       {
-        url: "/images/wellness/ocp-3.jpg",
+        url: "/images/wellness/ocp-3.webp",
         legenda: "Inserção urbana e microclima no contexto de Sydney",
       },
     ],
@@ -187,18 +187,18 @@ const REFERENCIAS_GLOBAIS = [
       "Sistema de armazenamento térmico em aquífero (ATES) a 130 metros de profundidade bombeia água aquecida ou resfriada conforme a estação do ano",
       "Alcançou 98,36% no BREEAM-NL New Construction e consome cerca de 70% menos eletricidade que um edifício corporativo convencional de mesmo porte",
     ],
-    imagem: "/images/wellness/the-edge-1.jpg",
+    imagem: "/images/wellness/the-edge-1.webp",
     imagens: [
       {
-        url: "/images/wellness/the-edge-1.jpg",
+        url: "/images/wellness/the-edge-1.webp",
         legenda: "Átrio envidraçado voltado ao Norte para iluminação natural sem ofuscamento",
       },
       {
-        url: "/images/wellness/the-edge-2.jpg",
+        url: "/images/wellness/the-edge-2.webp",
         legenda: "Espaços internos colaborativos com sensores de luz e clima por ocupante",
       },
       {
-        url: "/images/wellness/the-edge-3.jpg",
+        url: "/images/wellness/the-edge-3.webp",
         legenda: "Envoltória de vidro de alto desempenho e captação solar",
       },
     ],
@@ -220,18 +220,18 @@ const REFERENCIAS_GLOBAIS = [
       "No verão, o sombreamento vivo e a evapotranspiração reduzem a temperatura da fachada e do ar interno em até 2,5°C a 3°C, cortando picos de ar-condicionado",
       "Certificado LEED Gold e vencedor do International Highrise Award (2014) e do CTBUH Best Tall Building Worldwide (2015)",
     ],
-    imagem: "/images/wellness/bosco-1.jpg",
+    imagem: "/images/wellness/bosco-1.webp",
     imagens: [
       {
-        url: "/images/wellness/bosco-1.jpg",
+        url: "/images/wellness/bosco-1.webp",
         legenda: "Sacadas desencontradas de 3,3 m para permitir o crescimento das copas",
       },
       {
-        url: "/images/wellness/bosco-2.jpg",
+        url: "/images/wellness/bosco-2.webp",
         legenda: "Vista das torres de 111m e 76m no bairro Porta Nuova, Milão",
       },
       {
-        url: "/images/wellness/bosco-3.jpg",
+        url: "/images/wellness/bosco-3.webp",
         legenda: "Detalhe da densidade arbórea e proteção solar passiva nas janelas",
       },
     ],
@@ -253,18 +253,18 @@ const REFERENCIAS_GLOBAIS = [
       "Irrigação por gravidade abastecida por captação pluvial no topo e 260 painéis fotovoltaicos que alimentam 100% da iluminação paisagística",
       "Certificado BCA Green Mark Platinum (nota máxima de Singapura) e vencedor do CTBUH Urban Habitat Award",
     ],
-    imagem: "/images/wellness/parkroyal-1.jpg",
+    imagem: "/images/wellness/parkroyal-1.webp",
     imagens: [
       {
-        url: "/images/wellness/parkroyal-1.jpg",
+        url: "/images/wellness/parkroyal-1.webp",
         legenda: "Terraços curvos em camadas topográficas sombreados por vegetação tropical",
       },
       {
-        url: "/images/wellness/parkroyal-2.jpg",
+        url: "/images/wellness/parkroyal-2.webp",
         legenda: "Integração de arquitetura biofílica e espelhos d'água em Singapura",
       },
       {
-        url: "/images/wellness/parkroyal-3.jpg",
+        url: "/images/wellness/parkroyal-3.webp",
         legenda: "Ambiência de hospitalidade com sombreamento natural e brisas tropicais",
       },
     ],
@@ -286,18 +286,18 @@ const REFERENCIAS_GLOBAIS = [
       "Parede viva ('The Canyon') de quatro andares com 25 mil plantas em tecido fibroso irrigado por gravidade e climatizado com calor residual de um data center vizinho",
       "Vidro laminado de baixa emissividade (Low-E) com película interlayer que bloqueia o infravermelho (calor) mantendo os comprimentos de onda exigidos pela fotossíntese",
     ],
-    imagem: "/images/wellness/amazon-1.jpg",
+    imagem: "/images/wellness/amazon-1.webp",
     imagens: [
       {
-        url: "/images/wellness/amazon-1.jpg",
+        url: "/images/wellness/amazon-1.webp",
         legenda: "As três esferas geodésicas de aço e vidro Low-E no centro de Seattle",
       },
       {
-        url: "/images/wellness/amazon-2.jpg",
+        url: "/images/wellness/amazon-2.webp",
         legenda: "Microclima interno de floresta nublada com 40 mil plantas",
       },
       {
-        url: "/images/wellness/amazon-3.jpg",
+        url: "/images/wellness/amazon-3.webp",
         legenda: "Paredes vivas verticais que regulam umidade e qualidade acústica",
       },
     ],
@@ -319,18 +319,18 @@ const REFERENCIAS_GLOBAIS = [
       "Sky Garden no 51º andar (a 280 metros de altura) abriga uma fazenda urbana com 150 variedades de frutas, verduras e ervas que abastecem os restaurantes do prédio",
       "Certificado BCA Green Mark Platinum, com sensores IoT em toda a torre, reaproveitamento de água de condensação do ar-condicionado e ciclovia integrada com 165 vagas",
     ],
-    imagem: "/images/wellness/capitaspring-1.jpg",
+    imagem: "/images/wellness/capitaspring-1.webp",
     imagens: [
       {
-        url: "/images/wellness/capitaspring-1.jpg",
+        url: "/images/wellness/capitaspring-1.webp",
         legenda: "A fachada se abre como cortinas para revelar o Green Oasis no meio da torre",
       },
       {
-        url: "/images/wellness/capitaspring-2.jpg",
+        url: "/images/wellness/capitaspring-2.webp",
         legenda: "Torre de 280m de altura no distrito financeiro de Raffles Place, Singapura",
       },
       {
-        url: "/images/wellness/capitaspring-3.jpg",
+        url: "/images/wellness/capitaspring-3.webp",
         legenda: "Horta urbana e jardim produtivo no topo do edifício",
       },
     ],
@@ -1201,7 +1201,7 @@ function ReferenciasPage() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-[#DCE2DD] bg-white">
-            <table className="w-full min-w-[720px] border-collapse text-left">
+            <table className="tabela-fichas w-full border-collapse sm:min-w-[720px] text-left">
               <thead>
                 <tr className="border-b border-[#DCE2DD] bg-[#F5F6F2] text-xs font-semibold text-[#4A5853]">
                   <th className="px-4 py-3.5">Certificação</th>
@@ -1226,16 +1226,16 @@ function ReferenciasPage() {
                         {cert.origem.split("·")[0].trim()}
                       </span>
                     </td>
-                    <td className="max-w-[260px] px-4 py-3.5 text-xs leading-relaxed text-[#18221F]">
+                    <td data-rotulo="Foco" className="px-4 py-3.5 text-xs leading-relaxed text-[#18221F] sm:max-w-[260px]">
                       {cert.foco}
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-[#55635D]">{cert.complexidade}</td>
-                    <td className="px-4 py-3.5">
-                      <span className="font-mono text-xs font-medium text-[#255841] whitespace-nowrap">
+                    <td data-rotulo="Auditoria" className="px-4 py-3.5 text-xs text-[#55635D]">{cert.complexidade}</td>
+                    <td data-rotulo="Destaque financeiro" className="px-4 py-3.5">
+                      <span className="font-mono text-xs font-medium text-[#255841] sm:whitespace-nowrap">
                         {cert.destaqueValor}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-right text-xs font-semibold text-[#255841]">
+                    <td className="px-4 py-3.5 text-xs font-semibold text-[#255841] sm:text-right">
                       Abrir
                     </td>
                   </tr>

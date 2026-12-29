@@ -1,6 +1,6 @@
 ﻿import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import type { AlertaInmet } from "@/lib/inmet-alertas";
+import { avisoVencido, type AlertaInmet } from "@/lib/inmet-alertas";
 
 const TEMPO_LIMITE_DADOS_MINUTOS = 30;
 const SUPABASE_URL_FALLBACK = "https://grcayroeyqsmoahaagbh.supabase.co";
@@ -60,9 +60,9 @@ async function lerSnapshot(database: ReturnType<typeof criarClienteSupabase>): P
 
   const updatedAt: string | null = statusResult.data?.atualizado_em ?? null;
   const agora = Date.now();
-  const alerts = (alertasResult.data ?? []).filter(
-    (alerta) => !alerta.fim || new Date(alerta.fim).getTime() >= agora,
-  ) as AlertaInmet[];
+  const alerts = ((alertasResult.data ?? []) as AlertaInmet[]).filter(
+    (alerta) => !avisoVencido(alerta, new Date(agora)),
+  );
   const atualizadoEmMs = updatedAt ? new Date(updatedAt).getTime() : Number.NaN;
   const minutosDesdeAtualizacao = Number.isFinite(atualizadoEmMs)
     ? (agora - atualizadoEmMs) / 60_000
@@ -82,13 +82,13 @@ export const Route = createFileRoute("/api/alertas-rs")({
         const env = runtimeEnv();
 
         if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+          console.error("SUPABASE_SERVICE_ROLE_KEY não está configurada.");
           return jsonResponse(
             {
               alerts: [],
               updatedAt: null,
               isStale: true,
-              error:
-                "O serviço de alertas ainda não foi configurado. Configure a chave de acesso do Supabase.",
+              error: "O serviço de avisos está fora do ar.",
             },
             503,
           );

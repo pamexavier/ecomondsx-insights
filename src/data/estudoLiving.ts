@@ -2,9 +2,9 @@
  * Estudo de iluminação do living: fotos e números usados no Estúdio de iluminação do Educativo.
  */
 export const IMAGENS_LIVING = {
-  spots: "/images/educativo/living-luz-spots.jpeg",
-  plafon: "/images/educativo/living-luz-plafon.jpeg",
-  camadas: "/images/educativo/living-luz-camadas.jpeg",
+  spots: "/images/educativo/living-luz-spots.webp",
+  plafon: "/images/educativo/living-luz-plafon.webp",
+  camadas: "/images/educativo/living-luz-camadas.webp",
 } as const;
 
 export const AREA_ESTUDO_LIVING_M2 = 16;

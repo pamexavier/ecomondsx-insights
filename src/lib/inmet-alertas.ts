@@ -276,7 +276,80 @@ function classificarSeveridadeDefesaCivil(texto: string): { severidade: string; 
   return { severidade: "Perigo Potencial", nivel: 1 };
 }
 
-const VALIDADE_DEFESA_CIVIL_MS = 12 * 60 * 60 * 1000;
+/** Aviso da Defesa Civil sem prazo escrito: fica na página por 24 h, sem inventar um fim. */
+const EXIBICAO_SEM_PRAZO_MS = 24 * 60 * 60 * 1000;
+const DIA_MS = 24 * 60 * 60 * 1000;
+const DIAS_SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+
+/**
+ * Lê o prazo escrito no aviso, como "Válido até as 10h da quarta-feira", "válido até 18h30 de
+ * hoje" ou "válido até 30/12 às 10h". Devolve null quando não há prazo que se possa ler.
+ */
+export function prazoEscritoDefesaCivil(texto: string, publicado: Date): Date | null {
+  const trecho = /valid[oa]s? ate ([^.!;]{1,60})/.exec(chaveArea(texto))?.[1];
+  if (!trecho) return null;
+
+  const horario = /(?:^|\D)(\d{1,2})\s*(?:h(?:oras?)?|:)\s*(\d{2})?/.exec(trecho);
+  const meiaNoite = /\bmeia noite\b/.test(trecho);
+  const meioDia = /\bmeio dia\b/.test(trecho);
+  if (!horario && !meiaNoite && !meioDia) return null;
+  const hora = horario ? Number(horario[1]) : meioDia ? 12 : 24;
+  const minuto = horario ? Number(horario[2] ?? 0) : 0;
+  if (hora > 24 || minuto > 59) return null;
+
+  // Relógio de Brasília (UTC-3): as contas de dia são feitas nele.
+  const local = new Date(publicado.getTime() - 3 * 60 * 60 * 1000);
+  let dia = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+  const data = /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/.exec(trecho);
+  const semana = DIAS_SEMANA.findIndex((nome) => new RegExp(`\\b${nome}\\b`).test(trecho));
+  if (data) {
+    dia = Date.UTC(Number(data[3] ?? local.getUTCFullYear()), Number(data[2]) - 1, Number(data[1]));
+    // "02/01" num aviso de dezembro é do ano seguinte.
+    if (!data[3] && dia < publicado.getTime() - 180 * DIA_MS) {
+      dia = Date.UTC(local.getUTCFullYear() + 1, Number(data[2]) - 1, Number(data[1]));
+    }
+  } else if (/\bamanha\b/.test(trecho)) {
+    dia += DIA_MS;
+  } else if (semana >= 0) {
+    dia += ((semana - local.getUTCDay() + 7) % 7) * DIA_MS;
+  }
+
+  const paraUtc = (inicioDoDia: number) =>
+    inicioDoDia + (hora + 3) * 60 * 60 * 1000 + minuto * 60 * 1000;
+  let fim = paraUtc(dia);
+  if (fim <= publicado.getTime()) {
+    // "até as 6h", publicado às 22h, é do dia seguinte; o mesmo dia da semana é o da próxima.
+    if (data || /\bhoje\b/.test(trecho)) return null;
+    fim = paraUtc(dia + (semana >= 0 ? 7 : 1) * DIA_MS);
+  }
+  return new Date(fim);
+}
+
+/** Avisos sem prazo saem da página 24 h depois de publicados; os demais, no fim do prazo. */
+export function avisoVencido(
+  aviso: Pick<AlertaInmet, "id" | "inicio" | "fim">,
+  agora: Date,
+): boolean {
+  if (aviso.fim) return new Date(aviso.fim).getTime() < agora.getTime();
+  if (!aviso.id.startsWith("dcrs-") || !aviso.inicio) return false;
+  return new Date(aviso.inicio).getTime() + EXIBICAO_SEM_PRAZO_MS <= agora.getTime();
+}
+
+/** Linha de datas do aviso. A Defesa Civil publica a hora do aviso, nem sempre o prazo. */
+export function textoVigencia(
+  aviso: Pick<AlertaInmet, "id" | "inicio" | "fim">,
+  formatar: (valor: string | null) => string,
+): { rotulo: string; texto: string } {
+  if (!aviso.id.startsWith("dcrs-")) {
+    return { rotulo: "Vigência", texto: `${formatar(aviso.inicio)} até ${formatar(aviso.fim)}` };
+  }
+  return {
+    rotulo: "Publicado em",
+    texto: aviso.fim
+      ? `${formatar(aviso.inicio)}. Válido até ${formatar(aviso.fim)}`
+      : `${formatar(aviso.inicio)}. O aviso não informa até quando vale`,
+  };
+}
 
 /** Lê datas como "23/12/2026 - 13h47min" ou "13/10/2023 às 00h00min" (horário de Brasília). */
 function datasDefesaCivil(html: string): Date[] {
@@ -292,9 +365,10 @@ function datasDefesaCivil(html: string): Date[] {
 export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): AlertaInmet[] {
   const alertas: AlertaInmet[] = [];
   const base = "https://www.defesacivil.rs.gov.br";
-  const fimDaValidade = (publicado: Date) =>
-    new Date(publicado.getTime() + VALIDADE_DEFESA_CIVIL_MS);
-  const venceu = (publicado: Date) => fimDaValidade(publicado).getTime() <= agora.getTime();
+  const fimEscrito = (texto: string, publicado: Date) =>
+    prazoEscritoDefesaCivil(texto, publicado)?.toISOString() ?? null;
+  const venceu = (publicado: Date, fim: string | null) =>
+    avisoVencido({ id: "dcrs-", inicio: publicado.toISOString(), fim }, agora);
   const blocos = [
     ...html.matchAll(/<h3[^>]*class="[^"]*media-heading[^"]*"[^>]*>([\s\S]*?)<\/h3>/gi),
   ];
@@ -311,9 +385,14 @@ export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): A
     /Publicação:(.{0,60})/i.exec(aposDestaque)?.[1] ?? "",
   )[0];
   const descDestaque = /<meta\s+name="description"\s+content="([^"]*)"/i.exec(html)?.[1];
-  if (tituloDestaque && publicadoDestaque && !venceu(publicadoDestaque)) {
-    const titulo = textoHtml(tituloDestaque);
-    const descricao = textoHtml(descDestaque ?? titulo);
+  const tituloDoDestaque = textoHtml(tituloDestaque ?? "");
+  const descricaoDoDestaque = textoHtml(descDestaque ?? tituloDoDestaque);
+  const fimDestaque = publicadoDestaque
+    ? fimEscrito(`${tituloDoDestaque}. ${descricaoDoDestaque}`, publicadoDestaque)
+    : null;
+  if (tituloDoDestaque && publicadoDestaque && !venceu(publicadoDestaque, fimDestaque)) {
+    const titulo = tituloDoDestaque;
+    const descricao = descricaoDoDestaque;
     const encontrados = detectarMunicipiosNoTexto(`${titulo} ${descricao}`);
     const areas = encontrados.length
       ? [...new Set(encontrados.map((m) => m.mesorregiao))]
@@ -328,7 +407,7 @@ export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): A
       severidade,
       nivel,
       inicio: publicadoDestaque.toISOString(),
-      fim: fimDaValidade(publicadoDestaque).toISOString(),
+      fim: fimDestaque,
       descricao,
       areas,
       link: `${base}/alertas`,
@@ -360,7 +439,8 @@ export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): A
     itens += 1;
     if (!publicado) continue;
     itensComData += 1;
-    if (venceu(publicado)) continue;
+    const fim = fimEscrito(titulo, publicado);
+    if (venceu(publicado, fim)) continue;
 
     const encontrados = detectarMunicipiosNoTexto(titulo);
     const areas = encontrados.length
@@ -375,7 +455,7 @@ export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): A
       severidade,
       nivel,
       inicio: publicado.toISOString(),
-      fim: fimDaValidade(publicado).toISOString(),
+      fim,
       descricao: `${titulo}. Fonte: Defesa Civil Estadual do RS. Emergência ligue 199 ou 193.`,
       areas,
       link: href,

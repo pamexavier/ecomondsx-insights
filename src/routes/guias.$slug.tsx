@@ -164,7 +164,7 @@ function GuiaDetalhePage() {
 
               {sec.tabela && (
                 <div className="overflow-x-auto rounded-2xl border border-[#DCE2DD] bg-white">
-                  <table className="w-full border-collapse text-left text-sm">
+                  <table className="tabela-fichas w-full border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-[#DCE2DD] bg-[#F1F4F0]">
                         {sec.tabela.colunas.map((col) => (
@@ -183,6 +183,7 @@ function GuiaDetalhePage() {
                           {linha.map((cel, cIdx) => (
                             <td
                               key={cIdx}
+                              data-rotulo={cIdx === 0 ? undefined : sec.tabela?.colunas[cIdx]}
                               className={`px-4 py-3 text-xs leading-relaxed sm:text-sm ${
                                 cIdx === 0
                                   ? "font-semibold text-[#18221F]"

@@ -1065,6 +1065,7 @@ const MUNICIPIO_POR_SLUG = new Map<string, MunicipioClima>(
 
 const MUNICIPIO_SEARCH_INDEX = MUNICIPIOS_BRASIL.map((m) => ({
   m,
+  nome: normalizarTexto(m.nome),
   norm: normalizarTexto(`${m.nome} ${m.uf} ${NOMES_UFS[m.uf] ?? ""} ${m.zonaCodigo}`),
 }));
 
@@ -1189,16 +1190,26 @@ export function buscarMunicipios(opts: {
   const zonaUpper = (opts.zonaCodigo ?? "").trim().toUpperCase();
   const limite = opts.limite ?? 36;
 
-  const out: MunicipioClima[] = [];
-  for (const entry of MUNICIPIO_SEARCH_INDEX) {
-    const m = entry.m;
+  // Primeiro o nome igual, depois os que começam pelo termo, os que têm uma palavra
+  // começando por ele e, por fim, os que só o contêm (no nome, no estado ou na zona).
+  const grupos: MunicipioClima[][] = [[], [], [], [], []];
+  for (const { m, nome, norm } of MUNICIPIO_SEARCH_INDEX) {
     if (ufUpper && m.uf !== ufUpper) continue;
     if (zonaUpper && m.zonaCodigo !== zonaUpper) continue;
-    if (termoNorm && !entry.norm.includes(termoNorm)) continue;
-    out.push(m);
-    if (out.length >= limite) break;
+    if (termoNorm && !norm.includes(termoNorm)) continue;
+    const grupo =
+      !termoNorm || nome === termoNorm
+        ? 0
+        : nome.startsWith(termoNorm)
+          ? 1
+          : ` ${nome}`.includes(` ${termoNorm}`)
+            ? 2
+            : nome.includes(termoNorm)
+              ? 3
+              : 4;
+    grupos[grupo].push(m);
   }
-  return out;
+  return grupos.flat().slice(0, limite);
 }
 
 function maisProximas(

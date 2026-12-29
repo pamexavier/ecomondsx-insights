@@ -336,6 +336,11 @@
     .cursor-pointer {
       min-height: 44px;
     }
+
+    /* Siglas sobre o mapa: altura do texto, para não tampar os estados vizinhos. */
+    .alvo-compacto {
+      min-height: 0;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -398,5 +403,39 @@
       [class*="text-[10"]
     ):not(svg *):not(.matriz-sol *) {
     font-size: 11px;
+  }
+}
+
+/* Tabelas das páginas públicas no celular: cada linha vira uma ficha, com o nome da coluna em cima */
+@media (max-width: 639px) {
+  .tabela-fichas thead {
+    display: none;
+  }
+  .tabela-fichas,
+  .tabela-fichas tbody,
+  .tabela-fichas tr,
+  .tabela-fichas td {
+    display: block;
+    width: 100%;
+  }
+  .tabela-fichas tr {
+    padding: 16px;
+  }
+  .tabela-fichas td {
+    padding: 0;
+    white-space: normal;
+    font-size: 14px;
+  }
+  .tabela-fichas td + td {
+    margin-top: 10px;
+  }
+  .tabela-fichas td[data-rotulo]::before {
+    content: attr(data-rotulo);
+    display: block;
+    margin-bottom: 2px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    color: #52605b;
   }
 }
