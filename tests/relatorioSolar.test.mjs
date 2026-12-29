@@ -111,3 +111,14 @@ test("obstáculo colado à janela: diz quanto o sol depende dele", () => {
     null,
   );
 });
+
+test("botão Leste usa a parede detectada desse lado, não 90° exatos", () => {
+  const paredes = [
+    { azimute: 78, comprimentoMetros: 6.7 },
+    { azimute: 168, comprimentoMetros: 9 },
+    { azimute: 348, comprimentoMetros: 8 },
+  ];
+  assert.equal(dur.paredeDaFachadaEscolhida(paredes, 90).azimute, 78);
+  assert.equal(dur.paredeDaFachadaEscolhida(paredes, 0).azimute, 348);
+  assert.equal(dur.paredeDaFachadaEscolhida(paredes, 270), null);
+});

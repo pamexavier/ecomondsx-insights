@@ -59,6 +59,7 @@ import {
   obterEstadoBloqueioSolarNaAltura,
 } from "@/utils/estadoBloqueioSolar";
 import {
+  paredeDaFachadaEscolhida,
   sugerirBordaRealDoPoligono,
   verificarCoberturaAngularPerfil,
 } from "@/utils/duracaoSolar";
@@ -2911,6 +2912,19 @@ function VectorZoneamento() {
     };
   }, [form.lat, form.lng, codigoSessao]);
 
+  // Orientação confirmada vale só para o ponto em que foi confirmada
+  useEffect(() => {
+    setAzimuteConfirmadoUsuario(null);
+  }, [form.lat, form.lng]);
+
+  // Fachada escolhida antes de as paredes chegarem: usa a parede real desse lado
+  useEffect(() => {
+    if (!form.fachada || paredesDetectadas.length === 0) return;
+    const parede = paredeDaFachadaEscolhida(paredesDetectadas, azimuteNominal(form.fachada));
+    if (parede) setParedeSelecionadaAz((atual) => atual ?? parede.azimute);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paredesDetectadas]);
+
   const router = useRouter();
 
   const voltar = () => {
@@ -3134,9 +3148,12 @@ function VectorZoneamento() {
       finalidadeAnalise: form.finalidadeAnalise,
       tipoImovel: form.tipoImovel,
       fachada: form.fachada,
-      ...(paredeSelecionadaAz !== null
-        ? { azimuteFachada: paredeSelecionadaAz }
-        : {}),
+      // Orientação confirmada na tela também vale ao repetir a análise do mesmo ponto
+      ...(azimuteConfirmadoUsuario !== null
+        ? { azimuteFachada: Math.round(azimuteConfirmadoUsuario) }
+        : paredeSelecionadaAz !== null
+          ? { azimuteFachada: paredeSelecionadaAz }
+          : {}),
       andar: form.andar ? Number(form.andar) : 0,
       espessuraMaterial: form.espessuraMaterial
         ? Number(form.espessuraMaterial)
@@ -4327,6 +4344,7 @@ function VectorZoneamento() {
                           key={`${p.azimute}-${idx}`}
                           type="button"
                           onClick={() => {
+                            setAzimuteConfirmadoUsuario(null);
                             setParedeSelecionadaAz(p.azimute);
                             setForm((prev) => ({
                               ...prev,
@@ -4382,7 +4400,10 @@ function VectorZoneamento() {
                       key={f.id}
                       type="button"
                       onClick={() => {
-                        setParedeSelecionadaAz(null);
+                        setAzimuteConfirmadoUsuario(null);
+                        setParedeSelecionadaAz(
+                          paredeDaFachadaEscolhida(paredesDetectadas, azimuteNominal(f.id))?.azimute ?? null,
+                        );
                         setForm({ ...form, fachada: f.id });
                       }}
                       className={`rounded-xl border py-2.5 px-2 text-center transition-all cursor-pointer ${
@@ -4938,6 +4959,27 @@ function VectorZoneamento() {
                   </div>
                 </div>
               </div>
+
+              {sugestaoBordaReal && azimuteConfirmadoUsuario === null && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E3D2AE] bg-[#FBF7EE] px-3 py-2 text-xs text-[#5C4114]"
+                >
+                  <span className="flex-1 min-w-[220px]">
+                    Antes de baixar: a conta usa a fachada a{" "}
+                    <strong>{Math.round(azimuteFachadaAtual ?? azimuteNominal(fachadaAtual))}°</strong>, mas a
+                    parede no mapa aponta para{" "}
+                    <strong>{Math.round(sugestaoBordaReal.azimuteSugerido)}°</strong>.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAzimuteConfirmadoUsuario(sugestaoBordaReal.azimuteSugerido)}
+                    className="rounded-lg bg-[#255841] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1D4734] cursor-pointer"
+                  >
+                    Usar {Math.round(sugestaoBordaReal.azimuteSugerido)}° nos cálculos
+                  </button>
+                </div>
+              )}
 
               {abaAtiva === "laudo" && (
                 <div className="flex flex-col sm:flex-row sm:items-start gap-3 pt-3 border-t border-[#DCE4DF] text-sm">

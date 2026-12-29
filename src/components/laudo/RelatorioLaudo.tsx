@@ -63,6 +63,7 @@ import {
   verificarCoberturaAngularPerfil,
   calcularEfeitoObstaculoPerto,
   calcularSolSemLeitura,
+  sugerirBordaRealDoPoligono,
 } from "@/utils/duracaoSolar";
 import {
   calcularAnaliseSolComodo,
@@ -214,12 +215,12 @@ const n0 = (v: number) => formatarNumero(v, 0);
 const n1 = (v: number) => formatarNumero(v, 1);
 const valido = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const positivo = (v: unknown): number | null => (valido(v) && v > 0 ? v : null);
-/** Só para a leitura: junta falhas de até 5 min e esconde raspões de menos de 5 min. A soma de horas não muda. */
+/** Só para a leitura: junta falhas de até 10 min e esconde raspões de menos de 5 min. A soma de horas não muda. */
 const intervalosLegiveis = (lista: { inicioMin: number; fimMin: number }[]) => {
   const juntos: { inicioMin: number; fimMin: number }[] = [];
   for (const iv of lista) {
     const ult = juntos[juntos.length - 1];
-    if (ult && iv.inicioMin - ult.fimMin <= 5) ult.fimMin = iv.fimMin;
+    if (ult && iv.inicioMin - ult.fimMin <= 10) ult.fimMin = iv.fimMin;
     else juntos.push({ inicioMin: iv.inicioMin, fimMin: iv.fimMin });
   }
   const longos = juntos.filter((iv) => iv.fimMin - iv.inicioMin >= 5);
@@ -576,6 +577,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         })
       : {};
   const poligonoReal = p.mapaBruto?.poligonoXY;
+  const bordaDivergente = p.exemploFicticio
+    ? null
+    : sugerirBordaRealDoPoligono(poligonoReal, p.azimuteFachada);
   const areaPoligono = areaPoligonoM2(poligonoReal);
   const alertaPoligonoIncompativel =
     p.telhadoCompartilhado && areaPoligono != null && areaPoligono > 2500
@@ -815,7 +819,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const avisoPredios = p.resumoPredios && (
     <p className="aviso">
-      <b>Entorno alterado manualmente:</b> {p.resumoPredios}. O sol, a carta
+      <b>Entorno alterado manualmente.</b> {maiuscula(p.resumoPredios)}. O sol, a carta
       solar e o entorno deste relatório consideram esse cenário.
     </p>
   );
@@ -1182,6 +1186,13 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             <b>{Math.round(p.azimuteFachada)}°</b>.
           </p>
         )}
+        {bordaDivergente && (
+          <p className="aviso">
+            A conta usou a fachada a {n0(p.azimuteFachada)}°, mas a parede mais próxima no mapa aponta para{" "}
+            {n0(bordaDivergente.azimuteSugerido)}°. Essa diferença muda a hora em que o sol sai da janela.
+            Confirme a orientação no local.
+          </p>
+        )}
         <div className="cs">
           <CartaSolar estacoes={estacoes} azimuteFachada={p.azimuteFachada} perfil={p.perfil} />
           <div>
@@ -1276,7 +1287,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     const iniTurno = deHora <= 6 ? 0 : deHora * 60;
     const fimTurno = ateHora >= 18 ? 24 * 60 : (ateHora + 1) * 60;
     if (durEst) {
-      const trechos = durEst.intervalosComVizinhos
+      const trechos = intervalosLegiveis(durEst.intervalosComVizinhos)
         .map((iv) => ({
           ini: Math.max(iv.inicioMin, iniTurno),
           fim: Math.min(iv.fimMin, fimTurno),
@@ -1334,11 +1345,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               const durTexto =
                 e.duracaoHoras != null ? formatarDuracaoHorasBr(e.duracaoHoras) : horarios(s.length);
               const ivsTexto = durEst
-                ? durEst.intervalosComVizinhos.filter((iv) => iv.fimMin - iv.inicioMin >= 5)
+                ? intervalosLegiveis(durEst.intervalosComVizinhos).filter((iv) => iv.fimMin - iv.inicioMin >= 5)
                 : [];
               const resumoEstacao =
                 ivsTexto.length > 0
-                  ? `${ivsTexto.map((iv) => `${iv.inicioTexto}–${iv.fimTexto}`).join(", ")} (${durTexto})`
+                  ? `${ivsTexto.map((iv) => `${formatarMinutosHHMM(iv.inicioMin)}–${formatarMinutosHHMM(iv.fimMin)}`).join(", ")} (${durTexto})`
                   : s.length
                     ? `${s.length === 1 ? `${s[0]}h` : `${s[0]}h a ${s[s.length - 1]}h`} (${durTexto})`
                     : e.duracaoHoras && e.duracaoHoras >= 0.1
