@@ -16,25 +16,25 @@ const ENTREGAS_RELATORIO = [
     id: "solar-3d",
     titulo: "Simulação solar 3D e sombra real do entorno",
     desc: "Mapeamento hora a hora nas quatro estações, estimando onde o sol incide na fachada e quais prédios ou árvores bloqueiam a luz.",
-    especificacao: "Carta solar + relevo DSM",
+    especificacao: "Alturas medidas do alto (DSM)",
   },
   {
     id: "climograma",
-    titulo: "Climograma real de 12 meses",
-    desc: "Temperaturas máximas e mínimas, umidade relativa e chuvas mês a mês: Normal Climatológica 1991–2020 onde há estação convencional local, grade BR-DWGD 1991–2020 para chuvas e série 2021–2025 das estações automáticas.",
+    titulo: "O clima da cidade, mês a mês (climograma)",
+    desc: "Temperatura, umidade e chuva dos 12 meses, medidas nas estações do INMET: médias de 1991 a 2020 e, nas estações automáticas, de 2021 a 2025.",
     especificacao: "Normais 1991–2020 + 521 estações INMET",
   },
   {
     id: "higrotermico",
     titulo: "Risco de mofo no inverno e captação de chuva",
-    desc: "Diagnóstico higrotérmico de parede fria com cálculo de ponto de orvalho, meses críticos e volume aproveitável de água pluvial.",
+    desc: "Em que meses a parede fria pode juntar água e criar mofo, e quanta água de chuva o telhado consegue guardar.",
     especificacao: "ISO 13788 / NBR 15527",
   },
   {
     id: "pdf-a4",
     titulo: "Relatório técnico em PDF A4 pronto para entrega",
-    desc: "Documento paginado com recomendações por cômodo, especificação de materiais e capturas 3D — pronto para cliente ou incorporadora.",
-    especificacao: "Exportação A4 imediata",
+    desc: "Recomendações por cômodo, materiais indicados e imagens em 3D, em um documento pronto para mostrar ao cliente ou à incorporadora.",
+    especificacao: "PDF em folha A4",
   },
 ] as const;
 
@@ -129,9 +129,9 @@ export default function Home() {
             </h1>
 
             <p className="mt-4 max-w-[62ch] text-base leading-[1.6] text-[#55635D] sm:text-[1.0625rem]">
-              No Vector-X da EcomindsX, cruzamos o relevo 3D urbano, estações oficiais do INMET e a
-              NBR 15220-3:2024 para gerar um relatório técnico claro de insolação, conforto térmico e
-              risco de mofo.
+              No Vector-X da EcomindsX, cruzamos a altura dos prédios vizinhos, o clima medido
+              pelo INMET e a norma NBR 15220-3:2024 em um relatório claro sobre sol, calor e risco de
+              mofo.
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
@@ -142,7 +142,7 @@ export default function Home() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#234B3A] px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3B2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                 </Link>
               ) : (
                 <Link
@@ -203,7 +203,7 @@ export default function Home() {
               </h2>
               <p className="mt-2.5 text-base leading-relaxed text-[#55635D]">
                 {LIBERAR_ANALISES &&
-                  "Informe o endereço e veja a sombra dos vizinhos no seu imóvel. Ainda está só explorando? "}
+                  "Mande o endereço e veja a sombra dos vizinhos no seu imóvel. Ainda está só explorando? "}
                 No laboratório, você compara fotos de antes e depois e testa luz, calor e mofo.
               </p>
             </div>
@@ -216,7 +216,7 @@ export default function Home() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#234B3A] px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3B2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                 </Link>
               )}
               <Link
@@ -254,7 +254,7 @@ export default function Home() {
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#234B3A] px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3B2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
                   >
                     <Building2 className="size-4" aria-hidden="true" />
-                    <span>Gerar Estudo Solar 3D</span>
+                    <span>Pedir Estudo Solar 3D</span>
                   </Link>
                   <p className="mt-2.5 text-xs text-[#55635D]">
                     PDF A4 paginado, pronto para apresentação a clientes ou incorporadoras.
@@ -297,8 +297,8 @@ export default function Home() {
                 Ainda pesquisando a região? Consulte o clima de qualquer cidade do Brasil.
               </h2>
               <p className="mt-2.5 max-w-[58ch] text-sm leading-relaxed text-[#55635D]">
-                Veja gratuitamente a zona bioclimática (NBR 15220-3:2024), o climograma de 12 meses,
-                o risco sazonal de mofo e a calculadora de água de chuva do município.
+                Veja gratuitamente a zona bioclimática (NBR 15220-3:2024), o clima mês a mês,
+                o risco de mofo e a calculadora de água de chuva do município.
               </p>
 
               <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -347,7 +347,7 @@ export default function Home() {
                               {m.nome}, {m.uf}
                             </span>
                             <span className="block text-xs text-[#55635D]">
-                              {baseClima.NOMES_UFS[m.uf]} — climograma de 12 meses e risco de mofo
+                              {baseClima.NOMES_UFS[m.uf]} — clima mês a mês e risco de mofo
                             </span>
                           </div>
                           <span
@@ -447,8 +447,8 @@ export default function Home() {
                 Pronto para avaliar o seu terreno ou imóvel?
               </h2>
               <p className="mt-2.5 text-sm leading-relaxed text-[#55635D] sm:text-base">
-                Insira o endereço para estimar a insolação 3D da vizinhança e emitir o relatório técnico
-                em PDF.
+                Mande o endereço pelo WhatsApp e receba o relatório em PDF, com o sol e a sombra dos
+                vizinhos no seu imóvel.
               </p>
             </div>
 
@@ -460,7 +460,7 @@ export default function Home() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#234B3A] px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3B2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6F2]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                 </Link>
               )}
 

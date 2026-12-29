@@ -94,7 +94,7 @@ function PrivacidadePage() {
                 acesso aberto, sem cadastro e sem coleta de dados pessoais identificáveis.
               </li>
               <li>
-                <strong>Diagnóstico Bioclimático (`/wellness-analise-solar`):</strong> tratamos o
+                <strong>Estudo Solar 3D (`/wellness-analise-solar`):</strong> tratamos o
                 endereço/coordenada informada para o estudo solar, parâmetros técnicos do imóvel
                 (andar, fachada, nome do projeto) e o código de acesso comercial contratado.
               </li>

@@ -274,7 +274,7 @@ export function GateAcessoLaudo({
       <div className="min-h-[60vh] flex items-center justify-center px-4">
         <div className="inline-flex items-center gap-2.5 rounded-2xl border border-[#DCE4DF] bg-white px-5 py-3.5 shadow-2xs text-xs font-semibold text-[#255841]">
           <Loader2 className="size-4 animate-spin" />
-          <span>Verificando acesso ao Diagnóstico Solar 3D…</span>
+          <span>Abrindo o Estudo Solar 3D…</span>
         </div>
       </div>
     );
@@ -323,85 +323,108 @@ export function GateAcessoLaudo({
     );
   }
 
-  // Tela comercial premium de desbloqueio por Código de Acesso
-  const waSolicitarUrl = `https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    "Olá! Quero solicitar um código de acesso para gerar meu Diagnóstico Solar 3D e Relatório A4 no Vector-X.",
+  // Quem chega sem código vê primeiro como pedir o estudo; o código fica ao lado.
+  const waPedirUrl = `https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    "Olá! Quero pedir um Estudo Solar 3D. Endereço do imóvel: \nAndar: \nFachada ou janela que quero avaliar: ",
   )}`;
 
   return (
     <div className="min-h-screen bg-[#F5F6F2] text-[#18221F] px-4 py-10 sm:px-8 sm:py-14">
-      <div className="mx-auto max-w-6xl space-y-10">
-        {/* Cabeçalho editorial alinhado ao site */}
-        <header className="border-b-2 border-[#18221F] pb-6">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+      <div className="mx-auto max-w-6xl space-y-12">
+        <header className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
+          <div className="lg:col-span-6">
             <h1 className="text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
-              Diagnóstico Bioclimático &amp; Solar 3D
+              Peça seu Estudo Solar 3D
             </h1>
-            <p className="max-w-md text-sm leading-relaxed text-[#4A5853]">
-              Dossiê técnico completo do endereço — com relevo solar 3D real, entorno urbano,
-              climograma INMET e relatório executivo em PDF A4.
+            <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-[#4A5853]">
+              Saiba onde bate sol, quando o prédio vizinho faz sombra e se há risco de calor ou mofo
+              no seu imóvel. Você recebe tudo em um relatório em PDF.
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
+              <a
+                href={waPedirUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
+              >
+                <WhatsAppIcon className="size-4" />
+                <span>Pedir pelo WhatsApp</span>
+              </a>
+              <a
+                href="/#exemplo-relatorio-titulo"
+                className="inline-flex items-center justify-center py-2 text-sm font-semibold text-[#18221F] underline decoration-[#C6D3C9] underline-offset-4 transition-colors hover:text-[#255841] hover:decoration-[#255841]"
+              >
+                Ver um exemplo do relatório
+              </a>
+            </div>
+            <p className="mt-4 text-sm text-[#55635D]">
+              {CONTACT_WHATSAPP_DISPLAY} ou{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">
+                {CONTACT_EMAIL}
+              </a>
             </p>
           </div>
+          <figure className="lg:col-span-6">
+            <img
+              src="/images/exemplo/maquete-13h.webp"
+              alt="Exemplo do estudo: maquete 3D de um quarteirão às 13h, com as sombras dos prédios"
+              width={1280}
+              height={800}
+              className="aspect-[16/10] w-full rounded-2xl border border-[#DCE2DD] object-cover"
+            />
+            <figcaption className="mt-2 text-xs text-[#55635D]">
+              Exemplo com um quarteirão fictício.
+            </figcaption>
+          </figure>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-12 items-stretch">
-          {/* Coluna Esquerda: Proposta de Valor Executiva em areia editorial */}
-          <div className="lg:col-span-7 rounded-2xl border border-[#DCE2DD] bg-[#EFECE4] p-6 sm:p-8 flex flex-col justify-between gap-6">
-            <div>
-              <span className="text-xs font-semibold text-[#C86D51]">
-                O que está incluído no acesso
-              </span>
-
-              <h2 className="mt-2 text-display text-2xl font-medium leading-snug text-[#18221F] sm:text-3xl">
-                Decida com rigor normativo antes de comprar, projetar ou reformar.
-              </h2>
-
-              <p className="mt-3 text-sm leading-relaxed text-[#4A5853]">
-                Descubra como o sol, a sombra dos prédios vizinhos e o clima real se comportam na
-                fachada e no andar exato do imóvel.
-              </p>
-
-              <ul className="mt-6 space-y-3 text-sm text-[#18221F]">
-                {[
-                  "Simulação solar 3D fotorealística e simulador de prédio novo no entorno",
-                  "Matriz solar 06h–18h nas 4 estações, carta solar e dimensionamento de brise (VSA)",
-                  "Climograma real de 12 meses (INMET) e risco de condensação e mofo (ISO 13788)",
-                  "Relatório executivo em PDF A4 pesquisável — com opção White-Label (sua logo e CAU/CRECI)",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2.5">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#255841]" />
-                    <span className="leading-relaxed">{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="border-t border-[#D7D2C6] pt-4 text-xs text-[#4A5853]">
-              <span className="block">Quer testar os dados climáticos da sua cidade grátis?</span>
+        <div className="grid items-start gap-10 border-t border-[#DCE2DD] pt-10 lg:grid-cols-12 lg:gap-12">
+          <div className="lg:col-span-7">
+            <h2 className="text-display text-2xl font-medium text-[#18221F]">Como funciona</h2>
+            <ol className="mt-5 space-y-5">
+              {[
+                {
+                  titulo: "Você manda o endereço",
+                  desc: "Com o andar e a fachada ou janela que quer avaliar. Não precisa de planta.",
+                },
+                {
+                  titulo: "A gente combina valor e prazo",
+                  desc: "O orçamento sai na conversa, conforme o que você precisa.",
+                },
+                {
+                  titulo: "Você recebe o relatório em PDF",
+                  desc: "Sol e sombra nas quatro estações, clima da cidade, risco de mofo e recomendações.",
+                },
+              ].map((passo, idx) => (
+                <li key={passo.titulo} className="flex gap-4">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EFECE4] font-mono text-sm font-semibold text-[#255841]">
+                    {idx + 1}
+                  </span>
+                  <div>
+                    <h3 className="text-base font-semibold text-[#18221F]">{passo.titulo}</h3>
+                    <p className="mt-0.5 text-sm leading-relaxed text-[#55635D]">{passo.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-7 text-sm text-[#55635D]">
+              Só quer conhecer o clima da cidade?{" "}
               <Link
                 to="/clima"
-                className="mt-1 inline-block text-sm font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 transition-colors hover:decoration-[#255841]"
+                className="font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 hover:decoration-[#255841]"
               >
-                Abrir Explorador Clima BR (5.570 municípios)
+                Consulte de graça
               </Link>
-            </div>
+              .
+            </p>
           </div>
 
-          {/* Coluna Direita: Entrada com Código de Acesso + Solicitar no WhatsApp */}
-          <div className="lg:col-span-5 rounded-2xl border border-[#DCE2DD] bg-white p-6 sm:p-8 flex flex-col justify-between gap-6">
-            <div>
-              <div className="inline-flex size-10 items-center justify-center rounded-xl bg-[#EFECE4] text-[#255841]">
-                <KeyRound className="size-5" aria-hidden="true" />
-              </div>
-
-              <h2 className="mt-4 text-display text-2xl font-medium text-[#18221F]">
-                Acesse com seu código
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#55635D]">
-                Digite o código recebido da EcomindsX para liberar o Simulador 3D e a exportação do
-                Relatório A4.
-              </p>
-
+          <div id="codigo" className="rounded-2xl border border-[#DCE2DD] bg-white p-6 lg:col-span-5">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-[#18221F]">
+              <KeyRound className="size-4 text-[#255841]" aria-hidden="true" />
+              Já tem um código?
+            </h2>
+            <p className="mt-1 text-sm text-[#55635D]">Digite aqui para abrir o simulador.</p>
               <form onSubmit={handleSubmit} className="mt-5 space-y-3">
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-[#18221F]">
@@ -427,7 +450,7 @@ export function GateAcessoLaudo({
                 <button
                   type="submit"
                   disabled={validandoForm}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] hover:bg-[#1D4633] disabled:opacity-60 px-4 py-3 text-sm font-semibold text-white transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#255841]/40 bg-white hover:border-[#255841] disabled:opacity-60 px-4 py-3 text-sm font-semibold text-[#255841] transition-colors cursor-pointer"
                 >
                   {validandoForm ? (
                     <>
@@ -435,44 +458,21 @@ export function GateAcessoLaudo({
                       <span>Validando código…</span>
                     </>
                   ) : (
-                    <span>Liberar diagnóstico 3D</span>
+                    <span>Abrir com código</span>
                   )}
                 </button>
               </form>
-
-              <p className="mt-3 text-xs leading-relaxed text-[#55635D]">
-                <ShieldCheck className="size-3.5 inline mr-1 text-[#255841]" aria-hidden="true" />
-                Sem senhas ou cadastro invasivo. Ao acessar, você concorda com nossa{" "}
-                <Link
-                  to="/privacidade"
-                  className="font-semibold text-[#255841] underline underline-offset-2 hover:opacity-80"
-                >
-                  Política de Privacidade (LGPD)
-                </Link>
-                .
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[#DCE2DD] bg-[#F5F6F2] p-4 space-y-2.5">
-              <p className="text-xs font-semibold text-[#18221F]">Ainda não tem um código?</p>
-              <p className="text-xs leading-relaxed text-[#55635D]">
-                Atendemos <strong>relatórios avulsos</strong> para compradores,{" "}
-                <strong>planos mensais White-Label</strong> para arquitetos e corretores e{" "}
-                <strong>estudos para incorporadoras</strong>.
-              </p>
-              <a
-                href={waSolicitarUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#255841]/30 bg-white hover:border-[#255841] px-4 py-2.5 text-xs font-semibold text-[#18221F] transition-colors"
+            <p className="mt-3 text-xs leading-relaxed text-[#55635D]">
+              <ShieldCheck className="size-3.5 inline mr-1 text-[#255841]" aria-hidden="true" />
+              Sem senha nem cadastro. Ao entrar, você concorda com a{" "}
+              <Link
+                to="/privacidade"
+                className="font-semibold text-[#255841] underline underline-offset-2 hover:opacity-80"
               >
-                <WhatsAppIcon className="size-4 text-[#1FA855]" />
-                <span>Solicitar acesso · {CONTACT_WHATSAPP_DISPLAY}</span>
-              </a>
-              <p className="text-center font-mono text-[11px] text-[#55635D]">
-                Ou por e-mail: {CONTACT_EMAIL}
-              </p>
-            </div>
+                Política de Privacidade
+              </Link>
+              .
+            </p>
           </div>
         </div>
 

@@ -5,7 +5,7 @@
 ## Sobre a EcomindsX
 - Site oficial: https://vector.ecomindsx.com.br
 - Especialidade: Arquitetura bioclimática, engenharia ambiental, desempenho térmico (ABNT NBR 15220-3:2024 e NBR 15575), prevenção de condensação e mofo (ISO 13788:2012) e estudos de insolação 3D com sombreamento de entorno real via satélite DSM.
-- Contato comercial e consultoria: WhatsApp +55 (51) 98015-3991 | E-mail: pamella@ecomindsx.com.br
+- Contato comercial: WhatsApp +55 (51) 98015-3991 | E-mail: pamella@ecomindsx.com.br
 
 ## Base gratuita de Clima e Zoneamento Bioclimático (5.570 municípios)
 - Explorador Climático Nacional (mapa interativo + busca): https://vector.ecomindsx.com.br/clima

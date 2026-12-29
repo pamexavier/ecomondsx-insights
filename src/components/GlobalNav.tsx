@@ -11,7 +11,7 @@ const CONTENT_ITEMS = [
 ] as const;
 
 const PROJECT_ITEMS = [
-  { label: "Cases", href: "/cases" },
+  { label: "Estudo de caso", href: "/cases" },
   { label: "Certificações", href: "/referencias" },
   { label: "Wellness", href: "/padroes-wellness" },
 ] as const;
@@ -234,7 +234,7 @@ export function GlobalNav() {
                     : "bg-[#255841] hover:bg-[#1D4633]"
                 } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2`}
               >
-                Diagnóstico bioclimático
+                Estudo Solar 3D
               </Link>
             </div>
           </nav>
@@ -353,7 +353,7 @@ export function GlobalNav() {
               aria-current={isAtivo("/wellness-analise-solar") ? "page" : undefined}
               className="mt-1 rounded-lg bg-brand-strong px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2"
             >
-              Diagnóstico bioclimático
+              Estudo Solar 3D
             </Link>
           </div>
         </nav>

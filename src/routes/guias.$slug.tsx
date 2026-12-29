@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock } from "lucide-react";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import { buscarGuiaPorSlug, GUIAS_SEO } from "@/data/guiasSeo";
@@ -6,6 +6,9 @@ import { buscarGuiaPorSlug, GUIAS_SEO } from "@/data/guiasSeo";
 const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
 
 export const Route = createFileRoute("/guias/$slug")({
+  loader: ({ params }) => {
+    if (!buscarGuiaPorSlug(params.slug)) throw notFound();
+  },
   head: ({ params }) => {
     const guia = buscarGuiaPorSlug(params.slug);
     if (!guia) {
@@ -31,31 +34,34 @@ export const Route = createFileRoute("/guias/$slug")({
     };
   },
   component: GuiaDetalhePage,
+  notFoundComponent: GuiaNaoEncontrado,
 });
+
+function GuiaNaoEncontrado() {
+  return (
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
+      <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
+        <h1 className="text-display text-2xl font-medium">Guia não encontrado</h1>
+        <p className="text-sm text-[#4A5853]">
+          Confira todos os nossos guias técnicos de arquitetura bioclimática e conforto térmico.
+        </p>
+        <Link
+          to="/guias"
+          className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
+        >
+          <ArrowLeft className="size-4" />
+          Ver todos os guias
+        </Link>
+      </section>
+    </div>
+  );
+}
 
 function GuiaDetalhePage() {
   const { slug } = Route.useParams();
   const guia = buscarGuiaPorSlug(slug);
 
-  if (!guia) {
-    return (
-      <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
-        <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
-          <h1 className="text-display text-2xl font-medium">Guia não encontrado</h1>
-          <p className="text-sm text-[#4A5853]">
-            Confira todos os nossos guias técnicos de arquitetura bioclimática e conforto térmico.
-          </p>
-          <Link
-            to="/guias"
-            className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
-          >
-            <ArrowLeft className="size-4" />
-            Ver todos os guias
-          </Link>
-        </section>
-      </div>
-    );
-  }
+  if (!guia) return <GuiaNaoEncontrado />;
 
   const canonicalUrl = `${SITE_ORIGIN}/guias/${guia.slug}`;
   const outrosGuias = GUIAS_SEO.filter((g) => g.slug !== guia.slug);
@@ -246,7 +252,7 @@ function GuiaDetalhePage() {
         {/* CTA de Conversão */}
         <section className="rounded-2xl border border-[#DFDCD2] bg-[#EFECE4] p-6 sm:p-8 space-y-4">
           <p className="font-mono text-[11px] font-medium text-[#255841]">
-            Vector-X by EcomindsX · Diagnóstico Bioclimático e Solar 3D
+            Vector-X by EcomindsX · Estudo Solar 3D
           </p>
           <h2 className="text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
             {guia.ctaTitulo}

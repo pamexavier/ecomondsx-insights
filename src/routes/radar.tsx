@@ -1,10 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import Noticias from "./-noticias";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-function RadarPage() {
-  return <Noticias abaInicial="Radar" />;
-}
-
+/** Página antiga, fora dos menus; o conteúdo atual está em Notícias. */
 export const Route = createFileRoute("/radar")({
-  component: RadarPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/noticias", statusCode: 301 });
+  },
 });

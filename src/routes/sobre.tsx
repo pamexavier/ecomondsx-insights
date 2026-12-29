@@ -323,7 +323,7 @@ function SobrePage() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                 </Link>
               )}
 
@@ -341,7 +341,7 @@ function SobrePage() {
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 transition-colors hover:decoration-[#255841]"
               >
                 <WhatsAppIcon className="size-4 text-[#1FA855]" />
-                <span>Falar com a equipe</span>
+                <span>Falar no WhatsApp</span>
               </a>
             </div>
           </div>
@@ -389,6 +389,22 @@ function SobrePage() {
             </div>
           ))}
         </dl>
+
+        {/* ── Quem faz ── */}
+        <section id="quem-faz" className="border-b border-[#DCE2DD] py-12">
+          <div className="max-w-2xl">
+            <h2 className="text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
+              Quem faz
+            </h2>
+            <p className="mt-4 text-base font-semibold text-[#18221F]">Pamella</p>
+            <p className="text-sm text-[#55635D]">Estudante de Engenharia Ambiental</p>
+            <p className="mt-3 text-sm leading-relaxed text-[#4A5853] sm:text-base">
+              Criou a EcomindsX e o Vector-X, e assina os estudos. Eles são um apoio para decidir
+              antes de comprar, reformar ou projetar. Não são laudo técnico e não substituem o
+              projeto de um arquiteto ou engenheiro com registro.
+            </p>
+          </div>
+        </section>
 
         {/* ── 4. Três Pilares (Colunas Editoriais com Filetes, Sem Cards Repetitivos) ── */}
         <section id="pilares" className="py-16">
@@ -507,9 +523,8 @@ function SobrePage() {
                 Quer levar inteligência bioclimática ou certificação para o seu empreendimento?
               </h2>
               <p className="mt-2.5 text-sm leading-relaxed text-[#55635D]">
-                Fale diretamente com a equipe da EcomindsX para diagnósticos sob medida, estudos de
-                zoneamento, consultoria de conforto ambiental ou parcerias com escritórios e
-                incorporadoras.
+                Fale direto com a EcomindsX para pedir um estudo do seu imóvel ou propor uma
+                parceria com seu escritório ou incorporadora.
               </p>
             </div>
 
@@ -522,7 +537,7 @@ function SobrePage() {
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                   >
                     <Building2 className="size-4" aria-hidden="true" />
-                    <span>Gerar Estudo Solar 3D</span>
+                    <span>Pedir Estudo Solar 3D</span>
                   </Link>
                 )}
                 <a

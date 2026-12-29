@@ -654,7 +654,7 @@ function ExploradorClimaticoPage() {
                   search={{ obraId: undefined, acesso: undefined }}
                   className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
-                  <span>Gerar Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                   <ArrowRight className="size-4" />
                 </Link>
               ) : (

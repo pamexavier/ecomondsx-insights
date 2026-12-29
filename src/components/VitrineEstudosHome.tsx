@@ -29,10 +29,10 @@ const ESTUDOS_DESTAQUE: ReadonlyArray<{
     id: "sul",
     titulo: "Suíte Sul: mofo de inverno sem infiltração",
     resumo:
-      "Repintar não resolve quando a superfície interna cai abaixo do ponto de orvalho. Isolamento interno e renovação de ar eliminam a condensação.",
+      "Repintar não resolve quando a superfície interna esfria tanto que a umidade do ar vira água. Isolar por dentro e renovar o ar resolvem.",
     imagem: "/images/educativo/suite-mofo-solucao.webp",
     alt: "Suíte voltada ao Sul no inverno após isolamento térmico interno e renovação de ar",
-    resultado: "Zero condensação (ISO 13788)",
+    resultado: "Sem água na parede (ISO 13788)",
     educativoSearch: { trilha: "inicio", caso: "suite-mofo" },
   },
   {
@@ -49,10 +49,10 @@ const ESTUDOS_DESTAQUE: ReadonlyArray<{
     id: "office",
     titulo: "Home office: renovação de ar e luz sem ofuscamento",
     resumo:
-      "Ar-condicionado split recircula o mesmo ar e eleva o CO₂. Combinar ERV filtrado com iluminação em camadas 3000K preserva foco e conforto visual.",
+      "Ar-condicionado split recircula o mesmo ar e eleva o CO₂. Um renovador de ar com filtro (ERV) e luz suave em camadas ajudam no foco e no descanso dos olhos.",
     imagem: "/images/educativo/office-ar-luz-solucao.webp",
     alt: "Escritório residencial com ventilação filtrada e iluminação indireta de baixo ofuscamento",
-    resultado: "CO₂ 760 ppm / UGR 15",
+    resultado: "CO₂ 760 ppm, luz sem ofuscar (UGR 15)",
     educativoSearch: { trilha: "inicio", caso: "office-ar-luz" },
   },
 ];
@@ -114,7 +114,7 @@ export function VitrineEstudosHome() {
 
       <p className="mt-10 max-w-3xl text-xs leading-relaxed text-[#55635D]">
         Estudos ilustrativos baseados nas normas ABNT NBR 15220, ISO 13788, NBR ISO/CIE 8995-1 e
-        WELL v2.         Para avaliar seu imóvel, gere um Estudo Solar 3D pelo endereço.
+        WELL v2. Para avaliar seu imóvel, peça um Estudo Solar 3D.
       </p>
     </section>
   );

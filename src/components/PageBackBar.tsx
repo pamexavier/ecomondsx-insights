@@ -16,14 +16,11 @@ const ROTULOS_ROTAS: Array<{ prefixo: string; label: string; pai: { to: string; 
   { prefixo: "/padroes-wellness", label: "Padrões Wellness", pai: { to: "/", label: "Início" } },
   {
     prefixo: "/wellness-analise-solar",
-    label: "Diagnóstico Bioclimático",
+    label: "Estudo Solar 3D",
     pai: { to: "/", label: "Início" },
   },
   { prefixo: "/wellness", label: "Wellness", pai: { to: "/", label: "Início" } },
   { prefixo: "/privacidade", label: "Privacidade e Termos de Uso", pai: { to: "/", label: "Início" } },
-  { prefixo: "/acervo", label: "Acervo", pai: { to: "/", label: "Início" } },
-  { prefixo: "/radar", label: "Radar", pai: { to: "/", label: "Início" } },
-  { prefixo: "/inteligencia", label: "Inteligência", pai: { to: "/", label: "Início" } },
 ];
 
 export function PageBackBar() {
