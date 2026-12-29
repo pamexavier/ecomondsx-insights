@@ -279,6 +279,20 @@ function classificarSeveridadeDefesaCivil(texto: string): { severidade: string; 
 /** Aviso da Defesa Civil sem prazo escrito: fica na página por 24 h, sem inventar um fim. */
 const EXIBICAO_SEM_PRAZO_MS = 24 * 60 * 60 * 1000;
 const DIA_MS = 24 * 60 * 60 * 1000;
+const MESES = [
+  "janeiro",
+  "fevereiro",
+  "marco",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
 const DIAS_SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 
 /**
@@ -286,13 +300,17 @@ const DIAS_SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta",
  * hoje" ou "válido até 30/12 às 10h". Devolve null quando não há prazo que se possa ler.
  */
 export function prazoEscritoDefesaCivil(texto: string, publicado: Date): Date | null {
-  const trecho = /valid[oa]s? ate ([^.!;]{1,60})/.exec(chaveArea(texto))?.[1];
+  const trecho = /(?:valid[oa]s?|validade) ate ([^.!;]{1,60})/.exec(chaveArea(texto))?.[1];
   if (!trecho) return null;
 
   const horario = /(?:^|\D)(\d{1,2})\s*(?:h(?:oras?)?|:)\s*(\d{2})?/.exec(trecho);
   const meiaNoite = /\bmeia noite\b/.test(trecho);
   const meioDia = /\bmeio dia\b/.test(trecho);
-  if (!horario && !meiaNoite && !meioDia) return null;
+  const porExtenso = new RegExp(`\\b(\\d{1,2})o? de (${MESES.join("|")})\\b`).exec(trecho);
+  const soDia = /\bdia (\d{1,2})\b/.exec(trecho);
+  const barra = /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/.exec(trecho);
+  // "até o dia 30", sem hora, vale até o fim do dia.
+  if (!horario && !meiaNoite && !meioDia && !porExtenso && !soDia && !barra) return null;
   const hora = horario ? Number(horario[1]) : meioDia ? 12 : 24;
   const minuto = horario ? Number(horario[2] ?? 0) : 0;
   if (hora > 24 || minuto > 59) return null;
@@ -300,14 +318,22 @@ export function prazoEscritoDefesaCivil(texto: string, publicado: Date): Date | 
   // Relógio de Brasília (UTC-3): as contas de dia são feitas nele.
   const local = new Date(publicado.getTime() - 3 * 60 * 60 * 1000);
   let dia = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
-  const data = /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/.exec(trecho);
+  const data = barra
+    ? { dia: Number(barra[1]), mes: Number(barra[2]) - 1, ano: barra[3] }
+    : porExtenso
+      ? { dia: Number(porExtenso[1]), mes: MESES.indexOf(porExtenso[2]), ano: undefined }
+      : null;
   const semana = DIAS_SEMANA.findIndex((nome) => new RegExp(`\\b${nome}\\b`).test(trecho));
   if (data) {
-    dia = Date.UTC(Number(data[3] ?? local.getUTCFullYear()), Number(data[2]) - 1, Number(data[1]));
+    dia = Date.UTC(Number(data.ano ?? local.getUTCFullYear()), data.mes, data.dia);
     // "02/01" num aviso de dezembro é do ano seguinte.
-    if (!data[3] && dia < publicado.getTime() - 180 * DIA_MS) {
-      dia = Date.UTC(local.getUTCFullYear() + 1, Number(data[2]) - 1, Number(data[1]));
+    if (!data.ano && dia < publicado.getTime() - 180 * DIA_MS) {
+      dia = Date.UTC(local.getUTCFullYear() + 1, data.mes, data.dia);
     }
+  } else if (soDia) {
+    // "dia 2" num aviso do dia 30 é do mês seguinte.
+    const viraMes = Number(soDia[1]) < local.getUTCDate() ? 1 : 0;
+    dia = Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + viraMes, Number(soDia[1]));
   } else if (/\bamanha\b/.test(trecho)) {
     dia += DIA_MS;
   } else if (semana >= 0) {
@@ -319,7 +345,7 @@ export function prazoEscritoDefesaCivil(texto: string, publicado: Date): Date | 
   let fim = paraUtc(dia);
   if (fim <= publicado.getTime()) {
     // "até as 6h", publicado às 22h, é do dia seguinte; o mesmo dia da semana é o da próxima.
-    if (data || /\bhoje\b/.test(trecho)) return null;
+    if (data || soDia || /\bhoje\b/.test(trecho)) return null;
     fim = paraUtc(dia + (semana >= 0 ? 7 : 1) * DIA_MS);
   }
   return new Date(fim);
@@ -362,7 +388,41 @@ function datasDefesaCivil(html: string): Date[] {
   return datas;
 }
 
-export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): AlertaInmet[] {
+/** Avisos mais antigos que isto não têm a página aberta para procurar o prazo. */
+const IDADE_MAXIMA_PRAZO_MS = 7 * DIA_MS;
+const MAXIMO_PAGINAS_AVISO = 8;
+
+/** Páginas dos avisos recentes da lista: o prazo costuma estar só nelas. */
+export function paginasDeAvisosRecentes(html: string, agora = new Date()): string[] {
+  const paginas: string[] = [];
+  let anterior = 0;
+  for (const bloco of html.matchAll(/<h3[^>]*class="[^"]*media-heading[^"]*"[^>]*>[\s\S]*?<\/h3>/gi)) {
+    const publicado = datasDefesaCivil(html.slice(anterior, bloco.index)).at(-1);
+    anterior = bloco.index + bloco[0].length;
+    const href = /<a\b[^>]*href=["'](\/[^/"'][^"']*)["']/i.exec(bloco[0])?.[1];
+    if (!href || !publicado) continue;
+    if (publicado.getTime() + IDADE_MAXIMA_PRAZO_MS > agora.getTime()) paginas.push(href);
+  }
+  return [...new Set(paginas)].slice(0, MAXIMO_PAGINAS_AVISO);
+}
+
+/** Texto do aviso na página dele, sem o menu nem os avisos relacionados. */
+export function textoDaPaginaDeAviso(html: string): string {
+  const resumo = /<meta\s+name="description"\s+content="([^"]*)"/i.exec(html)?.[1] ?? "";
+  const inicio = html.search(/class="[^"]*artigo__texto/i);
+  const corpo =
+    inicio < 0
+      ? ""
+      : html.slice(html.indexOf(">", inicio) + 1).replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+  return textoHtml(`${resumo}. ${corpo.slice(0, 4000)}`);
+}
+
+export function parsearAlertasDefesaCivilRs(
+  html: string,
+  agora = new Date(),
+  /** Texto da página de cada aviso, pelo endereço que está na lista. */
+  textosDosAvisos: ReadonlyMap<string, string> = new Map(),
+): AlertaInmet[] {
   const alertas: AlertaInmet[] = [];
   const base = "https://www.defesacivil.rs.gov.br";
   const fimEscrito = (texto: string, publicado: Date) =>
@@ -374,6 +434,7 @@ export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): A
   ];
   let itens = 0;
   let itensComData = 0;
+  const vistos = new Set<string>();
 
   const destaque = /<h1[^>]*class="[^"]*artigo__titulo[^"]*"[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
   const tituloDestaque = destaque?.[1];
@@ -439,8 +500,13 @@ export function parsearAlertasDefesaCivilRs(html: string, agora = new Date()): A
     itens += 1;
     if (!publicado) continue;
     itensComData += 1;
-    const fim = fimEscrito(titulo, publicado);
+    const fim = fimEscrito(`${titulo}. ${textosDosAvisos.get(linkMatch[1]) ?? ""}`, publicado);
     if (venceu(publicado, fim)) continue;
+
+    // A Defesa Civil às vezes publica o mesmo aviso em dois endereços.
+    const chave = `${titulo}|${publicado.toISOString()}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
 
     const encontrados = detectarMunicipiosNoTexto(titulo);
     const areas = encontrados.length

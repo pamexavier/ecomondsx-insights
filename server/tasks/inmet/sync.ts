@@ -1,8 +1,10 @@
 ﻿import { createClient } from "@supabase/supabase-js";
 import { defineTask } from "nitro/task";
 import {
+  paginasDeAvisosRecentes,
   parsearAlertasDefesaCivilRs,
   parsearFeedInmet,
+  textoDaPaginaDeAviso,
   type AlertaInmet,
 } from "@/lib/inmet-alertas";
 import {
@@ -87,7 +89,19 @@ export default defineTask({
         if (!/artigo__titulo|media-heading/i.test(html)) {
           throw new Error("A resposta não parece ser a página de alertas da Defesa Civil RS.");
         }
-        alertasDefesaCivil = parsearAlertasDefesaCivilRs(html, agora);
+        // Se a página de um aviso falhar, ele segue com a regra de quem não informa prazo.
+        const textos = new Map<string, string>();
+        await Promise.allSettled(
+          paginasDeAvisosRecentes(html, agora).map(async (pagina) => {
+            const resp = await fetch(new URL(pagina, DEFESA_CIVIL_RS_URL), {
+              headers: { "User-Agent": "EcomindsX-AlertasRS/1.0" },
+              signal: AbortSignal.timeout(10_000),
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            textos.set(pagina, textoDaPaginaDeAviso(await resp.text()));
+          }),
+        );
+        alertasDefesaCivil = parsearAlertasDefesaCivilRs(html, agora, textos);
         defesaCivilOk = true;
       } catch (err) {
         console.error("Aviso: falha ao interpretar HTML da Defesa Civil RS:", err);
