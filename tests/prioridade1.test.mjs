@@ -429,7 +429,7 @@ test("Prioridade 1 · Revisão 12: fachada sul define período (162° manhãs, 1
 
 test("Prioridade 1 · Revisão 12: apartamento sem energia/água omite tarifa/água/solar na capa e Pág. 10; casa mantém", () => {
   const relatorio = fs.readFileSync(path.join(ROOT, "src/components/laudo/RelatorioLaudo.tsx"), "utf8");
-  assert.match(relatorio, /const temRecursos = tem\("laudo-recursos"\)/);
+  assert.match(relatorio, /const temRecursos = tem\("relatorio-recursos"\)/);
   assert.match(relatorio, /temRecursos\s*\?\s*"Estudo preliminar[^"]*premissas tarifárias/s);
   assert.match(relatorio, /temRecursos\s*\?\s*"Evidências iniciais[^"]*Gestão Eficiente da Água/s);
   assert.match(relatorio, /temRecursos\s*\?\s*"Insumos preliminares de envoltória, solar e água/s);

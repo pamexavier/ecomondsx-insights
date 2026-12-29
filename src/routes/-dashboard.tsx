@@ -234,8 +234,6 @@ export default function Home() {
           id="relatorio"
           className="relative border-t border-[#D7E0D9] py-16 sm:py-20 scroll-mt-20"
         >
-          {/* Mantém links antigos com #laudo apontando para esta seção. */}
-          <span id="laudo" className="absolute top-0 scroll-mt-20" aria-hidden="true" />
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
               <h2 className="text-display text-[clamp(1.7rem,2.6vw,2.35rem)] font-medium leading-[1.15] tracking-[-0.02em] text-[#18221F]">

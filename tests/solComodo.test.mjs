@@ -193,27 +193,27 @@ test("Recado 17 · Relatório completo preservado (com e sem cômodo), sem bloqu
 
   // Toda página que existia em 486ad7c continua existindo em listarPaginasLaudo (com e sem cômodo)
   const ids486 = [
-    "laudo-capa",
-    "laudo-zona",
-    "laudo-ano",
-    "laudo-umidade",
-    "laudo-carta",
-    "laudo-horas",
-    "laudo-entorno",
-    "laudo-3d",
-    "laudo-comodos",
-    "laudo-recursos",
-    "laudo-plano",
-    "laudo-normas",
+    "relatorio-capa",
+    "relatorio-zona",
+    "relatorio-ano",
+    "relatorio-umidade",
+    "relatorio-carta",
+    "relatorio-horas",
+    "relatorio-entorno",
+    "relatorio-3d",
+    "relatorio-comodos",
+    "relatorio-recursos",
+    "relatorio-plano",
+    "relatorio-normas",
   ];
   for (const id of ids486) {
     assert.ok(relatorio.includes(`id: "${id}"`), `listarPaginasLaudo deve manter a página ${id}`);
   }
   // E a nova página mensal + ordem do cômodo (sol -> luz -> vidro e ar)
-  assert.ok(relatorio.includes('id: "laudo-sol-mensal"'));
-  const idxSol = relatorio.indexOf("laudo-sol-comodo-${a.id}");
-  const idxLuz = relatorio.indexOf("laudo-luz-${a.id}");
-  const idxAr = relatorio.indexOf("laudo-ar-${a.id}");
+  assert.ok(relatorio.includes('id: "relatorio-sol-mensal"'));
+  const idxSol = relatorio.indexOf("relatorio-sol-comodo-${a.id}");
+  const idxLuz = relatorio.indexOf("relatorio-luz-${a.id}");
+  const idxAr = relatorio.indexOf("relatorio-ar-${a.id}");
   assert.ok(idxSol > 0 && idxLuz > idxSol && idxAr > idxLuz, "Ordem do cômodo deve ser sol no cômodo -> luz natural -> vidro e ar");
 
   // Recado 19: sem 9.700 lux numérico (0,22), meta dupla para Quarto/Home Office e premissa de 110 W/m²

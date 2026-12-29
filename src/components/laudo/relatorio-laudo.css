@@ -531,13 +531,13 @@
   font-size: 0.88em;
   color: #255841;
 }
-.vxr #laudo-ano .sec {
+.vxr #relatorio-ano .sec {
   margin-top: calc(4.5 * var(--u));
 }
-.vxr #laudo-ano .num {
+.vxr #relatorio-ano .num {
   margin-top: calc(4.5 * var(--u));
 }
-.vxr #laudo-ano .nota {
+.vxr #relatorio-ano .nota {
   margin-top: calc(3 * var(--u));
 }
 /* Na tela a capa termina junto com o texto; no PDF ela segue no A4 */
