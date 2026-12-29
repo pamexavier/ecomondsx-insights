@@ -212,7 +212,7 @@ export default function SimuladorLuz({
                   <strong>{Math.round(v.fs * 100)}%</strong> do calor
                 </span>
                 <span className="mt-0.5 block font-mono text-[9.5px] text-[#52605B]">
-                  U = {v.u.toFixed(1).replace(".", ",")} · Tv = {v.tv.toFixed(2).replace(".", ",")} · FS = {v.fs.toFixed(2).replace(".", ",")}
+                  U = {v.u.toFixed(1).replace(".", ",")} · TL = {v.tv.toFixed(2).replace(".", ",")} · FS = {v.fs.toFixed(2).replace(".", ",")}
                 </span>
               </button>
             );
@@ -747,12 +747,12 @@ export default function SimuladorLuz({
       {/* Detalhes técnicos recolhíveis */}
       <details className="rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-[11px] text-muted-foreground">
         <summary className="cursor-pointer font-semibold text-foreground hover:text-primary">
-          Ver fórmulas e detalhes técnicos (BRE, Lúmens e razão Tv/FS)
+          Ver fórmulas e detalhes técnicos (BRE, Lúmens e razão TL/FS)
         </summary>
         <div className="mt-2 space-y-1.5 leading-relaxed">
           <p>
-            <strong>Seletividade do vidro (Tv/FS):</strong>{" "}
-            {seletividadeTvFs.toFixed(2).replace(".", ",")} · Transmitância efetiva T = Tv × 0,8 ={" "}
+            <strong>Seletividade do vidro (TL/FS):</strong>{" "}
+            {seletividadeTvFs.toFixed(2).replace(".", ",")} · Transmitância efetiva T = TL × 0,8 ={" "}
             {(vidroAtual.tv * 0.8).toFixed(2).replace(".", ",")}.
           </p>
           <p>
