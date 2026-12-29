@@ -24,16 +24,28 @@ import {
 } from "@/lib/climaBrasil";
 
 const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
+/** No celular a lista abre curta; os links continuam todos na página para o Google. */
+const CIDADES_NO_CELULAR = 30;
 
 function listarMunicipiosDaZona(codigoUpper: string) {
   return MUNICIPIOS_BRASIL.filter((m) => m.zonaCodigo === codigoUpper);
 }
 
 export const Route = createFileRoute("/clima/zona/$codigo")({
-  head: ({ params }) => {
+  // Import dinâmico: os dados das 5.570 cidades não podem ir no pacote de todas as páginas.
+  loader: async ({ params }) => {
+    const clima = await import("@/lib/climaBrasil");
     const codigoUpper = params.codigo.toUpperCase();
-    const zona = ZONAS_BIOCLIMATICAS[codigoUpper];
-    if (!zona) {
+    const zona = clima.ZONAS_BIOCLIMATICAS[codigoUpper];
+    if (!zona) return null;
+    return {
+      codigoUpper,
+      zona: { codigo: zona.codigo, nome: zona.nome },
+      totalCidades: clima.MUNICIPIOS_BRASIL.filter((m) => m.zonaCodigo === codigoUpper).length,
+    };
+  },
+  head: ({ loaderData }) => {
+    if (!loaderData) {
       return {
         meta: [
           { title: "Subzona Bioclimática não encontrada | Vector-X EcomindsX" },
@@ -41,10 +53,10 @@ export const Route = createFileRoute("/clima/zona/$codigo")({
         ],
       };
     }
-    const cidades = listarMunicipiosDaZona(codigoUpper);
+    const { codigoUpper, zona, totalCidades } = loaderData;
     const canonicalUrl = `${SITE_ORIGIN}/clima/zona/${codigoUpper.toLowerCase()}`;
-    const title = `Zona Bioclimática ${zona.codigo} (${zona.nome}) — Diretrizes NBR 15220-3:2024 e ${cidades.length} Cidades | EcomindsX`;
-    const description = `Guia completo da Zona Bioclimática ${zona.codigo} (${zona.nome}) pela ABNT NBR 15220-3:2024: estratégias de conforto térmico, desafios de verão e inverno, e lista dos ${cidades.length} municípios brasileiros nesta subzona.`;
+    const title = `Zona Bioclimática ${zona.codigo} (${zona.nome}) — Diretrizes NBR 15220-3:2024 e ${totalCidades} Cidades | EcomindsX`;
+    const description = `Guia completo da Zona Bioclimática ${zona.codigo} (${zona.nome}) pela ABNT NBR 15220-3:2024: estratégias de conforto térmico, desafios de verão e inverno, e lista dos ${totalCidades} municípios brasileiros nesta subzona.`;
     return {
       meta: [
         { title },
@@ -69,6 +81,7 @@ function ZonaBioclimaticaPage() {
   const codigoUpper = codigo.toUpperCase();
   const zona = ZONAS_BIOCLIMATICAS[codigoUpper];
   const [busca, setBusca] = useState("");
+  const [verTodas, setVerTodas] = useState(false);
   const [ufFiltro, setUfFiltro] = useState("");
 
   const cidades = useMemo(
@@ -368,12 +381,14 @@ function ZonaBioclimaticaPage() {
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {cidadesFiltradas.map((c) => (
+            {cidadesFiltradas.map((c, indice) => (
               <Link
                 key={c.slug}
                 to="/clima/$slug"
                 params={{ slug: c.slug }}
-                className="group flex items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2.5 text-sm transition-colors hover:border-[#255841]"
+                className={`group items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2.5 text-sm transition-colors hover:border-[#255841] ${
+                  !verTodas && indice >= CIDADES_NO_CELULAR ? "hidden sm:flex" : "flex"
+                }`}
               >
                 <span className="truncate font-medium text-[#18221F] group-hover:text-[#255841]">
                   {c.nome}
@@ -383,6 +398,15 @@ function ZonaBioclimaticaPage() {
               </Link>
             ))}
           </div>
+          {!verTodas && cidadesFiltradas.length > CIDADES_NO_CELULAR && (
+            <button
+              type="button"
+              onClick={() => setVerTodas(true)}
+              className="w-full rounded-xl border border-[#255841]/40 bg-white px-4 py-3 text-sm font-semibold text-[#255841] transition-colors hover:border-[#255841] sm:hidden"
+            >
+              Ver todas as {cidadesFiltradas.length} cidades
+            </button>
+          )}
         </section>
 
         {/* CTA WhatsApp */}

@@ -486,7 +486,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                         type="button"
                         title={`${p.name} · capital ${p.capital}: ZB ${p.zone}`}
                         onClick={() => handleStateSelect(p.uf)}
-                        className={`pointer-events-auto absolute select-none rounded px-1 py-0.5 font-mono text-[9px] font-bold transition-all duration-300 cursor-pointer ${
+                        className={`alvo-compacto pointer-events-auto absolute select-none rounded px-1 py-0.5 font-mono text-[9px] font-bold transition-all duration-300 cursor-pointer ${
                           isSelected
                             ? "z-30 border border-white bg-[#255841] text-white shadow-[0_0_0_3px_rgba(37,88,65,0.45),0_2px_6px_rgba(0,0,0,0.3)]"
                             : isPinActive
@@ -737,7 +737,7 @@ export function TabelaComparativaZonas() {
         </div>
 
         <div className="overflow-x-auto rounded-2xl border border-[#DCE4DF]">
-          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+          <table className="tabela-fichas w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-[#DCE4DF] bg-[#F7FAF8] font-mono text-[11px] uppercase text-[#18221F]">
                 <th className="px-4 py-3">Zona Bioclimática</th>
@@ -754,15 +754,15 @@ export function TabelaComparativaZonas() {
                   <br />
                   <span className="text-xs font-normal text-[#6B7570]">Muito fria e Fria</span>
                 </td>
-                <td className="px-4 py-3.5">
+                <td data-rotulo="Sol e clima" className="px-4 py-3.5">
                   Inverno é a estação crítica, com radiação baixa e umidade relativa média entre 71%
                   e 83% nas cidades de referência.
                 </td>
-                <td className="px-4 py-3.5 text-rose-700">
+                <td data-rotulo="Erro comum" className="px-4 py-3.5 text-rose-700">
                   Quartos voltados para o <strong>Sul</strong>: ambientes gelados, mofo e alto gasto
                   com aquecimento.
                 </td>
-                <td className="px-4 py-3.5">
+                <td data-rotulo="O certo" className="px-4 py-3.5">
                   Orientar dormitórios ao <strong>Norte/Nordeste</strong>; usar esquadrias vedadas e
                   isolamento térmico (mais rigoroso nas zonas R).
                 </td>
@@ -776,15 +776,15 @@ export function TabelaComparativaZonas() {
                     Mista e Levemente quente
                   </span>
                 </td>
-                <td className="px-4 py-3.5">
+                <td data-rotulo="Sol e clima" className="px-4 py-3.5">
                   Sol forte à tarde; nas zonas secas (B) a amplitude térmica passa de 11 K em
                   Brasília e Goiânia, e nas úmidas (A) a umidade pesa mais.
                 </td>
-                <td className="px-4 py-3.5 text-rose-700">
+                <td data-rotulo="Erro comum" className="px-4 py-3.5 text-rose-700">
                   Paredes finas ou panos de vidro a <strong>Oeste</strong> sem proteção:
                   superaquecimento às 16h.
                 </td>
-                <td className="px-4 py-3.5">
+                <td data-rotulo="O certo" className="px-4 py-3.5">
                   Zonas B: <strong>alta inércia térmica</strong> sombreada e ventilação noturna.
                   Zonas A: ventilação cruzada. Em ambas, brises a Oeste.
                 </td>
@@ -796,13 +796,13 @@ export function TabelaComparativaZonas() {
                   <br />
                   <span className="text-xs font-normal text-[#6B7570]">Quente e Muito quente, úmidas</span>
                 </td>
-                <td className="px-4 py-3.5">
+                <td data-rotulo="Sol e clima" className="px-4 py-3.5">
                   Radiação solar intensa o ano inteiro, média anual a partir de 25 °C e ar úmido.
                 </td>
-                <td className="px-4 py-3.5 text-rose-700">
+                <td data-rotulo="Erro comum" className="px-4 py-3.5 text-rose-700">
                   Lajes e paredes pesadas sem sombreamento acumulando calor interno.
                 </td>
-                <td className="px-4 py-3.5">
+                <td data-rotulo="O certo" className="px-4 py-3.5">
                   Sombreamento integral, vedações leves e reflexivas, ventilação cruzada permanente
                   e beirais largos.
                 </td>
@@ -814,15 +814,15 @@ export function TabelaComparativaZonas() {
                   <br />
                   <span className="text-xs font-normal text-[#6B7570]">Quente e Muito quente, secas</span>
                 </td>
-                <td className="px-4 py-3.5">
+                <td data-rotulo="Sol e clima" className="px-4 py-3.5">
                   Radiação solar intensa, média anual a partir de 25 °C e ar seco, com meses de pouca
                   chuva.
                 </td>
-                <td className="px-4 py-3.5 text-rose-700">
+                <td data-rotulo="Erro comum" className="px-4 py-3.5 text-rose-700">
                   Janelas abertas na hora mais quente e paredes finas expostas ao sol: o ar escaldante
                   entra e fica.
                 </td>
-                <td className="px-4 py-3.5">
+                <td data-rotulo="O certo" className="px-4 py-3.5">
                   Paredes de <strong>alta inércia térmica</strong> sombreadas, poucas aberturas ao sol
                   direto, cobertura dupla e ventilação noturna.
                 </td>

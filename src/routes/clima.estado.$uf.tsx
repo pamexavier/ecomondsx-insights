@@ -12,6 +12,8 @@ import {
 } from "@/lib/climaBrasil";
 
 const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
+/** No celular a lista abre curta; os links continuam todos na página para o Google. */
+const CIDADES_NO_CELULAR = 30;
 const UFS_ORDENADAS = Object.keys(NOMES_UFS).sort();
 
 function listarMunicipiosDoEstado(ufUpper: string) {
@@ -19,10 +21,23 @@ function listarMunicipiosDoEstado(ufUpper: string) {
 }
 
 export const Route = createFileRoute("/clima/estado/$uf")({
-  head: ({ params }) => {
+  // Import dinâmico: os dados das 5.570 cidades não podem ir no pacote de todas as páginas.
+  loader: async ({ params }) => {
+    const clima = await import("@/lib/climaBrasil");
     const ufUpper = params.uf.toUpperCase();
-    const nomeEstado = NOMES_UFS[ufUpper];
-    if (!nomeEstado) {
+    const nomeEstado = clima.NOMES_UFS[ufUpper];
+    if (!nomeEstado) return null;
+    const cidades = clima.MUNICIPIOS_BRASIL.filter((m) => m.uf === ufUpper);
+    const presentes = new Set(cidades.map((c) => c.zonaCodigo));
+    return {
+      ufUpper,
+      nomeEstado,
+      totalCidades: cidades.length,
+      zonas: clima.CODIGOS_ZONA_ORDENADOS.filter((z) => presentes.has(z)).join(", "),
+    };
+  },
+  head: ({ loaderData }) => {
+    if (!loaderData) {
       return {
         meta: [
           { title: "Estado não encontrado · Zoneamento Bioclimático | Vector-X EcomindsX" },
@@ -30,15 +45,10 @@ export const Route = createFileRoute("/clima/estado/$uf")({
         ],
       };
     }
-    const cidades = listarMunicipiosDoEstado(ufUpper);
-    const zonasSet = Array.from(new Set(cidades.map((c) => c.zonaCodigo))).sort(
-      (a, b) =>
-        CODIGOS_ZONA_ORDENADOS.indexOf(a as (typeof CODIGOS_ZONA_ORDENADOS)[number]) -
-        CODIGOS_ZONA_ORDENADOS.indexOf(b as (typeof CODIGOS_ZONA_ORDENADOS)[number]),
-    );
+    const { ufUpper, nomeEstado, totalCidades, zonas } = loaderData;
     const canonicalUrl = `${SITE_ORIGIN}/clima/estado/${ufUpper.toLowerCase()}`;
-    const title = `Zoneamento Bioclimático de ${nomeEstado} (${ufUpper}) — ${cidades.length} Municípios · NBR 15220-3:2024 | EcomindsX`;
-    const description = `Consulte a Zona Bioclimática (ABNT NBR 15220-3:2024) de todos os ${cidades.length} municípios de ${nomeEstado} (${ufUpper}). Subzonas presentes: ${zonasSet.join(", ")}. Climogramas reais do INMET e diretrizes construtivas.`;
+    const title = `Zoneamento Bioclimático de ${nomeEstado} (${ufUpper}) — ${totalCidades} Municípios · NBR 15220-3:2024 | EcomindsX`;
+    const description = `Consulte a Zona Bioclimática (ABNT NBR 15220-3:2024) de todos os ${totalCidades} municípios de ${nomeEstado} (${ufUpper}). Subzonas presentes: ${zonas}. Climogramas reais do INMET e diretrizes construtivas.`;
     return {
       meta: [
         { title },
@@ -63,6 +73,7 @@ function EstadoClimaPage() {
   const ufUpper = uf.toUpperCase();
   const nomeEstado = NOMES_UFS[ufUpper];
   const [busca, setBusca] = useState("");
+  const [verTodas, setVerTodas] = useState(false);
   const [zonaFiltro, setZonaFiltro] = useState("");
 
   const cidades = useMemo(
@@ -305,12 +316,14 @@ function EstadoClimaPage() {
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {cidadesFiltradas.map((c) => (
+            {cidadesFiltradas.map((c, indice) => (
               <Link
                 key={c.slug}
                 to="/clima/$slug"
                 params={{ slug: c.slug }}
-                className="group flex items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2.5 text-sm transition-colors hover:border-[#255841]"
+                className={`group items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2.5 text-sm transition-colors hover:border-[#255841] ${
+                  !verTodas && indice >= CIDADES_NO_CELULAR ? "hidden sm:flex" : "flex"
+                }`}
               >
                 <span className="truncate font-medium text-[#18221F] group-hover:text-[#255841]">
                   {c.nome}
@@ -324,6 +337,15 @@ function EstadoClimaPage() {
               </Link>
             ))}
           </div>
+          {!verTodas && cidadesFiltradas.length > CIDADES_NO_CELULAR && (
+            <button
+              type="button"
+              onClick={() => setVerTodas(true)}
+              className="w-full rounded-xl border border-[#255841]/40 bg-white px-4 py-3 text-sm font-semibold text-[#255841] transition-colors hover:border-[#255841] sm:hidden"
+            >
+              Ver todas as {cidadesFiltradas.length} cidades
+            </button>
+          )}
         </section>
 
         {/* CTA WhatsApp / Estudo Solar 3D */}

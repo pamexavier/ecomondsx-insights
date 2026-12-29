@@ -258,9 +258,9 @@ const AMBIENTES_LUZ: Record<
     label: "Home Office (Entardecer)",
     labelCurto: "Office",
     imagens: {
-      spots: "/images/educativo/office-ar-luz-base.jpg",
-      plafon: "/images/educativo/office-luz-plafon.jpg",
-      camadas: "/images/educativo/office-ar-luz-solucao.jpg",
+      spots: "/images/educativo/office-ar-luz-base.webp",
+      plafon: "/images/educativo/office-luz-plafon.webp",
+      camadas: "/images/educativo/office-ar-luz-solucao.webp",
     },
     alt: "Estudo de caso ilustrativo: home office no entardecer comparando 12 spots quadrados, 2 painéis embutidos e iluminação em camadas",
     descricaoBase:

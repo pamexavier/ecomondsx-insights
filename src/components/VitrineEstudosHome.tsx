@@ -20,7 +20,7 @@ const ESTUDOS_DESTAQUE: ReadonlyArray<{
     titulo: "Fachada Oeste: pele de vidro ou brise externo",
     resumo:
       "Cortina interna retém o calor dentro da sala. Com vidro espectro-seletivo e brise externo, a vista permanece e o pico de carga térmica despenca.",
-    imagem: "/images/educativo/living-oeste-solucao.jpg",
+    imagem: "/images/educativo/living-oeste-solucao.webp",
     alt: "Living voltado a Oeste com vidro espectro-seletivo e brise externo controlando o sol das 16h",
     resultado: "−85% ganho solar",
     educativoSearch: { trilha: "inicio", caso: "living-oeste" },
@@ -30,7 +30,7 @@ const ESTUDOS_DESTAQUE: ReadonlyArray<{
     titulo: "Suíte Sul: mofo de inverno sem infiltração",
     resumo:
       "Repintar não resolve quando a superfície interna cai abaixo do ponto de orvalho. Isolamento interno e renovação de ar eliminam a condensação.",
-    imagem: "/images/educativo/suite-mofo-solucao.jpg",
+    imagem: "/images/educativo/suite-mofo-solucao.webp",
     alt: "Suíte voltada ao Sul no inverno após isolamento térmico interno e renovação de ar",
     resultado: "Zero condensação (ISO 13788)",
     educativoSearch: { trilha: "inicio", caso: "suite-mofo" },
@@ -40,7 +40,7 @@ const ESTUDOS_DESTAQUE: ReadonlyArray<{
     titulo: "Inércia térmica: quarto abafado às 22h",
     resumo:
       "Lajes e paredes escuras acumulam radiação ao longo da tarde e devolvem calor à noite. Pintura refletiva e isolamento cortam o estoque térmico.",
-    imagem: "/images/educativo/suite-noite-solucao.jpg",
+    imagem: "/images/educativo/suite-noite-solucao.webp",
     alt: "Quarto à noite com conforto térmico após pintura externa clara e isolamento da cobertura",
     resultado: "−82% calor noturno",
     educativoSearch: { trilha: "inicio", caso: "suite-noite" },
@@ -50,7 +50,7 @@ const ESTUDOS_DESTAQUE: ReadonlyArray<{
     titulo: "Home office: renovação de ar e luz sem ofuscamento",
     resumo:
       "Ar-condicionado split recircula o mesmo ar e eleva o CO₂. Combinar ERV filtrado com iluminação em camadas 3000K preserva foco e conforto visual.",
-    imagem: "/images/educativo/office-ar-luz-solucao.jpg",
+    imagem: "/images/educativo/office-ar-luz-solucao.webp",
     alt: "Escritório residencial com ventilação filtrada e iluminação indireta de baixo ofuscamento",
     resultado: "CO₂ 760 ppm / UGR 15",
     educativoSearch: { trilha: "inicio", caso: "office-ar-luz" },

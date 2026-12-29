@@ -1,4 +1,4 @@
-import { chaveArea, mesorregiaoDaArea } from "@/lib/inmet-alertas";
+import { chaveArea, mesorregiaoDaArea, textoVigencia } from "@/lib/inmet-alertas";
 import type { AlertaInmet } from "@/lib/inmet-alertas";
 
 export const CANAIS_TELEGRAM_RS = {
@@ -152,11 +152,13 @@ export function formatarMensagemAlerta(
       ? `\n<a href="${textoSeguroTelegram(alerta.link)}">Ver gráfico do Inmet</a>`
       : "";
 
+  const datas = textoVigencia(alerta, dataMensagem);
+
   return [
     `⚠️ <b>ALERTA ${cor} (${textoSeguroTelegram(alerta.severidade)}) · ${estado}</b>`,
     `<b>${textoSeguroTelegram(alerta.evento)}</b>`,
     `Região: ${textoSeguroTelegram(regiao)}`,
-    `Vigência: ${dataMensagem(alerta.inicio)} até ${dataMensagem(alerta.fim)}`,
+    `${datas.rotulo}: ${datas.texto}`,
     "",
     textoSeguroTelegram(alerta.descricao.slice(0, 1200)),
     "",

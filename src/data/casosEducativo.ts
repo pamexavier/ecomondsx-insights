@@ -110,7 +110,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Sem proteção externa",
         tagStatus: "Problema real · 16h",
         tagCor: "bg-rose-600 text-white",
-        imagem: "/images/educativo/living-oeste-base.jpg",
+        imagem: "/images/educativo/living-oeste-base.webp",
         altImagem:
           "Living panorâmico de alto padrão voltado a Oeste às 16h, com sol intenso atravessando a pele de vidro sem proteção, causando ofuscamento severo na TV e superaquecimento no sofá e piso de travertino.",
         resumoMorador:
@@ -187,7 +187,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "O erro mais comum",
         tagStatus: "Alívio enganoso · Efeito estufa",
         tagCor: "bg-amber-600 text-white",
-        imagem: "/images/educativo/living-oeste-cortina.jpg",
+        imagem: "/images/educativo/living-oeste-cortina.webp",
         altImagem:
           "Mesmo living com cortina interna translúcida fechada: a vista panorâmica é perdida, a cortina brilha intensamente aquecida pelo sol da tarde e irradia calor para dentro do ambiente.",
         resumoMorador:
@@ -264,7 +264,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Proteção antes do vidro",
         tagStatus: "Conforto real · Solução bioclimática",
         tagCor: "bg-[#255841] text-white",
-        imagem: "/images/educativo/living-oeste-solucao.jpg",
+        imagem: "/images/educativo/living-oeste-solucao.webp",
         altImagem:
           "Mesmo living com brise arquitetônico externo e vidro espectro-seletivo: a vista panorâmica permanece aberta, o ofuscamento na TV desaparece, a obra de arte fica protegida e a luz natural é suave e confortável.",
         resumoMorador:
@@ -460,7 +460,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Vidro simples + ar preso",
         tagStatus: "Condensação ativa · 7h",
         tagCor: "bg-rose-600 text-white",
-        imagem: "/images/educativo/suite-mofo-base.jpg",
+        imagem: "/images/educativo/suite-mofo-base.webp",
         altImagem:
           "Suíte master de alto padrão em manhã fria de inverno: vidro da fachada Sul completamente embaçado por condensação e manchas escuras de mofo no canto frio de concreto junto ao teto e closet.",
         resumoMorador:
@@ -537,7 +537,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Maquiagem temporária",
         tagStatus: "Sintoma volta em 60–90 dias",
         tagCor: "bg-amber-600 text-white",
-        imagem: "/images/educativo/suite-mofo-paliativo.jpg",
+        imagem: "/images/educativo/suite-mofo-paliativo.webp",
         altImagem:
           "Mesma suíte após repintura com tinta antimofo: a parede parece limpa por alguns meses, mas o vidro segue intensamente embaçado e a umidade continua presa na esquadria e no rodapé.",
         resumoMorador:
@@ -614,7 +614,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Física resolvida na raiz",
         tagStatus: "Ambiente seco · Zero mofo",
         tagCor: "bg-[#255841] text-white",
-        imagem: "/images/educativo/suite-mofo-solucao.jpg",
+        imagem: "/images/educativo/suite-mofo-solucao.webp",
         altImagem:
           "Mesma suíte solucionada com revestimento isolante térmico interno na parede Sul, vidro duplo insulado cristalino sem condensação e renovação controlada de ar: ambiente seco, luminoso e saudável.",
         resumoMorador:
@@ -810,7 +810,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Calor estocado desde 16h",
         tagStatus: "Irradiação noturna · 22h",
         tagCor: "bg-rose-600 text-white",
-        imagem: "/images/educativo/suite-noite-base.jpg",
+        imagem: "/images/educativo/suite-noite-base.webp",
         altImagem:
           "Suíte de cobertura às 22h com atmosfera quente e abafada: parede Oeste e laje sem isolamento irradiam o calor absorvido à tarde enquanto a noite lá fora já está fresca.",
         resumoMorador:
@@ -889,7 +889,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Jato gelado + parede quente",
         tagStatus: "Desconforto + conta alta",
         tagCor: "bg-amber-600 text-white",
-        imagem: "/images/educativo/suite-noite-paliativo.jpg",
+        imagem: "/images/educativo/suite-noite-paliativo.webp",
         altImagem:
           "Mesma suíte às 22h com ar-condicionado trabalhando no máximo a 18 graus: ar gelado e seco resfriando o centro do quarto, enquanto a parede Oeste e o teto seguem irradiando calor, criando desconforto e ruído.",
         resumoMorador:
@@ -968,7 +968,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Envoltória fria + brisa",
         tagStatus: "Conforto passivo · Sono profundo",
         tagCor: "bg-[#255841] text-white",
-        imagem: "/images/educativo/suite-noite-solucao.jpg",
+        imagem: "/images/educativo/suite-noite-solucao.webp",
         altImagem:
           "Mesma suíte às 22h em pleno conforto térmico: parede Oeste com isolamento térmico e acabamento arquitetônico neutro, teto isolado, janela entreaberta para ventilação noturna suave e clima sereno para dormir.",
         resumoMorador:
@@ -1166,7 +1166,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Split recircula + glare",
         tagStatus: "Fadiga cognitiva & visual",
         tagCor: "bg-rose-600 text-white",
-        imagem: "/images/educativo/office-ar-luz-base.jpg",
+        imagem: "/images/educativo/office-ar-luz-base.webp",
         altImagem:
           "Home office executivo fechado com ar-condicionado split recirculando o ar, iluminação fria 6500K dura no teto causando forte reflexo no monitor e ambiente estéril e cansativo.",
         resumoMorador:
@@ -1243,7 +1243,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Meia solução instável",
         tagStatus: "Parcial · Sombra & ruído",
         tagCor: "bg-amber-600 text-white",
-        imagem: "/images/educativo/office-ar-luz-paliativo.jpg",
+        imagem: "/images/educativo/office-ar-luz-paliativo.webp",
         altImagem:
           "Mesmo home office com janela entreaberta e luzes frias apenas dimerizadas: o ambiente fica mal iluminado com alto contraste entre a tela brilhante e paredes escuras, e a ventilação unilateral pouco dilui o CO2.",
         resumoMorador:
@@ -1320,7 +1320,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         subtituloCurto: "Ar puro & conforto visual",
         tagStatus: "Padrão WELL · Alta clareza mental",
         tagCor: "bg-[#255841] text-white",
-        imagem: "/images/educativo/office-ar-luz-solucao.jpg",
+        imagem: "/images/educativo/office-ar-luz-solucao.webp",
         altImagem:
           "Mesmo home office transformado com iluminação arquitetônica quente 3000K indireta em camadas sem reflexo no monitor, difusor linear discreto de renovação de ar ERV no teto, toque biofílico e atmosfera serena e produtiva.",
         resumoMorador:

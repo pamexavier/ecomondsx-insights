@@ -1364,7 +1364,7 @@ function resumirExposicaoSolar(calculoSolar: any, perfilHorizonte: any[]) {
   };
 }
 
-export function MapaEntorno({
+function MapaEntorno({
   mapa,
   perfil,
   azimuteFachada,
@@ -2728,7 +2728,7 @@ function CartaSolarPainel({
   );
 }
 
-export default function VectorZoneamento() {
+function VectorZoneamento() {
   const { obraId } = Route.useSearch();
   const runtimeConfig = useSimulacaoRuntimeConfig();
   const { sessao, atualizarUsosRealizados } = useSessaoAcesso();

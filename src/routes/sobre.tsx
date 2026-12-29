@@ -8,7 +8,7 @@ import {
   CONTACT_WHATSAPP_URL,
   WhatsAppIcon,
 } from "@/components/FloatingContact";
-import { ESTACOES_INMET, MUNICIPIOS_BRASIL } from "@/lib/climaBrasil";
+import { TOTAL_ESTACOES_INMET, TOTAL_MUNICIPIOS } from "@/data/clima/totais";
 import { LIBERAR_ANALISES } from "@/lib/flags";
 
 const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
@@ -357,12 +357,12 @@ function SobrePage() {
         <dl className="grid grid-cols-2 gap-6 border-b border-[#DCE2DD] py-8 lg:grid-cols-4">
           {[
             {
-              valor: MUNICIPIOS_BRASIL.length.toLocaleString("pt-BR"),
+              valor: TOTAL_MUNICIPIOS.toLocaleString("pt-BR"),
               rotulo: "Municípios mapeados",
               detalhe: "ABNT NBR 15220-3:2024",
             },
             {
-              valor: String(ESTACOES_INMET.length),
+              valor: String(TOTAL_ESTACOES_INMET),
               rotulo: "Estações oficiais INMET",
               detalhe: "Normais 1991–2020 + série 2021–2025",
             },

@@ -811,7 +811,7 @@ const TEMAS_FISICA: Array<{
     headline: 'A parede não precisa ter vazamento para mofar — ela "sua" igual a um copo gelado.',
     intro:
       "Ajuste a temperatura externa, a umidade do quarto e o tipo de parede para ver o ponto de orvalho e as gotículas reagirem em tempo real.",
-    imagemThumb: "/images/educativo/suite-mofo-base.jpg",
+    imagemThumb: "/images/educativo/suite-mofo-base.webp",
   },
   {
     id: "parede",
@@ -822,7 +822,7 @@ const TEMAS_FISICA: Array<{
     headline: "Por que o quarto continua abafado às 22h se lá fora já esfriou?",
     intro:
       "Deslize o relógio do dia e mude a cor da fachada para visualizar o atraso térmico entre concreto, bloco cerâmico e parede isolada.",
-    imagemThumb: "/images/educativo/suite-noite-base.jpg",
+    imagemThumb: "/images/educativo/suite-noite-base.webp",
   },
   {
     id: "estufa",
@@ -833,7 +833,7 @@ const TEMAS_FISICA: Array<{
     headline: "Como um vidro transparente consegue deixar a luz entrar e barrar o calor?",
     intro:
       "Compare vidro incolor, cortina interna, vidro espectro-seletivo e brise externo vendo o que acontece separadamente com UV, luz visível e infravermelho.",
-    imagemThumb: "/images/educativo/living-oeste-solucao.jpg",
+    imagemThumb: "/images/educativo/living-oeste-solucao.webp",
   },
   {
     id: "ventilacao",
@@ -844,7 +844,7 @@ const TEMAS_FISICA: Array<{
     headline: "Por que o quarto continua abafado mesmo com a janela totalmente aberta?",
     intro:
       "Teste janela unilateral, ventilação cruzada e efeito chaminé alterando a brisa externa e a diferença térmica.",
-    imagemThumb: "/images/educativo/office-ar-luz-solucao.jpg",
+    imagemThumb: "/images/educativo/office-ar-luz-solucao.webp",
   },
   {
     id: "acustica",
@@ -855,7 +855,7 @@ const TEMAS_FISICA: Array<{
     headline: "Por que o barulho da rua continua entrando mesmo com vidro grosso?",
     intro:
       "Compare vidro comum, laminado acústico e vidro duplo — e teste o impacto imediato de uma fresta de apenas 2 mm na esquadria.",
-    imagemThumb: "/images/educativo/suite-mofo-solucao.jpg",
+    imagemThumb: "/images/educativo/suite-mofo-solucao.webp",
   },
 ];
 

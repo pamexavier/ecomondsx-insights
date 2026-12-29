@@ -1,20 +1,13 @@
-﻿import { useMemo, useState } from "react";
+﻿import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, Search } from "lucide-react";
 import { ExemploRelatorioHome } from "@/components/ExemploRelatorioHome";
 import { VitrineEstudosHome } from "@/components/VitrineEstudosHome";
-import {
-  buscarMunicipios,
-  corBadgeZona,
-  ESTACOES_INMET,
-  listarPorSlugs,
-  MUNICIPIOS_BRASIL,
-  NOMES_UFS,
-} from "@/lib/climaBrasil";
+import { CAPITAIS_HOME, TOTAL_ESTACOES_INMET, TOTAL_MUNICIPIOS } from "@/data/clima/totais";
 import { LIBERAR_ANALISES } from "@/lib/flags";
-import { SLUGS_CAPITAIS_HOME } from "@/data/clima/maioresCidades";
 
-const CAPITAIS_HOME = listarPorSlugs(SLUGS_CAPITAIS_HOME);
+/** A base das 5.570 cidades só é baixada quando a pessoa usa a busca. */
+type BaseClima = typeof import("@/lib/climaBrasil");
 
 const ROTA_ANALISE = "/wellness-analise-solar";
 
@@ -50,18 +43,45 @@ export default function Home() {
   const [termoCidade, setTermoCidade] = useState("");
   const [buscaFocada, setBuscaFocada] = useState(false);
 
+  const [baseClima, setBaseClima] = useState<BaseClima | null>(null);
+  const [avisoBusca, setAvisoBusca] = useState<string | null>(null);
+  const campoCidadeRef = useRef<HTMLInputElement>(null);
+
+  const carregarBase = async (): Promise<BaseClima | null> => {
+    if (baseClima) return baseClima;
+    try {
+      const base = await import("@/lib/climaBrasil");
+      setBaseClima(base);
+      return base;
+    } catch {
+      return null;
+    }
+  };
+
   const sugestoesCidade = useMemo(() => {
     const q = termoCidade.trim();
-    if (!q) return [];
-    return buscarMunicipios({ termo: q, limite: 6 });
-  }, [termoCidade]);
+    if (!q || !baseClima) return [];
+    return baseClima.buscarMunicipios({ termo: q, limite: 6 });
+  }, [termoCidade, baseClima]);
+  const nadaEncontrado = Boolean(
+    baseClima && termoCidade.trim() && sugestoesCidade.length === 0,
+  );
 
-  const abrirPrimeiraCidade = () => {
-    if (sugestoesCidade.length === 0) {
-      navigate({ to: "/clima" });
+  const abrirPrimeiraCidade = async () => {
+    const termo = campoCidadeRef.current?.value.trim() ?? "";
+    if (!termo) {
+      setAvisoBusca("Digite o nome de uma cidade.");
+      campoCidadeRef.current?.focus();
       return;
     }
-    navigate({ to: "/clima/$slug", params: { slug: sugestoesCidade[0].slug } });
+    const base = await carregarBase();
+    if (!base) {
+      setAvisoBusca("Não foi possível buscar agora. Confira a conexão e tente de novo.");
+      return;
+    }
+    const [primeira] = base.buscarMunicipios({ termo, limite: 1 });
+    if (primeira) navigate({ to: "/clima/$slug", params: { slug: primeira.slug } });
+    else campoCidadeRef.current?.focus();
   };
 
   return (
@@ -158,13 +178,13 @@ export default function Home() {
             </div>
             <div className="flex items-baseline gap-2">
               <dt className="sr-only">Estações meteorológicas</dt>
-              <dd className="font-mono font-medium text-[#18221F]">{ESTACOES_INMET.length}</dd>
+              <dd className="font-mono font-medium text-[#18221F]">{TOTAL_ESTACOES_INMET}</dd>
               <span>estações oficiais do INMET</span>
             </div>
             <div className="flex items-baseline gap-2">
               <dt className="sr-only">Municípios cobertos</dt>
               <dd className="font-mono font-medium text-[#18221F]">
-                {MUNICIPIOS_BRASIL.length.toLocaleString("pt-BR")}
+                {TOTAL_MUNICIPIOS.toLocaleString("pt-BR")}
               </dd>
               <span>municípios brasileiros cobertos</span>
             </div>
@@ -288,23 +308,32 @@ export default function Home() {
                     aria-hidden="true"
                   />
                   <input
+                    ref={campoCidadeRef}
                     type="search"
                     value={termoCidade}
-                    onFocus={() => setBuscaFocada(true)}
+                    aria-describedby="aviso-busca-cidade"
+                    onFocus={() => {
+                      setBuscaFocada(true);
+                      void carregarBase();
+                    }}
                     onBlur={() => window.setTimeout(() => setBuscaFocada(false), 160)}
-                    onChange={(e) => setTermoCidade(e.target.value)}
+                    onChange={(e) => {
+                      setTermoCidade(e.target.value);
+                      setAvisoBusca(null);
+                      void carregarBase();
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
-                        abrirPrimeiraCidade();
+                        void abrirPrimeiraCidade();
                       }
                     }}
-                    placeholder="Digite o nome de uma cidade (ex.: Porto Alegre, Curitiba, Recife)..."
+                    placeholder="Digite sua cidade"
                     aria-label="Buscar clima de qualquer município do Brasil"
                     className="w-full rounded-xl border border-[#C6D3C9] bg-white py-3 pr-4 pl-10 text-sm text-[#18221F] placeholder:text-[#55635D]/75 focus:border-[#234B3A] focus:outline-none focus:ring-2 focus:ring-[#234B3A]/20"
                   />
 
-                  {buscaFocada && sugestoesCidade.length > 0 && (
+                  {buscaFocada && baseClima && sugestoesCidade.length > 0 && (
                     <div className="absolute right-0 left-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-[#D7E0D9] bg-white shadow-lg">
                       {sugestoesCidade.map((m) => (
                         <Link
@@ -318,11 +347,11 @@ export default function Home() {
                               {m.nome}, {m.uf}
                             </span>
                             <span className="block text-xs text-[#55635D]">
-                              {NOMES_UFS[m.uf]} — climograma de 12 meses e risco de mofo
+                              {baseClima.NOMES_UFS[m.uf]} — climograma de 12 meses e risco de mofo
                             </span>
                           </div>
                           <span
-                            className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${corBadgeZona(m.zonaNumero)}`}
+                            className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${baseClima.corBadgeZona(m.zonaNumero)}`}
                           >
                             ZB {m.zonaCodigo}
                           </span>
@@ -334,12 +363,21 @@ export default function Home() {
 
                 <button
                   type="button"
-                  onClick={abrirPrimeiraCidade}
+                  onClick={() => void abrirPrimeiraCidade()}
                   className="shrink-0 rounded-xl bg-[#18221F] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#234B3A] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#EBF1EC]"
                 >
                   Consultar cidade
                 </button>
               </div>
+              <p
+                id="aviso-busca-cidade"
+                role="status"
+                className="mt-2 text-sm font-medium text-[#8E1B2B] empty:hidden"
+              >
+                {nadaEncontrado
+                  ? `Não achamos "${termoCidade.trim()}". Confira como o nome foi escrito.`
+                  : avisoBusca}
+              </p>
 
               <div className="mt-4">
                 <Link

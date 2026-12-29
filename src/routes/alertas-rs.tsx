@@ -14,7 +14,9 @@ import {
 import {
   chaveArea,
   listarMunicipiosRs,
-  mesorregiaoDaArea, mesorregiaoDoMunicipio,
+  mesorregiaoDaArea,
+  mesorregiaoDoMunicipio,
+  textoVigencia,
   type AlertaInmet,
 } from "@/lib/inmet-alertas";
 import { CANAIS_TELEGRAM_RS, TOPICOS_NTFY_RS } from "@/lib/alertas-rs-telegram";
@@ -110,6 +112,7 @@ function AlertCard({
   regiaoSelecionada: string | null;
 }) {
   const nivel = nivelVisual(alerta.nivel);
+  const datas = textoVigencia(alerta, formatarData);
   const destaque = Boolean(regiaoSelecionada && alerta.areas.includes(regiaoSelecionada));
 
   return (
@@ -149,8 +152,7 @@ function AlertCard({
 
       <div className="mt-4 grid gap-3 text-sm text-ink-soft sm:grid-cols-2">
         <p>
-          <span className="font-semibold text-ink">Vigência:</span>{" "}
-          {formatarData(alerta.inicio)} até {formatarData(alerta.fim)}
+          <span className="font-semibold text-ink">{datas.rotulo}:</span> {datas.texto}
         </p>
         <p>
           <span className="font-semibold text-ink">Regiões atingidas no RS:</span> {(alerta.areas.filter(mesorregiaoDaArea).length === 7 ? ["Todo o Rio Grande do Sul"] : alerta.areas.filter(mesorregiaoDaArea)).join(", ") || alerta.areas.join(", ")}
@@ -195,7 +197,7 @@ function ListaAlertas({
         </div>
       ) : (
         <p className="rounded-2xl border border-dashed border-line bg-surface/70 p-5 text-sm text-ink-soft">
-          {regiaoSelecionada ? `Não há alerta ${titulo === "Em vigor" ? "em vigor" : "previsto"} para a região de ${regiaoSelecionada} no momento.` : `Nenhum alerta de perigo severo (Laranja ou Vermelho) ativo no Rio Grande do Sul no momento.`}
+          {regiaoSelecionada ? `Não há alerta ${titulo === "Em vigor" ? "em vigor" : "previsto"} para a região de ${regiaoSelecionada} no momento.` : `Nenhum alerta ativo no Rio Grande do Sul no momento.`}
         </p>
       )}
     </section>
@@ -248,6 +250,8 @@ function AlertasRsPage() {
     [municipio],
   );
   const agora = Date.now();
+  /** Sem dados recentes e sem aviso salvo, a página não pode dizer que não há alerta. */
+  const semResposta = Boolean(resposta?.isStale && resposta.alerts.length === 0);
   const alertas = resposta?.alerts ?? [];
   const alertasOrdenados = [...alertas].sort((a, b) => {
     const aNaRegiao = regiaoSelecionada && a.areas.includes(regiaoSelecionada) ? 1 : 0;
@@ -384,7 +388,9 @@ function AlertasRsPage() {
                       ? `Há ${qtdAlertasNaRegiao} ${
                           qtdAlertasNaRegiao === 1 ? "alerta ativo" : "alertas ativos"
                         } para esta região (listados primeiro abaixo).`
-                      : "Sem alertas severos ativos para esta região no momento."}
+                      : semResposta
+                        ? "Não conseguimos consultar os avisos agora."
+                        : "Sem alertas ativos para esta região no momento."}
                   </>
                 )}
               </p>
@@ -544,14 +550,14 @@ function AlertasRsPage() {
         </p>
       </section>
 
-      {resposta?.isStale && (
+      {resposta?.isStale && !semResposta && (
         <div
           role="alert"
           className="mt-4 flex items-start gap-3 rounded-xl border border-[#E3D2AE] bg-[#FBF6EC] p-4 text-sm text-[#5C4114]"
         >
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[#8A6728]" />
           <p>
-            Os dados salvos têm mais de 30 minutos ou ainda não há atualização disponível.
+            Estes avisos podem estar desatualizados: a última consulta foi há mais de 30 minutos.
             {resposta.error && ` ${resposta.error}`}
           </p>
         </div>
@@ -569,6 +575,34 @@ function AlertasRsPage() {
         <p className="mt-8 rounded-2xl border border-line bg-surface p-6 text-sm text-ink-soft">
           Consultando os avisos do Inmet...
         </p>
+      ) : semResposta ? (
+        <div
+          role="alert"
+          className="mt-8 rounded-2xl border border-[#EDC8AE] border-l-4 border-l-[#C2531A] bg-[#FEF5EE] p-5 text-sm leading-relaxed text-[#5C2A0E]"
+        >
+          <p className="text-base font-semibold">Não conseguimos consultar os avisos agora.</p>
+          <p className="mt-1.5">
+            Isso não quer dizer que não haja alerta. Veja direto na{" "}
+            <a
+              href="https://www.defesacivil.rs.gov.br/alertas"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold underline"
+            >
+              Defesa Civil RS
+            </a>{" "}
+            e no{" "}
+            <a
+              href="https://avisos.inmet.gov.br"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold underline"
+            >
+              Inmet
+            </a>
+            . Em emergência, ligue 199 ou 193.
+          </p>
+        </div>
       ) : (
         <>
           <ListaAlertas titulo="Em vigor" alertas={emVigor} regiaoSelecionada={regiaoSelecionada} />

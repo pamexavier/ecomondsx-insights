@@ -27,17 +27,17 @@ export function WhatsAppIcon({ className = "size-5" }: { className?: string }) {
 export function FloatingContact() {
   return (
     <div
-      className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2 sm:right-5 sm:bottom-5 print:hidden [body[data-ocultar-contato]_&]:hidden"
+      className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2 sm:right-5 sm:bottom-5 print:hidden [body[data-ocultar-contato]_&]:hidden [body:has([role=dialog][aria-modal=true],[role=dialog][data-state=open])_&]:hidden"
       aria-label="Canais de contato rápido"
     >
       <a
         href={CONTACT_EMAIL_URL}
         title={`Enviar e-mail para ${CONTACT_EMAIL}`}
         aria-label={`Enviar e-mail para ${CONTACT_EMAIL}`}
-        className="group inline-flex items-center gap-2 rounded-full border border-[#DCE4DF] bg-white/95 p-2.5 text-[#255841] shadow-md backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-[#3A7D5E] hover:shadow-lg sm:px-3.5 sm:py-2"
+        className="group hidden items-center gap-2 rounded-full border border-[#DCE4DF] bg-white/95 px-3.5 py-2 text-[#255841] shadow-md backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-[#3A7D5E] hover:shadow-lg sm:inline-flex"
       >
         <Mail className="size-4 shrink-0 text-[#255841]" aria-hidden="true" />
-        <span className="hidden text-xs font-semibold sm:inline">E-mail</span>
+        <span className="text-xs font-semibold">E-mail</span>
       </a>
 
       <a

@@ -44,13 +44,29 @@ import {
   notaChuvaIncompleta,
 } from "@/lib/climaBrasil";
 import { LIBERAR_ANALISES } from "@/lib/flags";
-import { descricaoCidade, resumoCidade, textosZonaNaCidade, tituloCidade } from "@/lib/textoCidade";
+import { resumoCidade, textosZonaNaCidade } from "@/lib/textoCidade";
 
 const SITE_ORIGIN = "https://vector.ecomindsx.com.br";
 
 export const Route = createFileRoute("/clima/$slug")({
-  head: ({ params }) => {
-    const m = buscarMunicipioPorSlug(params.slug);
+  // Import dinâmico: os dados das 5.570 cidades não podem ir no pacote de todas as páginas.
+  loader: async ({ params }) => {
+    const [clima, texto] = await Promise.all([
+      import("@/lib/climaBrasil"),
+      import("@/lib/textoCidade"),
+    ]);
+    const m = clima.buscarMunicipioPorSlug(params.slug);
+    if (!m) return null;
+    return {
+      slug: m.slug,
+      nome: m.nome,
+      uf: m.uf,
+      zonaCodigo: m.zonaCodigo,
+      title: texto.tituloCidade(m),
+      description: texto.descricaoCidade(m),
+    };
+  },
+  head: ({ loaderData: m }) => {
     if (!m) {
       return {
         meta: [
@@ -60,8 +76,7 @@ export const Route = createFileRoute("/clima/$slug")({
       };
     }
     const canonicalUrl = `${SITE_ORIGIN}/clima/${m.slug}`;
-    const title = tituloCidade(m);
-    const description = descricaoCidade(m);
+    const { title, description } = m;
     return {
       meta: [
         { title },
