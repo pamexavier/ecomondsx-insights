@@ -525,7 +525,7 @@ export default function CamadaRaioXEducativo({ casoId, cenario }: CamadaRaioXEdu
             bg="#7f1d1d"
             dotColor="#fca5a5"
             textColor="#fef2f2"
-            text="PAREDE OESTE 35,5 °C ÀS 22h"
+            text="PAREDE OESTE 30,9 °C ÀS 22h"
           />
           <PillBadge
             x={415}
@@ -534,7 +534,7 @@ export default function CamadaRaioXEducativo({ casoId, cenario }: CamadaRaioXEdu
             bg="#7f1d1d"
             dotColor="#f97316"
             textColor="#fef2f2"
-            text="LAJE IRRADIANDO 34 °C"
+            text="LAJE A 29,5 °C ÀS 22h"
           />
         </g>
       )}
@@ -600,7 +600,7 @@ export default function CamadaRaioXEducativo({ casoId, cenario }: CamadaRaioXEdu
             bg="#7c2d12"
             dotColor="#fb923c"
             textColor="#ffedd5"
-            text="PAREDE SEGUE QUENTE · 32 °C"
+            text="PAREDE SEGUE QUENTE · 26,7 °C"
           />
         </g>
       )}
@@ -638,7 +638,7 @@ export default function CamadaRaioXEducativo({ casoId, cenario }: CamadaRaioXEdu
             bg="#14532d"
             dotColor="#34d399"
             textColor="#ecfdf5"
-            text="PAREDE ISOLADA 24,5 °C · −82%"
+            text="PAREDE ISOLADA 24,8 °C · −86%"
           />
           <PillBadge
             x={415}
@@ -647,7 +647,7 @@ export default function CamadaRaioXEducativo({ casoId, cenario }: CamadaRaioXEdu
             bg="#14532d"
             dotColor="#6ee7b7"
             textColor="#ecfdf5"
-            text="LAJE ISOLADA · SONO 23,8 °C"
+            text="LAJE ISOLADA · AR A 24 °C"
           />
         </g>
       )}

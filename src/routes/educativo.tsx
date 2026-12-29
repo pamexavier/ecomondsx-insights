@@ -99,29 +99,29 @@ const ENVOLTORIAS: Record<
   }
 > = {
   concreto: {
-    nome: "Concreto maciço (12 cm)",
-    espessuraLabel: "12 cm total",
-    detalhe: "Parede fina de concreto sem isolamento térmico (NBR 15220)",
+    nome: "Concreto maciço rebocado (15 cm)",
+    espessuraLabel: "15 cm total",
+    detalhe: "Concreto de 10 cm + 2,5 cm de argamassa em cada face, sem isolamento",
     explicacaoPratica: "Deixa o calor passar muito rápido — como uma parede fina sem barreira.",
     transmitancia: "U = 3,70 W/(m²·K)",
     u: 3.7,
   },
   ceramica: {
-    nome: "Bloco cerâmico + reboco (18 cm)",
-    espessuraLabel: "18 cm total",
-    detalhe: "Bloco cerâmico furado de 14 cm + 2 cm de argamassa em cada face",
-    explicacaoPratica: "Os furos de ar no tijolo barram quase metade do calor frente ao concreto.",
-    transmitancia: "U = 2,10 W/(m²·K)",
-    u: 2.1,
+    nome: "Bloco cerâmico + reboco (19 cm)",
+    espessuraLabel: "19 cm total",
+    detalhe: "Bloco cerâmico furado de 14 cm + 2,5 cm de argamassa em cada face",
+    explicacaoPratica: "Os furos de ar no tijolo barram cerca de metade do calor frente ao concreto.",
+    transmitancia: "U = 1,73 W/(m²·K)",
+    u: 1.73,
   },
   termica: {
-    nome: "Alvenaria + isolante (23 cm)",
-    espessuraLabel: "23 cm total",
+    nome: "Bloco + isolante (24,5 cm)",
+    espessuraLabel: "24,5 cm total",
     detalhe:
-      "Parede existente + camada de 5 cm de EPS, lã de PET ou lã mineral (por fora ou por dentro)",
-    explicacaoPratica: "Age como uma caixa térmica: reduz em mais de 4× a passagem de calor.",
-    transmitancia: "U = 0,85 W/(m²·K)",
-    u: 0.85,
+      "O mesmo bloco rebocado + 5 cm de EPS por fora, com acabamento fino (sistema SATE)",
+    explicacaoPratica: "Age como uma caixa térmica: passa quase 7× menos calor que no concreto.",
+    transmitancia: "U = 0,55 W/(m²·K)",
+    u: 0.55,
   },
 };
 
@@ -770,12 +770,12 @@ const GUIAS_VIDRO: GuiaPraticoItem[] = [
       {
         titulo: "Fator Solar (FS) — quanto menor, mais fresco",
         detalhe:
-          "Vidro comum incolor tem FS = 0,87 (87% do calor entra). Vidros de controle solar caem para FS = 0,35 a 0,45.",
+          "Vidro comum incolor tem FS = 0,85 (85% do calor do sol entra). Vidros de controle solar vão de 0,28 a 0,64, conforme o produto: peça a ficha técnica. O simulador usa um de 0,43.",
       },
       {
         titulo: "Transmissão Luminosa (Tv) — quanto maior, mais claro",
         detalhe:
-          "Um bom vidro seletivo combina FS baixo (~0,40) com Tv alta (~0,65–0,70): entra luz natural sem metade do calor.",
+          "Um vidro duplo Low-E combina FS baixo (0,29 a 0,37) com Tv alta (0,60 a 0,70): entra luz natural com cerca de um terço do calor do sol.",
       },
       {
         titulo: "Vidro duplo (insulado)",
@@ -889,7 +889,7 @@ const MISSOES_EDUCATIVAS: Array<{
     numero: "03",
     titulo: "Reforma sem obra na parede",
     objetivo: "Reduza pelo menos 35% da carga térmica inicial.",
-    regra: "Manter a parede em Concreto maciço (12 cm).",
+    regra: "Manter a parede em Concreto maciço rebocado (15 cm).",
     dica: "Sem quebrar alvenaria: pintura externa branca + vidro de controle solar + brise.",
   },
 ];
@@ -1621,7 +1621,7 @@ function LaboratorioInterativo() {
             </h1>
           </div>
           <p className="max-w-md text-sm leading-relaxed text-[#4A5853]">
-            Estudos fotográficos comparativos, planta 2D/3D auditada e simuladores de conforto
+            Estudos fotográficos comparativos, planta de exemplo em 2D e 3D e simuladores de conforto
             térmico, ar interior, acústica e iluminação.
           </p>
         </div>
@@ -1728,7 +1728,7 @@ function LaboratorioInterativo() {
                 </h2>
                 <p className="mt-1.5 max-w-[64ch] text-sm leading-relaxed text-[#55635D]">
                   Aprofunde cada decisão de projeto com ferramentas interativas de iluminação,
-                  planta auditada, carga térmica, física construtiva e qualidade do ar.
+                  planta de exemplo, carga térmica, física construtiva e qualidade do ar.
                 </p>
               </div>
               <button

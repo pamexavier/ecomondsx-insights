@@ -117,13 +117,13 @@ export const VIDROS: Record<
     status: "validado — ficha técnica EN 410 / EN 673",
   },
   controle: {
-    nome: "Vidro monolítico de controle solar",
-    u: 5.7,
-    fs: 0.68,
-    tv: 0.5,
+    nome: "Vidro laminado de controle solar",
+    u: 5.6,
+    fs: 0.43,
+    tv: 0.47,
     fonte:
-      "Cebrace Habitat Neutro Cinza 6 mm monolítico · EN 410 / EN 673 (sem câmara de ar, U permanece ~5,7 W/m²K)",
-    status: "validado — ficha técnica EN 410 / EN 673",
+      "Cebrace Cool Lite KNT 155 laminado 4+4 · tabela técnica Cebrace, o mesmo do comparador de materiais (sem câmara de ar, U permanece ~5,6 W/m²K)",
+    status: "validado — tabela técnica do fabricante",
   },
   insulado: {
     nome: "Vidro duplo insulado incolor",

@@ -9,23 +9,23 @@ const PAREDES_MOFO: Record<
   concreto: {
     nome: "Concreto maciço",
     curto: "Concreto",
-    espessura: "12 cm · U 3,70",
+    espessura: "15 cm · U 3,70",
     u: 3.7,
-    detalhe: "Ponte térmica severa em pilares e vigas sem isolamento.",
+    detalhe: "10 cm de concreto rebocado, sem isolamento: o canto mais frio.",
   },
   ceramica: {
     nome: "Bloco cerâmico",
-    curto: "Bloco 18 cm",
-    espessura: "18 cm · U 2,10",
-    u: 2.1,
+    curto: "Bloco 19 cm",
+    espessura: "19 cm · U 1,73",
+    u: 1.73,
     detalhe: "Alvenaria convencional — ameniza, mas ainda condensa no frio úmido.",
   },
   isolada: {
     nome: "Parede com isolante",
-    curto: "Isolada 23 cm",
-    espessura: "23 cm · U 0,78",
-    u: 0.78,
-    detalhe: "5 cm de lã mineral/PET ou EPS interno quebram a ponte térmica.",
+    curto: "Isolada 24,5 cm",
+    espessura: "24,5 cm · U 0,55",
+    u: 0.55,
+    detalhe: "O mesmo bloco com 5 cm de isolante (EPS ou lã).",
   },
 };
 
@@ -36,6 +36,15 @@ function calcularPontoOrvalhoC(tempArC: number, urPct: number): number {
   const b = 243.04;
   const gamma = Math.log(rh) + (a * tempArC) / (b + tempArC);
   return (b * gamma) / (a - gamma);
+}
+
+/** Limite de umidade na superfície para o mofo começar (ISO 13788), o mesmo das páginas de clima. */
+const LIMITE_MOFO_PCT = 80;
+
+/** Umidade relativa encostada na parede: vapor do ar sobre o vapor máximo na temperatura do canto. */
+function calcularUrSuperficiePct(orvalhoC: number, tempCantoC: number): number {
+  const g = (t: number) => (17.625 * t) / (243.04 + t);
+  return Math.min(100, 100 * Math.exp(g(orvalhoC) - g(tempCantoC)));
 }
 
 /** Temperatura superficial interna no canto frio (Rsi = 0,25 m²·K/W conforme ISO 13788) */
@@ -63,9 +72,11 @@ export default function FisicaCondensacaoLab() {
   const orvalhoC = calcularPontoOrvalhoC(tempInternaC, umidadePct);
   const tempCantoC = calcularTempCantoInternoC(tempInternaC, tempExternaC, infoParede.u);
   const margemC = tempCantoC - orvalhoC;
+  const urSuperficiePct = calcularUrSuperficiePct(orvalhoC, tempCantoC);
+  const urSuperficieTexto = `${fmt(urSuperficiePct)}%`;
 
   const estado: "condensa" | "alerta" | "seco" =
-    margemC <= 0 ? "condensa" : margemC <= 2.0 ? "alerta" : "seco";
+    margemC <= 0 ? "condensa" : urSuperficiePct > LIMITE_MOFO_PCT ? "alerta" : "seco";
 
   const statusVisual =
     estado === "condensa"
@@ -82,17 +93,17 @@ export default function FisicaCondensacaoLab() {
             corPonto: "bg-[#C58B2B]",
             corTexto: "text-[#7A5412]",
             corFundo: "border-[#E6D6B5] bg-[#FBF7EC]",
-            selo: "Margem estreita",
-            titulo: "Sem água visível agora, mas com risco atrás de armários.",
-            detalhe: `A folga de +${fmt(margemC)} °C é curta: um banho quente ou madrugada mais fria já leva a superfície acima de 80% UR.`,
+            selo: "Risco de mofo",
+            titulo: "Sem água visível, mas úmido o bastante para o mofo crescer.",
+            detalhe: `Encostado no canto frio, o ar está com ${urSuperficieTexto} de umidade. O mofo começa acima de ${LIMITE_MOFO_PCT}%, mesmo sem a parede pingar.`,
           }
         : {
             corPonto: "bg-[#255841]",
             corTexto: "text-[#255841]",
             corFundo: "border-[#C9DDD1] bg-[#EDF5F0]",
             selo: "Superfície seca",
-            titulo: "Condensação fisicamente evitada neste cenário.",
-            detalhe: `A face interna (${fmt(tempCantoC)} °C) permanece +${fmt(margemC)} °C acima do ponto de orvalho (${fmt(orvalhoC)} °C).`,
+            titulo: "Sem água e abaixo do limite de mofo neste cenário.",
+            detalhe: `A face interna (${fmt(tempCantoC)} °C) permanece +${fmt(margemC)} °C acima do orvalho, com ${urSuperficieTexto} de umidade na superfície (o limite é ${LIMITE_MOFO_PCT}%).`,
           };
 
   // Cor técnica da superfície interna conforme risco
@@ -128,7 +139,8 @@ export default function FisicaCondensacaoLab() {
     {
       id: "mofo",
       label: "Inverno úmido",
-      ativo: tempExternaC === 7 && tempInternaC === 19 && umidadePct === 80 && parede === "concreto",
+      ativo:
+        tempExternaC === 7 && tempInternaC === 19 && umidadePct === 80 && parede === "concreto",
       apply: () => {
         setTempExternaC(7);
         setTempInternaC(19);
@@ -139,22 +151,23 @@ export default function FisicaCondensacaoLab() {
     {
       id: "desum",
       label: "Com desumidificador",
-      ativo: tempExternaC === 7 && tempInternaC === 19 && umidadePct === 52 && parede === "concreto",
+      ativo:
+        tempExternaC === 7 && tempInternaC === 19 && umidadePct === 48 && parede === "concreto",
       apply: () => {
         setTempExternaC(7);
         setTempInternaC(19);
-        setUmidadePct(52);
+        setUmidadePct(48);
         setParede("concreto");
       },
     },
     {
       id: "isolada",
       label: "Parede isolada (5 cm)",
-      ativo: tempExternaC === 7 && tempInternaC === 20 && umidadePct === 75 && parede === "isolada",
+      ativo: tempExternaC === 7 && tempInternaC === 20 && umidadePct === 70 && parede === "isolada",
       apply: () => {
         setTempExternaC(7);
         setTempInternaC(20);
-        setUmidadePct(75);
+        setUmidadePct(70);
         setParede("isolada");
       },
     },
@@ -483,7 +496,7 @@ export default function FisicaCondensacaoLab() {
             </div>
 
             {/* Faixa única de leitura técnica (zero repetição!) */}
-            <dl className="grid grid-cols-3 divide-x divide-[#EAEDE8] border-t border-[#EAEDE8] bg-white">
+            <dl className="grid grid-cols-2 gap-px bg-[#EAEDE8] sm:grid-cols-4 [&>div]:bg-white border-t border-[#EAEDE8]">
               <div className="px-3 py-3 sm:px-4">
                 <dt className="text-[11px] text-[#55635D]">Face interna</dt>
                 <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#18221F] sm:text-lg">
@@ -502,6 +515,14 @@ export default function FisicaCondensacaoLab() {
                   className={`mt-0.5 font-mono text-base font-semibold tabular-nums sm:text-lg ${statusVisual.corTexto}`}
                 >
                   {margemC >= 0 ? `+${fmt(margemC)}` : fmt(margemC)} °C
+                </dd>
+              </div>
+              <div className="px-3 py-3 sm:px-4">
+                <dt className="text-[11px] text-[#55635D]">Umidade na parede</dt>
+                <dd
+                  className={`mt-0.5 font-mono text-base font-semibold tabular-nums sm:text-lg ${statusVisual.corTexto}`}
+                >
+                  {urSuperficieTexto}
                 </dd>
               </div>
             </dl>

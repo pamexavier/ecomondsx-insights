@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TIPOS_COMODO, type CorTintaKey, type EnvoltoriaKey, type TipoComodoKey, type TipoVidroKey } from "@/data/wellness";
+import { TIPOS_COMODO, VIDROS, type CorTintaKey, type EnvoltoriaKey, type TipoComodoKey, type TipoVidroKey } from "@/data/wellness";
 
 export interface AmbienteDemo {
   id: string;
@@ -33,15 +33,15 @@ const ROOMS = {
     area: '52,50 m²',
     disciplines: ['thermal', 'lighting', 'acoustic'],
     base: 'Pele de vidro panorâmica sem orientação declarada (Norte ausente na prancha base). 14 spots de 48,6 lm/W (98 W) + 9 m linear (158 W) = 256 W (4,88 W/m², s/ pendentes), com reflexo na TV e eco em superfícies lisas.',
-    proposed: 'Norte validado confirmando fachada Oeste (270°): vidro/película seletiva (FS 0,38 · TL 0,62) + tela screen clara. Spots 95 lm/W IRC≥90 fora da zona de espelho + bias lighting 2700K atrás da TV + forro/painel acústico com lã de PET.',
-    metrics: 'Potência teto: 256 W (4,88 W/m²) → 148 W (2,82 W/m²). Ganho solar na fachada Oeste cai 55% com conjunto seletivo.'
+    proposed: 'Norte validado confirmando fachada Oeste (270°): vidro laminado de controle solar (FS 0,43 · TL 0,47) + tela screen clara. Spots 95 lm/W IRC≥90 fora da zona de espelho + bias lighting 2700K atrás da TV + forro/painel acústico com lã de PET.',
+    metrics: 'Potência teto: 256 W (4,88 W/m²) → 148 W (2,82 W/m²). Ganho solar na fachada Oeste cai 49% só com a troca do vidro.'
   },
   cozinha: {
     name: 'Cozinha Integrada',
     area: '12,80 m²',
     disciplines: ['iaq', 'lighting', 'water'],
     base: 'Cooktop a gás operando com coifa em modo depurador (sem duto externo), liberando NO₂ e partículas finas para a sala. Choque de cor 4000K nos armários vs 3000K na sala.',
-    proposed: 'Cooktop por indução + coifa com duto de exaustão externa real, iluminação harmonizada em 3000K (IRC ≥ 90) e torneira com arejador eficiente (≤ 6 L/min).',
+    proposed: 'Vidro de controle solar igual ao da sala, cooktop por indução + coifa com duto de exaustão externa real, iluminação harmonizada em 3000K (IRC ≥ 90) e torneira com arejador eficiente (≤ 6 L/min).',
     metrics: 'Elimina combustão interna (NO₂/PM2.5) e reduz carga térmica latente/sensível durante o preparo.'
   },
   lavanderia: {
@@ -123,13 +123,13 @@ const RFI_ITEMS = [
     id: 'RFI #01',
     title: 'Ausência de Norte Geográfico na Prancha Base (Crítico)',
     baseDesc: 'Omissão muito comum em executivos de interiores/reforma, mas bloqueia a verificação de insolação, o dimensionamento de brises/vidros e o cálculo real de carga térmica de ar-condicionado.',
-    propDesc: 'Norte geográfico validado em vistoria/satélite: Fachada Social confirmada a Oeste (270°), permitindo especificar conjunto seletivo (FS 0,38) e carga térmica real.'
+    propDesc: 'Norte geográfico validado em vistoria/satélite: Fachada Social confirmada a Oeste (270°), permitindo especificar vidro de controle solar (FS 0,43) e carga térmica real.'
   },
   {
     id: 'RFI #02',
     title: 'Ficha técnica dos vidros ausente (FS, TL, U)',
     baseDesc: 'Prancha não informa Fator Solar (FS), Transmissão Luminosa (TL) nem Transmitância Térmica (U) da pele de vidro.',
-    propDesc: 'Exigida ficha técnica normativa (EN 410 / NFRC) e especificado vidro/película seletiva com FS 0,38 e TL 0,62 (LSG = 1,63).'
+    propDesc: 'Exigida ficha técnica normativa (EN 410 / NFRC) e especificado vidro de controle solar com FS 0,43 e TL 0,47 (LSG = 1,09).'
   },
   {
     id: 'RFI #03',
@@ -165,7 +165,7 @@ const RFI_ITEMS = [
 
 const GLASS_DATA = {
   A: {
-    name: 'A · Incolor 6 mm', fs: 0.85, tl: 0.88, u: 5.7,
+    name: 'A · Incolor 6 mm', fs: VIDROS.comum.fs, tl: VIDROS.comum.tv, u: VIDROS.comum.u,
     verdict: 'Deixa entrar 85% da radiação solar (578,0 W/m²). Na fachada Oeste, a carga solar esmaga a condução e transforma a sala em estufa.'
   },
   B: {
@@ -173,12 +173,12 @@ const GLASS_DATA = {
     verdict: 'Mito da "caverna quente" (LSG = 0,38): corta 78% da luz natural obrigando a acender lâmpadas de dia, mas ainda deixa entrar 58% do calor solar.'
   },
   C: {
-    name: 'C · Controle Solar Seletivo 6 mm', fs: 0.38, tl: 0.62, u: 5.5,
-    verdict: 'Melhor equilíbrio (LSG = 1,63): reduz a potência total na janela para 3.893 W (-50% frente ao incolor) mantendo 62% da luz natural.'
+    name: 'C · Controle Solar Laminado 4+4 mm', fs: VIDROS.controle.fs, tl: VIDROS.controle.tv, u: VIDROS.controle.u,
+    verdict: 'Melhor equilíbrio dos quatro (LSG = 1,09): reduz a potência total na janela para 4.315 W (-44% frente ao incolor) mantendo 47% da luz natural.'
   },
   D: {
-    name: 'D · Duplo Incolor 6+12+6 mm', fs: 0.74, tl: 0.79, u: 2.8,
-    verdict: 'Mito do vidro duplo incolor no Brasil: reduz o U pela metade (33,6 W/m²), mas sob sol Oeste ainda deixa passar 503,2 W/m² de radiação (6.442 W totais).'
+    name: 'D · Duplo Incolor 6+12+6 mm', fs: VIDROS.insulado.fs, tl: VIDROS.insulado.tv, u: VIDROS.insulado.u,
+    verdict: 'Mito do vidro duplo incolor no Brasil: reduz o U pela metade (33,6 W/m²), mas sob sol Oeste ainda deixa passar 510,0 W/m² de radiação (6.523 W totais).'
   }
 };
 
@@ -204,6 +204,9 @@ const PREMISSAS: Record<RoomId, AmbienteDemo> = {
   banho_3: amb("banho_3", "banheiro", 2, 1.9, 0, 10),
 };
 
+/** Só a sala e a cozinha têm a fachada de vidro a Oeste; nos outros ambientes a proposta não mexe no calor. */
+const VIDROS_PROPOSTA: Partial<Record<RoomId, TipoVidroKey>> = { sala: "controle", cozinha: "controle" };
+
 const CAMADAS: [Camada, string, string][] = [
   ["overview", "Visão Geral", ""],
   ["thermal", "Térmica & Sol", "bg-amber-500"],
@@ -223,7 +226,7 @@ const PINS: Record<Camada, { base: Pin[]; prop: Pin[]; legenda: string; refs: st
   },
   thermal: {
     base: [[700, 180, "Orientação Desconhecida?", A, true], [700, 225, "Vidro sem ficha (FS/U)", W], [310, 175, "Perda p/ laje inferior", A]],
-    prop: [[700, 180, "Oeste 270° · FS 0,38", T], [700, 225, "Tela Screen Clara", T], [310, 175, "Placa Isolante + Wi-Fi", T]],
+    prop: [[700, 180, "Oeste 270° · FS 0,43", T], [700, 225, "Tela Screen Clara", T], [310, 175, "Placa Isolante + Wi-Fi", T]],
     legenda: "Compare os 4 vidros no Simulador 1, abaixo.", refs: "RFI #01 · #02 · #05",
   },
   iaq: {
@@ -319,6 +322,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
   const [linear, setLinear] = useState<"base" | "eff">("eff");
   const [eficacia, setEficacia] = useState(95);
   const [ambientes, setAmbientes] = useState(PREMISSAS);
+  const [vidrosProposta, setVidrosProposta] = useState(VIDROS_PROPOSTA);
 
   const [norte, setNorte] = useState<number | null>(null);
   const [sim, setSim] = useState(SIM_EXEMPLO);
@@ -326,10 +330,10 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
 
   const areaDe = (id: RoomId) => ambientes[id].comprimentoM * ambientes[id].larguraM;
   const areaTotal = IDS.reduce((soma, id) => soma + areaDe(id), 0);
-  const ambienteEditado = (id: RoomId) => (Object.keys(PREMISSAS[id]) as (keyof AmbienteDemo)[]).some((k) => ambientes[id][k] !== PREMISSAS[id][k]);
+  const ambienteEditado = (id: RoomId) => (Object.keys(PREMISSAS[id]) as (keyof AmbienteDemo)[]).some((k) => ambientes[id][k] !== PREMISSAS[id][k]) || vidrosProposta[id] !== VIDROS_PROPOSTA[id];
   const simEditado = (Object.keys(SIM_EXEMPLO) as (keyof typeof SIM_EXEMPLO)[]).some((k) => sim[k] !== SIM_EXEMPLO[k]);
   const editado = simEditado || IDS.some(ambienteEditado) || norte !== null;
-  const restaurar = () => { setNorte(null); setAmbientes(PREMISSAS); setSim(SIM_EXEMPLO); setEficacia(95); setLinear("eff"); setVidro("C"); };
+  const restaurar = () => { setNorte(null); setAmbientes(PREMISSAS); setVidrosProposta(VIDROS_PROPOSTA); setSim(SIM_EXEMPLO); setEficacia(95); setLinear("eff"); setVidro("C"); };
 
   // null = usa o exemplo do cenário (ausente no projeto base, Oeste na proposta).
   const base = cenario === "base";
@@ -338,10 +342,17 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
   const giro = (fachada ?? 270) - 270;
   const textoFachada = semNorte ? "" : `${direcao(fachada)} · ${fachada}°`;
   const sala = ROOMS[sel];
-  const premissa = ambientes[sel];
+  const premissaBase = ambientes[sel];
+  const premissa = base ? premissaBase : { ...premissaBase, vidro: vidrosProposta[sel] ?? premissaBase.vidro };
   const azimuteSala = girar(premissa.azimute + giro);
   const carga = estimar({ ...premissa, azimute: azimuteSala });
-  const editar = (campo: Partial<AmbienteDemo>) => setAmbientes((a) => ({ ...a, [sel]: { ...a[sel], ...campo } }));
+  const cargaBaseW = estimar({ ...premissaBase, azimute: azimuteSala }).cargaSensibleTotalW;
+  const diferencaPct = cargaBaseW > 0 ? Math.round((1 - carga.cargaSensibleTotalW / cargaBaseW) * 100) : 0;
+  // O vidro escolhido na proposta fica separado do projeto base; as outras medidas valem para os dois.
+  const editar = ({ vidro: vidroNovo, ...campo }: Partial<AmbienteDemo>) => {
+    if (vidroNovo && !base) setVidrosProposta((v) => ({ ...v, [sel]: vidroNovo }));
+    setAmbientes((a) => ({ ...a, [sel]: { ...a[sel], ...campo, ...(vidroNovo && base ? { vidro: vidroNovo } : {}) } }));
+  };
   const corTexto = base ? "text-amber-700" : "text-[#255841]";
   const selo = base
     ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
@@ -495,23 +506,24 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <line x1="40" y1="20" x2="40" y2="32" />
               <line x1="830" y1="20" x2="830" y2="32" />
               <rect x="404" y="18" width="62" height="15" fill="#F6F7F5" stroke="none" />
-              <text x="435" y="29" textAnchor="middle" fontWeight="700">12,80 m</text>
+              <text x="435" y="29" textAnchor="middle" fontWeight="700">15,50 m</text>
 
               <line x1="20" y1="50" x2="20" y2="530" />
               <line x1="14" y1="50" x2="26" y2="50" />
               <line x1="14" y1="530" x2="26" y2="530" />
-              <text x="16" y="290" textAnchor="middle" transform="rotate(-90 16 290)" fontWeight="700">11,20 m</text>
+              <text x="16" y="290" textAnchor="middle" transform="rotate(-90 16 290)" fontWeight="700">9,45 m</text>
 
               {/* Escala gráfica CAD no canto inferior esquerdo */}
               <g transform="translate(40, 554)">
-                <rect x="0" y="0" width="36" height="4" fill="#334155" stroke="none" />
-                <rect x="36" y="0" width="36" height="4" fill="#FFFFFF" stroke="#334155" strokeWidth="0.7" />
-                <rect x="72" y="0" width="36" height="4" fill="#334155" stroke="none" />
+                {/* 790 px = 15,50 m, ou 51 px por metro */}
+                <rect x="0" y="0" width="51" height="4" fill="#334155" stroke="none" />
+                <rect x="51" y="0" width="51" height="4" fill="#FFFFFF" stroke="#334155" strokeWidth="0.7" />
+                <rect x="102" y="0" width="51" height="4" fill="#334155" stroke="none" />
                 <text x="0" y="15" fontSize="8">0</text>
-                <text x="36" y="15" textAnchor="middle" fontSize="8">2m</text>
-                <text x="72" y="15" textAnchor="middle" fontSize="8">4m</text>
-                <text x="108" y="15" textAnchor="middle" fontSize="8">6m</text>
-                <text x="132" y="8" fontSize="8" fill="#7A8883">ESCALA GRÁFICA · PRANCHA BIOCLIMÁTICA</text>
+                <text x="51" y="15" textAnchor="middle" fontSize="8">1m</text>
+                <text x="102" y="15" textAnchor="middle" fontSize="8">2m</text>
+                <text x="153" y="15" textAnchor="middle" fontSize="8">3m</text>
+                <text x="172" y="8" fontSize="8" fill="#7A8883">DESENHO ESQUEMÁTICO · PROPORÇÕES APROXIMADAS</text>
               </g>
             </g>
 
@@ -779,6 +791,13 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
                 <Lista t="Tipo de vidro" v={premissa.vidro} onChange={(v) => editar({ vidro: v })} opcoes={[["comum", "Comum"], ["controle", "Controle solar"], ["lowE", "Duplo Low-E"]]} />
               </div>
               <div className="rounded-lg border border-[#DCE4DF] bg-white p-2 text-center font-mono font-bold text-[#255841]">{n(carga.cargaSensibleTotalW)} W · {n(carga.densidadeCargaWm2)} W/m²</div>
+              {!base && (
+                <p className="text-[11px] text-[#52605B]">
+                  {diferencaPct !== 0
+                    ? `Projeto base: ${n(cargaBaseW)} W. A proposta ${diferencaPct > 0 ? "reduz" : "aumenta"} ${Math.abs(diferencaPct)}% com a troca do vidro.`
+                    : "Neste ambiente a proposta melhora outros pontos e não muda a carga térmica."}
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2"><Dado t="Capacidade" v={`${n(carga.capacidadeTermicaBtuH)} BTU/h`} /><Dado t="Consumo mensal" v={`${n(carga.consumoMensalEstimadoKwh)} kWh`} /></div>
               <label className="block">Horário: {n(Math.floor(hora))}h{hora % 1 ? "30" : ""}<input type="range" min="6" max="18" step="0.5" value={hora} onChange={(e) => onChangeHora(Number(e.currentTarget.value))} className="w-full accent-[#255841]" /></label>
               <Grupo rotulo="Clima" valor={clima} onChange={onChangeClima} opcoes={[["amena", "Dia ameno"], ["quente", "Dia quente"]]} />

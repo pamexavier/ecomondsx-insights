@@ -1955,8 +1955,9 @@ export default function EstudioIluminacaoVisual() {
             <span>
               *Estudo ilustrativo do Living pelo Método dos Lúmens (16 m², ~4,0 × 4,0 m, plano útil
               0,75 m, MF 0,80; UF estimado 0,60 / 0,55 / 0,32; eficácias de referência 65 / 92 / 110
-              lm/W; 5 h/dia · 1.825 h/ano a R$ 0,92/kWh). Lux é só no plano horizontal; não mede a
-              luz em paredes e teto. Não substitui cálculo fotométrico executivo (DIALux/Relux).
+              lm/W; 5 h/dia · 1.825 h/ano a R$ 0,92/kWh, tarifa de exemplo). Lux é só no plano
+              horizontal; não mede a luz em paredes e teto. Não substitui cálculo fotométrico
+              executivo (DIALux/Relux).
             </span>
             <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-[#255841]">
               <Sparkles className="size-3" />
