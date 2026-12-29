@@ -687,7 +687,7 @@ const GUIAS_PAREDE: GuiaPraticoItem[] = [
       {
         titulo: "Pintar a face externa de branco (se tiver acesso)",
         detalhe:
-          "Uma parede grafite ao sol chega a 56 °C; pintada de branco fica perto de 38 °C — cerca de 17 °C a menos na casca externa.",
+          "Uma parede grafite ao sol chega a 56 °C; pintada de branco fica perto de 38 °C — cerca de 18 °C a menos na casca externa.",
       },
       {
         titulo: "Fazer sombra antes do sol tocar o tijolo",
@@ -774,9 +774,9 @@ const GUIAS_VIDRO: GuiaPraticoItem[] = [
           "Vidro comum incolor tem FS = 0,85 (85% do calor do sol entra). Vidros de controle solar vão de 0,28 a 0,64, conforme o produto: peça a ficha técnica. O simulador usa um de 0,43.",
       },
       {
-        titulo: "Transmissão Luminosa (Tv) — quanto maior, mais claro",
+        titulo: "Transmissão Luminosa (TL) — quanto maior, mais claro",
         detalhe:
-          "Um vidro duplo Low-E combina FS baixo (0,29 a 0,37) com Tv alta (0,60 a 0,70): entra luz natural com cerca de um terço do calor do sol.",
+          "Um vidro duplo Low-E combina FS baixo (0,29 a 0,37) com TL alta (0,60 a 0,70): entra luz natural com cerca de um terço do calor do sol.",
       },
       {
         titulo: "Vidro duplo (insulado)",

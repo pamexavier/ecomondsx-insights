@@ -152,7 +152,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         hotspots: {
           fachada: {
             titulo: "Pele de vidro incolor (FS 0,85)",
-            valor: "680 W/m² entrando direto",
+            valor: "680 W/m² de sol no vidro",
             texto:
               "Às 16h o sol está baixo no horizonte Oeste e incide quase perpendicular ao vidro. 85% do calor solar atravessa a fachada sem resistência.",
             severidade: "critico",
@@ -1092,7 +1092,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         {
           titulo: "1. Pintar fachada Oeste em cinza grafite ou preto sem isolante:",
           texto:
-            "eleva a temperatura superficial externa em cerca de 17 °C frente ao branco no pico da tarde (efeito temperatura sol-ar).",
+            "eleva a temperatura superficial externa em cerca de 18 °C frente ao branco no pico da tarde (efeito temperatura sol-ar).",
         },
         {
           titulo: "2. Esquecer o isolamento da laje de cobertura:",

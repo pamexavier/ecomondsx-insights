@@ -1152,8 +1152,8 @@ function CenaVocAnimada({
   const passosVoc = 48;
   const niveisAchVoc = [
     { rotulo: "0,5 ACH (Fechado)", ach: 0.5, cor: "#dc2626" },
-    { rotulo: "2,0 ACH (Média)", ach: 2.0, cor: "#d97706" },
-    { rotulo: "5,0 ACH (Aberta)", ach: 5.0, cor: "#059669" },
+    { rotulo: "2,0 ACH (Janela)", ach: 2.0, cor: "#d97706" },
+    { rotulo: "5,0 ACH (Cruzada)", ach: 5.0, cor: "#059669" },
   ];
 
   const seriesCalculadasVoc = niveisAchVoc.map((serieInfo) => {
@@ -1275,7 +1275,7 @@ function CenaVocAnimada({
               }`}
             >
               <span className="size-2 rounded-full bg-emerald-600" aria-hidden="true" />
-              <span>Aberto (-{reducaoPct}%)</span>
+              <span>Vento cruzado (-{reducaoPct}%)</span>
             </button>
           </div>
         </div>
@@ -1468,7 +1468,7 @@ function CenaVocAnimada({
               fontFamily="monospace"
               fontWeight="bold"
             >
-              {modoVentilacao === "aberto" ? "Janela aberta →" : "Janela fechada"}
+              {modoVentilacao === "aberto" ? "Vento cruzado →" : "Janela fechada"}
             </text>
 
             {Array.from({ length: particulasCount }, (_, i) => {
@@ -1841,7 +1841,7 @@ function SimuladorVoc({
             {[
               { label: "Fechado 0,5", v: 0.5 },
               { label: "Janela aberta 2,0", v: 2.0 },
-              { label: "Flush-out 5,0", v: 5.0 },
+              { label: "Vento cruzado 5,0", v: 5.0 },
             ].map((at) => (
               <button
                 key={at.label}
