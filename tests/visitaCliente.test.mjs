@@ -131,3 +131,43 @@ test("a página de não encontrado é separada, para a página inteira não ir n
     assert.match(fonte, /throw notFound\(\)/);
   }
 });
+
+test("o prazo que só está na página do aviso da Defesa Civil é usado", () => {
+  const publicado = new Date("2026-12-28T21:14:00Z");
+  assert.equal(
+    prazo("Validade até 18h do dia 29 de dezembro. Evite áreas", publicado),
+    "2026-12-29T21:00:00.000Z",
+  );
+  assert.equal(prazo("Validade até o dia 30", publicado), "2026-12-31T03:00:00.000Z");
+  assert.equal(prazo("Validade até 9h do dia 2", publicado), "2027-01-02T12:00:00.000Z");
+  assert.equal(prazo("Validade até 1º de janeiro às 9h", publicado), "2027-01-01T12:00:00.000Z");
+
+  const item = (sufixo) =>
+    `<time datetime="2026-12-28T18:14:00-0300"> 28/12/2026 - 18h14min </time>
+     <h3 class="media-heading"><a href="/aviso${sufixo}" target=_self > Risco MUITO ALTO em Ros&aacute;rio do Sul </a></h3>`;
+  const lista = `<h1 class="artigo__titulo">Alerta</h1>Publica&ccedil;&atilde;o: 13/10/2023 &agrave;s 00h00min ${item("")}${item("-6b34")}`;
+  const agora = new Date("2026-12-29T22:00:00Z");
+  assert.deepEqual(alertas.paginasDeAvisosRecentes(lista, agora), ["/aviso", "/aviso-6b34"]);
+
+  const pagina = (dia) =>
+    alertas.textoDaPaginaDeAviso(
+      `<div class="artigo__texto"><p>Risco MUITO ALTO. Validade at&eacute; 18h do dia ${dia} de dezembro. Evite.</p></div>`,
+    );
+  const ler = (dia, quando) =>
+    alertas.parsearAlertasDefesaCivilRs(
+      lista,
+      new Date(quando),
+      new Map([
+        ["/aviso", pagina(dia)],
+        ["/aviso-6b34", pagina(dia)],
+      ]),
+    );
+  // Vale até as 18h do dia 30: continua depois de 24 h, sem repetir o aviso copiado.
+  assert.deepEqual(
+    ler(30, "2026-12-30T12:00:00Z").map((a) => a.fim),
+    ["2026-12-30T21:00:00.000Z"],
+  );
+  // Vale até as 18h do dia 29: sai às 18h.
+  assert.equal(ler(29, "2026-12-29T20:59:00Z").length, 1);
+  assert.equal(ler(29, "2026-12-29T21:01:00Z").length, 0);
+});
