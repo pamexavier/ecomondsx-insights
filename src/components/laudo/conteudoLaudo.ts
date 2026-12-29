@@ -280,9 +280,11 @@ export function montarMateriais(
     periodoSolVerao?: "manhãs" | "tardes" | "manhãs e fins de tarde";
     /** Casa ou cobertura: o telhado é do imóvel e entra na lista. */
     comTelhado?: boolean;
+    /** Fachada sem sol direto no ano (vizinhos ou orientação): brise não faz sentido. */
+    semSolDireto?: boolean;
   },
 ): MaterialLaudo[] {
-  const g = grupoFachada(azimute);
+  const g: GrupoFachada = opcoes?.semSolDireto ? "sul" : grupoFachada(azimute);
   const sulComSolVerao = g === "sul" && Boolean(opcoes?.temSolVerao);
   const emPeriodoVerao =
     opcoes?.periodoSolVerao === "tardes"
@@ -344,7 +346,9 @@ export function montarMateriais(
             : g === "sul"
               ? "Peitoril claro reflexivo e cortina translúcida interna"
               : "Brise vertical móvel ou veneziana externa regulável",
-      especificacao: `Ajustado para o azimute ${Math.round(azimute)}°`,
+      especificacao: opcoes?.semSolDireto
+        ? "Sem sol direto calculado: brise não é necessário"
+        : `Ajustado para o azimute ${Math.round(azimute)}°`,
       beneficio:
         g === "norte"
           ? "Barra o sol alto de verão e permite a entrada do sol baixo de inverno."
@@ -417,6 +421,7 @@ export function montarPlanoAcao(p: {
   economiaSolar?: any;
   economiaAgua?: any;
   wellness?: ResumoWellnessParecer | null;
+  semSolDireto?: boolean;
 }): AcaoLaudo[] {
   const insolacao =
     typeof p.percentualInsolacao === "number" && Number.isFinite(p.percentualInsolacao)
@@ -461,7 +466,7 @@ export function montarPlanoAcao(p: {
           "Morando: controlar o reflexo com persiana ou tela solar nos horários de sol direto. Em projeto/obra: prever veneziana integrada ou brise móvel mantendo a ventilação natural.",
         ],
       };
-  const [t1, d1] = porFachada[grupoFachada(p.azimute)];
+  const [t1, d1] = porFachada[p.semSolDireto ? "sul" : grupoFachada(p.azimute)];
   const acoes: AcaoLaudo[] = [
     { titulo: t1, detalhe: d1, base: `Fachada ${p.rotuloFachada}${insolacao}` },
   ];

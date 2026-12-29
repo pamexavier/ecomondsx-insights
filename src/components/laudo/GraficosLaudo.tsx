@@ -237,11 +237,20 @@ export function CartaSolar({
       desvio: ((p.azimute - azimuteFachada + 540) % 360) - 180,
       az: p.azimute as number,
       ang: Math.max(0, Number(p.anguloObstrucaoGraus) || 0),
+      lido: typeof p.anguloObstrucaoGraus === "number",
     }))
     .filter((p) => Math.abs(p.desvio) <= 91)
     .sort((p, q) => p.desvio - q.desvio);
   const dentro: Par[] = [];
   const fora: Par[] = [];
+  // Direção sem leitura não é céu livre: aparece em outra cor, do horizonte ao zênite
+  const semLeitura = tapado
+    .filter((p) => !p.lido)
+    .map((p) => {
+      const de = p.az - Math.min(5, 90 + p.desvio);
+      const ate = p.az + Math.min(5, 90 - p.desvio);
+      return `M${c} ${c}L${P(de, 0).join(" ")}A${R} ${R} 0 0 1 ${P(ate, 0).join(" ")}Z`;
+    });
   if (tapado.length > 1 && tapado.some((p) => p.ang > 0)) {
     for (let i = 0; i < tapado.length - 1; i++) {
       const p = tapado[i];
@@ -262,6 +271,9 @@ export function CartaSolar({
     <svg viewBox="0 0 460 460" role="img" aria-label="Carta solar da fachada">
       <circle cx={c} cy={c} r={R} fill="#fff" stroke="#AEBBB4" />
       <path d={`M${a.join(" ")}A${R} ${R} 0 0 1 ${b.join(" ")}Z`} fill="#EAF3ED" />
+      {semLeitura.map((d) => (
+        <path key={d} d={d} fill="#F6E3B8" />
+      ))}
       {dentro.length > 0 && (
         <path
           d={`M${linha(dentro)}L${linha([...fora].reverse())}Z`}

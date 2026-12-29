@@ -11,6 +11,8 @@ import {
 
 export interface LinhaComparacaoAndar {
   andar: number;
+  /** "Térreo" ou "2º andar". */
+  rotulo: string;
   alturaJanelaM: number;
   analisado: boolean;
   veraoH: number;
@@ -32,13 +34,40 @@ function formatarAltura(m: number): string {
   return `${m.toFixed(1).replace(".", ",")} m`;
 }
 
-function montarListaAndares(andarAtual: number, exemploFicticio: boolean): number[] {
-  const base = Math.max(1, Math.round(Number(andarAtual) || 1));
+/** Prédio: sobe e desce dois andares. Casa: só os andares da casa. Cobertura: só desce. */
+export type TipoComparacaoAndares = "predio" | "casa" | "cobertura";
+
+export function tipoComparacaoAndares(tipoImovel: string | null | undefined): TipoComparacaoAndares {
+  const t = String(tipoImovel ?? "").trim().toLowerCase();
+  if (t === "casa") return "casa";
+  if (t.startsWith("cobertura")) return "cobertura";
+  return "predio";
+}
+
+const rotuloAndar = (andar: number) => (andar <= 0 ? "Térreo" : `${andar}º andar`);
+/** "Do térreo para o 1º andar" / "Do 1º para o 3º andar" */
+const faixaAndares = (a: number, b: number) =>
+  `${a <= 0 ? "Do térreo" : `Do ${a}º`} para o ${b}º andar`;
+const entreAndares = (a: number, b: number) =>
+  `Entre o ${a <= 0 ? "térreo" : `${a}º`} e o ${b}º andar`;
+
+function montarListaAndares(
+  andarAtual: number,
+  exemploFicticio: boolean,
+  tipo: TipoComparacaoAndares,
+): number[] {
+  const base = andarAtual;
   if (exemploFicticio) {
     return [1, 2, 3, 4, 5];
   }
-  const inicio = Math.max(1, base - 2);
-  const fim = Math.min(inicio + 4, base + 2);
+  const inicio =
+    tipo === "casa"
+      ? 0
+      : tipo === "cobertura"
+        ? Math.max(0, base - 3)
+        : Math.max(base === 0 ? 0 : 1, base - 2);
+  const fim =
+    tipo === "casa" ? Math.max(1, base) : tipo === "cobertura" ? base : Math.min(inicio + 4, base + 2);
   const lista: number[] = [];
   for (let a = inicio; a <= fim; a++) lista.push(a);
   return lista;
@@ -54,6 +83,7 @@ export function calcularComparacaoAndares(params: {
   perfilHorizonte?: PerfilHorizonteBasico[] | null;
   exemploFicticio?: boolean;
   specFicticio?: QuarteiraoFicticioSpec;
+  tipo?: TipoComparacaoAndares;
 }): ResultadoComparacaoAndares {
   const {
     lat,
@@ -65,15 +95,17 @@ export function calcularComparacaoAndares(params: {
     perfilHorizonte,
     exemploFicticio = false,
     specFicticio = QUARTEIRAO_FICTICIO,
+    tipo = "predio",
   } = params;
 
-  const andarRef = Math.max(1, Math.round(Number(andarAtual) || 1));
+  // Térreo é o andar 0, como no resto do relatório
+  const andarRef = Math.max(0, Math.round(Number(andarAtual) || 0));
   const altRef =
     typeof alturaJanelaM === "number" && Number.isFinite(alturaJanelaM) && alturaJanelaM > 0
       ? alturaJanelaM
-      : (andarRef - 1) * PE_DIREITO_PADRAO_M + 1.5;
+      : andarRef * PE_DIREITO_PADRAO_M + 1.5;
 
-  const andares = montarListaAndares(andarRef, exemploFicticio);
+  const andares = montarListaAndares(andarRef, exemploFicticio, tipo);
   const perfilBase = Array.isArray(perfilHorizonte) ? perfilHorizonte : [];
 
   // Obstáculo de referência no perfil real (para indicar quando o andar o ultrapassa)
@@ -171,6 +203,7 @@ export function calcularComparacaoAndares(params: {
 
     return {
       andar,
+      rotulo: rotuloAndar(andar),
       alturaJanelaM: alt,
       analisado,
       veraoH,
@@ -179,6 +212,18 @@ export function calcularComparacaoAndares(params: {
       observacao,
     };
   });
+
+  // "Bloqueio ampliado" ao lado de horas iguais confunde: diz logo que o sol é o mesmo
+  const ref = linhasAndares.find((l) => l.analisado);
+  if (!exemploFicticio && ref && !ceuLivre) {
+    for (const l of linhasAndares) {
+      const igual =
+        Math.abs(l.veraoH - ref.veraoH) < 0.05 &&
+        Math.abs(l.equinocioH - ref.equinocioH) < 0.05 &&
+        Math.abs(l.invernoH - ref.invernoH) < 0.05;
+      if (!l.analisado && igual) l.observacao = "Mesmo sol do andar analisado";
+    }
+  }
 
   // Frase principal simples (sem preço ou valor de imóvel)
   const primeiro = linhasAndares[0];
@@ -189,22 +234,24 @@ export function calcularComparacaoAndares(params: {
     const difVer = Math.abs(ultimo.veraoH - primeiro.veraoH);
     if (ultimo.invernoH > 0.05 || primeiro.invernoH > 0.05) {
       if (difInv >= 0.15) {
-        frasePrincipal = `Do ${primeiro.andar}º para o ${ultimo.andar}º andar, o sol de junho passa de ${formatarDuracaoHorasBr(primeiro.invernoH)} para ${formatarDuracaoHorasBr(ultimo.invernoH)} por dia.`;
+        frasePrincipal = `${faixaAndares(primeiro.andar, ultimo.andar)}, o sol de junho passa de ${formatarDuracaoHorasBr(primeiro.invernoH)} para ${formatarDuracaoHorasBr(ultimo.invernoH)} por dia.`;
       } else {
-        frasePrincipal = `Entre o ${primeiro.andar}º e o ${ultimo.andar}º andar, o sol de junho varia pouco (perto de ${formatarDuracaoHorasBr(ultimo.invernoH)} por dia).`;
+        frasePrincipal = `${entreAndares(primeiro.andar, ultimo.andar)}, o sol de junho varia pouco (perto de ${formatarDuracaoHorasBr(ultimo.invernoH)} por dia).`;
       }
+    } else if (linhasAndares.every((l) => l.veraoH < 0.05 && l.equinocioH < 0.05)) {
+      frasePrincipal = "Nenhum destes andares recebe sol direto nas datas-chave, com os obstáculos medidos.";
     } else if (difVer >= 0.15) {
-      frasePrincipal = `Em junho esta fachada não recebe sol direto em nenhum destes andares. Em dezembro, do ${primeiro.andar}º para o ${ultimo.andar}º andar, o sol passa de ${formatarDuracaoHorasBr(primeiro.veraoH)} para ${formatarDuracaoHorasBr(ultimo.veraoH)} por dia.`;
+      frasePrincipal = `Em junho esta fachada não recebe sol direto em nenhum destes andares. Em dezembro, ${faixaAndares(primeiro.andar, ultimo.andar).replace(/^D/, "d")}, o sol passa de ${formatarDuracaoHorasBr(primeiro.veraoH)} para ${formatarDuracaoHorasBr(ultimo.veraoH)} por dia.`;
     } else {
-      frasePrincipal = `Entre o ${primeiro.andar}º e o ${ultimo.andar}º andar, o padrão de sol direto permanece estável nas datas-chave.`;
+      frasePrincipal = `${entreAndares(primeiro.andar, ultimo.andar)}, o padrão de sol direto permanece estável nas datas-chave.`;
     }
   } else if (primeiro) {
-    frasePrincipal = `No ${primeiro.andar}º andar (${formatarAltura(primeiro.alturaJanelaM)}), o sol direto é de ${formatarDuracaoHorasBr(primeiro.invernoH)} em junho e ${formatarDuracaoHorasBr(primeiro.veraoH)} em dezembro.`;
+    frasePrincipal = `No ${rotuloAndar(primeiro.andar).toLowerCase()} (${formatarAltura(primeiro.alturaJanelaM)}), o sol direto é de ${formatarDuracaoHorasBr(primeiro.invernoH)} em junho e ${formatarDuracaoHorasBr(primeiro.veraoH)} em dezembro.`;
   }
 
   // Sem obstáculo no andar analisado, o relevo não diz a altura dos vizinhos mais baixos
   if (!exemploFicticio && ceuLivre && primeiro) {
-    frasePrincipal = `No ${andarRef}º andar, nada tapa o sol desta fachada. Nos andares acima, a conta é a mesma${
+    frasePrincipal = `No ${rotuloAndar(andarRef).toLowerCase()}, nada do que foi medido tapa o sol desta fachada. Nos andares acima, a conta é a mesma${
       primeiro.andar < andarRef
         ? "; nos de baixo, vizinhos mais baixos podem fazer sombra que esta leitura não mede"
         : ""

@@ -39,6 +39,8 @@ export interface SolMesDia15 {
 export interface PeriodoAnualSol {
   temSolNoAno: boolean;
   anoTodo: boolean;
+  /** Todos os trechos do ano com sol direto (vazio quando é o ano todo ou nenhum). */
+  periodos: { inicioTexto: string; fimTexto: string }[];
   inicioTexto: string | null;
   fimTexto: string | null;
   resumoTexto: string;
@@ -225,6 +227,7 @@ export function calcularSolMensalDia15(params: {
     periodoAnual = {
       temSolNoAno: false,
       anoTodo: false,
+      periodos: [],
       inicioTexto: null,
       fimTexto: null,
       resumoTexto: "Sem sol direto ao longo do ano na fachada.",
@@ -233,47 +236,76 @@ export function calcularSolMensalDia15(params: {
     periodoAnual = {
       temSolNoAno: true,
       anoTodo: true,
+      periodos: [],
       inicioTexto: "01/01",
       fimTexto: "31/12",
       resumoTexto: "Há sol direto durante o ano inteiro.",
     };
   } else {
-    // Achar transição false -> true (início) e true -> false (fim) no ciclo circular do ano
-    let idxIni = -1;
-    let idxFim = -1;
-    for (let i = 0; i < amostra.length; i++) {
-      const prev = amostra[(i - 1 + amostra.length) % amostra.length];
-      const curr = amostra[i];
-      if (!prev && curr && idxIni === -1) idxIni = i;
-      if (prev && !curr && idxFim === -1) idxFim = i;
+    // Trechos com sol no ciclo circular do ano. Falhas de até 6 dias são ruído da amostra e se juntam.
+    const n = amostra.length;
+    const semFalhaCurta = [...amostra];
+    for (let i = 0; i < n; i++) {
+      if (amostra[i] || !amostra[(i - 1 + n) % n]) continue;
+      let tam = 0;
+      while (tam < n && !amostra[(i + tam) % n]) tam++;
+      if (tam <= 2) for (let k = 0; k < tam; k++) semFalhaCurta[(i + k) % n] = true;
     }
-    const refinar = (doyAprox: number, buscaInicio: boolean): number => {
-      let melhor = doyAprox;
-      for (let off = -4; off <= 4; off++) {
-        const d = ((doyAprox - 1 + off + 365) % 365) + 1;
-        const ok = temSolNoDia(d, 5);
-        if (buscaInicio && ok) {
-          melhor = d;
-          break;
-        }
-        if (!buscaInicio && !ok) {
-          melhor = ((d - 2 + 365) % 365) + 1;
-          break;
-        }
+    const diaDaAmostra = (i: number) => ((i % n) + n) % n * 3 + 1;
+    const somarDias = (doy: number, d: number) => ((doy - 1 + d + 365) % 365) + 1;
+    const periodos: { inicioTexto: string; fimTexto: string }[] = [];
+    for (let i = 0; i < n; i++) {
+      if (!semFalhaCurta[i] || semFalhaCurta[(i - 1 + n) % n]) continue;
+      let fim = i;
+      while (semFalhaCurta[(fim + 1) % n]) fim++;
+      // Um dia só na amostra de 10 min pode ser um raspão de sol: confere minuto a minuto
+      if (fim === i && !temSolNoDia(diaDaAmostra(i), 1)) continue;
+      // Entre duas amostras há 2 dias: acha o dia exato em que o sol começa e em que termina
+      let doyIni = diaDaAmostra(i);
+      while (somarDias(doyIni, -1) !== diaDaAmostra(i - 1) && temSolNoDia(somarDias(doyIni, -1), 5)) {
+        doyIni = somarDias(doyIni, -1);
       }
-      return melhor;
-    };
-    const doyIni = idxIni >= 0 ? refinar(idxIni * 3 + 1, true) : 1;
-    const doyFim = idxFim >= 0 ? refinar(idxFim * 3 + 1, false) : 365;
-    const inicioTexto = diaDoAnoParaTexto(ano, doyIni);
-    const fimTexto = diaDoAnoParaTexto(ano, doyFim);
-    periodoAnual = {
-      temSolNoAno: true,
-      anoTodo: false,
-      inicioTexto,
-      fimTexto,
-      resumoTexto: `Há sol direto de cerca de ${inicioTexto} a ${fimTexto}.`,
-    };
+      let doyFim = diaDaAmostra(fim);
+      while (somarDias(doyFim, 1) !== diaDaAmostra(fim + 1) && temSolNoDia(somarDias(doyFim, 1), 5)) {
+        doyFim = somarDias(doyFim, 1);
+      }
+      periodos.push({
+        inicioTexto: diaDoAnoParaTexto(ano, doyIni),
+        fimTexto: diaDoAnoParaTexto(ano, doyFim),
+      });
+    }
+    if (periodos.length === 0 && !semFalhaCurta.every(Boolean)) {
+      periodoAnual = {
+        temSolNoAno: false,
+        anoTodo: false,
+        periodos,
+        inicioTexto: null,
+        fimTexto: null,
+        resumoTexto: "Sem sol direto ao longo do ano na fachada.",
+      };
+    } else if (periodos.length === 0) {
+      periodoAnual = {
+        temSolNoAno: true,
+        anoTodo: true,
+        periodos,
+        inicioTexto: "01/01",
+        fimTexto: "31/12",
+        resumoTexto: "Há sol direto durante quase o ano inteiro.",
+      };
+    } else {
+      const lista = periodos.map((x) => `de ${x.inicioTexto} a ${x.fimTexto}`);
+      periodoAnual = {
+        temSolNoAno: true,
+        anoTodo: false,
+        periodos,
+        inicioTexto: periodos[0].inicioTexto,
+        fimTexto: periodos[periodos.length - 1].fimTexto,
+        resumoTexto:
+          lista.length === 1
+            ? `Há sol direto de cerca ${lista[0]}.`
+            : `Há sol direto em ${lista.length} períodos do ano: ${lista.slice(0, -1).join(", ")} e ${lista[lista.length - 1]}.`,
+      };
+    }
   }
 
   const mesPico = meses.reduce(
@@ -531,7 +563,9 @@ export function calcularPenetracaoHorario(params: {
 
   return {
     hora,
-    horaLabel: `${String(Math.floor(hora)).padStart(2, "0")}h`,
+    horaLabel: Number.isInteger(hora)
+      ? `${String(hora).padStart(2, "0")}h`
+      : formatarMinutosHHMM(Math.round(hora * 60)),
     elevacaoGraus: Math.round(elevacaoGraus * 10) / 10,
     azimuteSolarGraus: Math.round(azimuteSolarGraus * 10) / 10,
     hsaGraus: Math.round(hsaGraus * 10) / 10,
@@ -594,7 +628,7 @@ export function calcularAnaliseSolComodo(params: {
   const tz = fusoHorarioBrasil(uf, lng);
 
   const horariosTodos: PenetracaoSolarHorario[] = [];
-  for (let h = 5; h <= 20; h++) {
+  const avaliar = (h: number) => {
     const { elevacao, azimute } = calcularPosicaoSolarNOAA({
       ano,
       mes,
@@ -604,10 +638,8 @@ export function calcularAnaliseSolComodo(params: {
       lng,
       tzOffsetHoras: tz,
     });
-    if (elevacao <= 0) continue;
-    if (obstruidoPeloPerfil(azimute, elevacao, perfilHorizonte, alturaJanelaM, alturaBaseM)) {
-      continue;
-    }
+    if (elevacao <= 0) return;
+    if (obstruidoPeloPerfil(azimute, elevacao, perfilHorizonte, alturaJanelaM, alturaBaseM)) return;
     const pen = calcularPenetracaoHorario({
       hora: h,
       elevacaoGraus: elevacao,
@@ -616,6 +648,11 @@ export function calcularAnaliseSolComodo(params: {
       dimensoes,
     });
     if (pen) horariosTodos.push(pen);
+  };
+  for (let h = 5; h <= 20; h++) avaliar(h);
+  // Sol curto pode caber entre duas horas cheias: procura de 5 em 5 minutos antes de dizer que não entra
+  if (horariosTodos.length === 0) {
+    for (let min = 5 * 60; min <= 20 * 60; min += 5) avaliar(min / 60);
   }
 
   // Escolha automática de 3 horários representativos (evita 6h/19h quase no horizonte quando há >= 3 horários com elevação >= 10°)
@@ -642,16 +679,22 @@ export function calcularAnaliseSolComodo(params: {
     const tanVsaCrit = Math.tan(critico.vsaGraus * RAD);
     if (tanVsaCrit > 0.05) {
       const beiralM = Math.round((alturaVidroM / tanVsaCrit) * 10) / 10;
+      // Sol de lado passa por baixo da ponta do beiral: ele precisa avançar além da janela
+      const sobraLateralM = beiralM * Math.tan(Math.abs(critico.hsaGraus) * RAD);
       const fmtNum = (n: number) => n.toFixed(1).replace(".", ",");
       if (beiralM >= 1.5) {
         recomendacoes.push({
           titulo: `Beiral horizontal exigiria ~${fmtNum(beiralM)} m`,
-          detalhe: `Para sombrear os ${alturaVidroM.toFixed(2).replace(".", ",")} m de altura de vidro às ${critico.horaLabel} (${dia}/${String(mes).padStart(2, "0")}, sol a ${fmtNum(critico.elevacaoGraus)}° de altura), um beiral horizontal precisaria de cerca de ${fmtNum(beiralM)} m de projeção — geralmente inviável em fachada de apartamento.`,
+          detalhe: `Para sombrear os ${alturaVidroM.toFixed(2).replace(".", ",")} m de altura de vidro às ${critico.horaLabel} (${dia}/${String(mes).padStart(2, "0")}, sol a ${fmtNum(critico.elevacaoGraus)}° de altura), um beiral horizontal precisaria de cerca de ${fmtNum(beiralM)} m de projeção, difícil de executar. Prefira brise vertical, veneziana ou tela externa.`,
         });
       } else {
         recomendacoes.push({
           titulo: `Beiral ou brise horizontal de ~${Math.round(beiralM * 100)} cm`,
-          detalhe: `Para bloquear o sol direto nos ${alturaVidroM.toFixed(2).replace(".", ",")} m de altura de vidro às ${critico.horaLabel} (${dia}/${String(mes).padStart(2, "0")}), basta projeção horizontal de cerca de ${Math.round(beiralM * 100)} cm.`,
+          detalhe: `Para bloquear o sol direto nos ${alturaVidroM.toFixed(2).replace(".", ",")} m de altura de vidro às ${critico.horaLabel} (${dia}/${String(mes).padStart(2, "0")}), a projeção horizontal precisa de cerca de ${Math.round(beiralM * 100)} cm${
+            sobraLateralM >= 0.5
+              ? ` e de passar cerca de ${fmtNum(sobraLateralM)} m para o lado da janela de onde vem o sol, porque ele chega de lado`
+              : ""
+          }.`,
         });
       }
     }
