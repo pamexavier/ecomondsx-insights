@@ -444,6 +444,8 @@ export function parsearAlertasDefesaCivilRs(
   agora = new Date(),
   /** Texto da página de cada aviso, pelo endereço que está na lista. */
   textosDosAvisos: ReadonlyMap<string, string> = new Map(),
+  /** Avisos já no banco: mantêm o id e, se a página deles não abriu, o prazo já lido. */
+  salvos: readonly Pick<AlertaInmet, "id" | "fim" | "link">[] = [],
 ): AlertaInmet[] {
   const alertas: AlertaInmet[] = [];
   const base = "https://www.defesacivil.rs.gov.br";
@@ -457,6 +459,7 @@ export function parsearAlertasDefesaCivilRs(
   let itens = 0;
   let itensComData = 0;
   const vistos = new Set<string>();
+  const salvosPorLink = new Map(salvos.map((a) => [a.link, a]));
 
   const destaque = /<h1[^>]*class="[^"]*artigo__titulo[^"]*"[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
   const tituloDestaque = destaque?.[1];
@@ -522,7 +525,11 @@ export function parsearAlertasDefesaCivilRs(
     itens += 1;
     if (!publicado) continue;
     itensComData += 1;
-    const fim = fimEscrito(`${titulo}. ${textosDosAvisos.get(linkMatch[1]) ?? ""}`, publicado);
+    const salvo = salvosPorLink.get(href);
+    const textoAviso = textosDosAvisos.get(linkMatch[1]);
+    const fim =
+      fimEscrito(`${titulo}. ${textoAviso ?? ""}`, publicado) ??
+      (textoAviso === undefined ? (salvo?.fim ?? null) : null);
     if (venceu(publicado, fim)) continue;
 
     // A Defesa Civil às vezes publica o mesmo aviso em dois endereços.
@@ -535,10 +542,11 @@ export function parsearAlertasDefesaCivilRs(
       ? [...new Set(encontrados.map((m) => m.mesorregiao))]
       : TODAS_MESORREGIOES_RS;
     const { severidade, nivel } = classificarSeveridadeDefesaCivil(titulo);
-    const slug = linkMatch[1].replace(/^\/+/, "").slice(0, 90);
+    // Endereço inteiro: cortado, avisos de cidades diferentes ficavam com o mesmo id.
+    const id = salvo?.id ?? `dcrs-${linkMatch[1].replace(/^\/+/, "")}`;
 
     alertas.push({
-      id: `dcrs-${slug}`,
+      id,
       evento: `[Defesa Civil RS] ${titulo}`,
       severidade,
       nivel,
@@ -550,7 +558,7 @@ export function parsearAlertasDefesaCivilRs(
       payload_bruto: {
         titulo,
         link: href,
-        guid: `dcrs-${slug}`,
+        guid: id,
         descricao: titulo,
         status: "Ativo",
       },

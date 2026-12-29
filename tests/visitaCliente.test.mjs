@@ -197,3 +197,25 @@ test("aviso em vigor continua no site depois de sair da lista de 4 da Defesa Civ
     ["dcrs-em-vigor"],
   );
 });
+
+test("avisos de cidades diferentes não viram um só, e o aviso salvo mantém id e prazo", () => {
+  const base = "/defesa-civil-alerta-condicao-de-alerta-para-chuva-vento-e-granizo-que-atuam-nas-proximidades-de-";
+  const item = (cidade, slug) =>
+    `<time datetime="2026-12-29T19:05:00-0300"> 29/12/2026 - 19h05min </time>
+     <h3 class="media-heading"><a href="${base}${slug}">Alerta para chuva em ${cidade}</a></h3>`;
+  const html = item("Bossoroca", "bossoroca-6b3432ea86fe4") + item("Santa B&aacute;rbara do Sul", "santa-barbara-do-sul");
+  const agora = new Date("2026-12-29T22:30:00Z");
+  const link = `https://www.defesacivil.rs.gov.br${base}santa-barbara-do-sul`;
+  const salvo = { id: "dcrs-antigo", fim: "2026-12-29T22:35:00+00:00", link };
+
+  const lidos = alertas.parsearAlertasDefesaCivilRs(html, agora, new Map(), [salvo]);
+  assert.deepEqual(
+    lidos.map((a) => [a.id, a.fim]),
+    [
+      [`dcrs-${base.slice(1)}bossoroca-6b3432ea86fe4`, null],
+      ["dcrs-antigo", "2026-12-29T22:35:00+00:00"],
+    ],
+  );
+  const novos = alertas.parsearAlertasDefesaCivilRs(html, agora);
+  assert.equal(new Set(novos.map((a) => a.id)).size, 2);
+});
