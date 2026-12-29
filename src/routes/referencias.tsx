@@ -376,7 +376,7 @@ const CERTIFICACOES = [
     porQueEscolher:
       "Padrão global exigido por multinacionais e fundos imobiliários (FIIs) para comprovar eficiência operacional e liquidez de ativos comerciais ou logísticos.",
     ganhoPrincipal:
-      "Prêmio de locação (+4% a 8% segundo CBRE), menor vacância e redução auditada nas contas de energia e água.",
+      "Aluguel cerca de 4% maior em escritórios dos EUA (CBRE, 2022) e menos salas vazias em São Paulo (JLL, 2024).",
     regraFactual:
       "Avalia 8 categorias até 110 pontos (Energia vale 33 pts / 30%; Qualidade Interna vale 16 pts / 14,5%).",
     perfilIdeal: "Corporativo Triple-A, Galpões Logísticos e Fundos Globais",
@@ -386,7 +386,7 @@ const CERTIFICACOES = [
     descricao:
       "O sistema mais adotado globalmente. Avalia 8 categorias (com maior peso em Energia e Atmosfera) numa escala de 40 a 110 pontos, de Certified a Platinum.",
     destaqueRotulo: "Prêmio de aluguel",
-    destaqueValor: "+4% a 8%",
+    destaqueValor: "cerca de +4% (EUA)",
     cor: "#15803D",
   },
   {
@@ -397,7 +397,7 @@ const CERTIFICACOES = [
     porQueEscolher:
       "Ideal quando o foco principal são as pessoas: atrair talentos, reduzir absenteísmo e comprovar qualidade do ar, água, luz circadiana e acústica.",
     ganhoPrincipal:
-      "Prêmio de aluguel (+4,4% a 7,7% segundo MIT), retenção de equipes e cumprimento de metas de Saúde (S do ESG).",
+      "Aluguel 4,4% a 7,7% maior em prédios com selo de saúde nos EUA (MIT, 2020) e metas de saúde do ESG.",
     regraFactual:
       "Avalia 10 conceitos de saúde humana (Ar, Água, Luz, Som, Mente, etc.) até 100 pontos + 10 de inovação.",
     perfilIdeal: "Sedes Corporativas, Escritórios, Clínicas e Educação",
@@ -407,7 +407,7 @@ const CERTIFICACOES = [
     descricao:
       "Foco exclusivo em quem ocupa o espaço: 10 conceitos de saúde física e mental verificados com medições reais de ar, água, luz e acústica no prédio pronto.",
     destaqueRotulo: "Prêmio de aluguel",
-    destaqueValor: "+4,4% a 7,7%",
+    destaqueValor: "+4,4% a 7,7% (EUA)",
     cor: "#6D28D9",
   },
   {
@@ -418,7 +418,7 @@ const CERTIFICACOES = [
     porQueEscolher:
       "Recomendado para ativos com investidores europeus ou grandes complexos que exigem rigor científico em carbono, biodiversidade do lote e cadeia de materiais.",
     ganhoPrincipal:
-      "Valorização patrimonial (+14% a 16% em capital value segundo estudos CBRE/JLL) e blindagem contra risco regulatório.",
+      "Aluguel 3,7% a 12,3% maior em escritórios do centro de Londres (Knight Frank, 2021).",
     regraFactual:
       "Pondera 9 categorias ambientais + inovação em nota percentual (Saúde representa ~15%; Energia ~19%).",
     perfilIdeal: "Portfólios Europeus/Globais, Varejo e Grandes Complexos",
@@ -427,8 +427,8 @@ const CERTIFICACOES = [
     categoriasFiltro: ["todos"] as CategoriaSeloFiltro[],
     descricao:
       "O selo mais antigo do mundo (1990). Pondera 9 categorias ambientais mais inovação, exigindo nota percentual auditada de Pass (≥30%) até Outstanding (≥85%).",
-    destaqueRotulo: "Valor de capital",
-    destaqueValor: "+14% a 16%",
+    destaqueRotulo: "Prêmio de aluguel",
+    destaqueValor: "+3,7% a 12,3% (Londres)",
     cor: "#4338CA",
   },
   {
@@ -439,7 +439,7 @@ const CERTIFICACOES = [
     porQueEscolher:
       "A rota internacional mais rápida e financeiramente acessível para incorporadoras certificarem eficiência real de recursos sem burocracia excessiva.",
     ganhoPrincipal:
-      "Elegibilidade a desconto de IPTU Verde municipal, acesso a Green Bonds e queda mínima de 20% nas contas de água e luz.",
+      "Elegibilidade a desconto de IPTU Verde municipal, acesso a Green Bonds e projeto com pelo menos 20% menos consumo de água e energia.",
     regraFactual:
       "Exige redução mínima comprovada de 20% em Energia, 20% em Água e 20% em Energia Incorporada nos Materiais (não avalia saúde/ar).",
     perfilIdeal: "Incorporação Residencial, Hotelaria e Galpões em Mercados Emergentes",
@@ -460,17 +460,17 @@ const CERTIFICACOES = [
     porQueEscolher:
       "Escolha natural para construtoras e incorporadoras residenciais que financiam a produção da obra ou a venda das unidades junto à CAIXA.",
     ganhoPrincipal:
-      "Desconto direto de 0,25% a 1,0% a.a. nos juros de financiamento (SBPE/Plano Empresário) e maior velocidade de vendas.",
+      "Juros de 0,25% a 1% menores em financiamentos pelo SBPE, conforme o nível do selo.",
     regraFactual:
-      "Avalia 53 critérios em 6 categorias (Qualidade Urbana, Projeto e Conforto, Energia, Materiais, Água e Práticas Sociais).",
+      "Avalia cerca de 50 critérios em 6 categorias (Qualidade Urbana, Projeto e Conforto, Energia, Materiais, Água e Práticas Sociais).",
     perfilIdeal: "Incorporadoras Residenciais com Financiamento CAIXA (SBPE/SFI)",
     complexidade: "Engenharia CAIXA",
     auditoriaCampo: "Análise técnica de projeto + Vistorias nas medições de obra pela CAIXA",
     categoriasFiltro: ["todos", "brasil", "acessivel"] as CategoriaSeloFiltro[],
     descricao:
-      "Instrumento ASG da CAIXA com 53 critérios distribuídos em 6 categorias, conectando desempenho térmico, água e impacto social a juros menores no Brasil.",
+      "Instrumento ASG da CAIXA com cerca de 50 critérios em 6 categorias, conectando desempenho térmico, água e impacto social a juros menores no Brasil.",
     destaqueRotulo: "Custo de financiamento",
-    destaqueValor: "-0,25% a 1% nos juros",
+    destaqueValor: "−0,25% a 1% nos juros",
     cor: "#1D4ED8",
   },
   {
@@ -481,7 +481,7 @@ const CERTIFICACOES = [
     porQueEscolher:
       "Ideal para quem busca o rigor de uma certificação internacional (HQE francês), mas 100% tropicalizada pela USP para as normas e o clima do Brasil.",
     ganhoPrincipal:
-      "Forte reconhecimento no mercado nacional (+980 projetos), pontuação em leis de IPTU Verde e controle rigoroso da obra.",
+      "Forte reconhecimento no mercado nacional (mais de 1.000 edifícios), pontuação em leis de IPTU Verde e controle rigoroso da obra.",
     regraFactual:
       "Avalia Sistema de Gestão (SGE) + 14 categorias de Qualidade Ambiental (exige mín. 3 em nível Excelente e 4 em nível Superior).",
     perfilIdeal: "Construtoras Brasileiras, Edifícios Públicos, Comerciais e Residenciais",
@@ -491,10 +491,25 @@ const CERTIFICACOES = [
     descricao:
       "Desenvolvido a partir do francês HQE e adaptado pela Poli-USP às normas brasileiras (NBR 15575 e NBR 15220). Avalia 14 categorias do projeto à execução.",
     destaqueRotulo: "Adoção no Brasil",
-    destaqueValor: "+980 empreendimentos",
+    destaqueValor: "+1.000 edifícios",
     cor: "#047857",
   },
 ] as const;
+
+/** Estudos de onde saem os números de aluguel, valor e juros (consultados em 29/12/2026). */
+const FONTES_VALORIZACAO: Record<string, { rotulo: string; url: string }[]> = {
+  LEED: [
+    { rotulo: "CBRE, 2022", url: "https://www.cbre.com/insights/viewpoints/green-is-good-the-endurance-of-the-rent-premium-in-leed-certified-us-office-buildings" },
+    { rotulo: "JLL São Paulo, 2025", url: "https://www.jll.com/en-us/insights/edificios-verdes-certificados-atraem-mais-ocupantes-em-sao-paulo" },
+  ],
+  WELL: [{ rotulo: "MIT, 2020", url: "https://realestateinnovationlab.mit.edu/research_article/the-financial-impact-of-healthy-buildings" }],
+  BREEAM: [
+    { rotulo: "Knight Frank, 2021", url: "https://knightfrank.com/skireport/2021-09-02-the-sustainability-series" },
+    { rotulo: "JLL, 2023", url: "https://www.jll.com/en-uk/newsroom/environmentally-sustainable-real-estate-attracts-higher-prices" },
+  ],
+  "Selo Casa Azul": [{ rotulo: "Sienge, 2026", url: "https://sienge.com.br/blog/selo-azul-da-caixa/" }],
+  "AQUA-HQE": [{ rotulo: "Fundação Vanzolini, 2025", url: "https://vanzolini.org.br/wp-content/programas/RLT_de_Atividades_FCAV_2025__.pdf" }],
+};
 
 const DETALHES_CERTIFICACAO: Record<
   string,
@@ -524,7 +539,7 @@ const DETALHES_CERTIFICACAO: Record<
       "Platinum · 80 a 110 pontos",
     ],
     valorizacao:
-      "Levantamentos da CBRE com mais de 20 mil edifícios comerciais nos EUA apontam prêmio médio de aluguel entre 4% e 8% em relação a imóveis não certificados. Em mercados com restrição de oferta Triple-A (como Faria Lima em SP), a absorção e a retenção de inquilinos multinacionais são significativamente superiores.",
+      "Nos EUA, a CBRE comparou cerca de 20 mil escritórios e encontrou aluguel perto de 4% maior nos prédios LEED, já descontados idade, tamanho e localização (2022). Em São Paulo, a JLL registrou em 2024 vacância de 18% nos prédios certificados e de 31% nos demais.",
     impacto:
       "Exige comissionamento fundamental dos sistemas de energia e água, garantindo que o edifício opere na prática conforme simulado em projeto.",
     olharInvestidor:
@@ -546,7 +561,7 @@ const DETALHES_CERTIFICACAO: Record<
       "WELL Platinum · 80 a 110 pontos",
     ],
     valorizacao:
-      "Estudo do MIT Real Estate Innovation Lab (2020) identificou prêmio de locação entre 4,4% e 7,7% por pé quadrado em edifícios certificados WELL, isolando variáveis de idade e localização. Além do aluguel, o ganho em produtividade e redução de absenteísmo supera o custo de certificação em poucos meses.",
+      "O MIT Real Estate Innovation Lab (2020) encontrou aluguel de 4,4% a 7,7% maior em prédios com selo WELL ou Fitwel, em dez cidades dos EUA. Não há estudo equivalente conhecido por nós para o Brasil.",
     impacto:
       "Coloca a saúde física e cognitiva do ocupante como métrica de engenharia, reduzindo o turnover corporativo e elevando a permanência contratual.",
     olharInvestidor:
@@ -571,7 +586,7 @@ const DETALHES_CERTIFICACAO: Record<
       "Outstanding · ≥ 85%",
     ],
     valorizacao:
-      "Estudos da CBRE, JLL e Knight Frank em mercados europeus registram prêmio de 6% a 8% no aluguel e valorização patrimonial (capital value) de 14% a 16% para ativos BREEAM Excellent e Outstanding frente ao estoque convencional.",
+      "No centro de Londres, a Knight Frank (2021) encontrou aluguel de 3,7% a 12,3% maior em escritórios com nota Very Good a Outstanding. A JLL (2023) encontrou preço de venda 20,6% maior em escritórios com BREEAM, em 592 negócios de 2017 a 2021. São números de Londres, não do Brasil.",
     impacto:
       "Forte rigor em análise de ciclo de vida, resiliência climática e biodiversidade do lote, blindando o imóvel contra futuras exigências regulatórias de carbono.",
     olharInvestidor:
@@ -601,7 +616,7 @@ const DETALHES_CERTIFICACAO: Record<
   },
   "Selo Casa Azul": {
     comoFunciona:
-      "Classificação socioambiental oficial da CAIXA para empreendimentos habitacionais. A metodologia atual avalia 53 critérios distribuídos em 6 categorias (Qualidade Urbana e Bem-Estar, Projeto e Conforto, Eficiência Energética, Conservação de Recursos Materiais, Gestão Eficiente da Água e Práticas Sociais/ASG), além de critérios de Finanças Sustentáveis.",
+      "Classificação socioambiental oficial da CAIXA para empreendimentos habitacionais. A metodologia atual avalia cerca de 50 critérios em 6 categorias (Qualidade Urbana e Bem-Estar, Projeto e Conforto, Eficiência Energética, Conservação de Recursos Materiais, Gestão Eficiente da Água e Práticas Sociais/ASG), além de critérios de Finanças Sustentáveis.",
     criterios: [
       "Projeto e Conforto (desempenho térmico e lumínico conforme NBR 15220 e NBR 15575, ventilação cruzada e sombreamento)",
       "Eficiência Energética e Gestão da Água (aquecimento solar, geração fotovoltaica, medição individualizada e aproveitamento pluvial)",
@@ -615,7 +630,7 @@ const DETALHES_CERTIFICACAO: Record<
       "Diamante · ≥ 100 pontos (+ requisitos de finanças sustentáveis/inovação)",
     ],
     valorizacao:
-      "Gera benefício financeiro imediato na planilha de viabilidade da incorporadora: redução na taxa de juros do financiamento à produção (Plano Empresário / SBPE) e nas taxas para o mutuário final, além de maior velocidade de vendas (VSO).",
+      "Gera benefício financeiro imediato na planilha de viabilidade da incorporadora: juros de 0,25% a 1% menores nos financiamentos pelo SBPE, conforme o nível do selo. Confirme a condição vigente com a CAIXA.",
     impacto:
       "Auditoria realizada pela própria engenharia da CAIXA durante as medições de obra, garantindo que os itens sustentáveis não sejam cortados no meio da execução.",
     olharInvestidor:
@@ -639,7 +654,7 @@ const DETALHES_CERTIFICACAO: Record<
       "Máximo de 7 categorias no nível BOM (Prática Corrente / Pré-requisitos)",
     ],
     valorizacao:
-      "Com mais de 980 empreendimentos e cerca de 20 milhões de m² certificados em 15 estados brasileiros pela Fundação Vanzolini, o selo facilita acesso a linhas de crédito verde, pontua em leis municipais de IPTU Verde e reduz custos condominiais em operação.",
+      "A Fundação Vanzolini informa mais de 1.000 edifícios certificados, com atuação em 24 estados (relatório de 2025). O selo pode ajudar no acesso a crédito verde e a descontos de IPTU, conforme o banco e a cidade.",
     impacto:
       "Exige que o empreendedor defina o perfil ambiental desejado ainda na concepção e comprove a entrega em três auditorias independentes até o término da obra.",
     olharInvestidor:
@@ -946,19 +961,22 @@ function ReferenciasPage() {
         <dl className="grid grid-cols-1 gap-5 border-b border-[#DCE2DD] py-6 sm:grid-cols-3 sm:gap-6">
           {[
             {
-              valor: "+4% a 8%",
-              rotulo: "Prêmio médio de locação",
-              fonte: "CBRE / MIT Real Estate Lab",
+              valor: "cerca de +4%",
+              rotulo: "Aluguel de escritórios com LEED",
+              fonte: "CBRE, 2022 · Estados Unidos",
+              url: "https://www.cbre.com/insights/viewpoints/green-is-good-the-endurance-of-the-rent-premium-in-leed-certified-us-office-buildings",
             },
             {
-              valor: "+14% a 16%",
-              rotulo: "Valorização patrimonial",
-              fonte: "Ativos certificados (BREEAM / LEED)",
+              valor: "18% × 31%",
+              rotulo: "Salas vazias: prédios com selo × sem selo",
+              fonte: "JLL, dados de 2024 · São Paulo",
+              url: "https://www.jll.com/en-us/insights/edificios-verdes-certificados-atraem-mais-ocupantes-em-sao-paulo",
             },
             {
-              valor: "−0,25% a 1% a.a.",
-              rotulo: "Redução de juros de obra",
-              fonte: "Funding SBPE / Finanças Verdes",
+              valor: "−0,25% a 1%",
+              rotulo: "Juros com o Selo Casa Azul (SBPE)",
+              fonte: "Sienge, 2026 · confirme com a CAIXA",
+              url: "https://sienge.com.br/blog/selo-azul-da-caixa/",
             },
           ].map((stat, idx) => (
             <div
@@ -969,7 +987,14 @@ function ReferenciasPage() {
                 {stat.valor}
               </dd>
               <dt className="mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
-              <span className="mt-0.5 block text-xs text-[#55635D]">{stat.fonte}</span>
+              <a
+                href={stat.url}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-0.5 inline-block text-xs text-[#55635D] underline decoration-[#C6D3C9] underline-offset-4 hover:text-[#255841] hover:decoration-[#255841]"
+              >
+                {stat.fonte}
+              </a>
             </div>
           ))}
         </dl>
@@ -1380,9 +1405,8 @@ function ReferenciasPage() {
                 Comece sua certificação pela física do terreno — não no fim da obra.
               </h2>
               <p className="mt-3 max-w-[62ch] text-sm leading-relaxed text-[#55635D]">
-                Até 40% dos créditos de conforto, energia e clima no LEED, WELL, EDGE, Casa Azul e
-                AQUA-HQE dependem de implantação, orientação solar e envoltória. O Vector-X entrega
-                esse diagnóstico antes do projeto executivo.
+                Parte dos créditos de conforto, energia e clima depende da posição do prédio, do sol e
+                das paredes. O Vector-X mostra isso antes do projeto executivo.
               </p>
 
               <ul className="mt-5 grid gap-2 text-xs text-[#4A5853] sm:grid-cols-2">
@@ -1408,7 +1432,7 @@ function ReferenciasPage() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                 </Link>
                 <Link
                   to="/clima"
@@ -1691,6 +1715,21 @@ function ReferenciasPage() {
                   <p className="mt-2 text-sm leading-relaxed text-[#18221F]">
                     {detalhesCertSelecionada.valorizacao}
                   </p>
+                  {FONTES_VALORIZACAO[certSelecionada.sigla] && (
+                    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                      {FONTES_VALORIZACAO[certSelecionada.sigla].map((f) => (
+                        <a
+                          key={f.url}
+                          href={f.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-[#255841] underline decoration-[#255841]/35 underline-offset-4 hover:decoration-[#255841]"
+                        >
+                          Fonte: {f.rotulo}
+                        </a>
+                      ))}
+                    </p>
+                  )}
                 </section>
 
                 <section className="rounded-xl border border-[#DCE2DD] bg-[#FAFBF8] p-5 sm:col-span-2">
@@ -1729,7 +1768,7 @@ function ReferenciasPage() {
                     onClick={() => setCertSelecionada(null)}
                     className="inline-flex items-center rounded-lg bg-[#255841] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1D4633]"
                   >
-                    Gerar pré-diagnóstico bioclimático
+                    Pedir Estudo Solar 3D
                   </Link>
                 </div>
               )}

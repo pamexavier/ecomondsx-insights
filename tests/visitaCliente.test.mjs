@@ -121,3 +121,13 @@ test("as rotas não levam a base de cidades para o pacote de todas as páginas",
     );
   }
 });
+
+test("a página de não encontrado é separada, para a página inteira não ir no pacote comum", () => {
+  for (const rota of ["clima.$slug", "clima.estado.$uf", "clima.zona.$codigo", "guias.$slug"]) {
+    const fonte = fs.readFileSync(path.join(ROOT, `src/routes/${rota}.tsx`), "utf8");
+    const componente = /\n  component: (\w+),/.exec(fonte)[1];
+    const naoEncontrado = /\n  notFoundComponent: (\w+),/.exec(fonte)[1];
+    assert.notEqual(componente, naoEncontrado);
+    assert.match(fonte, /throw notFound\(\)/);
+  }
+});

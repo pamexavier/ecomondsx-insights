@@ -54,7 +54,7 @@ export const Route = createFileRoute("/cases")({
       {
         name: "description",
         content:
-          "Portfólio técnico de engenharia ambiental, eficiência energética e wellness interno: diagnóstico bioclimático (NBR 15220-3:2024), ISO 13788, vidros EN 410/673, CO₂/ERV (NBR 17037 & WELL v2) e iluminação circadiana na Serra Gaúcha.",
+          "Estudo simulado de uma casa na Serra Gaúcha: diagnóstico bioclimático (NBR 15220-3:2024), ISO 13788, vidros EN 410/673, CO₂/ERV (NBR 17037 & WELL v2) e iluminação circadiana na Serra Gaúcha.",
       },
       {
         property: "og:title",
@@ -64,7 +64,13 @@ export const Route = createFileRoute("/cases")({
         property: "og:url",
         content: `${SITE_ORIGIN}/cases`,
       },
+      {
+        property: "og:description",
+        content:
+          "Estudo simulado de uma casa na Serra Gaúcha: clima, vidros, renovação do ar e iluminação, com as contas abertas.",
+      },
     ],
+    links: [{ rel: "canonical", href: `${SITE_ORIGIN}/cases` }],
   }),
   component: CasesPortfolioPage,
 });
@@ -1258,7 +1264,7 @@ function CasesPortfolioPage() {
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                   >
                     <Building2 className="size-4" aria-hidden="true" />
-                    <span>Gerar Estudo Solar 3D</span>
+                    <span>Pedir Estudo Solar 3D</span>
                   </Link>
                 )}
                 <a

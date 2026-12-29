@@ -106,7 +106,7 @@ function GuiasIndexPage() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
               <p className="font-mono text-[11px] font-medium text-[#255841]">
-                Fale direto com a equipe EcomindsX
+                Fale direto com a EcomindsX
               </p>
               <h2 className="mt-1.5 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
                 Quer aplicar essas análises no seu terreno ou empreendimento?

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/clima/zona/$codigo")({
     const clima = await import("@/lib/climaBrasil");
     const codigoUpper = params.codigo.toUpperCase();
     const zona = clima.ZONAS_BIOCLIMATICAS[codigoUpper];
-    if (!zona) return null;
+    if (!zona) throw notFound();
     return {
       codigoUpper,
       zona: { codigo: zona.codigo, nome: zona.nome },
@@ -74,7 +74,30 @@ export const Route = createFileRoute("/clima/zona/$codigo")({
     };
   },
   component: ZonaBioclimaticaPage,
+  // Responde 404 ao Google; a própria página mostra o aviso de "não encontrado".
+  notFoundComponent: ZonaNaoEncontrada,
 });
+
+function ZonaNaoEncontrada() {
+  return (
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
+      <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
+        <h1 className="text-display text-2xl font-medium">Subzona Bioclimática não encontrada</h1>
+        <p className="text-sm text-[#4A5853]">
+          As subzonas oficiais da ABNT NBR 15220-3:2024 são 1R, 1M, 2R, 2M, 3A, 3B, 4A, 4B, 5A,
+          5B, 6A e 6B.
+        </p>
+        <Link
+          to="/clima"
+          className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
+        >
+          <ArrowLeft className="size-4" />
+          Voltar ao Explorador Climático
+        </Link>
+      </section>
+    </div>
+  );
+}
 
 function ZonaBioclimaticaPage() {
   const { codigo } = Route.useParams();
@@ -103,26 +126,7 @@ function ZonaBioclimaticaPage() {
     });
   }, [cidades, busca, ufFiltro]);
 
-  if (!zona) {
-    return (
-      <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
-        <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
-          <h1 className="text-display text-2xl font-medium">Subzona Bioclimática não encontrada</h1>
-          <p className="text-sm text-[#4A5853]">
-            As subzonas oficiais da ABNT NBR 15220-3:2024 são 1R, 1M, 2R, 2M, 3A, 3B, 4A, 4B, 5A,
-            5B, 6A e 6B.
-          </p>
-          <Link
-            to="/clima"
-            className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
-          >
-            <ArrowLeft className="size-4" />
-            Voltar ao Explorador Climático
-          </Link>
-        </section>
-      </div>
-    );
-  }
+  if (!zona) return <ZonaNaoEncontrada />;
 
   const diretrizes = obterDiretrizesDaSubzona(zona.codigo);
   const canonicalUrl = `${SITE_ORIGIN}/clima/zona/${codigoUpper.toLowerCase()}`;

@@ -123,7 +123,14 @@ export const Route = createFileRoute("/wellness-analise-solar")({
         : undefined,
   }),
   head: () => ({
-    meta: [{ title: "Vector-X · Diagnóstico Bioclimático & Solar 3D" }],
+    meta: [
+      { title: "Peça seu Estudo Solar 3D | Vector-X EcomindsX" },
+      {
+        name: "description",
+        content:
+          "Sol, sombra dos vizinhos, calor e risco de mofo no seu imóvel, em um relatório em PDF. Peça pelo WhatsApp com o endereço, o andar e a fachada.",
+      },
+    ],
   }),
   component: VectorZoneamentoComAcesso,
 });

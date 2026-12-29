@@ -133,7 +133,7 @@ export function ExemploRelatorioHome() {
     },
     {
       titulo: "As alturas (DSM)",
-      texto: "O modelo de superfície mostra a altura de prédios e árvores. Mais escuro, mais alto.",
+      texto: "Um levantamento feito do alto mostra a altura de prédios e árvores. Mais escuro, mais alto.",
       conteudo: (
         <img
           src="/images/exemplo/dsm.webp"

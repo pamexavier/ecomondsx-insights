@@ -872,7 +872,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
               search={{ obraId: undefined, acesso: undefined }}
               className="px-3 py-1.5 rounded-md text-[#5A6862] hover:text-[#18221F] transition-colors whitespace-nowrap"
             >
-              Diagnóstico Bioclimático
+              Estudo Solar 3D
             </Link>
           </nav>
         </div>

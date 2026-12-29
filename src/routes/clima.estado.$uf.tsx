@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Compass, MapPin, Search, Sun } from "lucide-react";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/clima/estado/$uf")({
     const clima = await import("@/lib/climaBrasil");
     const ufUpper = params.uf.toUpperCase();
     const nomeEstado = clima.NOMES_UFS[ufUpper];
-    if (!nomeEstado) return null;
+    if (!nomeEstado) throw notFound();
     const cidades = clima.MUNICIPIOS_BRASIL.filter((m) => m.uf === ufUpper);
     const presentes = new Set(cidades.map((c) => c.zonaCodigo));
     return {
@@ -66,7 +66,29 @@ export const Route = createFileRoute("/clima/estado/$uf")({
     };
   },
   component: EstadoClimaPage,
+  // Responde 404 ao Google; a própria página mostra o aviso de "não encontrado".
+  notFoundComponent: EstadoNaoEncontrado,
 });
+
+function EstadoNaoEncontrado() {
+  return (
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
+      <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
+        <h1 className="text-display text-2xl font-medium">Estado não encontrado</h1>
+        <p className="text-sm text-[#4A5853]">
+          Selecione um dos 27 estados brasileiros no Explorador Climático.
+        </p>
+        <Link
+          to="/clima"
+          className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
+        >
+          <ArrowLeft className="size-4" />
+          Voltar ao Explorador Climático
+        </Link>
+      </section>
+    </div>
+  );
+}
 
 function EstadoClimaPage() {
   const { uf } = Route.useParams();
@@ -102,25 +124,7 @@ function EstadoClimaPage() {
     });
   }, [cidades, busca, zonaFiltro]);
 
-  if (!nomeEstado) {
-    return (
-      <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
-        <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
-          <h1 className="text-display text-2xl font-medium">Estado não encontrado</h1>
-          <p className="text-sm text-[#4A5853]">
-            Selecione um dos 27 estados brasileiros no Explorador Climático.
-          </p>
-          <Link
-            to="/clima"
-            className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
-          >
-            <ArrowLeft className="size-4" />
-            Voltar ao Explorador Climático
-          </Link>
-        </section>
-      </div>
-    );
-  }
+  if (!nomeEstado) return <EstadoNaoEncontrado />;
 
   const capital = cidades.find((c) => c.isCapital);
   const canonicalUrl = `${SITE_ORIGIN}/clima/estado/${ufUpper.toLowerCase()}`;

@@ -517,7 +517,7 @@ function PadroesWellnessPage() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DCE2DD] bg-white px-4 py-3 text-sm font-semibold text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841]"
                 >
                   <Building2 className="size-4" aria-hidden="true" />
-                  <span>Gerar Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                 </Link>
               )}
               <Link

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -56,7 +56,7 @@ export const Route = createFileRoute("/clima/$slug")({
       import("@/lib/textoCidade"),
     ]);
     const m = clima.buscarMunicipioPorSlug(params.slug);
-    if (!m) return null;
+    if (!m) throw notFound();
     return {
       slug: m.slug,
       nome: m.nome,
@@ -94,7 +94,31 @@ export const Route = createFileRoute("/clima/$slug")({
     };
   },
   component: CidadeClimaPage,
+  // Responde 404 ao Google; a própria página mostra o aviso de "não encontrado".
+  notFoundComponent: CidadeNaoEncontrada,
 });
+
+function CidadeNaoEncontrada() {
+  return (
+    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
+      <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
+        <h1 className="text-display text-2xl font-medium text-[#18221F]">
+          Município não encontrado
+        </h1>
+        <p className="text-sm text-[#4A5853]">
+          Não localizamos o código informado no cadastro dos 5.570 municípios brasileiros.
+        </p>
+        <Link
+          to="/clima"
+          className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
+        >
+          <ArrowLeft className="size-4" />
+          Voltar ao Explorador Climático
+        </Link>
+      </section>
+    </div>
+  );
+}
 
 function CidadeClimaPage() {
   const { slug } = Route.useParams();
@@ -102,27 +126,7 @@ function CidadeClimaPage() {
   const [modalFichaAberto, setModalFichaAberto] = useState(false);
 
   const m = buscarMunicipioPorSlug(slug);
-  if (!m) {
-    return (
-      <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
-        <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
-          <h1 className="text-display text-2xl font-medium text-[#18221F]">
-            Município não encontrado
-          </h1>
-          <p className="text-sm text-[#4A5853]">
-            Não localizamos o código informado no cadastro dos 5.570 municípios brasileiros.
-          </p>
-          <Link
-            to="/clima"
-            className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4633]"
-          >
-            <ArrowLeft className="size-4" />
-            Voltar ao Explorador Climático
-          </Link>
-        </section>
-      </div>
-    );
-  }
+  if (!m) return <CidadeNaoEncontrada />;
 
   const zona = obterZonaDoMunicipio(m);
   const estacao = obterEstacaoDoMunicipio(m);
@@ -699,7 +703,7 @@ function CidadeClimaPage() {
                   search={{ obraId: undefined, acesso: undefined }}
                   className="inline-flex items-center gap-2 rounded-full bg-[#255841] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1D4633]"
                 >
-                  <span>Gerar Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                   <ArrowRight className="size-4" />
                 </Link>
               ) : (

@@ -194,7 +194,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
       "Olá! Li o guia sobre mofo e condensação (ISO 13788) no Vector-X e quero ajuda técnica para diagnosticar ou prevenir isso em um projeto/imóvel.",
     ctaTitulo: "Quer eliminar ou prevenir mofo no seu projeto com base em norma?",
     ctaDescricao:
-      "Nossa consultoria bioclimática e o Estudo Solar 3D cruzam os dados reais do INMET da sua cidade com a insolação estimada da fachada para indicar uma solução duradoura de envoltória e ventilação.",
+      "O Estudo Solar 3D cruza os dados reais do INMET da sua cidade com a insolação estimada da fachada para indicar uma solução duradoura de envoltória e ventilação.",
     atalhoFerramenta: {
       label: "Testar o Simulador de Mofo e Condensação",
       to: "/educativo",

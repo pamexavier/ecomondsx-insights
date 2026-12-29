@@ -1117,7 +1117,7 @@ function ComparadorMateriaisPage() {
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#1b4332] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#256a4a] sm:text-sm"
                 >
                   <Building2 size={15} />
-                  <span>Abrir Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                 </Link>
               </div>
             </div>
@@ -1162,8 +1162,8 @@ function ComparadorMateriaisPage() {
                     Quer também a simulação solar 3D do endereço?
                   </p>
                   <p className="mt-0.5 text-xs text-[#526157]">
-                    O Diagnóstico Solar 3D cruza seu endereço, sombra dos prédios vizinhos, clima
-                    INMET e recomendação de materiais em um laudo A4 completo.
+                    O Estudo Solar 3D cruza seu endereço, sombra dos prédios vizinhos, clima
+                    INMET e recomendação de materiais em um relatório em PDF.
                   </p>
                 </div>
                 <Link
@@ -1172,7 +1172,7 @@ function ComparadorMateriaisPage() {
                   className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#1b4332] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#256a4a]"
                 >
                   <Building2 size={14} />
-                  <span>Ver Estudo Solar 3D</span>
+                  <span>Pedir Estudo Solar 3D</span>
                 </Link>
               </div>
             </div>
@@ -1377,6 +1377,16 @@ export const Route = createFileRoute("/comparador-materiais")({
         content:
           "Compare de graça paredes, vidros e coberturas no clima da sua cidade: nota de 0 a 10, calor em Watts/BTU, risco de mofo e verificação pela NBR 15575.",
       },
+      { property: "og:url", content: "https://vector.ecomindsx.com.br/comparador-materiais" },
+      { property: "og:title", content: "Comparador de Materiais Construtivos | Vector-X" },
+      {
+        property: "og:description",
+        content:
+          "Compare de graça paredes, vidros e coberturas no clima da sua cidade, com nota de 0 a 10.",
+      },
+    ],
+    links: [
+      { rel: "canonical", href: "https://vector.ecomindsx.com.br/comparador-materiais" },
     ],
   }),
   component: ComparadorMateriaisPage,

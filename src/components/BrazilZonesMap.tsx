@@ -91,9 +91,7 @@ export function BrazilMapSvg({
             strokeWidth={1}
             style={{ opacity: dim ? 0.25 : 0.9, transition: "opacity 300ms" }}
           >
-            <title>
-              {s.name} · ZB {String(s.zone).padStart(2, "0")} · {ZONE_INFO[s.zone].nome} (aproximado)
-            </title>
+            <title>{`${s.name} · ZB ${String(s.zone).padStart(2, "0")} · ${ZONE_INFO[s.zone].nome} (aproximado)`}</title>
           </path>
         );
       })}
