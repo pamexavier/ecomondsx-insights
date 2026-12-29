@@ -667,8 +667,77 @@ export function verificarCoberturaAngularPerfil(
     completa: false,
     azimutesFaltantes,
     direcoesFaltantes,
-    aviso: `Parte do campo de visão não tem leitura de obstáculos (direções sem leitura: ${listaDir}; azimutes ${azimutesFaltantes.map((a) => `${a}°`).join(", ")}). O cálculo não vê o que há ali, então a janela pode receber menos sol do que o mostrado.`,
+    aviso: `Parte do campo de visão não tem leitura de obstáculos (direções sem leitura, no todo ou em parte: ${listaDir}). O cálculo não vê o que há ali, então a janela pode receber menos sol do que o mostrado.`,
   };
+}
+
+export interface SolSemLeituraEstacao {
+  chave: ResumoDuracaoEstacao["chave"];
+  nome: string;
+  horas: number;
+  intervalos: IntervaloSolar[];
+}
+
+/**
+ * Horas de sol direto (4 datas-chave) que vêm de direções SEM leitura de obstáculos.
+ * Elas entram na conta como sol livre, mas ninguém mediu o que há ali: o relatório precisa avisar.
+ * Não altera a duração calculada.
+ */
+export function calcularSolSemLeitura(params: {
+  lat: number;
+  lng: number;
+  uf?: string | null;
+  azimuteFachada: number;
+  perfilHorizonte?: PerfilHorizonteBasico[] | null;
+  ano?: number;
+}): SolSemLeituraEstacao[] {
+  const { lat, lng, uf, azimuteFachada, perfilHorizonte } = params;
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    !Number.isFinite(azimuteFachada) ||
+    !Array.isArray(perfilHorizonte) ||
+    perfilHorizonte.length === 0
+  ) {
+    return [];
+  }
+  const ano = params.ano ?? 2026;
+  const tz = fusoHorarioBrasil(uf, lng);
+  const janela = janelaAngularDoPerfil(perfilHorizonte);
+  const lidos = perfilHorizonte
+    .filter(
+      (p) =>
+        p &&
+        !p.referenciaNaoEncontrada &&
+        typeof p.azimute === "number" &&
+        typeof p.anguloObstrucaoGraus === "number",
+    )
+    .map((p) => p.azimute as number);
+
+  return DATAS_CHAVE.map((data) => {
+    const minutos: number[] = [];
+    for (let min = 0; min < 24 * 60; min++) {
+      const { elevacao, azimute } = calcularPosicaoSolarNOAA({
+        ano,
+        mes: data.mes,
+        dia: data.dia,
+        horaCivil: (min + 0.5) / 60,
+        lat,
+        lng,
+        tzOffsetHoras: tz,
+      });
+      if (elevacao <= 0) continue;
+      if (!calcularIncidenciaFachada(elevacao, azimute, azimuteFachada).direto) continue;
+      if (lidos.some((az) => diferencaAngularGraus(az, azimute) <= janela)) continue;
+      minutos.push(min);
+    }
+    return {
+      chave: data.chave,
+      nome: data.nome,
+      horas: Math.round((minutos.length / 60) * 100) / 100,
+      intervalos: agruparIntervalos(minutos, 1),
+    };
+  });
 }
 
 export interface PerdaSolarSetor {

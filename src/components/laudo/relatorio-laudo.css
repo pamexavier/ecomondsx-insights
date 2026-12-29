@@ -526,6 +526,14 @@
 .vxr .horarios-mes .hm-item b {
   color: #18221f;
 }
+/* Cada horário fica inteiro em uma linha: quebrado, o texto cruzava a borda no PDF */
+.vxr .horarios-mes .hm-item span i {
+  display: block;
+  font-style: normal;
+  white-space: nowrap;
+  text-align: right;
+  line-height: 1.5;
+}
 .vxr .horarios-mes .hm-item span {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.88em;

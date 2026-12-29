@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import ts from "typescript";
+
+const ROOT = process.cwd();
+const cache = new Map();
+function carregar(rel, mocks = {}) {
+  if (cache.has(rel)) return cache.get(rel);
+  const { outputText } = ts.transpileModule(fs.readFileSync(path.join(ROOT, rel), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const mod = { exports: {} };
+  const req = (spec) => {
+    if (spec in mocks) return mocks[spec];
+    if (spec.startsWith("@/")) return carregar(`${spec.replace("@/", "src/")}.ts`, mocks);
+    throw new Error(`Import inesperado: ${spec}`);
+  };
+  new vm.Script(`(function(exports, require, module) {${outputText}\n})`).runInThisContext()(mod.exports, req, mod);
+  cache.set(rel, mod.exports);
+  return mod.exports;
+}
+const dur = carregar("src/utils/duracaoSolar.ts");
+const sol = carregar("src/utils/solComodo.ts");
+const andares = carregar("src/utils/comparacaoAndares.ts");
+const conteudo = carregar("src/components/laudo/conteudoLaudo.ts", {
+  "@/utils/calculosBioclimaticos": { formatarMoeda: String, formatarNumero: String },
+});
+
+const POA = { lat: -30.05, lng: -51.2, uf: "RS" };
+const perfilDe = (az, angulo) =>
+  Array.from({ length: 19 }, (_, i) => {
+    const a = (az - 90 + i * 10 + 360) % 360;
+    return { azimute: a, anguloObstrucaoGraus: angulo(a, i), distanciaObstaculoMetros: 10, alturaObstaculoAcimaDoSoloMetros: 10 };
+  });
+
+test("sol vindo de direção sem leitura é contado à parte, sem mudar a duração", () => {
+  // Caso real: fachada norte, azimutes 268° a 318° sem dado
+  const perfil = perfilDe(358, (a) => (a >= 268 && a <= 318 ? null : 0));
+  const base = { ...POA, azimuteFachada: 358, perfilHorizonte: perfil };
+  const outono = dur.calcularSolSemLeitura(base).find((e) => e.chave === "Outono");
+  assert.ok(Math.abs(outono.horas - 4.07) < 0.1, `obtido ${outono.horas}`);
+  assert.equal(outono.intervalos.at(-1).fimTexto, dur.calcularDuracaoSolarEstacoes(base).Outono.intervalosComVizinhos.at(-1).fimTexto);
+  const completo = dur.calcularSolSemLeitura({ ...base, perfilHorizonte: perfilDe(358, () => 0) });
+  assert.ok(completo.every((e) => e.horas === 0));
+});
+
+test("ano com dois períodos de sol mostra os dois", () => {
+  const angulos = [46, 76, 17, 68, 3, 65, 3, 62, 15, 36, 48, 9, 61, 44, 58, 81, 77, 24, 20];
+  const p = sol.calcularSolMensalDia15({
+    ...POA,
+    azimuteFachada: 240,
+    perfilHorizonte: perfilDe(240, (_, i) => angulos[i]),
+  }).periodoAnual;
+  assert.equal(p.periodos.length, 2);
+  assert.match(p.resumoTexto, /em 2 períodos do ano: de .*03 a .*10 e de .*10 a .*02/);
+});
+
+test("sol de menos de uma hora entre duas horas cheias não vira 'não há sol'", () => {
+  const dimensoes = { larguraM: 4, comprimentoM: 3.2, peDireitoM: 2.7, larguraJanelaM: 1.5, peitorilM: 0.9, topoJanelaM: 2.1, posicaoJanela: "centro" };
+  const base = { ...POA, azimuteFachada: 0, dimensoes, mesReferencia: 6 };
+  const pos = (h) => dur.calcularPosicaoSolarNOAA({ ano: 2026, mes: 6, dia: 21, horaCivil: h, lat: POA.lat, lng: POA.lng, tzOffsetHoras: -3 });
+  // Só o meio do dia passa por cima dos vizinhos: teto entre a altura do sol às 12h e a máxima do dia
+  const maxima = Math.max(...Array.from({ length: 60 }, (_, i) => pos(12 + i / 60).elevacao));
+  const teto = (Math.max(pos(12).elevacao, pos(13).elevacao) + maxima) / 2;
+  const r = sol.calcularAnaliseSolComodo({ ...base, perfilHorizonte: perfilDe(0, () => teto) });
+  assert.ok(r.horariosTodos.length > 0);
+  assert.match(r.horariosDestaque[0].horaLabel, /^12h\d\d$/);
+});
+
+test("comparação por andar: casa compara térreo e 1º andar; térreo não vira 1º andar", () => {
+  const base = { ...POA, azimuteFachada: 78, perfilHorizonte: perfilDe(78, () => 30) };
+  const casa = andares.calcularComparacaoAndares({ ...base, andarAtual: 0, alturaJanelaM: 1.5, tipo: andares.tipoComparacaoAndares("Casa") });
+  assert.deepEqual(casa.linhasAndares.map((l) => l.rotulo), ["Térreo", "1º andar"]);
+  assert.equal(casa.linhasAndares[0].analisado, true);
+  assert.equal(casa.linhasAndares[1].alturaJanelaM, 4.5);
+  const cob = andares.calcularComparacaoAndares({ ...base, andarAtual: 8, alturaJanelaM: 25.5, tipo: andares.tipoComparacaoAndares("Cobertura exclusiva") });
+  assert.equal(cob.linhasAndares.at(-1).andar, 8);
+  const apto = andares.calcularComparacaoAndares({ ...base, andarAtual: 2, alturaJanelaM: 7.5 });
+  assert.deepEqual(apto.linhasAndares.map((l) => l.andar), [1, 2, 3, 4]);
+});
+
+test("fachada sem sol direto não recebe conselho de brise", () => {
+  const texto = JSON.stringify([
+    conteudo.montarMateriais({ zona: 2 }, 0, { semSolDireto: true }),
+    conteudo.montarPlanoAcao({ azimute: 0, rotuloFachada: "norte", zona: "2R", risco: null, telhadoCompartilhado: true, semSolDireto: true }),
+  ]);
+  assert.doesNotMatch(texto, /Brise horizontal|horários de sol direto/);
+});
+
+test("beiral para sol de lado informa quanto precisa passar da janela", () => {
+  const dimensoes = { larguraM: 4, comprimentoM: 3.2, peDireitoM: 2.7, larguraJanelaM: 1.5, peitorilM: 0.9, topoJanelaM: 2.1, posicaoJanela: "centro" };
+  const r = sol.calcularAnaliseSolComodo({ ...POA, azimuteFachada: 358, perfilHorizonte: null, dimensoes, mesReferencia: 9 });
+  assert.match(r.recomendacoes[0].detalhe, /para o lado da janela/);
+});

@@ -1404,6 +1404,8 @@ function MapaEntorno({
   const ehHillshade = !mostrarFluxo && mapa.tipo === "hillshade";
   const ehLegadoDsm = false;
   const infoEstacao = COR_ESTACAO_MAPA[estacaoSelecionada];
+  const leituraCompleta =
+    azimuteFachada === null || verificarCoberturaAngularPerfil(perfil, azimuteFachada).completa;
 
   const resumoEstacoes = ESTACOES_RELATORIO.map((est) => {
     const horarios = calculoSolar?.[est];
@@ -2065,9 +2067,16 @@ function MapaEntorno({
               const textoSelo = semSolNaEstacao
                 ? `${infoEstacao.rotulo.toUpperCase()} · SEM SOL DIRETO NA FACHADA`
                 : estacaoSelecionada === "Todas"
-                  ? "SEM BLOQUEIO SOLAR NA FACHADA"
+                  ? leituraCompleta
+                    ? "SEM BLOQUEIO SOLAR NA FACHADA"
+                    : "SEM BLOQUEIO NAS DIREÇÕES COM LEITURA"
                   : `SEM OBSTRUÇÃO NO ${infoEstacao.rotulo.toUpperCase()}`;
-              const larguraSelo = semSolNaEstacao ? u * 33.5 : u * 27.5;
+              const larguraSelo =
+                estacaoSelecionada === "Todas" && !leituraCompleta && !semSolNaEstacao
+                  ? u * 38
+                  : semSolNaEstacao
+                    ? u * 33.5
+                    : u * 27.5;
               return (
                 <g
                   transform={`translate(${svgX + w - larguraSelo - u * 2}, ${
@@ -4134,6 +4143,12 @@ function VectorZoneamento() {
                     placeholder="0"
                     className="h-10 rounded-xl border-[#DCE4DF] bg-[#F7FAF8] text-[#18221F]"
                   />
+                  {form.tipoImovel === "Casa" && Number(form.andar) >= 2 && (
+                    <p className="text-[11px] text-[#8A5A0B]">
+                      É uma unidade dentro de um prédio? Marque &ldquo;Apartamento&rdquo;, para o
+                      relatório não calcular painéis e chuva para o telhado inteiro.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -6834,6 +6849,7 @@ function VectorZoneamento() {
                 ambientes={ambientesWellnessAtivos}
                 resumoWellness={resumoWellnessLaudo}
                 telhadoCompartilhado={telhadoCompartilhado}
+                tipoImovel={form.tipoImovel || null}
                 incluirPotencialCondominio={incluirPotencialCondominio}
                 areaTelhado={areaTelhado}
                 chuvaMm={chuvaMilimetros}

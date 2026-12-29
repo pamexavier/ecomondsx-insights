@@ -537,8 +537,8 @@ test("31: sem obstáculo medido, a página de andares não fala em bloqueio nem 
   const textos = livre.linhasAndares.map((l) => l.observacao);
   assert.ok(textos.every((t) => !/bloqueio/.test(t)));
   assert.match(textos[0], /não medida/);
-  assert.match(livre.frasePrincipal, /nada tapa o sol/);
+  assert.match(livre.frasePrincipal, /nada do que foi medido tapa o sol/);
   // Obstáculo com ângulo e sem altura não é céu livre
   const comObst = perfil.map((p, i) => (i < 3 ? { ...p, anguloObstrucaoGraus: 30 } : p));
-  assert.doesNotMatch(calcularComparacaoAndares({ ...base, perfilHorizonte: comObst }).frasePrincipal, /nada tapa/);
+  assert.doesNotMatch(calcularComparacaoAndares({ ...base, perfilHorizonte: comObst }).frasePrincipal, /tapa/);
 });
