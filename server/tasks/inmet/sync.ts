@@ -1,6 +1,7 @@
 ﻿import { createClient } from "@supabase/supabase-js";
 import { defineTask } from "nitro/task";
 import {
+  avisosForaDaLista,
   paginasDeAvisosRecentes,
   parsearAlertasDefesaCivilRs,
   parsearFeedInmet,
@@ -83,6 +84,7 @@ export default defineTask({
     }
 
     let alertasDefesaCivil: AlertaInmet[] = [];
+    let idsMantidos: string[] = [];
     if (dcRes.status === "fulfilled" && dcRes.value.ok) {
       try {
         const html = await dcRes.value.text();
@@ -102,6 +104,29 @@ export default defineTask({
           }),
         );
         alertasDefesaCivil = parsearAlertasDefesaCivilRs(html, agora, textos);
+
+        const { data: salvos, error: salvosError } = await database
+          .from("alertas_inmet")
+          .select("id, evento, inicio, fim, link")
+          .like("id", "dcrs-%");
+        if (salvosError) throw new Error(salvosError.message);
+        const fora = avisosForaDaLista(salvos ?? [], alertasDefesaCivil, html, agora);
+        // Só sai antes do prazo se a Defesa Civil tiver retirado a página do aviso.
+        const mantidos = await Promise.all(
+          fora.map(async (aviso) => {
+            try {
+              const resp = await fetch(aviso.link, {
+                headers: { "User-Agent": "EcomindsX-AlertasRS/1.0" },
+                signal: AbortSignal.timeout(10_000),
+              });
+              await resp.body?.cancel();
+              return resp.status === 404 || resp.status === 410 ? null : aviso.id;
+            } catch {
+              return aviso.id;
+            }
+          }),
+        );
+        idsMantidos = mantidos.filter((id) => id !== null);
         defesaCivilOk = true;
       } catch (err) {
         console.error("Aviso: falha ao interpretar HTML da Defesa Civil RS:", err);
@@ -123,20 +148,22 @@ export default defineTask({
     }
 
     // Remove só o que saiu do ar em cada fonte consultada com sucesso.
-    const removerInativos = async (ativos: AlertaInmet[], daDefesaCivil: boolean) => {
+    const removerInativos = async (ativos: string[], daDefesaCivil: boolean) => {
       const base = database.from("alertas_inmet").delete();
       let consulta = daDefesaCivil
         ? base.like("id", "dcrs-%")
         : base.not("id", "like", "dcrs-%");
       if (ativos.length > 0) {
-        const ids = ativos.map((a) => `"${a.id.replace(/"/g, '\\"')}"`).join(",");
+        const ids = ativos.map((id) => `"${id.replace(/"/g, '\\"')}"`).join(",");
         consulta = consulta.not("id", "in", `(${ids})`);
       }
       const { error } = await consulta;
       if (error) throw new Error(`Falha ao remover alertas inativos: ${error.message}`);
     };
-    if (inmetOk) await removerInativos(alertasInmet, false);
-    if (defesaCivilOk) await removerInativos(alertasDefesaCivil, true);
+    if (inmetOk) await removerInativos(alertasInmet.map((a) => a.id), false);
+    if (defesaCivilOk) {
+      await removerInativos([...alertasDefesaCivil.map((a) => a.id), ...idsMantidos], true);
+    }
 
     // O horário só avança com as duas fontes em dia; assim a página avisa se os dados envelhecerem.
     if (inmetOk && defesaCivilOk) {

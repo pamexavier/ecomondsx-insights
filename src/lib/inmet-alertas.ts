@@ -361,6 +361,28 @@ export function avisoVencido(
   return new Date(aviso.inicio).getTime() + EXIBICAO_SEM_PRAZO_MS <= agora.getTime();
 }
 
+/**
+ * Avisos já salvos que ainda valem mas saíram da lista: a página da Defesa Civil
+ * mostra só os 4 mais novos, então sair dela não quer dizer que o aviso acabou.
+ */
+export function avisosForaDaLista<
+  T extends Pick<AlertaInmet, "id" | "evento" | "inicio" | "fim" | "link">,
+>(salvos: T[], ativos: AlertaInmet[], html: string, agora: Date): T[] {
+  const chave = (a: Pick<AlertaInmet, "evento" | "inicio">) =>
+    `${a.evento}|${a.inicio ? new Date(a.inicio).getTime() : ""}`;
+  const ids = new Set(ativos.map((a) => a.id));
+  const vistos = new Set(ativos.map(chave));
+  return salvos.filter((aviso) => {
+    if (!aviso.id.startsWith("dcrs-") || ids.has(aviso.id) || !aviso.link) return false;
+    if (avisoVencido(aviso, agora)) return false;
+    // Ainda na lista, mas descartado na leitura: prazo mudou ou é cópia.
+    if (html.includes(`"${new URL(aviso.link).pathname}"`)) return false;
+    if (vistos.has(chave(aviso))) return false;
+    vistos.add(chave(aviso));
+    return true;
+  });
+}
+
 /** Linha de datas do aviso. A Defesa Civil publica a hora do aviso, nem sempre o prazo. */
 export function textoVigencia(
   aviso: Pick<AlertaInmet, "id" | "inicio" | "fim">,
