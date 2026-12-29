@@ -220,7 +220,10 @@ export function descreverPerfilSolarPorIntervalos(params: {
       .slice(1)
       .map((iv, k) => ({ ini: inv.intervalos[k], fim: iv }))
       .reduce((m, g) => (g.fim.inicioMin - g.ini.fimMin > m.fim.inicioMin - m.ini.fimMin ? g : m));
-    corteInverno = ` No inverno, os obstáculos interrompem o sol entre ${ini.fimTexto} e ${fim.inicioTexto}.`;
+    // Falha de poucos minutos está abaixo da precisão do relevo: não vira recado para o cliente
+    if (fim.inicioMin - ini.fimMin >= 15) {
+      corteInverno = ` No inverno, os obstáculos interrompem o sol entre ${ini.fimTexto} e ${fim.inicioTexto}.`;
+    }
   } else if (inv && inv.duracaoHoras < 0.08) {
     corteInverno = " Não há sol direto no inverno.";
   }
@@ -244,7 +247,7 @@ export function descreverPerfilSolarPorIntervalos(params: {
 
   const motivoIdeais =
     ver && inv && inv.duracaoHoras >= 1
-      ? `Recebe sol direto no verão e no inverno (ao longo do ano, ${textoPeriodos}), útil para iluminação natural e secagem de ambientes ventilados.`
+      ? `Recebe sol direto ${estacoes.every((e) => e.duracaoHoras >= 1) ? "em todas as estações" : "no verão e no inverno"} (ao longo do ano, ${textoPeriodos}), útil para iluminação natural e secagem de ambientes ventilados.`
       : `Recebe sol direto nos períodos calculados (${textoPeriodos}), com luz difusa fora dessas faixas.`;
 
   const motivoRessalva = `Controlar ofuscamento em telas e ganho térmico nos horários de sol direto (${textoPeriodos}).`;

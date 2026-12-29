@@ -504,6 +504,22 @@ export function sugerirBordaRealDoPoligono(
   return melhor;
 }
 
+/**
+ * "Leste" escolhido no botão vale 90°, mas a parede quase nunca aponta exatamente para lá.
+ * Devolve a parede detectada (a mais comprida) que olha para esse lado, se houver.
+ */
+export function paredeDaFachadaEscolhida<T extends { azimute: number; comprimentoMetros?: number }>(
+  paredes: T[] | null | undefined,
+  azimuteNominal: number,
+): T | null {
+  return (paredes ?? [])
+    .filter((p) => Number.isFinite(p?.azimute) && diferencaAngularGraus(p.azimute, azimuteNominal) < 45)
+    .reduce<T | null>(
+      (m, p) => (!m || (p.comprimentoMetros ?? 0) > (m.comprimentoMetros ?? 0) ? p : m),
+      null,
+    );
+}
+
 export type OrigemObstaculoCodigo = "proprio_predio" | "vizinho" | "nao_identificado";
 
 export interface OrigemObstaculo {
