@@ -1,4 +1,4 @@
-import { obstruidoPeloPerfil } from "@/utils/duracaoSolar";
+import { calcularIncidenciaFachada, obstruidoPeloPerfil } from "@/utils/duracaoSolar";
 
 export type EstadoBloqueioSolar = "sol" | "bloqueado" | "rasante" | "sem";
 
@@ -112,4 +112,51 @@ export function obterEstadoBloqueioSolarNaAltura(
   }
 
   return "sol";
+}
+
+/**
+ * Refaz a classificação hora a hora quando a pessoa troca a direção da fachada depois da análise.
+ * Sem isso, a tela e a tabela de horas ficavam na direção antiga e a duração, na nova.
+ */
+export function recalcularSolarParaFachada(
+  calculo: any,
+  perfil: PerfilHorizonteSolar[] | null | undefined,
+  azimuteFachada: number,
+): { calculo: any; percentual: number | null } {
+  if (!calculo || typeof calculo !== "object") return { calculo, percentual: null };
+  let diurnas = 0;
+  let comSol = 0;
+  const novo: Record<string, any> = { ...calculo };
+  for (const estacao of ["Verao", "Outono", "Inverno", "Primavera"]) {
+    if (!calculo[estacao] || typeof calculo[estacao] !== "object") continue;
+    novo[estacao] = Object.fromEntries(
+      Object.entries<any>(calculo[estacao]).map(([hora, dado]) => {
+        const elev = Number(dado?.elevacao);
+        const az = Number(dado?.azimute);
+        if (!(elev > 0) || !Number.isFinite(az)) return [hora, dado];
+        diurnas++;
+        const inc = calcularIncidenciaFachada(elev, az, azimuteFachada);
+        const bloqueado = inc.direto && obstruidoPeloPerfil(az, elev, perfil);
+        const sol = inc.direto && !bloqueado;
+        if (sol) comSol++;
+        return [
+          hora,
+          {
+            ...dado,
+            status: sol
+              ? elev > 30 && inc.theta3D <= 75
+                ? "Pleno Sol"
+                : "Meia Sombra"
+              : bloqueado
+                ? "Sombra (obstruida)"
+                : "Sombra",
+            obstruidoReal: bloqueado,
+            incidenciaFachada: inc.direto,
+            anguloIncidencia3D: Math.round(inc.theta3D * 10) / 10,
+          },
+        ];
+      }),
+    );
+  }
+  return { calculo: novo, percentual: diurnas ? Math.round((comSol / diurnas) * 1000) / 10 : null };
 }

@@ -57,6 +57,7 @@ import {
   classificarOrigemObstaculo,
   descreverSolSulVerao,
   detectarPassoPerfil,
+  ehItemInserido,
   formatarDuracaoHorasBr,
   formatarMinutosHHMM,
   LIMITE_INCIDENCIA_VECTORX_GRAUS,
@@ -561,7 +562,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     ? `O mapa${p.anoRelevo ? ` de ${p.anoRelevo}` : ""} mostra um obstáculo a menos de 5\u00a0m da janela (${listar(obstaculoPerto.direcoes.map((d) => d.toLowerCase()))}). Pode ser muro, árvore ou parte do próprio imóvel. ${maiuscula(nomeMeioDeFrase(obstaculoPerto.estacao))}, o sol direto é de ${formatarDuracaoHorasBr(obstaculoPerto.horasCom)} por dia com ele e pode chegar a ${formatarDuracaoHorasBr(obstaculoPerto.horasSem)} sem ele. Confira no local se ele ainda existe.`
     : null;
   const semMedicaoVizinhos =
-    !p.exemploFicticio && !(Array.isArray(p.perfil) && p.perfil.some((x) => typeof x?.anguloObstrucaoGraus === "number"));
+    !p.exemploFicticio && !(Array.isArray(p.perfil) && p.perfil.some((x) => !ehItemInserido(x) && typeof x?.anguloObstrucaoGraus === "number"));
   const semSolDireto = Boolean(duracoesEstacoes) && maxDur < 0.1;
   const passoPerfilGraus = detectarPassoPerfil(Array.isArray(p.perfil) ? p.perfil : null);
   const leituraAproximada10 = passoPerfilGraus == null || passoPerfilGraus > 2.5;
@@ -1690,7 +1691,11 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           {textoSemLeitura && (
             <p className="aviso">Todos os andares usam a mesma leitura. {textoSemLeitura}</p>
           )}
-          <p className="nota">{compAndares.notaMetodologica}</p>
+          <p className="nota">
+            {semMedicaoVizinhos
+              ? "Este ponto não tem mapa de alturas: a conta dos andares não inclui a sombra dos vizinhos existentes (passo de 1 minuto, 3,0 m por pavimento)."
+              : compAndares.notaMetodologica}
+          </p>
         </>,
         compAndares.ehEstimativa
           ? "Estimativa em passo de 1 min a partir do perfil de relevo do andar analisado"
@@ -2291,6 +2296,12 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               ],
             ]}
           />
+          {/^terreno/i.test(p.tipoImovel ?? "") && (
+            <p className="aviso">
+              Estes números são do telhado que aparece hoje no mapa neste ponto. O projeto novo terá
+              outro telhado: use-os só como referência.
+            </p>
+          )}
           {sazonalidade}
           <div className="duo">
             <Tabela
@@ -2572,7 +2583,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                           ? ` de ${p.mesRelevo ? `${String(p.mesRelevo).padStart(2, "0")}/` : ""}${p.anoRelevo}`
                           : ""
                       }.`
-                    : `Esquema dos obstáculos (fachada ${fachada}, raio ${n0(alcanceSombraM)} m). Relevo DSM${
+                    : semMedicaoVizinhos
+                      ? `Esquema do entorno (fachada ${fachada}). Este ponto não tem mapa de alturas: os vizinhos não foram medidos.`
+                      : `Esquema dos obstáculos (fachada ${fachada}, raio ${n0(alcanceSombraM)} m). Relevo DSM${
                         p.anoRelevo ? ` de ${p.anoRelevo}` : ""
                       }.`}
               </p>
@@ -2700,7 +2713,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           <p className="nota">
             {p.exemploFicticio
               ? `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com leitura fina (a cada ${passoPerfilGraus ?? 2}°) sobre os volumes do quarteirão fictício (até ${n0(alcanceSombraM)} m). Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`
-              : `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até ${n0(alcanceSombraM)} m).${leituraAproximada10 ? " A leitura dos vizinhos é aproximada. No inverno, o sol real pode ser diferente do indicado." : ""} Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`}
+              : semMedicaoVizinhos
+                ? `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus), sem mapa de alturas dos vizinhos neste ponto. Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`
+                : `Cálculo contínuo em passo de 1 minuto (NOAA/Meeus) com obstáculos do relevo (DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}, até ${n0(alcanceSombraM)} m).${leituraAproximada10 ? " A leitura dos vizinhos é aproximada. No inverno, o sol real pode ser diferente do indicado." : ""} Pelo critério adotado pelo Vector-X, sol muito rasante (> ${LIMITE_INCIDENCIA_VECTORX_GRAUS}°) não entra na contagem de sol direto.`}
           </p>
         </>,
         p.exemploFicticio

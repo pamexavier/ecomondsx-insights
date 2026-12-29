@@ -15,7 +15,15 @@ export interface PerfilHorizonteBasico {
   anguloComVegetacaoGraus?: number | null;
   distanciaObstaculoMetros?: number | null;
   alturaObstaculoAcimaDoSoloMetros?: number | null;
+  /** Só em prédio ou árvore inserido no simulador: metade da largura vista da janela. */
+  meiaLarguraGraus?: number;
+  /** Leitura do mapa nesta direção antes de um prédio ou árvore ser inserido na frente. */
+  semInserido?: PerfilHorizonteBasico;
 }
+
+/** Item inserido no simulador: tem largura própria e não é leitura do mapa. */
+export const ehItemInserido = (p: PerfilHorizonteBasico | null | undefined): boolean =>
+  typeof p?.meiaLarguraGraus === "number";
 
 export interface IntervaloSolar {
   inicioMin: number;
@@ -185,6 +193,7 @@ export function detectarPassoPerfil(
     if (
       p &&
       !p.referenciaNaoEncontrada &&
+      !ehItemInserido(p) &&
       typeof p.azimute === "number" &&
       Number.isFinite(p.azimute) &&
       typeof p.anguloObstrucaoGraus === "number"
@@ -238,7 +247,8 @@ export function encontrarPontoBloqueador(
   janelaGraus?: number,
 ): PerfilHorizonteBasico | null {
   if (!perfil || perfil.length === 0) return null;
-  const candidatos = perfil.filter(
+  // O mapa vale na janela angular do passo; o item inserido, só na largura que ele tem
+  const candidatos = perfil.map((p) => p?.semInserido ?? p).filter(
     (p) =>
       p &&
       !p.referenciaNaoEncontrada &&
@@ -252,7 +262,7 @@ export function encontrarPontoBloqueador(
     p,
     diff: diferencaAngularGraus(p.azimute as number, azimuteSol),
   }));
-  const relevantes = comDiff.filter((x) => x.diff <= janela);
+  const relevantes = comDiff.filter((x) => x.diff <= (x.p.meiaLarguraGraus ?? janela));
   if (relevantes.length === 0) return null;
 
   let maxAng = 0;
@@ -649,7 +659,7 @@ export function verificarCoberturaAngularPerfil(
   perfil: PerfilHorizonteBasico[] | null | undefined,
   azimuteFachada: number,
 ): CoberturaAngularPerfil {
-  if (!Array.isArray(perfil) || perfil.length === 0 || !Number.isFinite(azimuteFachada)) {
+  if (!Array.isArray(perfil) || !perfil.some((p) => !ehItemInserido(p)) || !Number.isFinite(azimuteFachada)) {
     return { completa: true, azimutesFaltantes: [], direcoesFaltantes: [], aviso: null };
   }
   const validos = perfil
@@ -657,6 +667,7 @@ export function verificarCoberturaAngularPerfil(
       (p) =>
         p &&
         !p.referenciaNaoEncontrada &&
+        !ehItemInserido(p) &&
         typeof p.azimute === "number" &&
         typeof p.anguloObstrucaoGraus === "number",
     )
@@ -713,7 +724,7 @@ export function calcularSolSemLeitura(params: {
     !Number.isFinite(lng) ||
     !Number.isFinite(azimuteFachada) ||
     !Array.isArray(perfilHorizonte) ||
-    perfilHorizonte.length === 0
+    !perfilHorizonte.some((p) => !ehItemInserido(p))
   ) {
     return [];
   }
@@ -725,6 +736,7 @@ export function calcularSolSemLeitura(params: {
       (p) =>
         p &&
         !p.referenciaNaoEncontrada &&
+        !ehItemInserido(p) &&
         typeof p.azimute === "number" &&
         typeof p.anguloObstrucaoGraus === "number",
     )
@@ -779,8 +791,12 @@ export function calcularEfeitoObstaculoPerto(params: {
   azimuteFachada: number;
   perfilHorizonte?: PerfilHorizonteBasico[] | null;
 }): EfeitoObstaculoPerto | null {
-  const perfil = Array.isArray(params.perfilHorizonte) ? params.perfilHorizonte : [];
+  // Só o que o mapa mostra: o item inserido foi a própria pessoa que pôs
+  const perfil = (Array.isArray(params.perfilHorizonte) ? params.perfilHorizonte : []).map(
+    (p) => p?.semInserido ?? p,
+  );
   const perto = (p: PerfilHorizonteBasico) => {
+    if (ehItemInserido(p)) return false;
     const d = Number(p?.distanciaObstaculoMetros);
     return d > 0 && d < DISTANCIA_OBSTACULO_PERTO_M && Number(p.anguloObstrucaoGraus) > 0;
   };

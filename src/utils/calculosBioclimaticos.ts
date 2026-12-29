@@ -264,6 +264,19 @@ export function obterAreaTelhadoComOrigem(
     };
   }
 
+  // O telhado não pode ser menor que a área em que cabem os painéis
+  if (areaUtilPaineisM2 && areaUtilPaineisM2 > PREMISSAS_AGUA.areaReferenciaM2) {
+    return {
+      areaM2: Math.round(areaUtilPaineisM2),
+      origem: "referencia",
+      fonteDetalhe: "área em que cabem painéis; o telhado inteiro pode ser maior",
+      areaTotalSolarApiM2,
+      areaUtilPaineisM2,
+      areaPoligonoM2,
+      alertaEscala: null,
+    };
+  }
+
   return {
     areaM2: PREMISSAS_AGUA.areaReferenciaM2,
     origem: "referencia",

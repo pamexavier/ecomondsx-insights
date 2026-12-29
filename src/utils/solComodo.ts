@@ -1,6 +1,8 @@
 import {
   calcularIncidenciaFachada,
   calcularPosicaoSolarNOAA,
+  diferencaAngularGraus,
+  ehItemInserido,
   fusoHorarioBrasil,
   formatarMinutosHHMM,
   obstruidoPeloPerfil,
@@ -857,7 +859,23 @@ export function calcularAnguloObstrucaoMedioFachada(
   let somaPonderada = 0;
   let somaPesos = 0;
   let amostras = 0;
-  for (const pt of perfilHorizonte) {
+  // Sem mapa, só há o item inserido: a média conta céu livre fora da largura dele
+  const leituras = perfilHorizonte.some((pt) => !ehItemInserido(pt))
+    ? perfilHorizonte.filter((pt) => !ehItemInserido(pt))
+    : Array.from({ length: 13 }, (_, i) => {
+        const azimute = azimuteFachada - 60 + i * 10;
+        return {
+          azimute,
+          anguloObstrucaoGraus: Math.max(
+            0,
+            ...perfilHorizonte
+              .filter((pt) => diferencaAngularGraus(Number(pt.azimute), azimute) <= Number(pt.meiaLarguraGraus))
+              .map((pt) => Number(pt.anguloObstrucaoGraus) || 0),
+          ),
+          referenciaNaoEncontrada: false,
+        };
+      });
+  for (const pt of leituras) {
     if (pt?.referenciaNaoEncontrada) continue;
     const az = Number(pt?.azimute);
     const ang = Number(pt?.anguloObstrucaoGraus);
