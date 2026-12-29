@@ -740,6 +740,68 @@ export function calcularSolSemLeitura(params: {
   });
 }
 
+export interface EfeitoObstaculoPerto {
+  /** Direções em que o obstáculo perto tapa o sol na estação mais afetada */
+  direcoes: string[];
+  distanciaMinM: number;
+  estacao: string;
+  horasCom: number;
+  horasSem: number;
+}
+
+/** Obstáculo a menos disso pode ser muro, árvore ou parte do próprio imóvel */
+export const DISTANCIA_OBSTACULO_PERTO_M = 5;
+
+/**
+ * Quanto o resultado depende de obstáculos colados à janela: refaz a conta sem eles.
+ * Só devolve algo quando a diferença passa de 1 hora por dia em alguma estação.
+ */
+export function calcularEfeitoObstaculoPerto(params: {
+  lat: number;
+  lng: number;
+  uf?: string | null;
+  azimuteFachada: number;
+  perfilHorizonte?: PerfilHorizonteBasico[] | null;
+}): EfeitoObstaculoPerto | null {
+  const perfil = Array.isArray(params.perfilHorizonte) ? params.perfilHorizonte : [];
+  const perto = (p: PerfilHorizonteBasico) => {
+    const d = Number(p?.distanciaObstaculoMetros);
+    return d > 0 && d < DISTANCIA_OBSTACULO_PERTO_M && Number(p.anguloObstrucaoGraus) > 0;
+  };
+  if (!perfil.some(perto)) return null;
+  const com = calcularDuracaoSolarEstacoes({ ...params, passoMin: 1 });
+  const sem = calcularDuracaoSolarEstacoes({
+    ...params,
+    perfilHorizonte: perfil.map((p) =>
+      perto(p) ? { ...p, anguloObstrucaoGraus: 0, anguloComVegetacaoGraus: 0 } : p,
+    ),
+    passoMin: 1,
+  });
+  if (!com || !sem) return null;
+  const pior = DATAS_CHAVE.map(({ chave, nome }) => ({
+    nome,
+    com: com[chave].horasSolComVizinhos,
+    sem: sem[chave].horasSolComVizinhos,
+  })).reduce((m, e) => (e.sem - e.com > m.sem - m.com ? e : m));
+  if (pior.sem - pior.com < 1) return null;
+  const perdas = calcularPerdaPorSetor({ ...params, passoMin: 1 });
+  const pontos = perfil.filter(perto).map((p) => ({
+    direcao: direcaoCardinalDeAzimute(Number(p.azimute)),
+    d: Number(p.distanciaObstaculoMetros),
+  }));
+  const pesam = pontos.filter(
+    (p) => (perdas[p.direcao]?.porEstacao[pior.nome.toLowerCase()] ?? 0) >= 30,
+  );
+  const usados = pesam.length ? pesam : pontos;
+  return {
+    direcoes: [...new Set(usados.map((p) => p.direcao))],
+    distanciaMinM: Math.min(...usados.map((p) => p.d)),
+    estacao: pior.nome,
+    horasCom: pior.com,
+    horasSem: pior.sem,
+  };
+}
+
 export interface PerdaSolarSetor {
   direcao: string;
   totalMinutos: number;

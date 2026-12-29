@@ -61,6 +61,7 @@ import {
   formatarMinutosHHMM,
   LIMITE_INCIDENCIA_VECTORX_GRAUS,
   verificarCoberturaAngularPerfil,
+  calcularEfeitoObstaculoPerto,
   calcularSolSemLeitura,
 } from "@/utils/duracaoSolar";
 import {
@@ -544,6 +545,20 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const textoSemLeitura = piorSemLeitura
     ? `O mapa não mediu o que há em parte da vista (${listar(coberturaPerfil.direcoesFaltantes.map((d) => d.toLowerCase()))}). ${maiuscula(nomeMeioDeFrase(piorSemLeitura.nome))}, ${formatarDuracaoHorasBr(piorSemLeitura.horas)} das ${formatarDuracaoHorasBr(duracoesPorChave?.get(piorSemLeitura.chave) ?? 0)} de sol por dia vêm desse lado (${piorSemLeitura.intervalos.map((i) => `${i.inicioTexto}–${i.fimTexto}`).join(", ")}). Se houver prédio, árvore ou outra parte do próprio imóvel ali, o sol real é menor.`
     : null;
+  // Muro ou árvore colados à janela mudam muito o resultado: o cliente precisa ver isso na capa
+  const obstaculoPerto =
+    valido(p.lat) && valido(p.lng) && !p.exemploFicticio
+      ? calcularEfeitoObstaculoPerto({
+          lat: p.lat,
+          lng: p.lng,
+          uf: p.uf,
+          azimuteFachada: p.azimuteFachada,
+          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+        })
+      : null;
+  const textoObstaculoPerto = obstaculoPerto
+    ? `O mapa${p.anoRelevo ? ` de ${p.anoRelevo}` : ""} mostra um obstáculo a menos de 5\u00a0m da janela (${listar(obstaculoPerto.direcoes.map((d) => d.toLowerCase()))}). Pode ser muro, árvore ou parte do próprio imóvel. ${maiuscula(nomeMeioDeFrase(obstaculoPerto.estacao))}, o sol direto é de ${formatarDuracaoHorasBr(obstaculoPerto.horasCom)} por dia com ele e pode chegar a ${formatarDuracaoHorasBr(obstaculoPerto.horasSem)} sem ele. Confira no local se ele ainda existe.`
+    : null;
   const semMedicaoVizinhos =
     !p.exemploFicticio && !(Array.isArray(p.perfil) && p.perfil.some((x) => typeof x?.anguloObstrucaoGraus === "number"));
   const semSolDireto = Boolean(duracoesEstacoes) && maxDur < 0.1;
@@ -586,8 +601,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const andarTexto =
     p.andar > 0
-      ? `${p.andar}º andar (cerca de ${n1(p.alturaJanelaM)} m)`
-      : `Térreo (cerca de ${n1(p.alturaJanelaM)} m)`;
+      ? `${p.andar}º andar (cerca de ${n1(p.alturaJanelaM)}\u00a0m)`
+      : `Térreo (cerca de ${n1(p.alturaJanelaM)}\u00a0m)`;
 
   const mesesSemSolCount = solMensal
     ? solMensal.meses.filter((m) => m.horasSolComVizinhos < 0.08).length
@@ -605,13 +620,23 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           nenhum: "Luz difusa, sem sol direto",
         }[turno];
 
+  // Só vale quando há sol no resto do ano; "só em parte do ano" já diz o mesmo
+  const poucoSolInverno =
+    Boolean(duracoesEstacoes) && durInverno < 1 && maxDur >= 1.5 && mesesSemSolCount < 3;
+
   const partesManchete = [
     fraseSolManchete,
-    p.risco
-      ? { alto: "com atenção à umidade no inverno", moderado: "com cuidado com a umidade no inverno", baixo: "com baixo risco de parede fria" }[
-          p.risco.nivel
-        ]
-      : "",
+    poucoSolInverno
+      ? {
+          alto: "com pouco sol e atenção à umidade no inverno",
+          moderado: "com pouco sol e cuidado com a umidade no inverno",
+          baixo: "com pouco sol no inverno",
+        }[p.risco?.nivel ?? "baixo"]
+      : p.risco
+        ? { alto: "com atenção à umidade no inverno", moderado: "com cuidado com a umidade no inverno", baixo: "com baixo risco de parede fria" }[
+            p.risco.nivel
+          ]
+        : "",
   ]
     .filter(Boolean);
   // Quebra fixa: por conta própria, o texto podia quebrar só na captura do PDF e cobrir os números
@@ -1143,7 +1168,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               }`
         }${
           percentualSolContinuo != null
-            ? ` Nas 4 datas-chave, ${n1(percentualSolContinuo)}% do tempo diurno tem sol direto (em passo de 1 minuto${valido(p.percentualSol) ? `; na grade de horas cheias: ${n1(p.percentualSol)}%` : ""}).`
+            ? ` Nas 4 datas-chave, ${n1(percentualSolContinuo)}% do tempo diurno tem sol direto.`
             : valido(p.percentualSol)
               ? ` No ano, ${n1(p.percentualSol)}% dos horários diurnos avaliados têm sol direto.`
               : ""
@@ -1413,15 +1438,21 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const livres = lidos.length - afetam - lidosParciais;
   const principal = lidos.find((s) => p.direcaoPrincipal && s.direcao === p.direcaoPrincipal);
   const setoresRestantes = p.setores.filter((s) => !lidosBase.includes(s));
+  // Setor todo atrás da parede: a janela não enxerga, então não falta medição ali
+  const DIRECOES = ["Norte", "Nordeste", "Leste", "Sudeste", "Sul", "Sudoeste", "Oeste", "Noroeste"];
+  const todoAtras = (direcao: string) => {
+    const i = DIRECOES.indexOf(direcao);
+    return i >= 0 && Math.abs(((i * 45 - p.azimuteFachada + 540) % 360) - 180) >= 112;
+  };
   const semObstaculoAtras = setoresRestantes
-    .filter((s) => s.atrasDaFachada && p.exemploFicticio)
+    .filter((s) => (p.exemploFicticio ? s.atrasDaFachada : todoAtras(s.direcao)))
     .map((s) => s.direcao.toLowerCase());
   const semObstaculoFrente = setoresRestantes
     .filter((s) => !s.atrasDaFachada && p.exemploFicticio)
     .map((s) => s.direcao.toLowerCase());
   const semLeitura = p.exemploFicticio
     ? []
-    : setoresRestantes.map((s) => s.direcao.toLowerCase());
+    : setoresRestantes.filter((s) => !todoAtras(s.direcao)).map((s) => s.direcao.toLowerCase());
   const maiorTexto = principal?.pico
     ? `${principal.direcao}, ${n1(principal.pico.anguloObstrucaoGraus)}°`
     : afetam
@@ -1436,7 +1467,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       const m = h.match(/(\d+)h\s*\((.+)\)/);
       if (m) porEst.set(m[2].toLowerCase(), [...(porEst.get(m[2].toLowerCase()) ?? []), `${Number(m[1])}h`]);
     }
-    return [...porEst].map(([e, h]) => `${e} ${h.join(", ")}`).join("; ");
+    return [...porEst]
+      .map(([e, h]) => `às ${listar(h)} ${nomeMeioDeFrase(e === "primavera" ? "Primavera" : e)}`)
+      .join("; ");
   };
   const numerosEntorno: [string, ReactNode][] = [
     ["Com obstrução solar", `${afetam} de ${lidos.length}`],
@@ -1512,6 +1545,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       {!coberturaPerfil.completa && coberturaPerfil.aviso && (
         <p className="aviso">{coberturaPerfil.aviso}</p>
       )}
+      {textoObstaculoPerto && <p className="aviso">{textoObstaculoPerto}</p>}
       {alertaPoligonoIncompativel && <p className="aviso">{alertaPoligonoIncompativel}</p>}
       <div className="rolar">
         <Tabela
@@ -1541,7 +1575,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
                   textoPerda
                     ? textoPerda
                     : s.bloqueio?.horas?.length && s.afetaReal
-                      ? `Bloqueia: ${horasBloqueio(s.bloqueio.horas)}`
+                      ? `Tapa o sol junto com outra direção: ${horasBloqueio(s.bloqueio.horas)}`
                       : s === principal
                         ? "Bloqueia o sol"
                         : s.afetaReal
@@ -1571,6 +1605,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         {p.relevoAntigo &&
           ` Edificações ou árvores alteradas desde ${p.anoRelevo} não aparecem: confira no Simulador 3D Real e em vistoria.`}
         {!p.exemploFicticio &&
+          !textoObstaculoPerto &&
           principal?.pico?.distanciaObstaculoMetros != null &&
           principal.pico.distanciaObstaculoMetros < 5 && (
             <b>
@@ -1599,6 +1634,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           alturaJanelaM: p.alturaJanelaM,
           perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
           exemploFicticio: Boolean(p.exemploFicticio),
+          alturaObstaculoPrincipalM: principal?.pico?.alturaObstaculoAcimaDoSoloMetros ?? null,
           tipo: tipoComparacaoAndares(p.tipoImovel ?? (p.telhadoCompartilhado ? "Apartamento" : "Casa")),
         })
       : null;
@@ -2534,12 +2570,17 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           <h2>Resumo para decidir</h2>
           <p className="lead">{resumoCapa}</p>
           <Numeros itens={resumoFachadaDinamico} />
+          {textoObstaculoPerto && (
+            <p className="aviso">
+              <b>Confira antes de decidir:</b> {textoObstaculoPerto}
+            </p>
+          )}
           {textoSemLeitura ? (
             <p className="aviso">
               <b>Confira antes de decidir:</b> {textoSemLeitura}
             </p>
           ) : (
-            semMedicaoVizinhos && (
+            !textoObstaculoPerto && semMedicaoVizinhos && (
               <p className="aviso">
                 <b>Sem leitura dos vizinhos:</b> o sol foi calculado como se não houvesse prédio nem
                 árvore em volta. O sol real pode ser menor.
@@ -2642,6 +2683,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
               </div>
             </Secao>
           )}
+          {textoObstaculoPerto && <p className="aviso">{textoObstaculoPerto}</p>}
           {textoSemLeitura && <p className="aviso">{textoSemLeitura}</p>}
           {temMapaNaCapa && blocoSumario}
           <p className="nota">

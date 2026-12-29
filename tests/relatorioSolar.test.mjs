@@ -95,3 +95,19 @@ test("beiral para sol de lado informa quanto precisa passar da janela", () => {
   const r = sol.calcularAnaliseSolComodo({ ...POA, azimuteFachada: 358, perfilHorizonte: null, dimensoes, mesReferencia: 9 });
   assert.match(r.recomendacoes[0].detalhe, /para o lado da janela/);
 });
+
+test("obstáculo colado à janela: diz quanto o sol depende dele", () => {
+  const perfil = perfilDe(79, (_, i) => (i <= 4 ? 58 : 10)).map((x, i) => ({
+    ...x,
+    distanciaObstaculoMetros: i <= 4 ? 1.5 : 25,
+  }));
+  const e = dur.calcularEfeitoObstaculoPerto({ ...POA, azimuteFachada: 79, perfilHorizonte: perfil });
+  assert.equal(e.estacao, "Inverno");
+  assert.ok(e.horasSem - e.horasCom >= 1);
+  assert.deepEqual(e.direcoes, ["Norte", "Nordeste"]);
+  const longe = perfil.map((x) => ({ ...x, distanciaObstaculoMetros: 25 }));
+  assert.equal(
+    dur.calcularEfeitoObstaculoPerto({ ...POA, azimuteFachada: 79, perfilHorizonte: longe }),
+    null,
+  );
+});
