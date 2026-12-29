@@ -75,3 +75,21 @@ test("o estudo de caso 03 mostra os números da mesma conta do laboratório", ()
     perto(Number(texto), watts, 10);
   }
 });
+
+test("uma só tarifa nos educativos", () => {
+  assert.equal(carregar("src/data/estudoLiving.ts").TARIFA_KWH_RS, 0.92);
+  assert.ok(!ler("src/routes/educativo.tsx").includes("PREMISSAS_SOLAR"));
+});
+
+test("CO₂ do estudo de caso 04 sai do balanço de massa da premissa", () => {
+  const caso = ler("src/data/casosEducativo.ts");
+  const co2 = (ach) => 420 + ((2 * 17.3) / (ach * 44)) * 1000 * (1 - Math.exp(-ach * 2));
+  for (const [ach, texto, valor] of [
+    [0.15, "1.780 ppm", 1780],
+    [0.6, "1.320 ppm", 1320],
+    [100 / 44, "760 ppm", 760],
+  ]) {
+    assert.ok(caso.includes(texto));
+    perto(co2(ach), valor, 20);
+  }
+});

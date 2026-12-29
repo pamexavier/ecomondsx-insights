@@ -162,14 +162,14 @@ export const CONSTANTES_AR = {
   /**
    * Nota normativa: a ANVISA RE nº 09/2003 (teto fixo 1.000 ppm) foi revogada pela RDC nº 886/2024.
    * Vigente no Brasil: ABNT NBR 17037:2023 (ΔCO₂ ≤ 700 ppm acima do ar externo → ~1.120 ppm para C_ext = 420 ppm).
-   * Referência internacional de bem-estar/cognição: WELL v2 (Features A03/A06 ≤ 800–900 ppm) e Allen et al. (2016), EHP, DOI: 10.1289/ehp.1510037.
+   * Referência internacional de bem-estar/cognição: WELL v1 (800 ppm), WELL v2 A06 (900 ppm = 1 ponto, 750 ppm = 2 pontos; IWBI, Letter of Assurance Q3-Q4 2024) e Allen et al. (2016), EHP, DOI: 10.1289/ehp.1510037.
    */
   faixasDidaticasCo2Ppm: {
     valor: { atencao: 800, alerta: 1120 },
     unidade: "ppm",
     fonte:
-      "800 ppm: meta de alto desempenho WELL v2 (A03/A06) e cognição (Allen et al., 2016) · 1.120 ppm: limite Δ ≤ 700 ppm acima de 420 ppm externos (ABNT NBR 17037:2023)",
-    status: "validado — ABNT NBR 17037:2023 & WELL v2",
+      "800 ppm: meta do WELL v1 (o WELL v2, item A06, usa 900 e 750 ppm) e cognição (Allen et al., 2016) · 1.120 ppm: limite Δ ≤ 700 ppm acima de 420 ppm externos (ABNT NBR 17037:2023)",
+    status: "validado — ABNT NBR 17037:2023 & WELL v1",
   } satisfies ValorReferencia<{ atencao: number; alerta: number }>,
   atalhosAch: [
     { rotulo: "Cenário baixo · 0,6", ach: 0.6 },

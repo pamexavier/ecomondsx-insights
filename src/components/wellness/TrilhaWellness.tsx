@@ -546,17 +546,22 @@ const GUIAS_CO2: GuiaPraticoItem[] = [
       "ppm significa partes por milhão. Em ambientes ocupados, o CO₂ pode ajudar a avaliar tendências de ventilação, mas não é um indicador completo da qualidade do ar.",
     passos: [
       {
-        titulo: "Até 800 ppm — Referência didática",
+        titulo: "Até 800 ppm — Bem renovado",
         detalhe:
           "Uma leitura próxima ao ar externo pode ser compatível com maior renovação por pessoa em certas condições. Não garante, por si só, boa qualidade do ar.",
       },
       {
-        titulo: "800 a 1.000 ppm — Faixa de atenção",
+        titulo: "800 a 1.120 ppm — Dentro da norma",
         detalhe:
-          "Pode ocorrer conforme ocupação e ventilação. Compare leituras no mesmo espaço e em condições semelhantes antes de decidir uma intervenção.",
+          "A ABNT NBR 17037 aceita até 700 ppm acima do ar da rua, cerca de 1.120 ppm. Compare leituras no mesmo espaço e em condições semelhantes antes de decidir uma intervenção.",
       },
       {
-        titulo: "Acima de 1.500 ppm — Acima da referência didática",
+        titulo: "1.120 a 1.500 ppm — Acima da norma",
+        detalhe:
+          "Falta ar novo para o número de pessoas. Abra mais a janela, crie saída para o ar ou reduza o tempo com tudo fechado.",
+      },
+      {
+        titulo: "Acima de 1.500 ppm — Faixa elevada",
         detalhe:
           "Pode indicar que a renovação está baixa para a ocupação. Avalie as condições do espaço; não atribua sintomas a uma leitura isolada.",
       },
@@ -592,7 +597,7 @@ function CenaCo2Animada({
       nivelBar: 92,
     },
     fresta: {
-      ppm: "~950 ppm",
+      ppm: "~1.300 ppm",
       cor: "#d97706",
       bg: "#fffbeb",
       hazeOpacity: 0.08,
@@ -603,7 +608,7 @@ function CenaCo2Animada({
       efeito2: "A troca real pode variar bastante",
       efeito3: "Verifique conforto e condições externas",
       bolhas: 5,
-      nivelBar: 45,
+      nivelBar: 58,
     },
     cruzada: {
       ppm: "~600 ppm",
@@ -1835,7 +1840,7 @@ function SimuladorVoc({
           <div className="flex flex-wrap gap-1">
             {[
               { label: "Fechado 0,5", v: 0.5 },
-              { label: "Fresta 2,0", v: 2.0 },
+              { label: "Janela aberta 2,0", v: 2.0 },
               { label: "Flush-out 5,0", v: 5.0 },
             ].map((at) => (
               <button

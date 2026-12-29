@@ -121,7 +121,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
           {
             label: "Sensação no sofá",
             valor: "46 °C no piso",
-            detalhe: "Calor radiante forte mesmo com AC a 22 °C",
+            detalhe: "Calor radiante forte mesmo com AC a 23 °C",
             nivel: "critico",
             icone: "termometro",
           },
@@ -816,7 +816,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         resumoMorador:
           "Lá fora faz 25 °C e sopra uma brisa agradável, mas dentro do quarto parece um forno: encostar a mão na parede Oeste às 22h dá para sentir ela morna, e o quarto fica abafado até de madrugada.",
         explicacaoFisica:
-          "Fachadas escuras (absortância α = 0,85) e lajes sem isolante chegam perto de 55 °C sob o sol da tarde. A massa do concreto atrasa a passagem do calor em cerca de 3 horas: a face interna atinge o pico entre 18h e 19h e às 22h ainda está quase 5 °C mais quente que o ar do quarto.",
+          "Fachadas escuras (absortância α = 0,85) e lajes sem isolante chegam a 56 °C sob o sol da tarde. A massa do concreto atrasa a passagem do calor em cerca de 3 horas: a face interna atinge o pico entre 18h e 19h e às 22h ainda está quase 5 °C mais quente que o ar do quarto.",
         metricas: [
           {
             label: "Face interna da parede",
@@ -1331,7 +1331,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
           {
             label: "CO₂ estabilizado (ERV)",
             valor: "760 ppm",
-            detalhe: "ERV 100 m³/h (2 pessoas · WELL ≤ 800 ppm)",
+            detalhe: "ERV 100 m³/h (2 pessoas · abaixo de 800 ppm)",
             badge: "Ar puro · −57%",
             barraPct: 28,
             nivel: "ideal",
@@ -1442,7 +1442,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         {
           titulo: "1. Achar que ar-condicionado split renova o ar:",
           texto:
-            "em salas pequenas e vedadas acusticamente, o CO₂ passa de 1.500 ppm em menos de 90 minutos.",
+            "em salas pequenas e vedadas acusticamente, o CO₂ passa de 1.500 ppm em pouco mais de uma hora e meia.",
         },
         {
           titulo: "2. Iluminar tudo com downlights frios (6000K–6500K) no teto:",
@@ -1458,7 +1458,8 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
       tituloChecklist: "O que exigir no executivo (Checklist)",
       checklist: [
         {
-          titulo: "Renovação mecânica dedicada (27 m³/h mínimo NBR · ~50 m³/h p/ WELL ≤ 800 ppm):",
+          titulo:
+            "Renovação mecânica dedicada (27 m³/h mínimo NBR · ~50 m³/h p/ ficar até 800 ppm):",
           texto:
             "trocador de calor ERV compacto (~100 m³/h para 2 pessoas) com filtro MERV 13/F7 integrado ao forro mantém CO₂ < 800 ppm em silêncio.",
         },
@@ -1474,7 +1475,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         },
       ],
       premissas:
-        "*Estudo de caso ilustrativo (balanço de massa CO₂ · 17,3 L/h por adulto, baseline externo 420 ppm): home office 16 m² (44 m³), 2 ocupantes por 2 h (infiltração 0,15 ACH no base vs ERV 100 m³/h na solução). Ref. cognitiva: estudo Harvard COGfx (Allen et al., 2016).",
+        "*Estudo de caso ilustrativo (balanço de massa CO₂ · 17,3 L/h por adulto, baseline externo 420 ppm): home office 16 m² (44 m³), 2 ocupantes por 2 h (0,15 troca de ar por hora no base, 0,6 com a fresta e ERV de 100 m³/h na solução). Ref. cognitiva: estudo Harvard COGfx (Allen et al., 2016).",
       normas: "Ref.: WELL v2 (Air & Light) · ASHRAE 62.1 · ABNT NBR ISO/CIE 8995-1",
     },
     ponteLab: {

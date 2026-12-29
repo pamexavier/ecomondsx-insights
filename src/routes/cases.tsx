@@ -915,7 +915,7 @@ function CasesPortfolioPage() {
                       stroke="#255841"
                       strokeDasharray="4 4"
                       label={{
-                        value: "Meta WELL v2 (800 ppm)",
+                        value: "Meta WELL v1 (800 ppm)",
                         position: "insideBottomRight",
                         fill: "#255841",
                         fontSize: 10,

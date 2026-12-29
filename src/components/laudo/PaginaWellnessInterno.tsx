@@ -312,7 +312,7 @@ export function calcularDiagnosticoWellnessInterno(params: {
     }),
   );
 
-  // Vazão necessária para estabilizar exatamente na meta WELL v2 (800 ppm, com C_ext = 420 ppm)
+  // Vazão necessária para estabilizar exatamente na meta WELL v1 (800 ppm, com C_ext = 420 ppm)
   const deltaWellPpm =
     CONSTANTES_AR.faixasDidaticasCo2Ppm.valor.atencao - CONSTANTES_AR.co2ExternoPpm.valor;
   const vazaoRecomendadaM3h = Math.ceil((ocup * geracaoLh * 1000) / Math.max(100, deltaWellPpm));
@@ -451,10 +451,10 @@ export function calcularDiagnosticoWellnessInterno(params: {
         : `Vidro Low-E especificado favorece alto desempenho termo-lumínico. `
     }${
       precisaErv
-        ? `CO₂ estimado em ${co2FinalPpm.toLocaleString("pt-BR")} ppm (8h): prever renovação de ${vazaoRecomendadaM3h} m³/h (ERV silencioso + MERV 13) para operar ≤ 800 ppm (WELL v2). `
-        : `Manter taxa de renovação ≥ ${vazaoRecomendadaM3h} m³/h para sustentar CO₂ ≤ 800 ppm (WELL v2). `
+        ? `CO₂ estimado em ${co2FinalPpm.toLocaleString("pt-BR")} ppm (8h): prever renovação de ${vazaoRecomendadaM3h} m³/h (ERV silencioso + MERV 13) para operar ≤ 800 ppm (WELL v1). `
+        : `Manter taxa de renovação ≥ ${vazaoRecomendadaM3h} m³/h para sustentar CO₂ ≤ 800 ppm (WELL v1). `
     }Luz natural estimada em ${iluminanciaNaturalLux} lux (${nivelNbr15575} · NBR 15575-1); integrar cena circadiana WELL v2 L03.`,
-    normaAcao: "WELL v2 (A03/L03) · NBR 17037 · EN 410",
+    normaAcao: "WELL v1 (CO₂) · WELL v2 (L03) · NBR 17037 · EN 410",
   };
 
   return {
@@ -1381,7 +1381,7 @@ export default function PaginaWellnessInterno(props: PaginaWellnessInternoProps)
               }`}
             >
               {d.statusCo2 === "otimo"
-                ? "CONFORME WELL v2 (≤ 800 ppm)"
+                ? "CONFORME WELL v1 (≤ 800 ppm)"
                 : d.statusCo2 === "atencao"
                   ? "DENTRO NBR 17037 · ACIMA WELL"
                   : "ACIMA NBR 17037 (Δ > 700 ppm)"}

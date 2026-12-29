@@ -192,7 +192,7 @@ const TEXTOS_POR_AMBIENTE: Record<AmbienteLuzId, Record<EstrategiaLuzId, Estrate
       resumoHumano:
         "Cenário ilustrativo com 12 spots quadrados em distribuição irregular na última fileira e brilho acentuado incidindo sobre a tela do monitor (o efeito visual de reflexo nesta foto é exagerado para fins didáticos).",
       explicacaoFisica:
-        "Em telas verticais brilhantes, luminárias pontuais acima e atrás da posição do usuário tendem a formar pontos de ofuscamento refletido. A área, a potência por spot e o arquivo fotométrico deste escritório não estão cadastrados neste estudo.",
+        "Em telas verticais brilhantes, luminárias pontuais acima e atrás da posição do usuário tendem a formar pontos de ofuscamento refletido. A cena abre com 6500K e IRC 80, como no estudo de caso 04. A potência por spot e o arquivo fotométrico deste escritório não estão cadastrados.",
       legendasMapa: ["12 spots (5+5+2)", "Brilho acentuado na tela (ilustrativo)"],
     },
     plafon: {
@@ -930,6 +930,21 @@ export default function EstudioIluminacaoVisual() {
   const [kelvin, setKelvin] = useState<number>(3000);
   const [irc, setIrc] = useState<IrcNivel>(97);
   const [modoComparar, setModoComparar] = useState<boolean>(false);
+
+  /** O escritório abre com a mesma luz do estudo de caso 04; o living, com 3000K e IRC 97. */
+  function aplicarLuzDaCena(amb: AmbienteLuzId, est: EstrategiaLuzId) {
+    const luzFria = amb === "office" && est !== "camadas";
+    setKelvin(luzFria ? 6500 : 3000);
+    setIrc(luzFria ? 80 : 97);
+  }
+  function trocarAmbiente(amb: AmbienteLuzId) {
+    setAmbiente(amb);
+    aplicarLuzDaCena(amb, estrategia);
+  }
+  function trocarEstrategia(est: EstrategiaLuzId) {
+    setEstrategia(est);
+    if (ambiente === "office") aplicarLuzDaCena(ambiente, est);
+  }
   const [compararEmpilhado, setCompararEmpilhado] = useState<boolean>(false);
   const [divisorPct, setDivisorPct] = useState<number>(58);
   const [mapaFotonico, setMapaFotonico] = useState<boolean>(false);
@@ -1040,7 +1055,7 @@ export default function EstudioIluminacaoVisual() {
                   key={id}
                   type="button"
                   onClick={() => {
-                    setAmbiente(id);
+                    trocarAmbiente(id);
                     setFocoMobile("inteira");
                   }}
                   aria-pressed={ambiente === id}
@@ -1083,7 +1098,7 @@ export default function EstudioIluminacaoVisual() {
                     role="radio"
                     aria-checked={ativo}
                     onClick={() => {
-                      setEstrategia(id);
+                      trocarEstrategia(id);
                       if (id === "spots" && modoComparar) setModoComparar(false);
                     }}
                     className={`flex flex-col items-start gap-1 rounded-xl border px-2.5 py-2 text-left transition-all cursor-pointer sm:flex-row sm:gap-2.5 sm:rounded-2xl sm:px-3.5 sm:py-2.5 ${
@@ -1133,7 +1148,7 @@ export default function EstudioIluminacaoVisual() {
                 type="button"
                 onClick={() => {
                   if (!modoComparar) {
-                    if (estrategia === "spots") setEstrategia("camadas");
+                    if (estrategia === "spots") trocarEstrategia("camadas");
                     setDivisorPct(58);
                     setFocoMobile("inteira");
                     setModoComparar(true);
@@ -1942,9 +1957,9 @@ export default function EstudioIluminacaoVisual() {
                 <p className="leading-relaxed">
                   <strong>Indicadores numéricos não cadastrados para o Home Office:</strong> esta
                   aba apresenta apenas a comparação visual das cenas (`12 spots 5+5+2`, `2 painéis
-                  embutidos` e `cortineiro + linear + tarefa`). Área, potências instaladas e
-                  arquivos fotométricos precisam ser definidos antes de exibir Watts, lux ou custo
-                  anual.
+                  embutidos` e `cortineiro + linear + tarefa`). É o mesmo escritório de 16 m² do
+                  estudo de caso 04. Potências instaladas e arquivos fotométricos precisam ser
+                  definidos antes de exibir Watts, lux ou custo anual.
                 </p>
               </div>
             </div>
@@ -2003,7 +2018,7 @@ export default function EstudioIluminacaoVisual() {
 
               <button
                 type="button"
-                onClick={() => setAmbiente((a) => (a === "living" ? "office" : "living"))}
+                onClick={() => trocarAmbiente(isLiving ? "office" : "living")}
                 className="rounded-xl border border-[#DCE4DF] bg-white px-2.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#2E3532] cursor-pointer"
               >
                 {amb.labelCurto}
@@ -2161,7 +2176,7 @@ export default function EstudioIluminacaoVisual() {
                 <button
                   key={`modal-est-${id}`}
                   type="button"
-                  onClick={() => setEstrategia(id)}
+                  onClick={() => trocarEstrategia(id)}
                   className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                     estrategia === id
                       ? id === "spots"

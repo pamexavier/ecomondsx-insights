@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeft, Award, CheckCircle2, Images, TrendingDown } from "lucide-react";
-import { PREMISSAS_SOLAR, formatarMoeda } from "@/utils/calculosBioclimaticos";
+import { TARIFA_KWH_RS } from "@/data/estudoLiving";
+import { formatarMoeda } from "@/utils/calculosBioclimaticos";
 import {
   TIPOS_COMODO,
   VIDROS,
@@ -686,7 +687,7 @@ const GUIAS_PAREDE: GuiaPraticoItem[] = [
       {
         titulo: "Pintar a face externa de branco (se tiver acesso)",
         detalhe:
-          "Uma parede grafite ao sol passa de 54 °C; pintada de branco cai para perto de 39 °C — cerca de 15 °C a menos na casca externa.",
+          "Uma parede grafite ao sol chega a 56 °C; pintada de branco fica perto de 38 °C — cerca de 17 °C a menos na casca externa.",
       },
       {
         titulo: "Fazer sombra antes do sol tocar o tijolo",
@@ -757,7 +758,7 @@ const GUIAS_VIDRO: GuiaPraticoItem[] = [
       },
     ],
     dicaOuro:
-      "1 m² de janela pegando sol direto da tarde pode jogar para dentro tanto calor quanto 6 a 8 m² de parede de alvenaria.",
+      "No sol direto da tarde, 1 m² de janela comum deixa entrar tanto calor do sol quanto cerca de 7 m² de parede de concreto escura ou 22 m² de bloco cerâmico terracota.",
   },
   {
     id: "vidro-fator-solar",
@@ -903,6 +904,33 @@ const TRILHAS_EDUCATIVO_VALIDAS = [
   "wellness",
 ] as const;
 type TrilhaEducativoId = (typeof TRILHAS_EDUCATIVO_VALIDAS)[number];
+
+/** Para onde cada laboratório leva: só destinos que tratam do mesmo assunto. */
+const PRATICA_FISICA: Record<
+  TemaFisicaId,
+  { caso?: CasoEducativoId; botaoSimulador?: string; texto: string }
+> = {
+  mofo: { caso: "suite-mofo", texto: "Veja o impacto em um estudo de caso fotográfico." },
+  parede: {
+    caso: "suite-noite",
+    botaoSimulador: "Testar no simulador",
+    texto: "Veja o impacto em um estudo de caso fotográfico ou teste no simulador de cômodo.",
+  },
+  estufa: {
+    caso: "living-oeste",
+    botaoSimulador: "Testar no simulador",
+    texto: "Veja o impacto em um estudo de caso fotográfico ou teste no simulador de cômodo.",
+  },
+  ventilacao: {
+    caso: "office-ar-luz",
+    botaoSimulador: "Testar no simulador de ar",
+    texto: "Veja o impacto em um estudo de caso fotográfico ou teste no simulador de ar.",
+  },
+  acustica: {
+    botaoSimulador: "Ver na planta",
+    texto: "Na planta do apartamento, escolha “Acústica” em “Mostrar na planta”.",
+  },
+};
 
 const TEMAS_FISICA_VALIDOS: TemaFisicaId[] = [
   "mofo",
@@ -1220,16 +1248,7 @@ function LaboratorioInterativo() {
       document.getElementById("laboratorio-3d")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    if (tema === "mofo") {
-      selecionarTipoComodo("quarto");
-      setOrientacao("S");
-      setCondicaoClimatica("amena");
-      setEnvoltoria("concreto");
-      setUParede(ENVOLTORIAS.concreto.u);
-      setCorTinta("grafite");
-      setReducaoSolarBrise(0);
-      setHora(8);
-    } else if (tema === "parede") {
+    if (tema === "parede") {
       selecionarTipoComodo("quarto");
       setOrientacao("O");
       setCondicaoClimatica("quente");
@@ -1526,6 +1545,7 @@ function LaboratorioInterativo() {
     }
   }
 
+  const { caso: casoDoFenomeno, botaoSimulador } = PRATICA_FISICA[fenomenoAtivo ?? "mofo"];
   const temaFisicaSelecionado = TEMAS_FISICA.find((t) => t.id === fenomenoAtivo) ?? null;
   const indiceTemaFisica = temaFisicaSelecionado
     ? TEMAS_FISICA.findIndex((t) => t.id === temaFisicaSelecionado.id)
@@ -2366,7 +2386,7 @@ function LaboratorioInterativo() {
                     const pctW =
                       cenarioBase.cargaW > 0 ? Math.round((-diffW / cenarioBase.cargaW) * 100) : 0;
                     const diffKwhMes = simulacao.consumoMensalEstimadoKwh - cenarioBase.energiaKwh;
-                    const economiaReaisAno = -diffKwhMes * 12 * PREMISSAS_SOLAR.tarifaKwh;
+                    const economiaReaisAno = -diffKwhMes * 12 * TARIFA_KWH_RS;
                     const melhorou = diffW <= -10;
                     const piorou = diffW >= 10;
 
@@ -2439,8 +2459,8 @@ function LaboratorioInterativo() {
 
                         <p className="text-[9px] text-[#7A8883]">
                           *Estimativa educativa ({diffKwhMes > 0 ? "+" : ""}
-                          {diffKwhMes.toFixed(1).replace(".", ",")} kWh/mês × tarifa ref. R${" "}
-                          {PREMISSAS_SOLAR.tarifaKwh.toFixed(2).replace(".", ",")}/kWh).
+                          {diffKwhMes.toFixed(1).replace(".", ",")} kWh/mês × tarifa de exemplo R${" "}
+                          {TARIFA_KWH_RS.toFixed(2).replace(".", ",")}/kWh).
                         </p>
                       </div>
                     );
@@ -3432,37 +3452,26 @@ function LaboratorioInterativo() {
                     Aplicar esse fenômeno na prática
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-[#4A5853]">
-                    Veja o impacto em um estudo de caso fotográfico ou teste no simulador de cômodo.
+                    {PRATICA_FISICA[fenomenoAtivo ?? "mofo"].texto}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {fenomenoAtivo && (
+                  {casoDoFenomeno && (
                     <button
                       type="button"
-                      onClick={() =>
-                        selecionarCasoReal(
-                          fenomenoAtivo === "mofo" || fenomenoAtivo === "acustica"
-                            ? "suite-mofo"
-                            : fenomenoAtivo === "parede"
-                              ? "suite-noite"
-                              : fenomenoAtivo === "ventilacao"
-                                ? "office-ar-luz"
-                                : "living-oeste",
-                          true,
-                        )
-                      }
+                      onClick={() => selecionarCasoReal(casoDoFenomeno, true)}
                       className="inline-flex items-center rounded-lg border border-[#255841]/35 bg-white px-3.5 py-2 text-xs font-semibold text-[#255841] transition-colors hover:border-[#255841] cursor-pointer"
                     >
                       Ver estudo de caso
                     </button>
                   )}
-                  {fenomenoAtivo && (
+                  {fenomenoAtivo && botaoSimulador && (
                     <button
                       type="button"
                       onClick={() => testarFenomenoNoSimulador(fenomenoAtivo)}
                       className="inline-flex items-center rounded-lg bg-[#255841] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1D4633] cursor-pointer"
                     >
-                      Testar no simulador
+                      {botaoSimulador}
                     </button>
                   )}
                   {proximoTemaFisica && (
