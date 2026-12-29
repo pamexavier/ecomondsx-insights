@@ -122,3 +122,57 @@ test("botão Leste usa a parede detectada desse lado, não 90° exatos", () => {
   assert.equal(dur.paredeDaFachadaEscolhida(paredes, 0).azimute, 348);
   assert.equal(dur.paredeDaFachadaEscolhida(paredes, 270), null);
 });
+
+const predios = carregar("src/utils/prediosSimulados.ts");
+const estado = carregar("src/utils/estadoBloqueioSolar.ts");
+const inserir = (extra) => ({
+  id: "x", tipo: "predio", nome: "Teste", azimuteGraus: 85, distanciaMetros: 20, alturaMetros: 36,
+  larguraMetros: 4, profundidadeMetros: 10, ativo: true, ...extra,
+});
+
+test("item inserido tapa o sol só na largura que ele tem", () => {
+  const base = perfilDe(79, () => 0);
+  const conta = (perfilHorizonte) =>
+    dur.calcularDuracaoSolarEstacoes({ ...POA, lat: -30.013, lng: -51.165, azimuteFachada: 79, perfilHorizonte, passoMin: 1 });
+  const livre = conta(base).Verao.horasSolComVizinhos;
+  const com = conta(predios.mesclarPerfilComPredios(base, [inserir()], 1.5)).Verao;
+  // pvlib: o sol de 21/dez passa atrás dele das 9h32 às 10h10
+  assert.ok(Math.abs(livre - com.horasSolComVizinhos - 39 / 60) < 0.05);
+  // Entre duas direções do mapa, o item estreito não pode sumir
+  const estreito = predios.mesclarPerfilComPredios(base, [inserir({ azimuteGraus: 84, larguraMetros: 2 })], 1.5);
+  assert.ok(conta(estreito).Verao.horasSolComVizinhos < livre);
+});
+
+test("sem mapa, inserir um prédio não vira leitura dos outros lados", () => {
+  const perfil = predios.mesclarPerfilComPredios([], [inserir()], 1.5);
+  assert.ok(perfil.every((p) => dur.ehItemInserido(p)));
+  assert.equal(dur.calcularSolSemLeitura({ ...POA, azimuteFachada: 90, perfilHorizonte: perfil }).length, 0);
+  const media = sol.calcularAnguloObstrucaoMedioFachada(perfil, 85).anguloMedioGraus;
+  assert.ok(media > 0 && media < 15);
+});
+
+test("prédio inserido mais baixo que a janela aparece nos andares de baixo", () => {
+  const base = perfilDe(90, () => 0);
+  const baixo = inserir({ azimuteGraus: 90, alturaMetros: 9, larguraMetros: 60, distanciaMetros: 8 });
+  const { linhasAndares } = andares.calcularComparacaoAndares({
+    ...POA, azimuteFachada: 90, andarAtual: 4, alturaJanelaM: 13.5,
+    perfilHorizonte: predios.mesclarPerfilComPredios(base, [baixo], 13.5),
+  });
+  const de = (a) => linhasAndares.find((l) => l.andar === a).equinocioH;
+  assert.ok(de(2) < de(4) - 0.2, JSON.stringify(linhasAndares));
+});
+
+test("trocar a fachada depois da análise refaz as horas", () => {
+  const horas = {};
+  for (let h = 6; h <= 18; h++) {
+    const s = dur.calcularPosicaoSolarNOAA({ ano: 2026, mes: 12, dia: 21, horaCivil: h, lat: POA.lat, lng: POA.lng, tzOffsetHoras: -3 });
+    horas[`${h}h`] = { azimute: s.azimute, elevacao: s.elevacao, status: "Sombra", incidenciaFachada: false };
+  }
+  const ler = (az) => {
+    const r = estado.recalcularSolarParaFachada({ Verao: horas }, perfilDe(az, () => 0), az);
+    return { percentual: r.percentual, sol: Object.entries(r.calculo.Verao).filter(([, d]) => /Sol|Meia/.test(d.status)).map(([h]) => parseInt(h)) };
+  };
+  assert.ok(ler(90).sol.length >= 5 && ler(90).sol.every((h) => h <= 12));
+  assert.ok(ler(270).sol.length >= 4 && ler(270).sol.every((h) => h >= 13));
+  assert.ok(ler(90).percentual > 30 && ler(90).percentual < 60);
+});

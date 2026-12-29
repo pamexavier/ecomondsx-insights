@@ -57,8 +57,10 @@ import { gerarPDFPaginado } from "@/utils/geradorPDF";
 import {
   obterEstadoBloqueioSolar,
   obterEstadoBloqueioSolarNaAltura,
+  recalcularSolarParaFachada,
 } from "@/utils/estadoBloqueioSolar";
 import {
+  ehItemInserido,
   paredeDaFachadaEscolhida,
   sugerirBordaRealDoPoligono,
   verificarCoberturaAngularPerfil,
@@ -1352,6 +1354,7 @@ function resumirExposicaoSolar(calculoSolar: any, perfilHorizonte: any[]) {
     (ponto) =>
       ponto &&
       ponto.referenciaNaoEncontrada !== true &&
+      !ehItemInserido(ponto) &&
       typeof ponto.anguloObstrucaoGraus === "number",
   );
   const picos = pontosComDado
@@ -1374,7 +1377,7 @@ function resumirExposicaoSolar(calculoSolar: any, perfilHorizonte: any[]) {
 
 function MapaEntorno({
   mapa,
-  perfil,
+  perfil: perfilRecebido,
   azimuteFachada,
   calculoSolar,
   modoMapa = "rgb",
@@ -1394,6 +1397,8 @@ function MapaEntorno({
   compacto?: boolean;
 }) {
   if (!mapa?.imagem || !mapa?.observador) return null;
+  // O item inserido já é desenhado como bloco
+  const perfil = (perfilRecebido || []).filter((p) => !ehItemInserido(p));
   const R: number = mapa.raioMetros ?? 60;
   const obs = mapa.observador;
   const temFluxo =
@@ -2866,6 +2871,8 @@ function VectorZoneamento() {
     let cancelado = false;
     setBuscandoParedes(true);
     setAvisoParedes("");
+    // As paredes do ponto anterior não valem para o novo
+    setParedesDetectadas([]);
     setParedeSelecionadaAz(null);
 
     fetch("/api/paredes", {
@@ -2956,6 +2963,42 @@ function VectorZoneamento() {
   const [prediosSimulados, setPrediosSimulados] = useState<PredioSimulado[]>([]);
   const [remocoesEntorno, setRemocoesEntorno] = useState<RemocaoEntorno[]>([]);
   const painelInserirRef = useRef<HTMLDivElement | null>(null);
+
+  // Endereço corrigido depois do pino: a pessoa confirma de novo que os dois são o mesmo imóvel
+  useEffect(() => {
+    setLocalConfirmado(false);
+  }, [form.logradouro, form.numero, form.cidade, form.uf]);
+
+  // A imagem 3D enviada ao relatório mostra o cenário de antes; se ele muda, ela sai
+  const vista3DLaudoRef = useRef(vista3DLaudo);
+  vista3DLaudoRef.current = vista3DLaudo;
+  useEffect(() => {
+    if (!vista3DLaudoRef.current) return;
+    setVista3DLaudo(null);
+    toast.info("O cenário mudou e a imagem 3D saiu do relatório. Envie a imagem de novo, se quiser.");
+  }, [prediosSimulados, remocoesEntorno, azimuteConfirmadoUsuario]);
+
+  /** O que foi simulado para um imóvel não pode entrar no relatório do seguinte. */
+  const limparCenarioDoImovel = () => {
+    vista3DLaudoRef.current = null;
+    setVista3DLaudo(null);
+    setPrediosSimulados([]);
+    setRemocoesEntorno([]);
+    setSimuladorPredioAberto(false);
+    setAzimuteConfirmadoUsuario(null);
+    setAlturaJanelaSimulada(null);
+    setIncluirPotencialCondominio(false);
+    setAreaTelhadoManualM2("");
+    setAmbientesWellness([
+      {
+        id: "ambiente-wellness-1",
+        nome: "Suíte / Dormitório",
+        config: criarConfigWellnessPadrao("quarto", false),
+      },
+    ]);
+    setAmbienteSelecionadoWellnessId("ambiente-wellness-1");
+    setAbaAtiva("painel");
+  };
   const [simuladorPredioAberto, setSimuladorPredioAberto] = useState(false);
   const [marcaLaudo, setMarcaLaudo] = useState<{
     nomeEscritorio: string;
@@ -3095,6 +3138,11 @@ function VectorZoneamento() {
       toast.error(
         "Marque o prédio no mapa e confirme o local antes de continuar.",
       );
+      return;
+    }
+    // Sem as paredes, a conta sairia com a direção genérica da fachada
+    if (buscandoParedes) {
+      toast.error("Ainda estamos lendo as paredes do prédio. Espere alguns segundos e tente de novo.");
       return;
     }
     setConfirmando(true);
@@ -3464,17 +3512,30 @@ function VectorZoneamento() {
     dadosBioclimaticos?.resumo?.fonteSombreamento;
   const calculoSolarOriginal =
     dadosBioclimaticos?.classificacao || dadosBioclimaticos?.calculo_solar;
+  // Fachada trocada na tela depois da análise: as horas acompanham a nova direção
+  const { calculo: calculoSolarFachada, percentual: percentualFachada } = useMemo(
+    () =>
+      azimuteConfirmadoUsuario === null
+        ? { calculo: calculoSolarOriginal, percentual: percentualOriginal }
+        : recalcularSolarParaFachada(
+            calculoSolarOriginal,
+            perfilHorizonteOriginal,
+            azimuteConfirmadoUsuario,
+          ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [calculoSolarOriginal, percentualOriginal, azimuteConfirmadoUsuario, dadosBioclimaticos],
+  );
   const { calculo: calculoSolarBase, percentual: percentualBase } = useMemo(
     () =>
       recalcularSolarComRemocoes(
-        calculoSolarOriginal,
+        calculoSolarFachada,
         perfilHorizonteOriginal,
         perfilHorizonteBase,
         azimuteFachadaAtual,
-        percentualOriginal,
+        percentualFachada,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [calculoSolarOriginal, perfilHorizonteBase, azimuteFachadaAtual, percentualOriginal],
+    [calculoSolarFachada, perfilHorizonteBase, azimuteFachadaAtual, percentualFachada],
   );
 
   const { calculo: calculoSolarAtual, impacto: impactoPredios } = useMemo(
@@ -3610,6 +3671,50 @@ function VectorZoneamento() {
       mascara: p.ponto?.mascara ?? null,
     };
   }, [pontoPrincipal, direcaoPrincipal]);
+
+  // O relatório fica sempre no andar analisado, mesmo com outra altura em teste no simulador
+  const entornoRelatorio = useMemo(() => {
+    if (calculoSolarNaAlturaAtiva === calculoSolarAtual) {
+      return { setores: setoresEntorno, direcao: direcaoPrincipal, obstrucao: obstrucaoPrincipal };
+    }
+    const setores = resumirEntornoPorSetor(
+      perfilHorizonteReal,
+      azimuteFachadaAtual,
+      calculoSolarAtual,
+      calcularBloqueios(calculoSolarAtual, perfilHorizonteReal),
+    );
+    const pico = escolherObstaculoPrincipal(
+      perfilHorizonteReal,
+      azimuteFachadaAtual,
+      calculoSolarAtual,
+    );
+    const direcao = pico
+      ? setores.find((s) => s.pico?.azimute === pico.azimute)?.direcao
+      : undefined;
+    return {
+      setores,
+      direcao,
+      obstrucao:
+        pico && direcao
+          ? {
+              azimute: pico.azimute,
+              direcao,
+              anguloObstrucaoGraus: pico.anguloObstrucaoGraus,
+              distanciaMetros: pico.distanciaObstaculoMetros,
+              alturaMetros: pico.alturaObstaculoAcimaDoSoloMetros ?? null,
+              mascara: pico.ponto?.mascara ?? null,
+            }
+          : null,
+    };
+  }, [
+    calculoSolarNaAlturaAtiva,
+    calculoSolarAtual,
+    setoresEntorno,
+    direcaoPrincipal,
+    obstrucaoPrincipal,
+    perfilHorizonteReal,
+    azimuteFachadaAtual,
+  ]);
 
   useEffect(() => {
     if (!formAberto) return;
@@ -3755,7 +3860,7 @@ function VectorZoneamento() {
         fachada: rotuloFachadaPadronizado,
         zonaCodigo: zonaCodigoWellness,
         anguloObstrucaoDsmGraus:
-          obstrucaoPrincipal?.anguloObstrucaoGraus ?? null,
+          entornoRelatorio.obstrucao?.anguloObstrucaoGraus ?? null,
         pontoOrvalhoC: riscoCondensacaoLaudo?.pontoOrvalhoC,
         estacaoInmetNome: climaInmetLaudo?.estacao?.nome ?? null,
         extremosClima: extremosClimaLaudo,
@@ -3782,7 +3887,7 @@ function VectorZoneamento() {
     ambientesWellnessAtivos,
     rotuloFachadaPadronizado,
     zonaCodigoWellness,
-    obstrucaoPrincipal?.anguloObstrucaoGraus,
+    entornoRelatorio.obstrucao?.anguloObstrucaoGraus,
     riscoCondensacaoLaudo?.pontoOrvalhoC,
     climaInmetLaudo?.estacao?.nome,
     extremosClimaLaudo,
@@ -4728,7 +4833,7 @@ function VectorZoneamento() {
             <Button
               variant="outline"
               onClick={() => {
-                setAlturaJanelaSimulada(null);
+                limparCenarioDoImovel();
                 setDadosBioclimaticos(null);
                 setLocalConfirmado(false);
                 setForm({
@@ -6105,14 +6210,7 @@ function VectorZoneamento() {
                               calculoSolar={calculoSolarAtual}
                               perfilHorizonte={perfilHorizonteReal}
                               azimuteFachada={azRef}
-                              alturaBaseJanela={
-                                Number(
-                                  sombreamentoReal?.alturaJanelaUsada ??
-                                    (form.andar
-                                      ? Number(form.andar) * 3 + 1.5
-                                      : 1.5),
-                                ) || 1.5
-                              }
+                              alturaBaseJanela={alturaJanelaAnalise}
                               fachadaAtual={fachadaAtual}
                               zona={`${dadosBioclimaticos.zona ?? ""}${dadosBioclimaticos.subzona ?? ""}`}
                             />
@@ -6842,7 +6940,7 @@ function VectorZoneamento() {
                 azimuteFachada={azimuteFachadaAtual ?? azimuteNominal(fachadaAtual)}
                 azimuteInformado={azimuteNominal(fachadaAtual)}
                 andar={andarAnalise}
-                alturaJanelaM={alturaJanelaAtiva}
+                alturaJanelaM={alturaJanelaAnalise}
                 entornoPlanta={
                   entornoPlanta.entorno &&
                   filtrarEntornoRetirado(
@@ -6855,20 +6953,20 @@ function VectorZoneamento() {
                 clima={climaInmetLaudo}
                 risco={riscoCondensacaoLaudo}
                 extremos={extremosClimaLaudo}
-                calculoSolar={calculoSolarNaAlturaAtiva}
+                calculoSolar={calculoSolarAtual}
                 percentualSol={percentualReal}
                 relevoReal={fonteSombreamentoResumo === "perfil_real_dsm"}
                 perfil={perfilHorizonteReal}
-                setores={setoresEntorno}
-                direcaoPrincipal={direcaoPrincipal}
-                obstrucao={obstrucaoPrincipal}
+                setores={entornoRelatorio.setores}
+                direcaoPrincipal={entornoRelatorio.direcao}
+                obstrucao={entornoRelatorio.obstrucao}
                 mapaAereo={
                   mapaEntornoAtual?.imagem && mapaEntornoAtual?.observador ? (
                     <MapaEntorno
                       mapa={mapaEntornoAtual}
                       perfil={perfilHorizonteReal}
                       azimuteFachada={azimuteFachadaAtual}
-                      calculoSolar={calculoSolarNaAlturaAtiva}
+                      calculoSolar={calculoSolarAtual}
                       modoMapa={modoMapaEntorno}
                       prediosSimulados={prediosSimulados}
                       estacaoSelecionada={estacaoMapaEntorno}

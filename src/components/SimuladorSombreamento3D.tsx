@@ -3515,7 +3515,8 @@ Janela a {formatarNumero(alturaJanelaSim, 1)} m · {rotuloAndarAtual}
             {Math.abs(alturaJanelaSim - alturaBaseInicial) >= 0.4 && (
               <div className="flex items-center justify-between mt-1.5 text-[9.5px]">
                 <span className="text-[#52605B]">
-                  Simulando outro andar (original: {formatarNumero(alturaBaseInicial, 1)}m)
+                  Simulando outro andar (original: {formatarNumero(alturaBaseInicial, 1)}m). O relatório
+                  continua no andar original.
                 </span>
                 <button
                   type="button"

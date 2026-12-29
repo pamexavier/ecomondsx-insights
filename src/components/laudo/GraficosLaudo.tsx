@@ -1,3 +1,4 @@
+import { ehItemInserido } from "@/utils/duracaoSolar";
 import type { ReactNode } from "react";
 import { formatarNumero } from "@/utils/calculosBioclimaticos";
 import { M_LAT, metrosPorGrauLon, type EntornoMaquete, type LonLat } from "@/utils/entornoMaquete";
@@ -232,6 +233,8 @@ export function CartaSolar({
 
   // Céu tapado por vizinhos, só no lado que a janela enxerga
   const tapado = (perfil || [])
+    .filter((p) => !ehItemInserido(p))
+    .map((p) => p?.semInserido ?? p)
     .filter((p) => !p?.referenciaNaoEncontrada && typeof p?.azimute === "number")
     .map((p) => ({
       desvio: ((p.azimute - azimuteFachada + 540) % 360) - 180,
@@ -264,6 +267,22 @@ export function CartaSolar({
       }
     }
   }
+  // Prédio ou árvore inserido: desenhado na largura que ele tem
+  const inseridos = (perfil || [])
+    .filter((p) => ehItemInserido(p) && Number(p.anguloObstrucaoGraus) > 0)
+    .map((p) => {
+      const centro = ((Number(p.azimute) - azimuteFachada + 540) % 360) - 180;
+      const de = Math.max(-90, centro - p.meiaLarguraGraus);
+      const ate = Math.min(90, centro + p.meiaLarguraGraus);
+      if (ate <= de) return null;
+      const n = Math.max(2, Math.ceil((ate - de) / 3));
+      const az = Array.from({ length: n + 1 }, (_, i) => azimuteFachada + de + ((ate - de) * i) / n);
+      return [
+        ...az.map((x) => P(x, Number(p.anguloObstrucaoGraus))),
+        ...az.reverse().map((x) => P(x, 0)),
+      ];
+    })
+    .filter((l): l is Par[] => l !== null);
   const linha = (l: Par[]) => l.map((q) => q.map((v) => v.toFixed(1)).join(" ")).join("L");
   const juntos = equinociosCoincidem(estacoes);
 
@@ -281,6 +300,9 @@ export function CartaSolar({
           opacity=".38"
         />
       )}
+      {inseridos.map((l) => (
+        <path key={linha(l)} d={`M${linha(l)}Z`} fill="#7C8A99" opacity=".38" />
+      ))}
       {[30, 60].map((e) => (
         <g key={e}>
           <circle cx={c} cy={c} r={raioDe(e)} fill="none" stroke="#C9D3CD" strokeDasharray="3 4" />

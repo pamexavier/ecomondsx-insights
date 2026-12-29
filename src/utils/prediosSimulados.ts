@@ -61,8 +61,10 @@ export function calcularGeometriaPredio(
 
 /**
  * Mescla o perfil real de horizonte (DSM) com os prédios simulados ativos.
- * Preserva o maior ângulo de obstrução em cada azimute (princípio físico do horizonte).
- * Se não houver perfil DSM prévio, gera uma malha de 72 azimutes (passo 5°).
+ * Preserva o maior ângulo de obstrução em cada azimute (princípio físico do horizonte) e
+ * acrescenta um ponto por item, com a largura exata dele. A conta do sol usa esse ponto: só com
+ * as direções do mapa (de 10 em 10°), um item estreito sumia ou ficava mais largo do que é.
+ * Sem mapa, devolve só os itens inseridos: as outras direções continuam sem leitura.
  */
 export function mesclarPerfilComPredios(
   perfilBase: any[],
@@ -78,24 +80,14 @@ export function mesclarPerfilComPredios(
   const baseX = Number.isFinite(ox) ? ox : 0;
   const baseY = Number.isFinite(oy) ? oy : 0;
 
-  const base =
-    Array.isArray(perfilBase) && perfilBase.length > 0
-      ? perfilBase.map((p) => ({ ...p, ponto: p?.ponto ? { ...p.ponto } : undefined }))
-      : Array.from({ length: 72 }, (_, idx) => ({
-          azimute: idx * 5,
-          anguloObstrucaoGraus: 0,
-          distanciaObstaculoMetros: null,
-          alturaObstaculoAcimaDoSoloMetros: null,
-          referenciaNaoEncontrada: false,
-          ponto: undefined,
-        }));
+  const base = Array.isArray(perfilBase) ? perfilBase : [];
 
   const geomAtivos = ativos.map((predio) => ({
     predio,
     geom: calcularGeometriaPredio(predio, alturaJanelaMetros),
   }));
 
-  return base.map((item) => {
+  const comItens = base.map((item) => {
     const az = Number(item?.azimute);
     if (!Number.isFinite(az)) return item;
 
@@ -130,6 +122,7 @@ export function mesclarPerfilComPredios(
       distanciaObstaculoMetros: Number(distNoRaio.toFixed(1)),
       alturaObstaculoAcimaDoSoloMetros: vencedor.predio.alturaMetros,
       simulado: true,
+      semInserido: item,
       nomeSimulado: vencedor.predio.nome,
       ponto: {
         ...(item?.ponto || {}),
@@ -140,6 +133,28 @@ export function mesclarPerfilComPredios(
       },
     };
   });
+
+  const exatos = geomAtivos.map(({ predio, geom }) => {
+    const azimute = norm360(Number(predio.azimuteGraus) || 0);
+    const d = Math.max(1, Number(predio.distanciaMetros) || 1);
+    return {
+      azimute,
+      anguloObstrucaoGraus: geom.anguloVerticalGraus,
+      meiaLarguraGraus: geom.meiaLarguraGraus,
+      distanciaObstaculoMetros: d,
+      alturaObstaculoAcimaDoSoloMetros: predio.alturaMetros,
+      referenciaNaoEncontrada: false,
+      simulado: true,
+      nomeSimulado: predio.nome,
+      ponto: {
+        x: Number((baseX + Math.sin((azimute * Math.PI) / 180) * d).toFixed(2)),
+        y: Number((baseY + Math.cos((azimute * Math.PI) / 180) * d).toFixed(2)),
+        mascara: predio.tipo === "arvore" ? 0 : 1,
+        simulado: true,
+      },
+    };
+  });
+  return [...comItens, ...exatos];
 }
 
 function ehSolDireto(status?: string): boolean {
