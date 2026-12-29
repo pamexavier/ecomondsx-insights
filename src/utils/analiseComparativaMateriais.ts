@@ -721,10 +721,10 @@ export function gerarDossieComparativo(
   ) {
     conformidade.push({
       criterio: `Emitância da face metálica externa · ${labelZona}`,
-      referencia: "> 0,7 nas zonas 3 a 6, comprovada por laudo (NBR 15575)",
+      referencia: "> 0,7 nas zonas 3 a 6, comprovada por ensaio (NBR 15575)",
       statusA: faceMetalica(a) ? "Atenção" : "N/A",
       statusB: faceMetalica(b) ? "Atenção" : "N/A",
-      nota: "Peça ao fabricante o laudo de emitância; sem ele, o limite de U não basta.",
+      nota: "Peça ao fabricante o relatório de ensaio da emitância; sem ele, o limite de U não basta.",
     });
   }
 
@@ -1398,7 +1398,7 @@ export function exportarDossiePdfAvancado(
   pdf.setTextColor(...muted);
   escreverParagrafo(
     pdf,
-    "Nota técnica: estudo orientativo gerado com base na ABNT NBR 15220-3:2024, NBR 15575, ISO 13788, séries climatológicas do INMET e fichas técnicas. Limites da NBR 15575: edição de 2021, com as zonas de 2024 conforme o projeto da Emenda 1; confira o texto final na ABNT antes de usar em laudo. Recomenda-se compatibilização pelo responsável técnico em projeto executivo.",
+    "Nota técnica: estudo orientativo gerado com base na ABNT NBR 15220-3:2024, NBR 15575, ISO 13788, séries climatológicas do INMET e fichas técnicas. Limites da NBR 15575: edição de 2021, com as zonas de 2024 conforme o projeto da Emenda 1; confira o texto final na ABNT antes de usar em documento técnico. Recomenda-se compatibilização pelo responsável técnico em projeto executivo.",
     margin,
     y,
     contentW,

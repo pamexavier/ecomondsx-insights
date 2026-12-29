@@ -309,7 +309,7 @@ try {
             }
 
             // Regra 7: siglas proibidas na capa
-            const capa = pags.find((p) => p.id === "laudo-capa");
+            const capa = pags.find((p) => p.id === "relatorio-capa");
             if (capa) {
               const reSigla = /\b(U|UR|FLD|HSA|VSA|ERV)\b/g;
               const hits = capa.texto.match(reSigla);
@@ -322,7 +322,7 @@ try {
             // Regra 3: apartamento não pode citar cobertura, telhado, caixa d'água, energia ou chuva como tarefa do morador
             if (ehApto) {
               const paginasTarefa = pags.filter((p) =>
-                ["laudo-capa", "laudo-zona", "laudo-comodos", "laudo-plano", "laudo-recursos"].includes(p.id),
+                ["relatorio-capa", "relatorio-zona", "relatorio-comodos", "relatorio-plano", "relatorio-recursos"].includes(p.id),
               );
               const reApto = /\b(coberturas?|telhados?|caixas?\s*d['’]?\s*[áa]gua|fotovoltaic\w*|pain[ée]is?\s+solar\w*|capta[çc][ãa]o\s+de\s+[áa]gua|aproveitamento\s+de\s+[áa]gua|cisterna|energia\s+solar|economia\s+de\s+energia|economia\s+de\s+[áa]gua)\b/gi;
               for (const pg of paginasTarefa) {
@@ -358,8 +358,8 @@ try {
               }
             }
 
-            // Regra 2 (fortalecida pelo Recado 29): comparar o andar analisado em laudo-andares com a CAPA e com duracoes
-            const pgAndares = pags.find((p) => p.id === "laudo-andares");
+            // Regra 2 (fortalecida pelo Recado 29): comparar o andar analisado em relatorio-andares com a CAPA e com duracoes
+            const pgAndares = pags.find((p) => p.id === "relatorio-andares");
             if (pgAndares && capa) {
               const verEsp = durMod.formatarDuracaoHorasBr(duracoes.Verao.horasSolComVizinhos);
               const invEsp = durMod.formatarDuracaoHorasBr(duracoes.Inverno.horasSolComVizinhos);
@@ -387,7 +387,7 @@ try {
               if (!capa.texto.includes(faixa)) fail("R10_faixa_capa", `esperado "${faixa}"`);
 
               // Nenhum horário mensal (>= 5 min) fora do que a página "Quando o sol entra" anuncia
-              const lead = pags.find((p) => p.id === "laudo-horas")?.html.match(/class="lead">([^<]*)</)?.[1] ?? "";
+              const lead = pags.find((p) => p.id === "relatorio-horas")?.html.match(/class="lead">([^<]*)</)?.[1] ?? "";
               const ditos = [...lead.matchAll(/(\d{2})h(\d{2})/g)].map((m) => Number(m[1]) * 60 + Number(m[2]));
               const ivs = dias.flatMap((d) => d.intervalosComVizinhos).filter((iv) => iv.fimMin - iv.inicioMin >= 5);
               if (
@@ -428,7 +428,7 @@ try {
             }
 
             // Regra 6: soma piso + paredes = 100%
-            for (const pg of pags.filter((p) => p.id.startsWith("laudo-sol-comodo-"))) {
+            for (const pg of pags.filter((p) => p.id.startsWith("relatorio-sol-comodo-"))) {
               // Cada horário da frase de abertura ("às 08h, 79% ... e 21% ...") precisa somar 100%
               const lead = pg.html.match(/class="lead">([^<]*)</)?.[1] ?? "";
               for (const trecho of lead.split(";")) {

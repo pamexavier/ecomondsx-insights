@@ -93,36 +93,36 @@ export function listarPaginasLaudo(p: {
 }): PaginaListada[] {
   const mostrarRecursos = !p.telhadoCompartilhado || Boolean(p.incluirPotencialCondominio);
   return [
-    { id: "laudo-capa", nome: "Resumo" },
-    { id: "laudo-sol-mensal", nome: "Bate sol aqui? Quando?" },
-    { id: "laudo-zona", nome: "Clima e zona bioclimática" },
+    { id: "relatorio-capa", nome: "Resumo" },
+    { id: "relatorio-sol-mensal", nome: "Bate sol aqui? Quando?" },
+    { id: "relatorio-zona", nome: "Clima e zona bioclimática" },
     ...(p.temClima
       ? [
-          { id: "laudo-ano", nome: "O ano mês a mês" },
-          { id: "laudo-umidade", nome: "Umidade e mofo" },
+          { id: "relatorio-ano", nome: "O ano mês a mês" },
+          { id: "relatorio-umidade", nome: "Umidade e mofo" },
         ]
       : []),
-    { id: "laudo-carta", nome: "Carta solar" },
-    { id: "laudo-horas", nome: "Sol hora a hora" },
-    ...(p.temEntorno ? [{ id: "laudo-entorno", nome: "Entorno" }] : []),
-    ...(p.telhadoCompartilhado ? [{ id: "laudo-andares", nome: "E se fosse outro andar?" }] : []),
-    ...(p.temVista3D ? [{ id: "laudo-3d", nome: "Vista 3D" }] : []),
-    { id: "laudo-comodos", nome: "Cômodos e materiais" },
+    { id: "relatorio-carta", nome: "Carta solar" },
+    { id: "relatorio-horas", nome: "Sol hora a hora" },
+    ...(p.temEntorno ? [{ id: "relatorio-entorno", nome: "Entorno" }] : []),
+    ...(p.telhadoCompartilhado ? [{ id: "relatorio-andares", nome: "E se fosse outro andar?" }] : []),
+    ...(p.temVista3D ? [{ id: "relatorio-3d", nome: "Vista 3D" }] : []),
+    { id: "relatorio-comodos", nome: "Cômodos e materiais" },
     ...p.ambientes.flatMap((a) => [
-      { id: `laudo-sol-comodo-${a.id}`, nome: `${a.nome}: sol no cômodo` },
-      { id: `laudo-luz-${a.id}`, nome: `${a.nome}: luz natural` },
-      { id: `laudo-ar-${a.id}`, nome: `${a.nome}: vidro e ar` },
+      { id: `relatorio-sol-comodo-${a.id}`, nome: `${a.nome}: sol no cômodo` },
+      { id: `relatorio-luz-${a.id}`, nome: `${a.nome}: luz natural` },
+      { id: `relatorio-ar-${a.id}`, nome: `${a.nome}: vidro e ar` },
     ]),
     ...(mostrarRecursos
       ? [
           {
-            id: "laudo-recursos",
+            id: "relatorio-recursos",
             nome: p.telhadoCompartilhado ? "Potencial do condomínio" : "Energia e água",
           },
         ]
       : []),
-    { id: "laudo-plano", nome: "Plano de ação" },
-    { id: "laudo-normas", nome: "Normas e checklist" },
+    { id: "relatorio-plano", nome: "Plano de ação" },
+    { id: "relatorio-normas", nome: "Normas e checklist" },
   ];
 }
 
@@ -728,7 +728,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         perfil.resumo[1],
         perfil.resumo[2],
       ];
-  const temRecursos = tem("laudo-recursos");
+  const temRecursos = tem("relatorio-recursos");
 
   const acoes = montarPlanoAcao({
     azimute: p.azimuteFachada,
@@ -830,7 +830,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         mediaUmidadeInmet != null &&
         Math.abs(p.umidadeAnualLabeeePct - mediaUmidadeInmet) >= 0.5));
   const zona = pagina(
-    "laudo-zona",
+    "relatorio-zona",
     `Zona Bioclimática ${p.zona}`,
     p.dados?.resumo_climatico ||
       `${p.cidade} fica na Zona Bioclimática ${p.zona}${p.dados?.caracteristica ? ` (${p.dados.caracteristica})` : ""}.`,
@@ -915,7 +915,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     ).aviso;
     const rotulos = meses.map((m) => m.mesCurto);
     ano = pagina(
-      "laudo-ano",
+      "relatorio-ano",
       "O ano mês a mês",
       `${quente.mesNome} tem as máximas mais altas e ${frio.mesNome.toLowerCase()} tem as mínimas mais baixas.${
         chuvoso ? ` O mês que mais chove é ${chuvoso.mesNome.toLowerCase()}.` : ""
@@ -1000,7 +1000,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     const mm = riscoRelatorio?.mediaMensal;
     const nf = riscoRelatorio?.noiteFria;
     umidade = pagina(
-      "laudo-umidade",
+      "relatorio-umidade",
       "Umidade e mofo",
       mm
         ? mm.concreto72.mesesRiscoMofo > 0
@@ -1077,7 +1077,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const temSolar = estacoes.some((e) => e.horas.length > 0);
   const nomeObst = p.obstrucao?.direcao.toLowerCase();
   const carta = pagina(
-    "laudo-carta",
+    "relatorio-carta",
     "O caminho do sol",
     temSolar
       ? `${
@@ -1236,7 +1236,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
             ? `O sol bate na fachada ${fachadaCurta} por volta das ${primeira}h.`
             : `O sol bate na fachada ${fachadaCurta} entre ${primeira}h e ${ultima}h, conforme a estação.`;
   const horas = pagina(
-    "laudo-horas",
+    "relatorio-horas",
     "Quando o sol entra",
     leadHoras,
     <>
@@ -1379,7 +1379,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     ...lidos.map((s) => Number(s.pico?.distanciaObstaculoMetros) || 0),
   );
   const entorno = pagina(
-    "laudo-entorno",
+    "relatorio-entorno",
     "O que existe em volta",
     `${
       afetam === 0
@@ -1516,7 +1516,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   /* ── E se fosse outro andar? (somente prédio/apartamento) ── */
   const compAndares =
-    p.telhadoCompartilhado && valido(p.lat) && valido(p.lng) && p.paginas.some((x) => x.id === "laudo-andares")
+    p.telhadoCompartilhado && valido(p.lat) && valido(p.lng) && p.paginas.some((x) => x.id === "relatorio-andares")
       ? calcularComparacaoAndares({
           lat: p.lat,
           lng: p.lng,
@@ -1531,7 +1531,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const paginaAndares = compAndares
     ? pagina(
-        "laudo-andares",
+        "relatorio-andares",
         "E se fosse outro andar?",
         compAndares.frasePrincipal,
         <>
@@ -1578,7 +1578,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   const v = p.vista3D;
   const vista = v
     ? pagina(
-        "laudo-3d",
+        "relatorio-3d",
         "Vista 3D do imóvel",
         v.modoVisual === "dsm"
           ? v.mapaFluxoSolar
@@ -1627,7 +1627,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   /* ── Cômodos e materiais ── */
   const comodos = pagina(
-    "laudo-comodos",
+    "relatorio-comodos",
     "Cômodos e materiais",
     perfilTextoDinamico,
     <>
@@ -1779,7 +1779,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     })();
 
     const pagSolComodo = pagina(
-      `laudo-sol-comodo-${a.id}`,
+      `relatorio-sol-comodo-${a.id}`,
       `${a.nome}: até onde o sol entra?`,
       fraseSolComodo,
       <>
@@ -1869,7 +1869,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         }${luz.alertaOfuscamentoDireto ? " Com sol direto, precisa de brise ou persiana." : ""}`;
 
     const pagLuz = pagina(
-      `laudo-luz-${a.id}`,
+      `relatorio-luz-${a.id}`,
       `${a.nome}: luz natural`,
       fraseLuz,
       <>
@@ -1938,7 +1938,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
     );
 
     const pagAr = pagina(
-      `laudo-ar-${a.id}`,
+      `relatorio-ar-${a.id}`,
       `${a.nome}: vidro e ar`,
       `${
         d.vidroCondensaInverno
@@ -2102,7 +2102,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       : "";
   const recursos = p.telhadoCompartilhado
     ? pagina(
-        "laudo-recursos",
+        "relatorio-recursos",
         "Potencial do condomínio (área comum)",
         "Referência técnica da cobertura do edifício. Por se tratar de apartamento, energia solar e captação de chuva dependem do condomínio e não geram economia individual atribuída à unidade.",
         <>
@@ -2133,7 +2133,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         f ? "Google Solar (AC) — área comum do condomínio" : "Área comum do condomínio",
       )
     : pagina(
-        "laudo-recursos",
+        "relatorio-recursos",
         "Energia e água do telhado",
         soma > 0
           ? reaisSolar && reaisAgua
@@ -2228,7 +2228,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   /* ── Plano de ação ── */
   const plano = pagina(
-    "laudo-plano",
+    "relatorio-plano",
     "Plano de ação",
     `${["", "Uma medida", "Duas medidas", "Três medidas", "Quatro medidas"][acoes.length] ?? `${acoes.length} medidas`}, em ordem de prioridade.`,
     acoes.map((a, i) => (
@@ -2262,7 +2262,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   ];
   const urlClima = `vector.ecomindsx.com.br/clima${p.municipioSlug ? `/${p.municipioSlug}` : ""}`;
   const normas = pagina(
-    "laudo-normas",
+    "relatorio-normas",
     "Normas e checklist",
     "O que conferir na visita e onde este estudo pode apoiar o projeto.",
     <>
@@ -2371,7 +2371,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   );
 
   const capa = (
-    <Folha key="laudo-capa" id="laudo-capa" className="capa">
+    <Folha key="relatorio-capa" id="relatorio-capa" className="capa">
       <div className="cc">
         {topo(p.cidade && p.uf ? `${p.cidade}, ${p.uf}` : "")}
         <div className="miolo">
@@ -2470,7 +2470,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           </p>
         </div>
         {pe(
-          "laudo-capa",
+          "relatorio-capa",
           p.exemploFicticio
             ? `Trajetória solar calculada sobre quarteirão fictício (clima real INMET ${estacao ? estacao.nome : p.cidade})`
             : [
@@ -2496,7 +2496,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   const paginaSolMensal = solMensal
     ? pagina(
-        "laudo-sol-mensal",
+        "relatorio-sol-mensal",
         "Bate sol aqui? Quando?",
         `${solMensal.periodoAnual.resumoTexto} No mês de maior sol (${solMensal.mesPico.mesNome.toLowerCase()}), são cerca de ${formatarDuracaoHorasBr(solMensal.maxHorasDia)} de sol direto por dia.`,
         <>
@@ -2553,7 +2553,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
 
   return (
     <div ref={p.containerRef} className={`vxr ${p.modoA4 ? "vxr-a4" : ""}`}>
-      {p.paginas.some((x) => x.id === "laudo-capa") ? capa : null}
+      {p.paginas.some((x) => x.id === "relatorio-capa") ? capa : null}
       {paginaSolMensal}
       {zona}
       {ano}

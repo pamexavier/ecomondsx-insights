@@ -400,8 +400,8 @@ function SobrePage() {
             <p className="text-sm text-[#55635D]">Estudante de Engenharia Ambiental</p>
             <p className="mt-3 text-sm leading-relaxed text-[#4A5853] sm:text-base">
               Criou a EcomindsX e o Vector-X, e assina os estudos. Eles são um apoio para decidir
-              antes de comprar, reformar ou projetar. Não são laudo técnico e não substituem o
-              projeto de um arquiteto ou engenheiro com registro.
+              antes de comprar, reformar ou projetar. Não substituem o projeto
+              nem a avaliação de um arquiteto ou engenheiro com registro.
             </p>
           </div>
         </section>
