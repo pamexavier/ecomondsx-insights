@@ -30,7 +30,7 @@ function classificarCo2(ppm: number) {
   const { atencao, alerta } = CONSTANTES_AR.faixasDidaticasCo2Ppm.valor;
   if (ppm <= atencao) {
     return {
-      rotulo: "Faixa WELL v2 (≤ 800 ppm)",
+      rotulo: "Bem renovado (≤ 800 ppm)",
       corTexto: "text-emerald-700",
       badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
       corHex: "#059669",
@@ -373,11 +373,11 @@ export default function SimuladorAr({
         <div>
           <p className="text-sm font-semibold text-foreground">Evolução estimada do CO₂</p>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            A curva mostra o cenário selecionado ao longo do tempo frente às referências de WELL v2 e ABNT NBR 17037:2023.
+            A curva mostra o cenário selecionado ao longo do tempo frente à meta de 800 ppm do WELL v1 e ao limite da ABNT NBR 17037:2023.
           </p>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-muted-foreground" aria-label="Legenda do gráfico">
-          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-emerald-500" aria-hidden="true" />Até {limiarAtencao} ppm · meta WELL v2 (A03/A06)</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-emerald-500" aria-hidden="true" />Até {limiarAtencao} ppm · meta do WELL v1</span>
           <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-amber-500" aria-hidden="true" />{limiarAtencao}–{limiarAlerta.toLocaleString("pt-BR")} ppm · limite NBR 17037 (Δ ≤ 700)</span>
           <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-red-500" aria-hidden="true" />Acima de {limiarAlerta.toLocaleString("pt-BR")} ppm · ventilação insuficiente</span>
         </div>
@@ -561,7 +561,7 @@ export default function SimuladorAr({
             CO₂ atua como indicador indireto da taxa de renovação de ar (não substitui medição de
             particulados PM2,5/PM10 ou VOCs). Referências: <strong>ABNT NBR 17037:2023</strong>{" "}
             (Δ ≤ 700 ppm sobre o ar externo, em substituição à revogada ANVISA RE nº 09/2003),{" "}
-            <strong>WELL v2 (A03/A06)</strong>, <strong>Persily &amp; de Jonge (2017)</strong> e{" "}
+            <strong>WELL v1</strong> (800 ppm; o WELL v2, item A06, pontua a partir de 900 e 750 ppm), <strong>Persily &amp; de Jonge (2017)</strong> e{" "}
             <strong>Allen et al. (2016)</strong>. O modelo assume mistura uniforme e não substitui
             medição em campo. Status:{" "}
             <span className="font-mono">{CONSTANTES_AR.geracaoCo2PorPessoaLh.status}</span>.

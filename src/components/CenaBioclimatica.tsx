@@ -46,9 +46,9 @@ const ESPESSURA: Record<EnvoltoriaKey, number> = {
 };
 
 const LABEL_ENVOLTORIA: Record<EnvoltoriaKey, string> = {
-  concreto: "Concreto 12cm",
-  ceramica: "Bloco 18cm",
-  termica: "Isolada 23cm",
+  concreto: "Concreto 15cm",
+  ceramica: "Bloco 19cm",
+  termica: "Isolada 24,5cm",
 };
 
 const NOME_ORIENTACAO: Record<OrientacaoKey, string> = {

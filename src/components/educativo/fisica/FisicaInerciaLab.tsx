@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import {
+  TEMP_QUARTO_C,
+  faceInternaPorHora,
+  horaDoPico,
+  tempExternaHora,
+  tempSolAr,
+  uDaParede,
+} from "@/lib/paredeNoite";
 
 type CorFachada = "branca" | "terracota" | "grafite";
 
@@ -12,64 +20,27 @@ const CORES_FACHADA: Record<
   grafite: { nome: "Grafite", alpha: 0.85, hex: "#39423E", texto: "α 0,85 · absorve 85% do sol" },
 };
 
-/** Ciclo diurno de temperatura externa (verão: mín 21 °C às 5h, máx 33 °C às 15h) */
-function tempExternaHora(hora: number): number {
-  return 27 + 6 * Math.sin(((hora - 9) * Math.PI) / 12);
-}
-
-/** Irradiância vertical em fachada Oeste (W/m², pico ~680 W/m² às 16h) */
-function irradianciaOesteHora(hora: number): number {
-  if (hora < 12 || hora > 18.5) return 0;
-  return 680 * Math.sin(((hora - 12) / 6.5) * Math.PI);
-}
-
-/** Temperatura sol-ar na face externa da parede (h_ext = 25 W/m²·K) */
-function tempSolAr(hora: number, alpha: number): number {
-  return tempExternaHora(hora) + (alpha * irradianciaOesteHora(hora)) / 25;
-}
-
-/** Estimativa didática da face interna com atraso térmico φ e amortecimento μ (NBR 15220-2) */
-function tempFaceInterna(
-  hora: number,
-  alpha: number,
-  atrasoH: number,
-  amortecimento: number,
-): number {
-  const hRef = (((hora - atrasoH) % 24) + 24) % 24;
-  let soma = 0;
-  for (let h = 0; h < 24; h++) soma += tempSolAr(h, alpha);
-  const mediaSolAr = soma / 24;
-  const oscilacao = tempSolAr(hRef, alpha) - mediaSolAr;
-  return 23.2 + (mediaSolAr - 23.2) * (amortecimento * 0.72) + oscilacao * amortecimento;
-}
-
 const SISTEMAS_PAREDE = [
   {
     id: "concreto",
-    nome: "Concreto 12 cm",
-    u: "U 3,70",
-    atrasoH: 3.3,
-    amortecimento: 0.52,
+    nome: "Concreto 15 cm",
+    corTexto: "text-[#A84432]",
     cor: "#A84432",
-    resumo: "Aquece rápido e devolve o pico de calor justamente entre 19h e 22h.",
+    resumo: "10 cm de concreto rebocado. Esquenta mais e ainda está quente na hora de dormir.",
   },
   {
     id: "ceramica",
-    nome: "Bloco 18 cm",
-    u: "U 2,10",
-    atrasoH: 4.8,
-    amortecimento: 0.31,
+    nome: "Bloco 19 cm",
+    corTexto: "text-[#9A6A1B]",
     cor: "#C58B2B",
-    resumo: "Câmaras de ar no tijolo amortecem e atrasam parte da onda de calor.",
+    resumo: "Bloco de 14 cm rebocado. Os furos com ar seguram parte da onda de calor.",
   },
   {
     id: "isolada",
-    nome: "Isolada 23 cm",
-    u: "U 0,78",
-    atrasoH: 7.5,
-    amortecimento: 0.1,
+    nome: "Isolada 24,5 cm",
+    corTexto: "text-[#255841]",
     cor: "#255841",
-    resumo: "Amortecimento acima de 85%: face interna permanece fresca dia e noite.",
+    resumo: "O mesmo bloco com 5 cm de EPS por fora. A face interna quase não muda no dia.",
   },
 ] as const;
 
@@ -95,10 +66,22 @@ export default function FisicaInerciaLab() {
   const tExtSup = tempSolAr(hora, corAtual.alpha);
   const ehNoite = hora >= 19 || hora < 6;
 
-  const tConcreto = tempFaceInterna(hora, corAtual.alpha, 3.3, 0.52);
-  const tCeramica = tempFaceInterna(hora, corAtual.alpha, 4.8, 0.31);
-  const tIsolada = tempFaceInterna(hora, corAtual.alpha, 7.5, 0.1);
-  const difConcretoIsolada = tConcreto - tIsolada;
+  const faces = {
+    concreto: faceInternaPorHora("concreto", corAtual.alpha),
+    ceramica: faceInternaPorHora("ceramica", corAtual.alpha),
+    isolada: faceInternaPorHora("isolada", corAtual.alpha),
+  };
+  const difConcretoIsolada = Number((faces.concreto[hora] - faces.isolada[hora]).toFixed(1));
+
+  const leitura = ehNoite
+    ? "Mesmo sem sol agora, o calor guardado à tarde atravessa o concreto e aquece o quarto."
+    : hora < 12
+      ? "De manhã o sol ainda não chegou à fachada Oeste e a parede está fria da madrugada."
+      : cor === "branca"
+        ? "A cor clara devolve a maior parte do sol antes que ele entre na parede."
+        : cor === "grafite"
+          ? "A cor escura absorve quase todo o sol, e esse calor vai chegar ao quarto no fim da tarde."
+          : "A cor intermediária absorve cerca de metade do sol da tarde.";
 
   // Coordenadas do gráfico (viewBox 640 × 210)
   const horasEixo = Array.from({ length: 18 }, (_, i) => i + 6);
@@ -239,9 +222,7 @@ export default function FisicaInerciaLab() {
                     stroke={p.cor}
                     strokeWidth="2.5"
                     strokeLinejoin="round"
-                    points={polylineFor((h) =>
-                      tempFaceInterna(h, corAtual.alpha, p.atrasoH, p.amortecimento),
-                    )}
+                    points={polylineFor((h) => faces[p.id][h])}
                   />
                 ))}
 
@@ -257,7 +238,7 @@ export default function FisicaInerciaLab() {
                 />
 
                 {SISTEMAS_PAREDE.map((p) => {
-                  const val = tempFaceInterna(hora, corAtual.alpha, p.atrasoH, p.amortecimento);
+                  const val = faces[p.id][hora];
                   return (
                     <circle
                       key={p.id}
@@ -291,27 +272,19 @@ export default function FisicaInerciaLab() {
 
             {/* Faixa única de leitura comparativa no horário ativo */}
             <dl className="grid grid-cols-3 divide-x divide-[#EAEDE8] border-t border-[#EAEDE8] bg-white">
-              <div className="px-3 py-3 sm:px-4">
-                <dt className="text-[11px] text-[#55635D]">Concreto 12 cm</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#A84432] sm:text-lg">
-                  {fmt(tConcreto)} °C
-                </dd>
-                <span className="font-mono text-[10.5px] text-[#55635D]">φ 3,3h</span>
-              </div>
-              <div className="px-3 py-3 sm:px-4">
-                <dt className="text-[11px] text-[#55635D]">Bloco 18 cm</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#9A6A1B] sm:text-lg">
-                  {fmt(tCeramica)} °C
-                </dd>
-                <span className="font-mono text-[10.5px] text-[#55635D]">φ 4,8h</span>
-              </div>
-              <div className="px-3 py-3 sm:px-4">
-                <dt className="text-[11px] text-[#55635D]">Isolada 23 cm</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#255841] sm:text-lg">
-                  {fmt(tIsolada)} °C
-                </dd>
-                <span className="font-mono text-[10.5px] text-[#55635D]">φ 7,5h</span>
-              </div>
+              {SISTEMAS_PAREDE.map((p) => (
+                <div key={p.id} className="px-3 py-3 sm:px-4">
+                  <dt className="text-[11px] text-[#55635D]">{p.nome}</dt>
+                  <dd
+                    className={`mt-0.5 font-mono text-base font-semibold tabular-nums sm:text-lg ${p.corTexto}`}
+                  >
+                    {fmt(faces[p.id][hora])} °C
+                  </dd>
+                  <span className="font-mono text-[10.5px] text-[#55635D]">
+                    pico às {horaDoPico(faces[p.id])}h
+                  </span>
+                </div>
+              ))}
             </dl>
           </div>
 
@@ -319,18 +292,23 @@ export default function FisicaInerciaLab() {
           <div className="rounded-xl border border-[#DCE2DD] bg-[#EFECE4] px-4 py-3.5">
             <p className="text-sm font-medium text-[#18221F]">
               Às {String(hora).padStart(2, "0")}h, a parede de concreto está{" "}
-              <span className="font-mono font-semibold text-[#A84432]">
-                +{fmt(Math.max(0, difConcretoIsolada))} °C
-              </span>{" "}
-              mais quente que a isolada.
+              {difConcretoIsolada === 0 ? (
+                "na mesma temperatura que a isolada."
+              ) : (
+                <>
+                  <span
+                    className={`font-mono font-semibold ${difConcretoIsolada > 0 ? "text-[#A84432]" : "text-[#2E5A72]"}`}
+                  >
+                    {fmt(Math.abs(difConcretoIsolada))} °C
+                  </span>{" "}
+                  mais {difConcretoIsolada > 0 ? "quente" : "fria"} que a isolada.
+                </>
+              )}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-[#4A5853]">
               Ar na rua: <strong className="text-[#18221F]">{fmt(tExt)} °C</strong>. Superfície
               externa (sol-ar) com fachada {corAtual.nome.toLowerCase()}:{" "}
-              <strong className="text-[#18221F]">{fmt(tExtSup)} °C</strong>.{" "}
-              {ehNoite
-                ? "Mesmo sem sol agora, o calor estocado à tarde atravessa o concreto e irradia para o quarto."
-                : "A cor clara já corta grande parte do calor antes mesmo dele entrar na parede."}
+              <strong className="text-[#18221F]">{fmt(tExtSup)} °C</strong>. {leitura}
             </p>
           </div>
         </div>
@@ -437,7 +415,8 @@ export default function FisicaInerciaLab() {
                   style={{ backgroundColor: p.cor }}
                 />
                 <p className="leading-snug">
-                  <strong className="text-[#18221F]">{p.nome}</strong> ({p.u}): {p.resumo}
+                  <strong className="text-[#18221F]">{p.nome}</strong> (U{" "}
+                  {uDaParede(p.id).toFixed(2).replace(".", ",")}): {p.resumo}
                 </p>
               </div>
             ))}
@@ -448,7 +427,8 @@ export default function FisicaInerciaLab() {
       {/* Nota normativa */}
       <p className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAEDE8] pt-3 text-xs text-[#55635D]">
         <span>
-          Modelo didático senoidal de onda térmica (temperatura sol-ar, atraso φ e amortecimento μ).
+          Conta didática camada por camada, com o ar do quarto mantido a {TEMP_QUARTO_C} °C.
+          Transmitâncias iguais às do comparador de materiais.
         </span>
         <span className="font-mono text-[#255841]">ABNT NBR 15220-2</span>
       </p>

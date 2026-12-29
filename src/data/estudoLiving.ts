@@ -10,7 +10,8 @@ export const IMAGENS_LIVING = {
 export const AREA_ESTUDO_LIVING_M2 = 16;
 export const POTENCIA_LIVING_W = { spots: 90, plafon: 72, camadas: 56 } as const;
 
-const TARIFA_KWH_RS = 0.92;
+/** Tarifa de exemplo de todos os educativos. O relatório da casa tem a sua (calculosBioclimaticos.ts). */
+export const TARIFA_KWH_RS = 0.92;
 const HORAS_ANO = 1825; // 5 h/dia × 365 dias
 
 export function calcCustoAnualRs(potenciaW: number): number {

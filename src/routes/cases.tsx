@@ -127,7 +127,7 @@ const REFERENCIAS_AUDITAVEIS = [
   {
     codigo: "EN 410 / EN 673",
     detalhe:
-      "Propriedades ópticas e térmicas de envidraçamentos (fichas técnicas Cebrace Habitat e Saint-Gobain Cool-Lite SKN 165).",
+      "Propriedades ópticas e térmicas de envidraçamentos (fichas técnicas Cebrace Cool Lite KNT 155 e Saint-Gobain Cool-Lite SKN 165).",
   },
   {
     codigo: "ABNT NBR 17037:2023 & NBR 16401-3:2022",
@@ -206,7 +206,7 @@ function CasesPortfolioPage() {
     const ordemVidros: TipoVidroKey[] = ["comum", "controle", "insulado", "lowE"];
     const rotulosCurtos: Record<TipoVidroKey, string> = {
       comum: "Monolítico incolor",
-      controle: "Monolítico controle solar",
+      controle: "Laminado controle solar",
       insulado: "Duplo insulado incolor",
       lowE: "Duplo insulado Low-E",
     };
@@ -727,7 +727,7 @@ function CasesPortfolioPage() {
               <p className="mt-2.5 text-sm leading-relaxed text-[#4A5853]">
                 Um dos erros mais caros em obras de alto padrão é especificar vidro monolítico de
                 controle solar acreditando que ele isola o frio. Sem câmara de ar/argônio, sua
-                transmitância continua em <strong>U = 5,7 W/m²·K</strong> — perdendo o mesmo calor
+                transmitância continua em <strong>U = 5,6 W/m²·K</strong> — perdendo quase o mesmo calor
                 de um vidro comum e escorrendo condensação toda noite fria.
               </p>
             </div>
@@ -915,7 +915,7 @@ function CasesPortfolioPage() {
                       stroke="#255841"
                       strokeDasharray="4 4"
                       label={{
-                        value: "Meta WELL v2 (800 ppm)",
+                        value: "Meta WELL v1 (800 ppm)",
                         position: "insideBottomRight",
                         fill: "#255841",
                         fontSize: 10,
