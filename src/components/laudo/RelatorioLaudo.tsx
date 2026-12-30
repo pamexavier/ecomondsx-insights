@@ -4,6 +4,7 @@ import type { CapturaSimulador3D } from "@/components/SimuladorSombreamento3D";
 import type { MarcaLaudoConfig } from "@/components/laudo/LaudoChrome";
 import {
   calcularDiagnosticoWellnessInterno,
+  juntarResumosWellness,
   obterMedidasJanela,
   type AmbienteWellnessConfigurado,
   type ResumoWellnessParecer,
@@ -68,10 +69,8 @@ import {
 } from "@/utils/duracaoSolar";
 import {
   calcularAnaliseSolComodo,
-  calcularAnguloObstrucaoMedioFachada,
-  calcularIrradianciaPicoFachadaWm2,
+  contextoLuzFachada,
   calcularSolMensalDia15,
-  estimarTemperaturaExternaNaHora,
 } from "@/utils/solComodo";
 import type { PredioSimulado } from "@/utils/prediosSimulados";
 import "./relatorio-laudo.css";
@@ -192,7 +191,6 @@ export type RelatorioLaudoProps = {
   resumoPredios?: string | null;
   vista3D: CapturaSimulador3D | null;
   ambientes: AmbienteWellnessConfigurado[];
-  resumoWellness?: ResumoWellnessParecer | null;
   telhadoCompartilhado: boolean;
   /** Tipo marcado no formulário: define quais andares comparar. */
   tipoImovel?: string | null;
@@ -802,22 +800,6 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       ];
   const temRecursos = tem("relatorio-recursos");
 
-  const acoes = montarPlanoAcao({
-    azimute: p.azimuteFachada,
-    rotuloFachada: fachada,
-    zona: p.zona,
-    percentualInsolacao: percentualSolContinuo ?? p.percentualSol,
-    risco: riscoEfetivo,
-    desafioInverno: p.dados?.desafio_inverno,
-    desafioVerao: p.dados?.desafio_verao,
-    potencialFotovoltaico: p.fotovoltaico,
-    telhadoCompartilhado: p.telhadoCompartilhado,
-    economiaSolar: p.economiaSolar,
-    economiaAgua: p.economiaAgua,
-    wellness: p.resumoWellness,
-    semSolDireto,
-  });
-
   const avisoPredios = p.resumoPredios && (
     <p className="aviso">
       <b>Entorno alterado manualmente.</b> {maiuscula(p.resumoPredios)}. O sol, a carta
@@ -924,8 +906,8 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           radiacaoKwhDia != null
             ? [
                 "Irradiação solar",
-                `${formatarNumero(radiacaoKwhDia, 2)} kWh/m²·dia`,
-                "média diária horizontal (LabEEE/UFSC)",
+                formatarNumero(radiacaoKwhDia, 2),
+                "kWh/m² por dia, média horizontal (LabEEE/UFSC)",
               ]
             : ["Radiação global", doDado(p.dados?.radiacao_media, 0, " W/m²"), "no plano horizontal"],
         ]}
@@ -1698,7 +1680,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
           </p>
         </>,
         compAndares.ehEstimativa
-          ? "Estimativa em passo de 1 min a partir do perfil de relevo do andar analisado"
+          ? `Estimativa em passo de 1 min${semMedicaoVizinhos ? ", sem mapa de alturas dos vizinhos" : " a partir do perfil de relevo do andar analisado"}`
           : "Cálculo em passo de 1 min sobre os volumes 3D do quarteirão fictício",
       )
     : null;
@@ -1804,33 +1786,21 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
   );
 
   /* ── Interiores (por cômodo adicionado ao A4: Sol no cômodo → Luz natural → Vidro e ar) ── */
-  const irradianciaFachada =
-    valido(p.lat) && valido(p.lng)
-      ? calcularIrradianciaPicoFachadaWm2({
-          lat: p.lat,
-          lng: p.lng,
-          uf: p.uf,
-          azimuteFachada: p.azimuteFachada,
-          perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
-        })
-      : null;
+  const contextoLuz = contextoLuzFachada({
+    lat: p.lat,
+    lng: p.lng,
+    uf: p.uf,
+    azimuteFachada: p.azimuteFachada,
+    perfilHorizonte: Array.isArray(p.perfil) ? p.perfil : null,
+    anguloObstrucaoPrincipal: p.obstrucao?.anguloObstrucaoGraus,
+    mesesEstacao: estacao?.meses,
+    maxVeraoC: p.extremos?.maxVeraoC,
+  });
+  const irradianciaFachada = contextoLuz.irradiancia;
+  const obstrucaoMediaLuz = contextoLuz.obstrucaoMedia;
+  const { tempExternaPicoVeraoC } = contextoLuz.diagnostico;
 
-  const obstrucaoMediaLuz = calcularAnguloObstrucaoMedioFachada(
-    Array.isArray(p.perfil) ? p.perfil : null,
-    p.azimuteFachada,
-  );
-  const tempMinVeraoC = estacao
-    ? Math.max(...estacao.meses.filter((m) => m.mes === 12 || m.mes === 1 || m.mes === 2).map((m) => m.tempMin))
-    : 20;
-  const tempExternaPicoVeraoC =
-    irradianciaFachada && p.extremos
-      ? estimarTemperaturaExternaNaHora(
-          irradianciaFachada.horaVeraoNum,
-          tempMinVeraoC,
-          p.extremos.maxVeraoC,
-        )
-      : null;
-
+  const resumosComodos: ResumoWellnessParecer[] = [];
   const interiores = p.ambientes.flatMap((a) => {
     const c = a.config;
     const medJ = obterMedidasJanela(c);
@@ -1838,17 +1808,14 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       config: c,
       fachada: p.rotuloFachada,
       zonaCodigo: p.zonaCodigo,
-      anguloObstrucaoDsmGraus:
-        obstrucaoMediaLuz.anguloMedioGraus ?? p.obstrucao?.anguloObstrucaoGraus ?? null,
       pontoOrvalhoC: riscoEfetivo?.pontoOrvalhoC ?? p.risco?.pontoOrvalhoC,
       chuvaAnualMm: estacao?.chuvaAnualMm ?? null,
       estacaoInmetNome: estacao?.nome ?? null,
       extremosClima: p.extremos,
-      horasSolDiretoMaxDia: solMensal?.maxHorasDia ?? maxDur,
-      irradianciaPicoFachadaWm2: irradianciaFachada?.picoWm2 ?? null,
-      fonteIrradianciaPico: irradianciaFachada?.fonte ?? null,
-      tempExternaPicoVeraoC,
+      ...contextoLuz.diagnostico,
+      horasSolDiretoMaxDia: contextoLuz.diagnostico.horasSolDiretoMaxDia ?? maxDur,
     });
+    resumosComodos.push({ ...d.resumoParecer, ambienteNome: a.nome || d.resumoParecer.ambienteNome });
     const analiseSol =
       valido(p.lat) && valido(p.lng)
         ? calcularAnaliseSolComodo({
@@ -2366,6 +2333,22 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         f ? "Google Solar, Lei 14.300 e ABNT NBR 15527" : "ABNT NBR 15527",
       );
 
+  const acoes = montarPlanoAcao({
+    azimute: p.azimuteFachada,
+    rotuloFachada: fachada,
+    zona: p.zona,
+    percentualInsolacao: percentualSolContinuo ?? p.percentualSol,
+    risco: riscoEfetivo,
+    desafioInverno: p.dados?.desafio_inverno,
+    desafioVerao: p.dados?.desafio_verao,
+    potencialFotovoltaico: p.fotovoltaico,
+    telhadoCompartilhado: p.telhadoCompartilhado,
+    economiaSolar: p.economiaSolar,
+    economiaAgua: p.economiaAgua,
+    wellness: juntarResumosWellness(resumosComodos),
+    semSolDireto,
+  });
+
   /* ── Plano de ação ── */
   const plano = pagina(
     "relatorio-plano",
@@ -2720,7 +2703,9 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
         </>,
         p.exemploFicticio
           ? "Trajetória solar (passo 1 min) sobre volumes do quarteirão fictício"
-          : `Trajetória solar (passo 1 min) e relevo DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}`,
+          : semMedicaoVizinhos
+            ? "Trajetória solar calculada (passo 1 min)"
+            : `Trajetória solar (passo 1 min) e relevo DSM${p.anoRelevo ? ` de ${p.anoRelevo}` : ""}`,
       )
     : null;
 

@@ -897,3 +897,50 @@ export function calcularAnguloObstrucaoMedioFachada(
     criterio,
   };
 }
+
+/** Dados da fachada usados na conta de luz e vidro de cada cômodo; a tela e o relatório usam os mesmos. */
+export function contextoLuzFachada(params: {
+  lat?: number | null;
+  lng?: number | null;
+  uf?: string | null;
+  azimuteFachada: number;
+  perfilHorizonte: PerfilHorizonteBasico[] | null;
+  anguloObstrucaoPrincipal?: number | null;
+  /** Mínimas mensais da estação; as de dezembro a fevereiro dão a mínima de verão. */
+  mesesEstacao?: { mes: number; tempMin: number }[] | null;
+  maxVeraoC?: number | null;
+}) {
+  const { lat, lng, uf, azimuteFachada, perfilHorizonte } = params;
+  const obstrucaoMedia = calcularAnguloObstrucaoMedioFachada(perfilHorizonte, azimuteFachada);
+  const comPosicao =
+    typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng);
+  const irradiancia = comPosicao
+    ? calcularIrradianciaPicoFachadaWm2({ lat, lng, uf, azimuteFachada, perfilHorizonte })
+    : null;
+  const solMensal = comPosicao
+    ? calcularSolMensalDia15({ lat, lng, uf, azimuteFachada, perfilHorizonte, passoMin: 1 })
+    : null;
+  const minimasVerao = (params.mesesEstacao ?? [])
+    .filter((m) => [12, 1, 2].includes(m.mes))
+    .map((m) => m.tempMin);
+  const tempExternaPicoVeraoC =
+    irradiancia && params.maxVeraoC != null
+      ? estimarTemperaturaExternaNaHora(
+          irradiancia.horaVeraoNum,
+          minimasVerao.length > 0 ? Math.max(...minimasVerao) : 20,
+          params.maxVeraoC,
+        )
+      : null;
+  return {
+    obstrucaoMedia,
+    irradiancia,
+    diagnostico: {
+      anguloObstrucaoDsmGraus:
+        obstrucaoMedia.anguloMedioGraus ?? params.anguloObstrucaoPrincipal ?? null,
+      horasSolDiretoMaxDia: solMensal?.maxHorasDia ?? null,
+      irradianciaPicoFachadaWm2: irradiancia?.picoWm2 ?? null,
+      fonteIrradianciaPico: irradiancia?.fonte ?? null,
+      tempExternaPicoVeraoC,
+    },
+  };
+}

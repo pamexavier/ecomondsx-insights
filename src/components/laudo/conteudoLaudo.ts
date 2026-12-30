@@ -42,7 +42,7 @@ export const PERFIL_FACHADA: Record<
   leste: {
     resumo: [
       ["Sol", "Nascente", "Incidência solar predominante conforme os horários calculados."],
-      ["Ambientes", "Quartos", "Dormitórios, suíte master, copa e home office."],
+      ["Ambientes", "Quartos", "Dormitórios, suíte master e copa."],
       ["Proteção", "Brise móvel", "Veneziana integrada, cortina tela solar ou brise móvel."],
     ],
     perfil: "Fachada voltada ao quadrante leste; conferir início e fim reais do sol na tabela mensal.",
@@ -142,7 +142,7 @@ export function classificarPeriodosSol(intervalos: { inicioMin: number; fimMin: 
   const periodo: PeriodoSol =
     blocos.length >= 2 && !solAoMeioDia
       ? "dois_periodos"
-      : minInicio >= 11 * 60 + 30
+      : minInicio >= 11 * 60 + 30 || (minInicio >= 11 * 60 && maxFim >= 15 * 60)
         ? "tarde"
         : maxFim >= 16 * 60 + 30
           ? "manha_fim_tarde"
