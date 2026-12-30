@@ -85,7 +85,7 @@ const TARIFAS_LOCAIS: Record<
     tarifaKwh: 1.0, // B1 convencional: TUSD 0,615 + TE 0,389, vigente desde 22/11/2026
     fonteKwh: "CEEE Equatorial, desde 22/11/2026, sem impostos",
     tarifaM3: 5.5, // preço básico da água, Decreto 23.639/2026; esgoto não entra na economia
-    fonteM3: "água, DMAE 2026, sem esgoto",
+    fonteM3: "água, DMAE 2026, sem esgoto; a tabela muda em fevereiro de 2027",
   },
 };
 

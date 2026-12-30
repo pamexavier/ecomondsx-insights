@@ -79,10 +79,10 @@ import {
 } from "@/components/laudo/LaudoChrome";
 import RelatorioLaudo, { listarPaginasLaudo } from "@/components/laudo/RelatorioLaudo";
 import { useEntornoPlanta } from "@/components/laudo/useEntornoPlanta";
+import { contextoLuzFachada } from "@/utils/solComodo";
 import { grupoFachada } from "@/components/laudo/conteudoLaudo";
 import {
   type AmbienteWellnessConfigurado,
-  calcularDiagnosticoWellnessInterno,
   criarConfigWellnessPadrao,
   PainelConfigWellnessInterno,
   type ConfigWellnessInterno,
@@ -3853,45 +3853,31 @@ function VectorZoneamento() {
     perfil: perfilHorizonteReal,
   });
 
-  const resumoWellnessLaudo = useMemo(() => {
-    const resumos = ambientesWellnessAtivos.map((ambiente) => {
-      const resumo = calcularDiagnosticoWellnessInterno({
-        config: ambiente.config,
-        fachada: rotuloFachadaPadronizado,
-        zonaCodigo: zonaCodigoWellness,
-        anguloObstrucaoDsmGraus:
-          entornoRelatorio.obstrucao?.anguloObstrucaoGraus ?? null,
-        pontoOrvalhoC: riscoCondensacaoLaudo?.pontoOrvalhoC,
-        estacaoInmetNome: climaInmetLaudo?.estacao?.nome ?? null,
-        extremosClima: extremosClimaLaudo,
-      }).resumoParecer;
-      return { ...resumo, ambienteNome: ambiente.nome || resumo.ambienteNome };
-    });
-
-    if (resumos.length === 0) return null;
-    if (resumos.length === 1) return resumos[0];
-
-    return {
-      ...resumos[0],
-      ambienteNome: `${resumos.length} cômodos`,
-      tituloAcao: `Conforto interno & Wellness (${resumos.length} cômodos)`,
-      detalheAcao: resumos
-        .map(
-          (resumo) =>
-            `${resumo.ambienteNome}: luz natural ${resumo.iluminanciaNaturalLux} lux, CO₂ ${resumo.co2FinalPpm.toLocaleString("pt-BR")} ppm e renovação recomendada de ${resumo.vazaoRecomendadaM3h} m³/h.`,
-        )
-        .join(" "),
-      normaAcao: "WELL v2 · NBR 15575-1 · NBR 17037",
-    };
-  }, [
-    ambientesWellnessAtivos,
-    rotuloFachadaPadronizado,
-    zonaCodigoWellness,
-    entornoRelatorio.obstrucao?.anguloObstrucaoGraus,
-    riscoCondensacaoLaudo?.pontoOrvalhoC,
-    climaInmetLaudo?.estacao?.nome,
-    extremosClimaLaudo,
-  ]);
+  // Mesmos dados das páginas de cômodo do relatório, para a tela não mostrar outro número
+  const contextoLuzComodo = useMemo(
+    () =>
+      contextoLuzFachada({
+        lat: latAnalise,
+        lng: lngAnalise,
+        uf: dadosBioclimaticos?.uf || form.uf,
+        azimuteFachada: azimuteFachadaAtual,
+        perfilHorizonte: perfilHorizonteReal,
+        anguloObstrucaoPrincipal: entornoRelatorio.obstrucao?.anguloObstrucaoGraus,
+        mesesEstacao: climaInmetLaudo?.estacao?.meses,
+        maxVeraoC: extremosClimaLaudo?.maxVeraoC,
+      }).diagnostico,
+    [
+      latAnalise,
+      lngAnalise,
+      dadosBioclimaticos?.uf,
+      form.uf,
+      azimuteFachadaAtual,
+      perfilHorizonteReal,
+      entornoRelatorio.obstrucao?.anguloObstrucaoGraus,
+      climaInmetLaudo?.estacao?.meses,
+      extremosClimaLaudo?.maxVeraoC,
+    ],
+  );
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink-soft font-sans selection:bg-brand-soft selection:text-ink flex flex-col md:flex-row relative">
@@ -6370,9 +6356,7 @@ function VectorZoneamento() {
                             }
                             fachada={rotuloFachadaPadronizado}
                             zonaCodigo={zonaCodigoWellness}
-                            anguloObstrucaoDsmGraus={
-                              obstrucaoPrincipal?.anguloObstrucaoGraus ?? null
-                            }
+                            contextoLuz={contextoLuzComodo}
                             pontoOrvalhoC={riscoCondensacaoLaudo?.pontoOrvalhoC}
                             chuvaAnualMm={climaInmetLaudo?.estacao?.chuvaAnualMm ?? null}
                             estacaoInmetNome={climaInmetLaudo?.estacao?.nome ?? null}
@@ -6987,7 +6971,6 @@ function VectorZoneamento() {
                 resumoPredios={resumoPrediosSimulados}
                 vista3D={vista3DLaudo}
                 ambientes={ambientesWellnessAtivos}
-                resumoWellness={resumoWellnessLaudo}
                 telhadoCompartilhado={telhadoCompartilhado}
                 tipoImovel={form.tipoImovel || null}
                 incluirPotencialCondominio={incluirPotencialCondominio}

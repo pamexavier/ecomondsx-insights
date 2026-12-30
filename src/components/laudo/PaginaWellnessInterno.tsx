@@ -14,7 +14,7 @@ import {
   iluminanciaMedia,
 } from "@/lib/wellness";
 import { type ExtremosMediosClima, referenciaClimaticaDaZona } from "@/lib/climaBrasil";
-import type { PosicaoJanelaParede } from "@/utils/solComodo";
+import type { contextoLuzFachada, PosicaoJanelaParede } from "@/utils/solComodo";
 import {
   LaudoPageFooter,
   LaudoPageHeader,
@@ -195,6 +195,23 @@ function orientacaoParaChave(fachada?: string): OrientacaoKey {
   }
   if (f.includes("sul")) return "S";
   return "N";
+}
+
+/** Resumo dos cômodos para o plano de ação, com os mesmos números das páginas de cada cômodo. */
+export function juntarResumosWellness(resumos: ResumoWellnessParecer[]): ResumoWellnessParecer | null {
+  if (resumos.length <= 1) return resumos[0] ?? null;
+  return {
+    ...resumos[0],
+    ambienteNome: `${resumos.length} cômodos`,
+    tituloAcao: `Conforto interno & Wellness (${resumos.length} cômodos)`,
+    detalheAcao: resumos
+      .map(
+        (r) =>
+          `${r.ambienteNome}: luz natural ${r.iluminanciaNaturalLux} lux, CO₂ ${r.co2FinalPpm.toLocaleString("pt-BR")} ppm e renovação recomendada de ${r.vazaoRecomendadaM3h} m³/h.`,
+      )
+      .join(" "),
+    normaAcao: "WELL v2 · NBR 15575-1 · NBR 17037",
+  };
 }
 
 export function calcularDiagnosticoWellnessInterno(params: {
@@ -512,7 +529,7 @@ export function PainelConfigWellnessInterno({
   onRemoverAmbiente,
   fachada,
   zonaCodigo,
-  anguloObstrucaoDsmGraus,
+  contextoLuz,
   pontoOrvalhoC,
   chuvaAnualMm,
   estacaoInmetNome,
@@ -530,7 +547,7 @@ export function PainelConfigWellnessInterno({
   onRemoverAmbiente: () => void;
   fachada: string;
   zonaCodigo?: string;
-  anguloObstrucaoDsmGraus?: number | null;
+  contextoLuz: ReturnType<typeof contextoLuzFachada>["diagnostico"];
   pontoOrvalhoC?: number;
   chuvaAnualMm?: number | null;
   estacaoInmetNome?: string | null;
@@ -541,7 +558,7 @@ export function PainelConfigWellnessInterno({
     config,
     fachada,
     zonaCodigo,
-    anguloObstrucaoDsmGraus,
+    ...contextoLuz,
     pontoOrvalhoC,
     chuvaAnualMm,
     estacaoInmetNome,

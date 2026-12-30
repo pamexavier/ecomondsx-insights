@@ -176,3 +176,21 @@ test("trocar a fachada depois da análise refaz as horas", () => {
   assert.ok(ler(270).sol.length >= 4 && ler(270).sol.every((h) => h >= 13));
   assert.ok(ler(90).percentual > 30 && ler(90).percentual < 60);
 });
+
+test("fachada oeste no Nordeste recebe sol à tarde, mesmo com o sol chegando às 11h25", () => {
+  const { classificarPeriodosSol } = conteudo;
+  assert.equal(classificarPeriodosSol([{ inicioMin: 685, fimMin: 1062 }]).periodo, "tarde");
+  assert.equal(classificarPeriodosSol([{ inicioMin: 540, fimMin: 1062 }]).periodo, "manha_fim_tarde");
+  assert.equal(classificarPeriodosSol([{ inicioMin: 665, fimMin: 725 }]).periodo, "manha");
+});
+
+test("luz do cômodo: tela, páginas do cômodo e plano de ação partem da mesma obstrução média", () => {
+  // Um obstáculo alto só de lado não pode valer para a janela inteira
+  const perfil = perfilDe(79, (_a, i) => (i <= 1 ? 60 : 10));
+  const ctx = sol.contextoLuzFachada({ ...POA, azimuteFachada: 79, perfilHorizonte: perfil, anguloObstrucaoPrincipal: 60 });
+  assert.equal(ctx.diagnostico.anguloObstrucaoDsmGraus, 10);
+  const relatorio = fs.readFileSync(path.join(ROOT, "src/components/laudo/RelatorioLaudo.tsx"), "utf8");
+  const tela = fs.readFileSync(path.join(ROOT, "src/routes/wellness-analise-solar.tsx"), "utf8");
+  assert.match(relatorio, /juntarResumosWellness\(resumosComodos\)/);
+  assert.match(tela, /contextoLuz=\{contextoLuzComodo\}/);
+});
