@@ -16,6 +16,7 @@ import {
   Wind,
 } from "lucide-react";
 import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
+import DiaTipico from "@/components/clima/DiaTipico";
 import { ModalFichaClimaticaPDF } from "@/components/clima/ModalFichaClimaticaPDF";
 import VentosDominantesInmet from "@/components/clima/VentosDominantesInmet";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
@@ -26,6 +27,7 @@ import {
   calcularCaptacaoChuva,
   calcularDistanciaCoordenadasKm,
   calcularRiscoCondensacao,
+  ESTACOES_INMET,
   extremosMediosDaCidade,
   corBadgeZona,
   formatarDistanciaComAlvo,
@@ -133,6 +135,7 @@ function CidadeClimaPage() {
 
   const zona = obterZonaDoMunicipio(m);
   const estacao = obterEstacaoDoMunicipio(m);
+  const estacaoAutomatica = ESTACOES_INMET[m.estacaoIdx] ?? ESTACOES_INMET[0];
   const diretrizes = obterDiretrizesDaSubzona(m.zonaCodigo, m.uf);
   const condensacao = calcularRiscoCondensacao(estacao, m.altitude);
   const extremos = extremosMediosDaCidade(m);
@@ -419,6 +422,14 @@ function CidadeClimaPage() {
           altitudeLocalM={m.altitude}
           referenciaDistancia={{ lat: m.latitude, lng: m.longitude, alvo: "cidade" }}
           avisoExtra={avisoMedicaoDiferenteDaBase(estacao, m)}
+        />
+
+        <DiaTipico
+          estacao={estacaoAutomatica}
+          distanciaKm={m.distanciaEstacaoKm}
+          cidadeNome={m.nome}
+          altitudeCidadeM={m.altitude}
+          mensalUsaNormal={estacao.normal9120?.temperatura ?? false}
         />
 
         <VentosDominantesInmet
