@@ -560,7 +560,8 @@ export default function SimuladorAr({
           <p>
             CO₂ atua como indicador indireto da taxa de renovação de ar (não substitui medição de
             particulados PM2,5/PM10 ou VOCs). Referências: <strong>ABNT NBR 17037:2023</strong>{" "}
-            (Δ ≤ 700 ppm sobre o ar externo, em substituição à revogada ANVISA RE nº 09/2003),{" "}
+            (Δ ≤ 700 ppm sobre o ar externo, em substituição à revogada ANVISA RE nº 09/2003; limite
+            consultado em resumos publicados, não no texto da norma),{" "}
             <strong>WELL v1</strong> (800 ppm; o WELL v2, item A06, pontua a partir de 900 e 750 ppm), <strong>Persily &amp; de Jonge (2017)</strong> e{" "}
             <strong>Allen et al. (2016)</strong>. O modelo assume mistura uniforme e não substitui
             medição em campo. Status:{" "}

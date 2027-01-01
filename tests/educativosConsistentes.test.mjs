@@ -86,7 +86,7 @@ test("CO₂ do estudo de caso 04 sai do balanço de massa da premissa", () => {
   const co2 = (ach) => 420 + ((2 * 17.3) / (ach * 44)) * 1000 * (1 - Math.exp(-ach * 2));
   for (const [ach, texto, valor] of [
     [0.15, "1.780 ppm", 1780],
-    [0.6, "1.320 ppm", 1320],
+    [0.6, "1.340 ppm", 1340],
     [100 / 44, "760 ppm", 760],
   ]) {
     assert.ok(caso.includes(texto));

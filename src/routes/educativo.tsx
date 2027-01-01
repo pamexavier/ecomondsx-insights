@@ -31,6 +31,7 @@ const TrilhaWellness = lazy(() => import("@/components/wellness/TrilhaWellness")
 
 const FATOR_CARGA_PADRAO = 0.5;
 
+/** Pico de sol na parede em céu limpo, valores arredondados para março (pvlib, Porto Alegre e São Paulo). */
 const ORIENTACOES: Record<
   OrientacaoKey,
   {
@@ -50,10 +51,10 @@ const ORIENTACOES: Record<
   },
   L: {
     nome: "Leste",
-    irradianciaReferenciaWm2: 500,
-    horaPico: 9,
-    anguloSolarRelativo: "Sol direto pela manhã (ar externo ainda mais ameno)",
-    dicaPratica: "Esquenta cedo, mas o ar da rua ainda está fresco — ótima face para quartos.",
+    irradianciaReferenciaWm2: 680,
+    horaPico: 8,
+    anguloSolarRelativo: "Sol tão forte quanto o do Oeste, mas pela manhã, com o ar externo mais ameno",
+    dicaPratica: "Recebe de manhã o mesmo sol que o Oeste recebe à tarde, mas com o ar da rua ainda fresco — boa face para quartos.",
   },
   O: {
     nome: "Oeste",
@@ -507,7 +508,7 @@ const GUIAS_MOFO: GuiaPraticoItem[] = [
     botaoCurto: "Desumidificador resolve a parede suando?",
     titulo: "Sim! Como o desumidificador elétrico faz a parede parar de 'suar'",
     resumo:
-      "Em semanas frias e chuvosas (muito comuns no Sul do Brasil), abrir a janela deixa entrar ar igualmente úmido. O desumidificador elétrico ataca diretamente a umidade do ar interno e derruba o ponto de orvalho.",
+      "Em semanas frias e chuvosas (muito comuns no Sul do Brasil), abrir a janela seca pouco: o ar de fora também está quase saturado, ainda mais se a casa não é aquecida. O desumidificador elétrico ataca diretamente a umidade do ar interno e derruba o ponto de orvalho.",
     passos: [
       {
         titulo: "A física simples por trás (abaixa o ponto de orvalho)",
@@ -2271,6 +2272,10 @@ function LaboratorioInterativo() {
                       className="w-full accent-primary"
                       aria-label="Hora do dia"
                     />
+                    <span className="block text-[11px] leading-relaxed text-muted-foreground">
+                      Sol arredondado para um dia de céu limpo em março. Muda com o mês e a cidade: no alto verão, o
+                      Norte recebe menos, e o Leste e o Oeste, mais.
+                    </span>
                   </label>
 
                   {/* 4 indicadores limpos */}

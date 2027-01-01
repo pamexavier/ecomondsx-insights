@@ -746,7 +746,7 @@ export default function CamadaRaioXEducativo({ casoId, cenario }: CamadaRaioXEdu
             bg="#78350f"
             dotColor="#fcd34d"
             textColor="#fef3c7"
-            text="CO₂ 1.320 ppm · SEM FILTRO PM2.5"
+            text="CO₂ 1.340 ppm · SEM FILTRO PM2.5"
           />
         </g>
       )}
