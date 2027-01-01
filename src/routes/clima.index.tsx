@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowRight, CloudRain, MapPin, Search, Sun, Thermometer } from "lucide-react";
+import { GuiasRelacionados } from "@/components/clima/GuiasRelacionados";
 import { MapaZonasBrasil, TabelaComparativaZonas } from "@/components/clima/MapaZonasBrasil";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
@@ -606,6 +607,8 @@ function ExploradorClimaticoPage() {
             ))}
           </div>
         </section>
+
+        <GuiasRelacionados />
 
         {/* Crédito exigido pela licença dos dados */}
         <section

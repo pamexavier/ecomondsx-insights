@@ -219,20 +219,21 @@ function fonteChuvaTexto(est: EstacaoInmetResumo): string {
   return "medições do INMET de 2021–2025";
 }
 
+/** Começa por "Clima de <cidade>", que é como as pessoas buscam. */
 export function tituloCidade(m: MunicipioClima): string {
-  const base = `Clima e Zona Bioclimática de ${m.nome}-${m.uf}`;
-  const completo = `${base} | NBR 15220-3`;
-  return completo.length <= LIMITE_TITULO ? completo : base;
+  const base = `Clima de ${m.nome}-${m.uf}`;
+  const completo = `${base}: climograma e zona bioclimática`;
+  return completo.length <= LIMITE_TITULO ? completo : `${base}: climograma`;
 }
 
 export function descricaoCidade(m: MunicipioClima): string {
   const zona = obterZonaDoMunicipio(m);
   const est = obterEstacaoDoMunicipio(m);
-  const dados = `Média de ${formatarTempC(m.tempMediaAnual)}, umidade de ${formatarNumeroBr(m.umidadeMediaAnual, 0)}% e ${chuvaAnualTexto(est)} de chuva por ano.`;
+  const dados = `média de ${formatarTempC(m.tempMediaAnual)}, umidade de ${formatarNumeroBr(m.umidadeMediaAnual, 0)}% e ${chuvaAnualTexto(est)} de chuva por ano`;
+  const base = `Clima de ${m.nome}-${m.uf} mês a mês: ${dados}. Zona Bioclimática ${m.zonaCodigo}`;
   const nomeZona = zona ? ` (${minuscula(zona.nome)})` : "";
-  const base = `${m.nome}-${m.uf} fica na Zona ${m.zonaCodigo}${nomeZona}. ${dados}`;
-  const completa = `${base} Veja o climograma.`;
-  return completa.length <= LIMITE_DESCRICAO ? completa : base;
+  const opcoes = [`${base}${nomeZona}, NBR 15220-3.`, `${base}${nomeZona}.`, `${base}.`];
+  return opcoes.find((o) => o.length <= LIMITE_DESCRICAO) ?? `${base}.`;
 }
 
 export interface RecomendacaoCidade extends DiretrizItem {

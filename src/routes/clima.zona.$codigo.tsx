@@ -11,6 +11,7 @@ import {
   Wind,
 } from "lucide-react";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
+import { GuiasRelacionados } from "@/components/clima/GuiasRelacionados";
 import {
   AVISO_ZONA,
   CODIGOS_ZONA_ORDENADOS,
@@ -56,8 +57,13 @@ export const Route = createFileRoute("/clima/zona/$codigo")({
     }
     const { codigoUpper, zona, totalCidades } = loaderData;
     const canonicalUrl = `${SITE_ORIGIN}/clima/zona/${codigoUpper.toLowerCase()}`;
-    const title = `Zona Bioclimática ${zona.codigo} (${zona.nome}) — NBR 15220-3:2024, diretrizes e ${totalCidades} Cidades | EcomindsX`;
-    const description = `Guia completo da Zona Bioclimática ${zona.codigo} (${zona.nome}) pela ABNT NBR 15220-3:2024: estratégias de conforto térmico, desafios de verão e inverno, e lista dos ${totalCidades} municípios brasileiros nesta subzona.`;
+    const nomeZona = zona.nome.charAt(0).toLowerCase() + zona.nome.slice(1);
+    const tituloCompleto = `Zona Bioclimática ${zona.codigo} (${nomeZona}): diretrizes e cidades`;
+    const title =
+      tituloCompleto.length <= 65
+        ? tituloCompleto
+        : `Zona Bioclimática ${zona.codigo}: diretrizes e cidades`;
+    const description = `O que é a Zona Bioclimática ${zona.codigo} (${nomeZona}) da NBR 15220-3:2024, o que fazer no projeto no verão e no inverno, e a lista das ${totalCidades.toLocaleString("pt-BR")} cidades.`;
     return {
       meta: [
         { title },
@@ -449,6 +455,8 @@ function ZonaBioclimaticaPage() {
             </div>
           </div>
         </section>
+
+        <GuiasRelacionados />
 
         {/* Cross-linking entre as 12 subzonas */}
         <section className="space-y-3 border-t border-[#DCE2DD] pt-6">
