@@ -453,10 +453,10 @@ export default function FisicaAcusticaLab() {
                         : "border-[#DCE2DD] bg-white text-[#18221F] hover:border-[#255841]/55"
                     }`}
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs font-semibold">{item.nome}</span>
+                    <div className="space-y-0.5">
+                      <span className="block text-xs font-semibold">{item.nome}</span>
                       <span
-                        className={`shrink-0 font-mono text-[11px] ${
+                        className={`block font-mono text-[11px] ${
                           ativo ? "text-[#DCECE2]" : "text-[#55635D]"
                         }`}
                       >
