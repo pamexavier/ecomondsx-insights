@@ -188,6 +188,21 @@ export const NOMES_UFS: Record<string, string> = {
   TO: "Tocantins",
 };
 
+const UFS_MASCULINAS = new Set("AC AP AM CE DF ES MA PA PR PI RJ RN RS TO".split(" "));
+const UFS_FEMININAS = new Set(["BA", "PB"]);
+
+/** "do Ceará", "da Bahia", "de Minas Gerais". */
+export function doEstado(uf: string): string {
+  const artigo = UFS_MASCULINAS.has(uf) ? "do" : UFS_FEMININAS.has(uf) ? "da" : "de";
+  return `${artigo} ${NOMES_UFS[uf]}`;
+}
+
+/** "no Ceará", "na Bahia", "em Minas Gerais". */
+export function noEstado(uf: string): string {
+  const artigo = UFS_MASCULINAS.has(uf) ? "no" : UFS_FEMININAS.has(uf) ? "na" : "em";
+  return `${artigo} ${NOMES_UFS[uf]}`;
+}
+
 // ---------------------------------------------------------------------------
 // Formatação numérica pt-BR — fonte única para as rotas /clima* e a Ficha PDF
 // ---------------------------------------------------------------------------

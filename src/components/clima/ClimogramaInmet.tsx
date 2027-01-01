@@ -27,6 +27,8 @@ interface ClimogramaInmetProps {
   /** Aviso extra, mostrado junto do aviso de distância e altitude. */
   avisoExtra?: string | null;
   compactoPdf?: boolean;
+  /** Mostra também os 12 meses em tabela (páginas de cidade). */
+  mostrarTabela?: boolean;
 }
 
 export default function ClimogramaInmet({
@@ -37,6 +39,7 @@ export default function ClimogramaInmet({
   referenciaDistancia = null,
   avisoExtra = null,
   compactoPdf = false,
+  mostrarTabela = false,
 }: ClimogramaInmetProps) {
   const [mesAtivoIdx, setMesAtivoIdx] = useState<number>(0);
   const meses = estacao.meses;
@@ -423,7 +426,7 @@ export default function ClimogramaInmet({
             Climograma Real · {periodo}
           </span>
           <h2 className="mt-1 text-display text-xl font-semibold text-[#18221F] sm:text-2xl">
-            Temperatura, umidade e chuva mês a mês em {cidadeNome}
+            Climograma de {cidadeNome}: temperatura, umidade e chuva mês a mês
           </h2>
           <p className="mt-1 text-xs text-[#52605B]">
             Estação de referência:{" "}
@@ -651,6 +654,62 @@ export default function ClimogramaInmet({
       <p className="text-[11px] text-[#6B7570]">
         Toque ou passe o mouse sobre qualquer mês para inspecionar as médias mensais.
       </p>
+      {mostrarTabela && (
+        <details className="group rounded-2xl border border-[#E2EAE3] bg-[#F7FAF8]">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[#255841]">
+            Ver os 12 meses em tabela
+          </summary>
+          <div className="overflow-x-auto px-2 pb-3 sm:px-4">
+            <table className="w-full border-collapse text-right text-xs tabular-nums text-[#18221F] sm:text-sm">
+              <caption className="pb-2 text-left text-xs text-[#52605B]">
+                Médias mensais de referência para {cidadeNome} (fonte logo abaixo)
+              </caption>
+              <thead>
+                <tr className="border-b border-[#DCE4DF] text-[#52605B]">
+                  <th scope="col" className="px-1.5 py-2 text-left font-semibold">
+                    Mês
+                  </th>
+                  <th scope="col" className="px-1.5 py-2 font-semibold">
+                    Mín. (°C)
+                  </th>
+                  <th scope="col" className="px-1.5 py-2 font-semibold">
+                    Média (°C)
+                  </th>
+                  <th scope="col" className="px-1.5 py-2 font-semibold">
+                    Máx. (°C)
+                  </th>
+                  <th scope="col" className="px-1.5 py-2 font-semibold">
+                    Umidade
+                  </th>
+                  <th scope="col" className="px-1.5 py-2 font-semibold">
+                    Chuva (mm)
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {meses.map((m) => (
+                  <tr key={m.mes} className="border-b border-[#E6EDE8] last:border-0">
+                    <th scope="row" className="px-1.5 py-1.5 text-left font-medium">
+                      {m.mesNome}
+                      {m.temperaturaEstimada ? "*" : ""}
+                    </th>
+                    <td className="px-1.5 py-1.5">{formatarNumeroBr(m.tempMin, 1)}</td>
+                    <td className="px-1.5 py-1.5">{formatarNumeroBr(m.tempMedia, 1)}</td>
+                    <td className="px-1.5 py-1.5">{formatarNumeroBr(m.tempMax, 1)}</td>
+                    <td className="px-1.5 py-1.5">
+                      {m.umidadePct != null ? formatarUmidade(m.umidadePct, "%") : "—"}
+                    </td>
+                    <td className="px-1.5 py-1.5">
+                      {m.chuvaMm != null ? formatarNumeroBr(m.chuvaMm, 0) : "—"}
+                      {m.chuvaEstimada ? "†" : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       <p className="text-[11px] leading-snug text-[#52605B]">{fonteDados}</p>
       {notasEstimativas.map((nota) => (
         <p key={nota} className="text-[11px] leading-snug text-amber-800">

@@ -13,4 +13,15 @@ export default defineHandler((event) => {
     const target = `https://${CANONICAL_HOST}${url.pathname}${url.search}`;
     return Response.redirect(target, 301);
   }
+
+  // O Google achou páginas em http://, que respondiam iguais às de https://. O cabeçalho cf-visitor
+  // só existe atrás da Cloudflare, então a cópia local em http continua funcionando.
+  const metodo = event.req.method;
+  if (
+    hostHeader === CANONICAL_HOST &&
+    (metodo === "GET" || metodo === "HEAD") &&
+    /"scheme"\s*:\s*"http"/.test(event.req.headers.get("cf-visitor") ?? "")
+  ) {
+    return Response.redirect(`https://${CANONICAL_HOST}${url.pathname}${url.search}`, 301);
+  }
 });

@@ -2,10 +2,13 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Compass, MapPin, Search, Sun } from "lucide-react";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
+import { GuiasRelacionados } from "@/components/clima/GuiasRelacionados";
 import {
   CODIGOS_ZONA_ORDENADOS,
   corBadgeZona,
+  doEstado,
   MUNICIPIOS_BRASIL,
+  noEstado,
   NOMES_UFS,
   normalizarTexto,
   ZONAS_BIOCLIMATICAS,
@@ -32,6 +35,7 @@ export const Route = createFileRoute("/clima/estado/$uf")({
     return {
       ufUpper,
       nomeEstado,
+      doEstado: clima.doEstado(ufUpper),
       totalCidades: cidades.length,
       zonas: clima.CODIGOS_ZONA_ORDENADOS.filter((z) => presentes.has(z)).join(", "),
     };
@@ -45,10 +49,15 @@ export const Route = createFileRoute("/clima/estado/$uf")({
         ],
       };
     }
-    const { ufUpper, nomeEstado, totalCidades, zonas } = loaderData;
+    const { ufUpper, nomeEstado, doEstado: doNome, totalCidades, zonas } = loaderData;
     const canonicalUrl = `${SITE_ORIGIN}/clima/estado/${ufUpper.toLowerCase()}`;
-    const title = `Zoneamento Bioclimático de ${nomeEstado} (${ufUpper}) — ${totalCidades} Municípios · NBR 15220-3:2024 | EcomindsX`;
-    const description = `Consulte a Zona Bioclimática (ABNT NBR 15220-3:2024) de todos os ${totalCidades} municípios de ${nomeEstado} (${ufUpper}). Subzonas presentes: ${zonas}. Climogramas reais do INMET e diretrizes construtivas.`;
+    const umaCidade = totalCidades === 1;
+    const title = umaCidade
+      ? `Zona bioclimática ${doNome} (${ufUpper}) pela NBR 15220-3`
+      : `Zonas bioclimáticas ${doNome} (${ufUpper}) por município`;
+    const description = umaCidade
+      ? `A zona bioclimática ${doNome} é a ${zonas}, pela NBR 15220-3:2024. Veja as diretrizes de projeto e abra o climograma.`
+      : `Veja a zona bioclimática dos ${totalCidades} municípios ${doNome} (${zonas}), pela NBR 15220-3:2024, e abra o climograma de cada cidade.`;
     return {
       meta: [
         { title },
@@ -207,16 +216,18 @@ function EstadoClimaPage() {
         {/* Masthead */}
         <header className="border-b-2 border-[#18221F] pb-6 sm:pb-8 space-y-4">
           <p className="font-mono text-[11px] font-medium text-[#255841]">
-            ABNT NBR 15220-3:2024 · Todos os {cidades.length} municípios de {nomeEstado}
+            ABNT NBR 15220-3:2024 · {cidades.length}{" "}
+            {cidades.length === 1 ? "município" : "municípios"}
           </p>
           <h1 className="text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
-            Zoneamento Bioclimático de {nomeEstado} ({ufUpper})
+            {cidades.length === 1 ? "Zona bioclimática" : "Zonas bioclimáticas"} {doEstado(ufUpper)}{" "}
+            ({ufUpper})
           </h1>
           <p className="max-w-3xl text-sm leading-relaxed text-[#4A5853] sm:text-base">
             Consulte a classificação oficial da{" "}
             <strong className="font-semibold text-[#18221F]">ABNT NBR 15220-3:2024</strong>,
-            climograma real do INMET, risco de mofo e diretrizes construtivas de cada município de{" "}
-            {nomeEstado}.
+            climograma real do INMET, risco de mofo e diretrizes construtivas de cada município{" "}
+            {doEstado(ufUpper)}.
             {capital && (
               <>
                 {" "}
@@ -238,7 +249,7 @@ function EstadoClimaPage() {
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[#255841]">
-              Subzonas Bioclimáticas presentes em {nomeEstado}
+              Subzonas bioclimáticas presentes {noEstado(ufUpper)}
             </h2>
             {zonaFiltro && (
               <button
@@ -304,7 +315,7 @@ function EstadoClimaPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-display text-2xl font-medium text-[#18221F]">
-                Todos os municípios de {nomeEstado} ({cidadesFiltradas.length})
+                Todos os municípios {doEstado(ufUpper)} ({cidadesFiltradas.length})
               </h2>
               <p className="text-xs text-[#55635D]">
                 Clique em qualquer cidade para abrir o climograma INMET, a zona da NBR 15220-3:2024
@@ -362,7 +373,7 @@ function EstadoClimaPage() {
             <div className="max-w-2xl">
               <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#255841]">
                 <Sun className="size-3.5" />
-                Projetando ou construindo em {nomeEstado}?
+                Projetando ou construindo {noEstado(ufUpper)}?
               </p>
               <h2 className="mt-1.5 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
                 Leve o diagnóstico solar 3D e o relatório bioclimático para o seu terreno
@@ -392,6 +403,8 @@ function EstadoClimaPage() {
             </div>
           </div>
         </section>
+
+        <GuiasRelacionados />
 
         {/* Cross-linking para outros estados */}
         <section className="space-y-3 border-t border-[#DCE2DD] pt-6">

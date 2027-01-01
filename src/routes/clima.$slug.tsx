@@ -16,6 +16,7 @@ import {
   Wind,
 } from "lucide-react";
 import ClimogramaInmet from "@/components/clima/ClimogramaInmet";
+import { GuiasRelacionados } from "@/components/clima/GuiasRelacionados";
 import DiaTipico from "@/components/clima/DiaTipico";
 import { ModalFichaClimaticaPDF } from "@/components/clima/ModalFichaClimaticaPDF";
 import VentosDominantesInmet from "@/components/clima/VentosDominantesInmet";
@@ -30,9 +31,11 @@ import {
   ESTACOES_INMET,
   extremosMediosDaCidade,
   corBadgeZona,
+  doEstado,
   formatarDistanciaComAlvo,
   listarMesmaZonaOutrosEstados,
   listarVizinhasDoEstado,
+  noEstado,
   NOMES_UFS,
   obterDiretrizesDaSubzona,
   obterEstacaoDoMunicipio,
@@ -265,7 +268,7 @@ function CidadeClimaPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h1 className="text-display text-3xl font-medium leading-[1.08] tracking-tight text-[#18221F] sm:text-5xl">
-                Clima real e Zoneamento Bioclimático de {m.nome} ({m.uf})
+                Clima de {m.nome} ({m.uf}): climograma e zona bioclimática
               </h1>
               {zona && (
                 <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#4A5853] sm:text-base">
@@ -422,6 +425,7 @@ function CidadeClimaPage() {
           altitudeLocalM={m.altitude}
           referenciaDistancia={{ lat: m.latitude, lng: m.longitude, alvo: "cidade" }}
           avisoExtra={avisoMedicaoDiferenteDaBase(estacao, m)}
+          mostrarTabela
         />
 
         <DiaTipico
@@ -741,19 +745,21 @@ function CidadeClimaPage() {
           </div>
         </section>
 
+        <GuiasRelacionados />
+
         {/* Cross-linking SEO: Outras cidades do mesmo Estado */}
         {vizinhas.length > 0 && (
           <section className="space-y-3 border-t border-[#DCE2DD] pt-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-mono text-[11px] font-medium text-[#255841]">
-                Municípios próximos em {NOMES_UFS[m.uf]} ({m.uf})
+                Municípios próximos {noEstado(m.uf)} ({m.uf})
               </h2>
               <Link
                 to="/clima/estado/$uf"
                 params={{ uf: m.uf.toLowerCase() }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#255841] hover:underline"
               >
-                Ver todos os municípios de {NOMES_UFS[m.uf]}
+                Ver todos os municípios {doEstado(m.uf)}
                 <ArrowRight className="size-3.5" />
               </Link>
             </div>
