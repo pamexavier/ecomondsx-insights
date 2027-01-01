@@ -2,9 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   avisarEquipe,
-  linkWhatsappDoContato,
+  linhasDoContato,
   type EvolutionEnv,
 } from "@/lib/aviso-whatsapp";
+import { lerContato } from "@/lib/contato";
 import { ERRO_LIMITE, extrairIp, limiteLeads } from "@/lib/limite-requisicoes";
 
 const SUPABASE_URL_FALLBACK = "https://grcayroeyqsmoahaagbh.supabase.co";
@@ -65,7 +66,7 @@ export const Route = createFileRoute("/api/capturar-lead")({
         }
 
         const nome = limparTexto(body.nome, 120);
-        const contato = limparTexto(body.contato, 160);
+        const contato = lerContato(body);
         const perfilRaw = limparTexto(body.perfil, 30).toLowerCase();
         const perfil = PERFIS_VALIDOS.has(perfilRaw) ? perfilRaw : "outro";
         const cidadeSlug = limparTexto(body.cidadeSlug, 120);
@@ -74,9 +75,9 @@ export const Route = createFileRoute("/api/capturar-lead")({
         const zonaCodigo = limparTexto(body.zonaCodigo, 10).toUpperCase();
         const origemUrl = limparTexto(body.origemUrl, 240) || null;
 
-        if (nome.length < 2 || contato.length < 5) {
+        if (nome.length < 2 || !contato) {
           return jsonResponse(
-            { ok: false, erro: "Informe seu nome e WhatsApp ou e-mail." },
+            { ok: false, erro: "Informe seu nome e um e-mail válido." },
             400,
           );
         }
@@ -106,7 +107,7 @@ export const Route = createFileRoute("/api/capturar-lead")({
 
           const { error } = await db.from("leads_ficha_climatica").insert({
             nome,
-            contato,
+            contato: contato.texto,
             perfil,
             cidade_slug: cidadeSlug || "desconhecida",
             cidade_nome: cidadeNome || "Não informada",
@@ -128,14 +129,12 @@ export const Route = createFileRoute("/api/capturar-lead")({
           }
 
           // A falha no aviso não invalida o contato, que já está salvo.
-          const chamar = linkWhatsappDoContato(contato);
           await avisarEquipe(
             env,
             [
               `🌦️ *Novo contato — Ficha climática em PDF*`,
               `👤 *Nome:* ${nome}`,
-              `📱 *Contato:* ${contato}`,
-              chamar ? `💬 *Chamar:* ${chamar}` : null,
+              ...linhasDoContato(contato),
               `🧰 *Perfil:* ${perfil}`,
               `📍 *Cidade:* ${cidadeNome || "Não informada"}/${uf || "--"}${zonaCodigo ? ` (Zona ${zonaCodigo})` : ""}`,
             ],

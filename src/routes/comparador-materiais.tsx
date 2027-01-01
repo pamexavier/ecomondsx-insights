@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { SeletorMateriais, type Material } from "@/components/SeletorMateriais";
+import { erroNoContato, formatarTelefone } from "@/lib/contato";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -90,14 +91,6 @@ const DUELOS_POPULARES: readonly DueloPreset[] = [
 const CAMPOS_CATALOGO_PUBLICO =
   "id, codigo_material, categoria, subcategoria, nome_simples, nome_material, fabricante, linha_modelo, composicao_exata, espessura_mm, u_w_m2k, ct_kj_m2k, fs_fator_solar, tl_luz_visivel_pct, rw_acustico_db, faixa_custo, onde_brilha, onde_pega, norma_referencia, fonte_documento, pagina_ou_tabela, status_revisao";
 
-function formatarTelefone(valor: string): string {
-  const d = valor.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").slice(0, 11);
-  if (d.length <= 2) return d;
-  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  const corte = d.length === 11 ? 7 : 6;
-  return `(${d.slice(0, 2)}) ${d.slice(2, corte)}-${d.slice(corte)}`;
-}
-
 function ComparadorMateriaisPage() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
@@ -115,8 +108,9 @@ function ComparadorMateriaisPage() {
   const [climateError, setClimateError] = useState("");
   const [form, setForm] = useState({
     nome: "",
-    whatsapp: "",
     email: "",
+    aceitaWhatsapp: false,
+    whatsapp: "",
     orientacao: "",
     consentimento: false,
   });
@@ -335,9 +329,9 @@ function ComparadorMateriaisPage() {
       setSubmitError("Escolha a cidade na lista que aparece ao digitar.");
       return;
     }
-    const telefone = form.whatsapp.replace(/\D/g, "");
-    if (telefone.length < 10) {
-      setSubmitError("Informe o WhatsApp com DDD.");
+    const erroContato = erroNoContato(form);
+    if (erroContato) {
+      setSubmitError(erroContato);
       return;
     }
     setSubmitting(true);
@@ -348,7 +342,9 @@ function ComparadorMateriaisPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nome: form.nome.trim(),
-          contato: [formatarTelefone(form.whatsapp), form.email.trim()].filter(Boolean).join(" · "),
+          email: form.email.trim(),
+          aceitaWhatsapp: form.aceitaWhatsapp,
+          whatsapp: form.aceitaWhatsapp ? form.whatsapp : "",
           municipio_id: selectedCity.id,
           cidade_nome: selectedCity.nome,
           uf: selectedCity.uf,
@@ -1147,7 +1143,7 @@ function ComparadorMateriaisPage() {
                 </h2>
                 <p className="mt-4 max-w-2xl text-sm leading-6 text-[#526157]">
                   Tudo o que está na tela, em um PDF A4 com as fontes de cada dado. É gratuito: pedimos
-                  só o seu contato.
+                  só o seu nome, e-mail e cidade.
                 </p>
                 <div className="mt-6 grid gap-2 sm:grid-cols-2">
                   {[
@@ -1263,23 +1259,9 @@ function ComparadorMateriaisPage() {
                     />
                   </label>
                   <label className="text-xs font-semibold">
-                    WhatsApp com DDD
+                    E-mail
                     <input
                       required
-                      type="tel"
-                      inputMode="tel"
-                      value={form.whatsapp}
-                      onChange={(e) =>
-                        setForm({ ...form, whatsapp: formatarTelefone(e.target.value) })
-                      }
-                      placeholder="(51) 99999-9999"
-                      className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-base sm:text-sm"
-                      autoComplete="tel-national"
-                    />
-                  </label>
-                  <label className="text-xs font-semibold">
-                    E-mail <span className="font-normal text-[#68756d]">(opcional)</span>
-                    <input
                       type="email"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -1287,6 +1269,32 @@ function ComparadorMateriaisPage() {
                       autoComplete="email"
                     />
                   </label>
+                  <div>
+                    <label className="flex items-center gap-2 text-xs text-[#526157]">
+                      <input
+                        type="checkbox"
+                        checked={form.aceitaWhatsapp}
+                        onChange={(e) => setForm({ ...form, aceitaWhatsapp: e.target.checked })}
+                        className="size-4 shrink-0 accent-[#256a4a]"
+                      />
+                      Pode me chamar no WhatsApp (opcional)
+                    </label>
+                    {form.aceitaWhatsapp && (
+                      <input
+                        required
+                        type="tel"
+                        inputMode="tel"
+                        aria-label="WhatsApp com DDD"
+                        value={form.whatsapp}
+                        onChange={(e) =>
+                          setForm({ ...form, whatsapp: formatarTelefone(e.target.value) })
+                        }
+                        placeholder="(51) 99999-9999"
+                        className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-3 text-base sm:text-sm"
+                        autoComplete="tel-national"
+                      />
+                    )}
+                  </div>
                   <label className="text-xs font-semibold">
                     Cidade/UF da obra
                     <div className="relative mt-1.5">
@@ -1341,8 +1349,8 @@ function ComparadorMateriaisPage() {
                       className="mt-0.5 size-4 shrink-0 accent-[#256a4a]"
                     />
                     <span>
-                      Autorizo a EcomindsX a guardar meu contato e falar comigo sobre este
-                      comparativo. Leia a{" "}
+                      Autorizo a EcomindsX a guardar meu contato e falar comigo por e-mail
+                      sobre este comparativo. Leia a{" "}
                       <Link
                         to="/privacidade"
                         target="_blank"
