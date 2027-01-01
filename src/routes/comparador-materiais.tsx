@@ -25,6 +25,7 @@ import { erroNoContato, formatarTelefone } from "@/lib/contato";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
+  AVISO_FAIXA_CUSTO,
   EXPLICACAO_NOTA,
   exportarDossiePdfAvancado,
   formatarMetrica,
@@ -1042,6 +1043,11 @@ function ComparadorMateriaisPage() {
                       <p className="mt-3 rounded-xl border border-[#e8eee8] px-4 py-3 text-sm">
                         <strong>Faixa de custo:</strong>{" "}
                         {textoCampo(material, "faixa_custo") || "N/D na fonte"}
+                        {textoCampo(material, "faixa_custo") && (
+                          <span className="mt-1 block text-xs text-[#526157]">
+                            {AVISO_FAIXA_CUSTO}
+                          </span>
+                        )}
                       </p>
                       <details className="mt-4 rounded-xl border border-[#dce5dd] p-4">
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-[#1b4332]">

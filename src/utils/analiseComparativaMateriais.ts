@@ -299,6 +299,9 @@ export function exigenciaDoClima(tempMinInverno: number, tempMaxVerao: number): 
 
 /** Diferença relativa até a qual dois valores são tratados como iguais (critério do Vector-X). */
 const MARGEM_EMPATE = 0.05;
+
+export const AVISO_FAIXA_CUSTO =
+  "Indicação geral, sem tabela de preços como fonte. Peça orçamento na sua cidade.";
 /** Abaixo disto (kJ/m²K) a inércia é irrelevante na prática (critério do Vector-X, não da norma). */
 const CT_MUITO_BAIXA = 50;
 
@@ -497,9 +500,9 @@ export function gerarDossieComparativo(
       : 10;
 
   if (categoria === "Vidros" && fsA !== null && fsB !== null) {
-    // Radiação incidente em fachada ensolarada: 600 W/m² (4 m² de janela típica)
+    // Pico de sol na fachada em céu limpo, 4 m² de janela típica. O Leste de manhã espelha o Oeste à tarde.
     const areaJanela = 4;
-    const radIncidente = orientacao === "Sul" ? 200 : orientacao === "Oeste" ? 680 : 560;
+    const radIncidente = orientacao === "Sul" ? 200 : orientacao === "Oeste" || orientacao === "Leste" ? 680 : 560;
     const wattsA = Math.round(fsA * radIncidente * areaJanela);
     const wattsB = Math.round(fsB * radIncidente * areaJanela);
     const btuDiff = Math.round(Math.abs(wattsA - wattsB) * 3.412);
@@ -520,7 +523,7 @@ export function gerarDossieComparativo(
           ? "Carga solar equivalente"
           : `Vence ${venc} · -${reducaoPct}% de calor (~${formatarNumeroBr(btuDiff, 0)} BTU/h a menos no AC)`,
       explicacao:
-        "Quanto menos Watts solares atravessam o vidro, menor o esforço do ar-condicionado nos horários de pico.",
+        "Quanto menos Watts solares atravessam o vidro, menor o esforço do ar-condicionado nos horários de pico. O sol usado aqui é um valor arredondado de céu limpo: muda com o mês e a cidade.",
       vencedor: venc,
     });
 
@@ -901,10 +904,10 @@ export function gerarDossieComparativo(
   const custoA = textoCampo(a, "faixa_custo");
   const custoB = textoCampo(b, "faixa_custo");
   if (custoA && custoA === custoB) {
-    emComum.push(`Faixa de custo: ${custoA}`);
+    emComum.push(`Faixa de custo: ${custoA} (indicação geral, sem fonte de preços)`);
   } else {
-    if (custoA) quandoEscolherA.push(`Faixa de custo: ${custoA}`);
-    if (custoB) quandoEscolherB.push(`Faixa de custo: ${custoB}`);
+    if (custoA) quandoEscolherA.push(`Faixa de custo: ${custoA} (indicação geral, sem fonte de preços)`);
+    if (custoB) quandoEscolherB.push(`Faixa de custo: ${custoB} (indicação geral, sem fonte de preços)`);
   }
 
   const usoInterno = "Paredes dentro de casa, como a divisória entre dois cômodos";
@@ -1373,7 +1376,12 @@ export function exportarDossiePdfAvancado(
       ["Composição exata", textoCampo(material, "composicao_exata") || "N/D na fonte"],
       ["Onde brilha", textoCampo(material, "onde_brilha") || "N/D na fonte"],
       ["Onde pega / pontos de atenção", textoCampo(material, "onde_pega") || "N/D na fonte"],
-      ["Faixa de custo", textoCampo(material, "faixa_custo") || "N/D na fonte"],
+      [
+        "Faixa de custo",
+        textoCampo(material, "faixa_custo")
+          ? `${textoCampo(material, "faixa_custo")}. ${AVISO_FAIXA_CUSTO}`
+          : "N/D na fonte",
+      ],
       ["Normas técnicas de referência", refLimpa.normas],
       ["Origem dos dados técnicos", refLimpa.origemEnsaio],
     ];

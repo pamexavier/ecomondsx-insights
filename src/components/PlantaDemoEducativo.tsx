@@ -169,8 +169,8 @@ const GLASS_DATA = {
     verdict: 'Deixa entrar 85% da radiação solar (578,0 W/m²). Na fachada Oeste, a carga solar esmaga a condução e transforma a sala em estufa.'
   },
   B: {
-    name: 'B · Fumê escuro 6 mm', fs: 0.58, tl: 0.22, u: 5.7,
-    verdict: 'Mito da "caverna quente" (LSG = 0,38): corta 78% da luz natural obrigando a acender lâmpadas de dia, mas ainda deixa entrar 58% do calor solar.'
+    name: 'B · Fumê cinza 6 mm', fs: 0.59, tl: 0.44, u: 5.7,
+    verdict: 'Mito da "caverna quente" (LSG = 0,75): corta 56% da luz natural, mas ainda deixa entrar 59% do calor solar.'
   },
   C: {
     name: 'C · Controle Solar Laminado 4+4 mm', fs: VIDROS.controle.fs, tl: VIDROS.controle.tv, u: VIDROS.controle.u,
@@ -804,7 +804,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <label className="block">Orientação deste ambiente: {direcao(azimuteSala)} · {azimuteSala}°{semNorte && " (suposta no cálculo)"}<input type="range" min="0" max="359" value={azimuteSala} onChange={(e) => editar({ azimute: girar(Number(e.currentTarget.value) - giro) })} className="w-full accent-[#255841]" /></label>
               <label className="block">Vidro na fachada: {premissa.percentualVidro}%<input type="range" min="0" max="80" value={premissa.percentualVidro} onChange={(e) => editar({ percentualVidro: Number(e.currentTarget.value) })} className="w-full accent-[#255841]" /></label>
               <label className="block">Proteção solar externa: {premissa.brise}%<input type="range" min="0" max="90" step="5" value={premissa.brise} onChange={(e) => editar({ brise: Number(e.currentTarget.value) })} className="w-full accent-[#255841]" /></label>
-              <p className="text-[10.5px] text-[#7A8883]">Modelo educativo simplificado para comparação de cenários.</p>
+              <p className="text-[10.5px] text-[#7A8883]">Modelo educativo simplificado para comparação de cenários. O sol é um valor arredondado de céu limpo, que muda com o mês e a cidade.</p>
             </div>
           </details>
 

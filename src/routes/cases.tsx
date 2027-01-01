@@ -136,9 +136,9 @@ const REFERENCIAS_AUDITAVEIS = [
       "Propriedades ópticas e térmicas de envidraçamentos (fichas técnicas Cebrace Cool Lite KNT 155 e Saint-Gobain Cool-Lite SKN 165).",
   },
   {
-    codigo: "ABNT NBR 17037:2023 & NBR 16401-3:2022",
+    codigo: "ABNT NBR 17037:2023 & NBR 16401-3",
     detalhe:
-      "Qualidade do ar interior vigente no Brasil (ΔCO₂ ≤ 700 ppm acima do ar externo, PM2,5 ≤ 25 µg/m³; substitui a revogada ANVISA RE nº 09/2003).",
+      "Qualidade do ar interior vigente no Brasil (ΔCO₂ ≤ 700 ppm acima do ar externo, PM2,5 ≤ 25 µg/m³; substitui a revogada ANVISA RE nº 09/2003). Limites consultados em resumos publicados, não no texto da norma.",
   },
   {
     codigo: "WELL Building Standard v2 (IWBI)",
