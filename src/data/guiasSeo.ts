@@ -122,7 +122,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
             ],
             [
               "Sul",
-              "Pouco ou nenhum sol direto no inverno (em latitudes ao sul do Trópico); no verão, apenas no início da manhã e no fim da tarde",
+              "Pouco ou nenhum sol direto no inverno (em latitudes ao sul do Trópico); no verão, só no início da manhã e no fim da tarde. Ao norte do Trópico (Brasília, Salvador, Recife), bate sol no Sul durante o dia em parte do verão",
               "Mais fresca em regiões muito quentes (Zonas 5 e 6)",
               "No Sul e Sudeste, maior risco de parede fria, condensação e mofo em dormitórios",
             ],

@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { AMBIENTE_VENTILACAO, trocasDeArPorHora } from "@/lib/ventilacaoNatural";
 
 type EstrategiaVentId = "unilateral" | "cruzada" | "chamine";
 
@@ -18,7 +19,7 @@ const ESTRATEGIAS_VENT: Record<
     titulo: "Janela em 1 parede só",
     subtitulo: "Ar entra e não tem por onde sair",
     fatorVelocidade: 0.08,
-    alcanceLabel: "~1,5× altura da janela",
+    alcanceLabel: "Até ~2,5× o pé-direito",
     estado: "critico",
     resumo:
       "Sem abertura de saída, o ar cria um bolsão de pressão dentro do ambiente e trava. A brisa morre perto da janela e o fundo segue abafado.",
@@ -29,7 +30,7 @@ const ESTRATEGIAS_VENT: Record<
     titulo: "Ventilação cruzada",
     subtitulo: "Pressão (+) de um lado e sucção (−) no outro",
     fatorVelocidade: 0.42,
-    alcanceLabel: "Todo o ambiente (até 5× altura)",
+    alcanceLabel: "Todo o ambiente (até 5× o pé-direito)",
     estado: "ideal",
     resumo:
       "Com aberturas em paredes opostas ou adjacentes, o barlavento (+) empurra o ar e o sotavento (−) suga para fora, renovando todo o volume.",
@@ -68,13 +69,7 @@ export default function FisicaVentilacaoLab() {
       ? Math.max(velChamineMs, ventoExternoMs * 0.18 + velChamineMs * 0.7)
       : ventoExternoMs * cfg.fatorVelocidade;
 
-  // ACH ilustrativo (quarto ~45 m³, abertura útil ~0,6 m²)
-  const achEstimado =
-    estrategia === "unilateral"
-      ? Math.max(0.4, Number((0.4 + ventoExternoMs * 0.35).toFixed(1)))
-      : estrategia === "cruzada"
-        ? Number((1.2 + ventoExternoMs * 2.8).toFixed(1))
-        : Number((1.4 + velChamineMs * 5.2 + ventoExternoMs * 0.6).toFixed(1));
+  const achEstimado = trocasDeArPorHora(estrategia, ventoExternoMs, deltaTInternoExterno);
 
   // Alívio fisiológico de sensação térmica pelo movimento do ar (ASHRAE 55 / Givoni)
   const alivioSensacaoC =
@@ -414,9 +409,9 @@ export default function FisicaVentilacaoLab() {
                 </dd>
               </div>
               <div className="px-3 py-3 sm:px-4">
-                <dt className="text-[11px] text-[#55635D]">Renovações / hora</dt>
+                <dt className="text-[11px] text-[#55635D]">Trocas de ar</dt>
                 <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#18221F] sm:text-lg">
-                  {fmt(achEstimado)} ACH
+                  {achEstimado >= 10 ? Math.round(achEstimado) : fmt(achEstimado)} por hora
                 </dd>
               </div>
               <div className="px-3 py-3 sm:px-4">
@@ -535,9 +530,10 @@ export default function FisicaVentilacaoLab() {
       {/* Nota normativa */}
       <p className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAEDE8] pt-3 text-xs text-[#55635D]">
         <span>
-          Estimativa didática de fluxo natural e alívio fisiológico por velocidade do ar (Givoni).
+          Estimativa para janelas abertas: quarto de {AMBIENTE_VENTILACAO.volumeM3} m³, {fmt(AMBIENTE_VENTILACAO.areaAberturaM2)} m²
+          livres em cada abertura e casa com vizinhos. Na chaminé, conta só a diferença de calor. Alívio na pele: Givoni.
         </span>
-        <span className="font-mono text-[#255841]">ASHRAE 55 · ABNT NBR 15220</span>
+        <span className="font-mono text-[#255841]">BS 5925 · CIBSE AM10 · ASHRAE 55</span>
       </p>
     </div>
   );

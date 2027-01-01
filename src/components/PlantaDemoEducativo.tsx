@@ -169,8 +169,8 @@ const GLASS_DATA = {
     verdict: 'Deixa entrar 85% da radiação solar (578,0 W/m²). Na fachada Oeste, a carga solar esmaga a condução e transforma a sala em estufa.'
   },
   B: {
-    name: 'B · Fumê escuro 6 mm', fs: 0.58, tl: 0.22, u: 5.7,
-    verdict: 'Mito da "caverna quente" (LSG = 0,38): corta 78% da luz natural obrigando a acender lâmpadas de dia, mas ainda deixa entrar 58% do calor solar.'
+    name: 'B · Fumê cinza 6 mm', fs: 0.59, tl: 0.44, u: 5.7,
+    verdict: 'Mito da "caverna quente" (LSG = 0,75): corta 56% da luz natural, mas ainda deixa entrar 59% do calor solar.'
   },
   C: {
     name: 'C · Controle Solar Laminado 4+4 mm', fs: VIDROS.controle.fs, tl: VIDROS.controle.tv, u: VIDROS.controle.u,

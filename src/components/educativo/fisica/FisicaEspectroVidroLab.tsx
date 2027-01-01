@@ -46,7 +46,7 @@ const CONFIG_ESPECTRO: Record<
     fsEfetivo: "0,36",
     estado: "bom",
     resumo:
-      "Camadas metálicas Low-E barram mais de 99% do UV e quase todo o infravermelho, preservando 64% da luz natural.",
+      "As camadas metálicas Low-E barram a maior parte do infravermelho e deixam passar 64% da luz natural. Com uma das chapas laminada (PVB), o conjunto barra mais de 99% do UV.",
   },
   brise: {
     label: "Seletivo + brise externo",

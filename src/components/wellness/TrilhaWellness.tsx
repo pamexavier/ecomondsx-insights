@@ -1925,7 +1925,8 @@ function SimuladorVoc({
         <div>
           <p className="text-sm font-semibold text-foreground">Diluição relativa ao longo do tempo</p>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Compare o cenário selecionado com a referência fechada de 0,5 trocas de ar por hora.
+            Compare o cenário selecionado com a referência fechada de 0,5 trocas de ar por hora. As faixas são de janela
+            entreaberta; escancarada, a troca é bem maior.
           </p>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-muted-foreground" aria-label="Legenda do gráfico de diluição">

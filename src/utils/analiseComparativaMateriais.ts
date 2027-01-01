@@ -497,9 +497,9 @@ export function gerarDossieComparativo(
       : 10;
 
   if (categoria === "Vidros" && fsA !== null && fsB !== null) {
-    // Radiação incidente em fachada ensolarada: 600 W/m² (4 m² de janela típica)
+    // Pico de sol na fachada em céu limpo, 4 m² de janela típica. O Leste de manhã espelha o Oeste à tarde.
     const areaJanela = 4;
-    const radIncidente = orientacao === "Sul" ? 200 : orientacao === "Oeste" ? 680 : 560;
+    const radIncidente = orientacao === "Sul" ? 200 : orientacao === "Oeste" || orientacao === "Leste" ? 680 : 560;
     const wattsA = Math.round(fsA * radIncidente * areaJanela);
     const wattsB = Math.round(fsB * radIncidente * areaJanela);
     const btuDiff = Math.round(Math.abs(wattsA - wattsB) * 3.412);

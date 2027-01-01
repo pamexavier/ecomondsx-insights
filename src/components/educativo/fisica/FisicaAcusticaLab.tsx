@@ -3,27 +3,31 @@ import { useId, useState } from "react";
 type VidroAcusticoId = "comum4" | "laminado8" | "duplo41";
 type FrestaId = "vedada" | "fresta2mm" | "entreaberta";
 
+/**
+ * Tabela Pilkington Optiphon (EN 12758). `Rw` é o índice de laboratório; `transitoDb` é Rw + Ctr, o valor
+ * corrigido para ruído de trânsito, usado na conta.
+ */
 const VIDROS_ACUSTICOS: Record<
   VidroAcusticoId,
-  { nome: string; sub: string; rwDb: number; detalhe: string }
+  { nome: string; sub: string; transitoDb: number; detalhe: string }
 > = {
   comum4: {
     nome: "Vidro comum 4 mm",
-    sub: "Rw 26 dB",
-    rwDb: 26,
+    sub: "Rw 29 · contra trânsito, 26 dB",
+    transitoDb: 26,
     detalhe: "Lâmina fina vibra fácil com ruído de trânsito e buzinas.",
   },
   laminado8: {
-    nome: "Laminado acústico 8 mm",
-    sub: "Rw 34 dB",
-    rwDb: 34,
+    nome: "Laminado acústico 8,8 mm",
+    sub: "Rw 37 · contra trânsito, 35 dB",
+    transitoDb: 35,
     detalhe: "Película PVB acústica amortece a vibração sonora do vidro.",
   },
   duplo41: {
-    nome: "Duplo assimétrico (insulado)",
-    sub: "Rw 41 dB",
-    rwDb: 41,
-    detalhe: "Espessuras diferentes + câmara de ar quebram graves e agudos.",
+    nome: "Duplo acústico 10 + 20 + 8,8 mm",
+    sub: "Rw 46 · contra trânsito, 40 dB",
+    transitoDb: 40,
+    detalhe: "Chapas grossas e diferentes + câmara larga seguram melhor os graves.",
   },
 };
 
@@ -71,8 +75,8 @@ export default function FisicaAcusticaLab() {
   const infoVidro = VIDROS_ACUSTICOS[vidro];
   const infoFresta = FRESTAS[fresta];
 
-  const rwEfetivo = calcularRwComposto(infoVidro.rwDb, infoFresta.fracaoAreaAberta);
-  const perdaPorFrestaDb = Math.max(0, infoVidro.rwDb - rwEfetivo);
+  const rwEfetivo = calcularRwComposto(infoVidro.transitoDb, infoFresta.fracaoAreaAberta);
+  const perdaPorFrestaDb = Math.max(0, infoVidro.transitoDb - rwEfetivo);
   const ruidoInternoDb = Math.max(22, Math.round(ruidoExternoDb - rwEfetivo));
 
   // Percepção humana logarítmica: cada −10 dB reduz a sensação subjetiva de volume pela metade
@@ -100,7 +104,10 @@ export default function FisicaAcusticaLab() {
             text: "text-[#7A5412]",
             box: "border-[#E6D6B5] bg-[#FBF7EC]",
             selo: "Atenção (36 a 45 dB)",
-            titulo: "Aceitável para salas de estar, mas acima do ideal para sono profundo.",
+            titulo:
+              ruidoInternoDb <= 40
+                ? "Dentro da NBR 10152 para salas de estar (até 40 dB), mas acima do indicado para dormir."
+                : "Acima do que a NBR 10152 indica para salas (40 dB) e para quartos (35 dB).",
           }
         : {
             dot: "bg-[#A84432]",
@@ -513,7 +520,8 @@ export default function FisicaAcusticaLab() {
       {/* Nota normativa */}
       <p className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAEDE8] pt-3 text-xs text-[#55635D]">
         <span>
-          Lei da área acústica para frestas; cada −10 dB reduz pela metade o volume percebido.
+          Isolamento contra ruído de trânsito (Rw + Ctr, EN 12758), só do vidro: na obra, o caixilho costuma tirar mais
+          alguns dB. Cada −10 dB reduz pela metade o volume percebido.
         </span>
         <span className="font-mono text-[#255841]">ABNT NBR 10152 · NBR 15575</span>
       </p>

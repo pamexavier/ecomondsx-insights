@@ -127,7 +127,7 @@ export default function FisicaCondensacaoLab() {
   const yOrv = yTemp(orvalhoC);
   // Temperatura na interface estrutura/isolante (quando isolada, quase toda a queda fica no isolante)
   const tInterfaceIsolante =
-    tempExternaC + (tempCantoC - tempExternaC) * (parede === "isolada" ? 0.24 : 1);
+    tempExternaC + (tempCantoC - tempExternaC) * (parede === "isolada" ? 0.27 : 1);
   const yInterface = yTemp(tInterfaceIsolante);
 
   const pontosCurvaTermica =

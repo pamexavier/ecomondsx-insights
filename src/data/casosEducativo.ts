@@ -1253,7 +1253,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         metricas: [
           {
             label: "CO₂ após 2h",
-            valor: "1.320 ppm",
+            valor: "1.340 ppm",
             detalhe: "Fresta unilateral sem fluxo cruzado dilui pouco",
             badge: "Ainda elevado",
             barraPct: 68,
@@ -1285,7 +1285,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         hotspots: {
           ar: {
             titulo: "Fresta unilateral sem pressão diferencial",
-            valor: "CO₂ ainda em 1.320 ppm",
+            valor: "CO₂ ainda em 1.340 ppm",
             texto:
               "Sem outra abertura oposta ou ventilação mecânica, a troca de ar é errática — e você acaba fechando a janela toda vez que entra em reunião por causa do ruído.",
             severidade: "alerta",
@@ -1418,7 +1418,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
           cenarioId: "paliativo",
           celulas: [
             { texto: "02. Fresta unilateral + dimmer", destaque: true },
-            { texto: "1.320 ppm", destaque: true },
+            { texto: "1.340 ppm", destaque: true },
             { texto: "580" },
             { texto: "6500K dim / IRC 80" },
             { texto: "Contraste > 10:1", destaque: true },
@@ -1459,7 +1459,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
       checklist: [
         {
           titulo:
-            "Renovação mecânica dedicada (27 m³/h mínimo NBR · ~50 m³/h p/ ficar até 800 ppm):",
+            "Renovação mecânica dedicada (~50 m³/h por pessoa para ficar até 800 ppm):",
           texto:
             "trocador de calor ERV compacto (~100 m³/h para 2 pessoas) com filtro MERV 13/F7 integrado ao forro mantém CO₂ < 800 ppm em silêncio.",
         },
