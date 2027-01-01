@@ -371,14 +371,14 @@ const CERTIFICACOES = [
   {
     sigla: "LEED",
     nome: "Leadership in Energy and Environmental Design",
-    origem: "EUA · USGBC / GBCI (v4 / v4.1)",
+    origem: "EUA · USGBC / GBCI (v4.1 e v5)",
     foco: "Eficiência energética, água, materiais e ambiente interno",
     porQueEscolher:
       "Padrão global exigido por multinacionais e fundos imobiliários (FIIs) para comprovar eficiência operacional e liquidez de ativos comerciais ou logísticos.",
     ganhoPrincipal:
       "Aluguel cerca de 4% maior em escritórios dos EUA (CBRE, 2022) e menos salas vazias em São Paulo (JLL, 2024).",
     regraFactual:
-      "Avalia 8 categorias até 110 pontos (Energia vale 33 pts / 30%; Qualidade Interna vale 16 pts / 14,5%).",
+      "Até 110 pontos. Energia vale 33 nas duas versões; Qualidade Interna vale 16 no v4.1 e 13 no v5 (novas construções).",
     perfilIdeal: "Corporativo Triple-A, Galpões Logísticos e Fundos Globais",
     complexidade: "Auditoria GBCI",
     auditoriaCampo: "Revisão documental GBCI + Comissionamento obrigatório de sistemas",
@@ -420,7 +420,7 @@ const CERTIFICACOES = [
     ganhoPrincipal:
       "Aluguel 3,7% a 12,3% maior em escritórios do centro de Londres (Knight Frank, 2021).",
     regraFactual:
-      "Pondera 9 categorias ambientais + inovação em nota percentual (Saúde representa ~15%; Energia ~19%).",
+      "Pondera 9 categorias ambientais + inovação em nota percentual (energia e saúde estão entre as de maior peso).",
     perfilIdeal: "Portfólios Europeus/Globais, Varejo e Grandes Complexos",
     complexidade: "Assessor Licenciado",
     auditoriaCampo: "Auditoria documental e presencial por BREEAM Assessor licenciado",
@@ -525,7 +525,7 @@ const DETALHES_CERTIFICACAO: Record<
 > = {
   LEED: {
     comoFunciona:
-      "No LEED v4/v4.1, o projeto precisa cumprir pré-requisitos eliminatórios e soma pontos em 8 categorias (Localização e Transporte, Terrenos Sustentáveis, Eficiência Hídrica, Energia e Atmosfera, Materiais e Recursos, Qualidade Ambiental Interna, Inovação e Prioridade Regional), até o teto de 110 pontos.",
+      "Há duas versões em uso: o v5, mais recente, e o v4/v4.1, que aceita novos registros comerciais até 30/06/2027. Nas duas, o projeto precisa cumprir pré-requisitos eliminatórios e soma pontos em 8 categorias (Localização e Transporte, Terrenos Sustentáveis, Eficiência Hídrica, Energia e Atmosfera, Materiais e Recursos, Qualidade Ambiental Interna, Inovação e Prioridade Regional), até o teto de 110 pontos.",
     criterios: [
       "Energia e Atmosfera (maior peso da certificação — até 33 pontos)",
       "Eficiência Hídrica interna e externa",

@@ -47,7 +47,7 @@ function PrivacidadePage() {
             quais são as condições de uso dos diagnósticos bioclimáticos e relatórios técnicos.
           </p>
           <p className="mt-2 font-mono text-[11px] text-[#7A8883]">
-            Última atualização: dezembro de 2026
+            Última atualização: janeiro de 2027
           </p>
         </header>
 
@@ -57,7 +57,7 @@ function PrivacidadePage() {
               1. Controladora e Canal do Encarregado (DPO)
             </h2>
             <p>
-              A plataforma <strong>Vector-X</strong> (`vector.ecomindsx.com.br`) é operada pela{" "}
+              A plataforma <strong>Vector-X</strong> (vector.ecomindsx.com.br) é operada pela{" "}
               <strong>EcomindsX</strong>. Para exercer qualquer direito previsto na LGPD (acesso,
               correção, portabilidade ou exclusão de dados), entre em contato diretamente pelo
               e-mail{" "}
@@ -90,18 +90,29 @@ function PrivacidadePage() {
             </p>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>
-                <strong>Navegação pública (`/clima`, `/educativo`, `/referencias`, `/sobre`):</strong>{" "}
-                acesso aberto, sem cadastro e sem coleta de dados pessoais identificáveis.
+                <strong>Navegar pelo site (clima, guias, laboratório, notícias e alertas):</strong>{" "}
+                acesso aberto e sem cadastro. Contamos as visitas de forma agregada, sem cookies e
+                sem identificar quem visita.
               </li>
               <li>
-                <strong>Estudo Solar 3D (`/wellness-analise-solar`):</strong> tratamos o
+                <strong>Ficha climática em PDF:</strong> para baixar, pedimos nome, WhatsApp ou
+                e-mail e perfil (arquiteto, proprietário etc.). Guardamos também a cidade
+                consultada, para podermos responder ao seu contato.
+              </li>
+              <li>
+                <strong>PDF do comparador de materiais:</strong> pedimos nome, WhatsApp ou e-mail e
+                cidade e, se você quiser informar, endereço, CEP e fachada. Guardamos também os
+                materiais comparados e a data do seu consentimento.
+              </li>
+              <li>
+                <strong>Estudo Solar 3D:</strong> tratamos o
                 endereço/coordenada informada para o estudo solar, parâmetros técnicos do imóvel
                 (andar, fachada, nome do projeto) e o código de acesso comercial contratado.
               </li>
               <li>
                 <strong>Personalização White-Label (Logo, Nome do Escritório e CAU/CREA/CRECI):</strong>{" "}
                 esses dados são armazenados localmente no navegador do próprio usuário
-                (`localStorage`) exclusivamente para compor o PDF A4.
+                exclusivamente para compor o PDF A4.
               </li>
               <li>
                 <strong>O que NÃO solicitamos no site:</strong> não pedimos CPF, RG, dados
@@ -117,7 +128,8 @@ function PrivacidadePage() {
             <p>
               O tratamento ocorre com base na execução de contrato ou procedimentos preliminares
               solicitados pelo titular (Art. 7º, V da LGPD) e no legítimo interesse técnico para
-              segurança da plataforma. Para gerar os cálculos solares e climáticos, apenas as{" "}
+              segurança da plataforma. Quando você pede um PDF, seu contato também chega à nossa equipe por
+              uma mensagem de WhatsApp, para podermos responder. Para gerar os cálculos solares e climáticos, apenas as{" "}
               <strong>coordenadas geográficas do imóvel</strong> são consultadas em serviços
               técnicos de mapas e clima (Google Maps/Solar/3D Tiles e séries do INMET), e os
               registros de análises/códigos são mantidos em infraestrutura segura (Cloudflare e
@@ -130,10 +142,12 @@ function PrivacidadePage() {
               4. Cookies e Armazenamento Local
             </h2>
             <p>
-              Utilizamos apenas armazenamento local estritamente necessário (`localStorage`) para
-              manter seu código de acesso ativo neste dispositivo e preservar suas preferências de
-              White-Label. Você pode limpar esses dados a qualquer momento clicando em{" "}
-              <em>Sair</em> ou nas configurações do seu navegador.
+              Não usamos cookies de publicidade. O site guarda apenas no seu próprio navegador: o
+              código de acesso do estudo, as preferências de White-Label, as alterações que você faz
+              na maquete, o município escolhido nos alertas e o nome e contato que você informou
+              para baixar a ficha climática, para não precisar digitar de novo. A contagem de
+              visitas é feita pelo Cloudflare Web Analytics, que não usa cookies. Você pode apagar tudo isso a qualquer momento nas configurações do seu
+              navegador; o botão <em>Sair</em> apaga o código de acesso.
             </p>
           </section>
 
