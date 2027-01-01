@@ -93,7 +93,10 @@ test("a chuva é a do próprio município, não a do lugar da estação", () => 
   assert.ok(chuva("sao-tome-rn") < 600);
   // Normal INMET 1991-2020 de Pirenópolis-GO: 1.667 mm.
   assert.ok(Math.abs(chuva("pirenopolis-go") - 1667) < 2);
-  assert.match(ficha("sao-tome-rn"), /município de São Tomé/);
+  const texto = ficha("sao-tome-rn").replace(/\s+/g, " ");
+  assert.match(texto, /município de São Tomé/);
+  assert.match(texto, /até 18% de diferença/);
+  assert.match(texto, /confirme no texto da NBR/);
 });
 
 test("avisa quando a medição do INMET na cidade difere da base da norma", () => {

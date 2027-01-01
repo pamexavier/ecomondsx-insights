@@ -314,7 +314,7 @@ function descreverChuvaGrade(
         ? ""
         : ` (sede a ${formatarDistanciaKm(d)} ${alvo})`;
   }
-  return `Chuva: média 1991–2020 da grade BR-DWGD (Xavier et al., 2022), média da área do município de ${g.municipio}${sufixoDist}; estimativa interpolada, não medição local.`;
+  return `Chuva: média 1991–2020 da grade BR-DWGD (Xavier et al., 2022), média da área do município de ${g.municipio}${sufixoDist}; estimativa interpolada, não medição local (até 18% de diferença em teste com 55 estações do INMET).`;
 }
 
 export interface ReferenciaDistanciaClima {
@@ -459,6 +459,10 @@ export function distanciaDasTemperaturasKm(
     ? nf.distanciaCidadeKm
     : distanciaAutomaticaKm;
 }
+
+/** O texto final da norma é pago; a zona vem da base pública da universidade que a elaborou. */
+export const AVISO_ZONA =
+  "Zona obtida da base pública do LabEEE/UFSC; para projeto ou aprovação, confirme no texto da NBR 15220-3:2024.";
 
 /**
  * Cidade com estação convencional própria: avisa quando a medição de 30 anos difere da média

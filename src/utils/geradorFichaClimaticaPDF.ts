@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import {
   avaliarRepresentatividadeEstacao,
+  AVISO_ZONA,
   avisoMedicaoDiferenteDaBase,
   calcularCaptacaoChuva,
   calcularDistanciaCoordenadasKm,
@@ -350,6 +351,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   const notasRodape = [
     descreverFonteDados(est, { lat: m.latitude, lng: m.longitude, alvo: "cidade" }),
     "Temperatura média, amplitude e umidade do ano (quadros acima): base LabEEE/UFSC da NBR 15220-3:2024.",
+    AVISO_ZONA,
     ...notasDadosEstimados(est),
   ];
   // Distância e diferença de altitude mudam a leitura do climograma: aviso em destaque.

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
+  AVISO_ZONA,
   CODIGOS_ZONA_ORDENADOS,
   corBadgeZona,
   formatarNumeroBr,
@@ -341,7 +342,7 @@ function ZonaBioclimaticaPage() {
           </div>
           <p className="text-xs leading-relaxed text-[#55635D]">
             {diretrizes.fontes.length > 1 ? "Fontes" : "Fonte"} das diretrizes:{" "}
-            {diretrizes.fontes.join("; ")}.
+            {diretrizes.fontes.join("; ")}. {AVISO_ZONA}
           </p>
         </section>
 

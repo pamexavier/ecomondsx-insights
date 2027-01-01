@@ -20,6 +20,7 @@ import { ModalFichaClimaticaPDF } from "@/components/clima/ModalFichaClimaticaPD
 import VentosDominantesInmet from "@/components/clima/VentosDominantesInmet";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
+  AVISO_ZONA,
   avisoMedicaoDiferenteDaBase,
   buscarMunicipioPorSlug,
   calcularCaptacaoChuva,
@@ -668,7 +669,7 @@ function CidadeClimaPage() {
           </div>
           <p className="text-xs leading-relaxed text-[#55635D]">
             {diretrizes.fontes.length > 1 ? "Fontes" : "Fonte"} das diretrizes:{" "}
-            {diretrizes.fontes.join("; ")}.
+            {diretrizes.fontes.join("; ")}. {AVISO_ZONA}
           </p>
         </section>
 
