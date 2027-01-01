@@ -34,8 +34,12 @@
 
 ## Outras Ferramentas e Referências
 - Laboratórios Interativos de Física Construtiva (Mofo, Inércia, Vidros, Ventilação, Acústica, Luz): https://vector.ecomindsx.com.br/educativo
+- Comparador de Materiais (paredes, coberturas e vidros, com fonte de cada valor): https://vector.ecomindsx.com.br/comparador-materiais
+- Estudo Solar 3D sob pedido (sol, sombra dos vizinhos, calor e risco de mofo no imóvel): https://vector.ecomindsx.com.br/wellness-analise-solar
+- Estudo de Caso #01, simulado (casa na Serra Gaúcha): https://vector.ecomindsx.com.br/cases
+- Notícias de tecnologia e materiais na construção, em português: https://vector.ecomindsx.com.br/noticias
 - Padrões Wellness em Edificações: https://vector.ecomindsx.com.br/padroes-wellness
 - Alertas Meteorológicos em Tempo Real no RS (INMET e Defesa Civil): https://vector.ecomindsx.com.br/alertas-rs
 - Certificações e Referências Técnicas: https://vector.ecomindsx.com.br/referencias
 - Sobre a EcomindsX: https://vector.ecomindsx.com.br/sobre
-- Sitemap XML completo (5.623 URLs): https://vector.ecomindsx.com.br/sitemap.xml
+- Sitemap XML completo (5.626 URLs): https://vector.ecomindsx.com.br/sitemap.xml

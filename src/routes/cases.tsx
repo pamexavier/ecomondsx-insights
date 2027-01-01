@@ -54,7 +54,7 @@ export const Route = createFileRoute("/cases")({
       {
         name: "description",
         content:
-          "Estudo simulado de uma casa na Serra Gaúcha: diagnóstico bioclimático (NBR 15220-3:2024), ISO 13788, vidros EN 410/673, CO₂/ERV (NBR 17037 & WELL v2) e iluminação circadiana na Serra Gaúcha.",
+          "Estudo simulado de uma casa na Serra Gaúcha: diagnóstico bioclimático (NBR 15220-3:2024), ISO 13788, vidros EN 410/673, CO₂/ERV (NBR 17037 & WELL v2) e iluminação circadiana.",
       },
       {
         property: "og:title",
@@ -143,7 +143,7 @@ const REFERENCIAS_AUDITAVEIS = [
   {
     codigo: "WELL Building Standard v2 (IWBI)",
     detalhe:
-      "Features A03 / A06 (Ventilation Design ≤ 800–900 ppm) e L03 (Circadian Lighting Design ≥ 250 melanopic EDI / ~275 EML).",
+      "Feature A06 (CO₂ ≤ 900 ppm, 1 ponto; ≤ 750 ppm, 2 pontos; a linha de 800 ppm é a meta do WELL v1) e L03 (Circadian Lighting Design ≥ 250 melanopic EDI / ~275 EML).",
   },
   {
     codigo: "ABNT NBR 15575-1 (Anexo E) & NBR ISO/CIE 8995-1",
@@ -546,7 +546,7 @@ function CasesPortfolioPage() {
             </div>
 
             <div className="lg:px-6">
-              <p className="text-xs font-semibold text-[#C86D51]">Qualidade do ar (WELL v2)</p>
+              <p className="text-xs font-semibold text-[#C86D51]">Qualidade do ar (CO₂)</p>
               <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#255841]">
                 {dadosCaso.resumoCo2.suiteComErv8h} ppm
               </p>
@@ -836,7 +836,7 @@ function CasesPortfolioPage() {
           <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
             <div className="max-w-3xl">
               <span className="text-xs font-semibold text-[#C86D51]">
-                Qualidade do ar interior · NBR 17037:2023 &amp; WELL v2
+                Qualidade do ar interior · NBR 17037:2023 &amp; WELL
               </span>
               <h2 className="mt-1.5 text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
                 O paradoxo das casas estanques: vedar sem ventilar degrada o ar

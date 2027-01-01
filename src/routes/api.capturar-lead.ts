@@ -1,5 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
+import {
+  avisarEquipe,
+  linkWhatsappDoContato,
+  type EvolutionEnv,
+} from "@/lib/aviso-whatsapp";
 import { ERRO_LIMITE, extrairIp, limiteLeads } from "@/lib/limite-requisicoes";
 
 const SUPABASE_URL_FALLBACK = "https://grcayroeyqsmoahaagbh.supabase.co";
@@ -11,15 +16,10 @@ const PERFIS_VALIDOS = new Set([
   "outro",
 ]);
 
-interface RuntimeEnv {
-  VITE_SUPABASE_URL?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
-}
-
-function runtimeEnv(): RuntimeEnv {
+function runtimeEnv(): EvolutionEnv {
   return (
     globalThis as typeof globalThis & {
-      process?: { env?: RuntimeEnv };
+      process?: { env?: EvolutionEnv };
     }
   ).process?.env ?? {};
 }
@@ -126,6 +126,21 @@ export const Route = createFileRoute("/api/capturar-lead")({
               502,
             );
           }
+
+          // A falha no aviso não invalida o contato, que já está salvo.
+          const chamar = linkWhatsappDoContato(contato);
+          await avisarEquipe(
+            env,
+            [
+              `🌦️ *Novo contato — Ficha climática em PDF*`,
+              `👤 *Nome:* ${nome}`,
+              `📱 *Contato:* ${contato}`,
+              chamar ? `💬 *Chamar:* ${chamar}` : null,
+              `🧰 *Perfil:* ${perfil}`,
+              `📍 *Cidade:* ${cidadeNome || "Não informada"}/${uf || "--"}${zonaCodigo ? ` (Zona ${zonaCodigo})` : ""}`,
+            ],
+            "api/capturar-lead",
+          );
 
           return jsonResponse({ ok: true, salvo: true });
         } catch (err) {

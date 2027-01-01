@@ -32,7 +32,6 @@ import { Route as ApiEntornoOsmRouteImport } from './routes/api.entorno-osm'
 import { Route as ApiParedesRouteImport } from './routes/api.paredes'
 import { Route as ApiSolicitarComparativoRouteImport } from './routes/api.solicitar-comparativo'
 import { Route as ApiSyncAlertasRouteImport } from './routes/api.sync-alertas'
-import { Route as ApiTendenciasRouteImport } from './routes/api.tendencias'
 import { Route as ApiValidarAcessoRouteImport } from './routes/api.validar-acesso'
 import { Route as ClimaIndexRouteImport } from './routes/clima.index'
 import { Route as ClimaSlugRouteImport } from './routes/clima.$slug'
@@ -156,11 +155,6 @@ const ApiSyncAlertasRoute = ApiSyncAlertasRouteImport.update({
   path: '/api/sync-alertas',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTendenciasRoute = ApiTendenciasRouteImport.update({
-  id: '/api/tendencias',
-  path: '/api/tendencias',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiValidarAcessoRoute = ApiValidarAcessoRouteImport.update({
   id: '/api/validar-acesso',
   path: '/api/validar-acesso',
@@ -221,7 +215,6 @@ export interface FileRoutesByFullPath {
   '/api/paredes': typeof ApiParedesRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
-  '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/guias/$slug': typeof GuiasSlugRoute
@@ -254,7 +247,6 @@ export interface FileRoutesByTo {
   '/api/paredes': typeof ApiParedesRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
-  '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/guias/$slug': typeof GuiasSlugRoute
@@ -288,7 +280,6 @@ export interface FileRoutesById {
   '/api/paredes': typeof ApiParedesRoute
   '/api/solicitar-comparativo': typeof ApiSolicitarComparativoRoute
   '/api/sync-alertas': typeof ApiSyncAlertasRoute
-  '/api/tendencias': typeof ApiTendenciasRoute
   '/api/validar-acesso': typeof ApiValidarAcessoRoute
   '/clima/$slug': typeof ClimaSlugRoute
   '/guias/$slug': typeof GuiasSlugRoute
@@ -323,7 +314,6 @@ export interface FileRouteTypes {
     | '/api/paredes'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
-    | '/api/tendencias'
     | '/api/validar-acesso'
     | '/clima/$slug'
     | '/guias/$slug'
@@ -356,7 +346,6 @@ export interface FileRouteTypes {
     | '/api/paredes'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
-    | '/api/tendencias'
     | '/api/validar-acesso'
     | '/clima/$slug'
     | '/guias/$slug'
@@ -389,7 +378,6 @@ export interface FileRouteTypes {
     | '/api/paredes'
     | '/api/solicitar-comparativo'
     | '/api/sync-alertas'
-    | '/api/tendencias'
     | '/api/validar-acesso'
     | '/clima/$slug'
     | '/guias/$slug'
@@ -423,7 +411,6 @@ export interface RootRouteChildren {
   ApiParedesRoute: typeof ApiParedesRoute
   ApiSolicitarComparativoRoute: typeof ApiSolicitarComparativoRoute
   ApiSyncAlertasRoute: typeof ApiSyncAlertasRoute
-  ApiTendenciasRoute: typeof ApiTendenciasRoute
   ApiValidarAcessoRoute: typeof ApiValidarAcessoRoute
   ClimaSlugRoute: typeof ClimaSlugRoute
   GuiasSlugRoute: typeof GuiasSlugRoute
@@ -596,13 +583,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSyncAlertasRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/tendencias': {
-      id: '/api/tendencias'
-      path: '/api/tendencias'
-      fullPath: '/api/tendencias'
-      preLoaderRoute: typeof ApiTendenciasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/validar-acesso': {
       id: '/api/validar-acesso'
       path: '/api/validar-acesso'
@@ -679,7 +659,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiParedesRoute: ApiParedesRoute,
   ApiSolicitarComparativoRoute: ApiSolicitarComparativoRoute,
   ApiSyncAlertasRoute: ApiSyncAlertasRoute,
-  ApiTendenciasRoute: ApiTendenciasRoute,
   ApiValidarAcessoRoute: ApiValidarAcessoRoute,
   ClimaSlugRoute: ClimaSlugRoute,
   GuiasSlugRoute: GuiasSlugRoute,

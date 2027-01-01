@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { EcomindsLogo } from "@/components/EcomindsLogo";
 import { KeywordMarquee } from "@/components/KeywordMarquee";
+import { paginaCombinada, termoDeBusca } from "@/lib/noticiasLista";
 import { supabase } from "@/lib/supabase";
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -13,6 +14,7 @@ export type Aba = "Geral" | "Estratégia" | "Radar" | "Wellness";
 type Periodo = "recente" | "7dias" | "30dias" | "todos";
 
 const PAGE_SIZE = 20;
+const PERIODO_INICIAL: Periodo = "30dias";
 
 // Nome do bucket no Supabase Storage onde estão os arquivos da coluna `imagem_url`
 const STORAGE_BUCKET =
@@ -381,10 +383,17 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
   const [aba, setAba] = useState<Aba>(abaInicial);
   const config = ABA_CONFIG[aba];
 
-  const [periodo, setPeriodo] = useState<Periodo>("recente");
+  const [periodo, setPeriodo] = useState<Periodo>(PERIODO_INICIAL);
   const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null);
   const [keywordFiltro, setKeywordFiltro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+  // A busca consulta o acervo inteiro, não só as notícias já abertas na tela.
+  const [buscaServidor, setBuscaServidor] = useState("");
+  useEffect(() => {
+    const termo = termoDeBusca(busca);
+    const espera = window.setTimeout(() => setBuscaServidor(termo), 400);
+    return () => window.clearTimeout(espera);
+  }, [busca]);
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
 
@@ -410,7 +419,8 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
   const [copiado, setCopiado] = useState(false);
 
   const filtroPorData = dataInicio || dataFim;
-  const temFiltroAtivo = !!(categoriaFiltro || filtroPorData);
+  const categoriaAtiva = categoriaFiltro ?? keywordFiltro;
+  const temFiltroAtivo = !!(categoriaAtiva || filtroPorData || buscaServidor);
 
   const marcarErroImagem = useCallback((id: string) => {
     setImagensComErro((prev) => ({ ...prev, [id]: true }));
@@ -430,7 +440,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
     setBusca("");
     setDataInicio("");
     setDataFim("");
-    setPeriodo("recente");
+    setPeriodo(PERIODO_INICIAL);
     setPage(0);
     setNoticias([]);
     setTotalRegistros(null);
@@ -445,12 +455,14 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             supabase
               .from("noticias")
               .select("atualizado_em")
+              .not("descartado", "is", true)
               .in("tipo", ["aberto", "estrategia", "radar"])
               .order("atualizado_em", { ascending: false })
               .limit(1),
             supabase
               .from("wellness_noticias")
               .select("atualizado_em")
+              .not("descartado", "is", true)
               .order("atualizado_em", { ascending: false })
               .limit(1),
           ]);
@@ -469,6 +481,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         let query = supabase
           .from(tabela)
           .select("atualizado_em")
+          .not("descartado", "is", true)
           .order("atualizado_em", { ascending: false })
           .limit(1);
         if (tabela === "noticias")
@@ -489,11 +502,13 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             supabase
               .from("noticias")
               .select("categoria")
+              .not("descartado", "is", true)
               .not("categoria", "is", null)
               .in("tipo", ["aberto", "estrategia", "radar"]),
             supabase
               .from("wellness_noticias")
               .select("categoria")
+              .not("descartado", "is", true)
               .not("categoria", "is", null),
           ]);
           const contagem: Record<string, number> = {};
@@ -515,6 +530,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         let query = supabase
           .from(tabela)
           .select("categoria")
+          .not("descartado", "is", true)
           .not("categoria", "is", null);
         if (tabela === "noticias")
           query = query.in("tipo", ABA_CONFIG[aba].tipos);
@@ -555,6 +571,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
           let q = supabase
             .from(tabelaConsulta)
             .select(colunas, { count: "exact" })
+            .not("descartado", "is", true)
             .order("atualizado_em", { ascending: false });
 
           if (tabelaConsulta === "noticias") {
@@ -563,14 +580,17 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
               aba === "Geral" ? ["aberto", "estrategia", "radar"] : ABA_CONFIG[aba].tipos,
             );
           }
-          if (categoriaFiltro) q = q.ilike("categoria", categoriaFiltro);
+          if (categoriaAtiva) q = q.ilike("categoria", categoriaAtiva);
           if (dataInicio)
-            q = q.gte("atualizado_em", new Date(dataInicio).toISOString());
-          if (dataFim) {
-            const fim = new Date(dataFim);
-            fim.setHours(23, 59, 59, 999);
-            q = q.lte("atualizado_em", fim.toISOString());
-          }
+            q = q.gte("atualizado_em", new Date(`${dataInicio}T00:00:00`).toISOString());
+          if (dataFim)
+            q = q.lte("atualizado_em", new Date(`${dataFim}T23:59:59.999`).toISOString());
+          if (buscaServidor)
+            q = q.or(
+              ["titulo", "titulo_pt", "resumo_executivo", "resumo_pt", "categoria", "fonte"]
+                .map((campo) => `${campo}.ilike.%${buscaServidor}%`)
+                .join(","),
+            );
 
           if (!temFiltroAtivo) {
             const agora = new Date();
@@ -602,7 +622,9 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             }
           }
 
-          return q.range(pageNum * PAGE_SIZE, (pageNum + 1) * PAGE_SIZE - 1);
+          // No Geral as duas tabelas são juntadas aqui: cada uma vem desde o começo.
+          const inicio = aba === "Geral" ? 0 : pageNum * PAGE_SIZE;
+          return q.range(inicio, (pageNum + 1) * PAGE_SIZE - 1);
         };
 
         let formatadas: Noticia[] = [];
@@ -627,13 +649,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             executarConsulta("noticias"),
             executarConsulta("wellness_noticias"),
           ]);
-          formatadas = [...noticiasGerais, ...wellness]
-            .sort(
-              (a, b) =>
-                new Date(b.atualizado_em).getTime() -
-                new Date(a.atualizado_em).getTime(),
-            )
-            .slice(0, PAGE_SIZE);
+          formatadas = paginaCombinada(noticiasGerais, wellness, pageNum, PAGE_SIZE);
         } else {
           formatadas = await executarConsulta(
             tabela as "noticias" | "wellness_noticias",
@@ -643,15 +659,11 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         if (reset || pageNum === 0) setNoticias(formatadas);
         else setNoticias((prev) => [...prev, ...formatadas]);
 
-        setHasMore(
-          aba === "Geral"
-            ? formatadas.length === PAGE_SIZE && totalCount > (pageNum + 1) * PAGE_SIZE
-            : formatadas.length === PAGE_SIZE,
-        );
-        if (totalCount > 0) setTotalRegistros(totalCount);
+        setHasMore(totalCount > (pageNum + 1) * PAGE_SIZE);
+        setTotalRegistros(totalCount);
       } catch (err) {
         console.error("Erro ao buscar notícias:", err);
-        setNoticias([]);
+        if (pageNum === 0) setNoticias([]);
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -660,9 +672,10 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
     [
       aba,
       periodo,
-      categoriaFiltro,
+      categoriaAtiva,
       dataInicio,
       dataFim,
+      buscaServidor,
       temFiltroAtivo,
       dataMaisRecente,
     ],
@@ -675,7 +688,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
   }, [
     aba,
     periodo,
-    categoriaFiltro,
+    categoriaAtiva,
     dataInicio,
     dataFim,
     dataMaisRecente,
