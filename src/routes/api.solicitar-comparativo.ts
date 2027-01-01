@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ERRO_LIMITE, extrairIp, limitePedidos } from "@/lib/limite-requisicoes";
 import { criarClienteSupabaseAdmin, runtimeEnv } from "@/lib/acesso-servidor";
+import { lerContato } from "@/lib/contato";
 import {
   avisarEquipe,
-  linkWhatsappDoContato,
+  linhasDoContato,
   type EvolutionEnv,
 } from "@/lib/aviso-whatsapp";
 
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
         }
 
         const nome = limparTexto(body.nome, 160);
-        const contato = limparTexto(body.contato, 200);
+        const contato = lerContato(body);
         const municipioId = body.municipio_id;
         const cidadeNome = limparTexto(body.cidade_nome, 120);
         const uf = limparTexto(body.uf, 2).toUpperCase();
@@ -69,7 +70,7 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
 
         if (
           nome.length < 2 ||
-          contato.length < 5 ||
+          !contato ||
           !cidadeNome ||
           !uf ||
           !Number.isFinite(zona) ||
@@ -80,7 +81,7 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
           materialAId === materialBId
         ) {
           return jsonResponse(
-            { ok: false, erro: "Preencha nome, contato, cidade e dois materiais diferentes." },
+            { ok: false, erro: "Preencha nome, e-mail, cidade e dois materiais diferentes." },
             400,
           );
         }
@@ -100,7 +101,7 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
           .from("solicitacoes_cruzamento_climatico")
           .insert({
             nome,
-            contato,
+            contato: contato.texto,
             municipio_id: municipioId,
             cidade_nome: cidadeNome,
             uf,
@@ -130,15 +131,13 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
         }
 
         // A falha no aviso não invalida o pedido, que já está salvo.
-        const chamar = linkWhatsappDoContato(contato);
         const { notificado, motivoAviso } = await avisarEquipe(
           env,
           [
             `🧱 *Novo contato — PDF gratuito do Comparador*`,
             inserted?.id ? `🆔 *Pedido:* #${inserted.id}` : null,
             `👤 *Cliente:* ${nome}`,
-            `📱 *Contato:* ${contato}`,
-            chamar ? `💬 *Chamar:* ${chamar}` : null,
+            ...linhasDoContato(contato),
             `⚖️ *Duelo:* ${materialANome} *vs* ${materialBNome}`,
             `📍 *Local:* ${cidadeNome}/${uf} (Zona ${zona}${subzona})${orientacaoFachada ? ` · Fachada ${orientacaoFachada}` : ""}`,
             endereco ? `🏠 *Endereço:* ${endereco}${cep ? ` (CEP ${cep})` : ""}` : null,

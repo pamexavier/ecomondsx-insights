@@ -95,14 +95,19 @@ function PrivacidadePage() {
                 sem identificar quem visita.
               </li>
               <li>
-                <strong>Ficha climática em PDF:</strong> para baixar, pedimos nome, WhatsApp ou
-                e-mail e perfil (arquiteto, proprietário etc.). Guardamos também a cidade
-                consultada, para podermos responder ao seu contato.
+                <strong>Ficha climática em PDF:</strong> para baixar, pedimos nome, e-mail e
+                perfil (arquiteto, proprietário etc.). Guardamos também a cidade consultada, para
+                podermos responder ao seu contato.
               </li>
               <li>
-                <strong>PDF do comparador de materiais:</strong> pedimos nome, WhatsApp ou e-mail e
-                cidade e, se você quiser informar, endereço, CEP e fachada. Guardamos também os
+                <strong>PDF do comparador de materiais:</strong> pedimos nome, e-mail e cidade
+                e, se você quiser informar, a fachada. Guardamos também os
                 materiais comparados e a data do seu consentimento.
+              </li>
+              <li>
+                <strong>WhatsApp é opcional:</strong> nos dois PDFs, falamos com você por e-mail. Só
+                pedimos o telefone, e só chamamos no WhatsApp, se você marcar a caixinha que
+                autoriza isso.
               </li>
               <li>
                 <strong>Estudo Solar 3D:</strong> tratamos o
@@ -129,7 +134,7 @@ function PrivacidadePage() {
               O tratamento ocorre com base na execução de contrato ou procedimentos preliminares
               solicitados pelo titular (Art. 7º, V da LGPD) e no legítimo interesse técnico para
               segurança da plataforma. Quando você pede um PDF, seu contato também chega à nossa equipe por
-              uma mensagem de WhatsApp, para podermos responder. Para gerar os cálculos solares e climáticos, apenas as{" "}
+              uma mensagem interna de WhatsApp, para podermos responder. Para gerar os cálculos solares e climáticos, apenas as{" "}
               <strong>coordenadas geográficas do imóvel</strong> são consultadas em serviços
               técnicos de mapas e clima (Google Maps/Solar/3D Tiles e séries do INMET), e os
               registros de análises/códigos são mantidos em infraestrutura segura (Cloudflare e
@@ -144,7 +149,7 @@ function PrivacidadePage() {
             <p>
               Não usamos cookies de publicidade. O site guarda apenas no seu próprio navegador: o
               código de acesso do estudo, as preferências de White-Label, as alterações que você faz
-              na maquete, o município escolhido nos alertas e o nome e contato que você informou
+              na maquete, o município escolhido nos alertas e o nome e o e-mail que você informou
               para baixar a ficha climática, para não precisar digitar de novo. A contagem de
               visitas é feita pelo Cloudflare Web Analytics, que não usa cookies. Você pode apagar tudo isso a qualquer momento nas configurações do seu
               navegador; o botão <em>Sair</em> apaga o código de acesso.

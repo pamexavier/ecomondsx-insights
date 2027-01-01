@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Download, FileText, X } from "lucide-react";
 import type { MunicipioClima } from "@/lib/climaBrasil";
+import { emailValido, erroNoContato, formatarTelefone } from "@/lib/contato";
 import { gerarFichaClimaticaPDF } from "@/utils/geradorFichaClimaticaPDF";
 
 const STORAGE_KEY = "vectorx_lead_ficha_v1";
@@ -17,7 +18,7 @@ type PerfilId = (typeof PERFIS)[number]["id"];
 
 interface StoredLead {
   nome: string;
-  contato: string;
+  email: string;
   perfil: PerfilId;
 }
 
@@ -26,11 +27,13 @@ function lerLeadSalvo(): StoredLead | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredLead>;
-    if (parsed.nome && parsed.contato) {
+    const parsed = JSON.parse(raw) as Partial<StoredLead> & { contato?: string };
+    if (parsed.nome) {
+      // Antes o campo era único ("WhatsApp ou e-mail"): só o e-mail é reaproveitado.
+      const email = parsed.email ?? parsed.contato ?? "";
       return {
         nome: parsed.nome,
-        contato: parsed.contato,
+        email: emailValido(email) ? email : "",
         perfil: (parsed.perfil as PerfilId) || "arquiteto",
       };
     }
@@ -49,7 +52,9 @@ interface Props {
 export function ModalFichaClimaticaPDF({ municipio, aberto, onFechar }: Props) {
   const salvo = lerLeadSalvo();
   const [nome, setNome] = useState(salvo?.nome ?? "");
-  const [contato, setContato] = useState(salvo?.contato ?? "");
+  const [email, setEmail] = useState(salvo?.email ?? "");
+  const [aceitaWhatsapp, setAceitaWhatsapp] = useState(false);
+  const [whatsapp, setWhatsapp] = useState("");
   const [perfil, setPerfil] = useState<PerfilId>(salvo?.perfil ?? "arquiteto");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -60,13 +65,14 @@ export function ModalFichaClimaticaPDF({ municipio, aberto, onFechar }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const nomeLimpo = nome.trim();
-    const contatoLimpo = contato.trim();
+    const emailLimpo = email.trim();
     if (nomeLimpo.length < 2) {
       setErro("Informe seu nome para gerar a ficha.");
       return;
     }
-    if (contatoLimpo.length < 5) {
-      setErro("Informe seu WhatsApp ou e-mail profissional.");
+    const erroContato = erroNoContato({ email: emailLimpo, aceitaWhatsapp, whatsapp });
+    if (erroContato) {
+      setErro(erroContato);
       return;
     }
 
@@ -76,7 +82,7 @@ export function ModalFichaClimaticaPDF({ municipio, aberto, onFechar }: Props) {
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ nome: nomeLimpo, contato: contatoLimpo, perfil }),
+        JSON.stringify({ nome: nomeLimpo, email: emailLimpo, perfil }),
       );
     } catch {
       // ignora erro de storage privado
@@ -89,7 +95,9 @@ export function ModalFichaClimaticaPDF({ municipio, aberto, onFechar }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nome: nomeLimpo,
-          contato: contatoLimpo,
+          email: emailLimpo,
+          aceitaWhatsapp,
+          whatsapp: aceitaWhatsapp ? whatsapp : "",
           perfil,
           cidadeSlug: municipio.slug,
           cidadeNome: municipio.nome,
@@ -203,17 +211,47 @@ export function ModalFichaClimaticaPDF({ municipio, aberto, onFechar }: Props) {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#18221F]">
-                  WhatsApp ou E-mail
+                <label
+                  htmlFor="ficha-email"
+                  className="mb-1 block text-xs font-semibold text-[#18221F]"
+                >
+                  Seu e-mail
                 </label>
                 <input
-                  type="text"
+                  id="ficha-email"
+                  type="email"
                   required
-                  value={contato}
-                  onChange={(e) => setContato(e.target.value)}
-                  placeholder="Ex.: (51) 99999-9999 ou seu@email.com"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="seu@email.com"
                   className="w-full rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2.5 text-sm text-[#18221F] placeholder:text-[#8A9691] focus:border-[#255841] focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-2 text-xs text-[#4A5853]">
+                  <input
+                    type="checkbox"
+                    checked={aceitaWhatsapp}
+                    onChange={(e) => setAceitaWhatsapp(e.target.checked)}
+                    className="size-4 shrink-0 accent-[#255841]"
+                  />
+                  Pode me chamar no WhatsApp (opcional)
+                </label>
+                {aceitaWhatsapp && (
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    required
+                    aria-label="WhatsApp com DDD"
+                    autoComplete="tel-national"
+                    value={whatsapp}
+                    onChange={(e) => setWhatsapp(formatarTelefone(e.target.value))}
+                    placeholder="(51) 99999-9999"
+                    className="mt-2 w-full rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2.5 text-sm text-[#18221F] placeholder:text-[#8A9691] focus:border-[#255841] focus:outline-none"
+                  />
+                )}
               </div>
 
               <div>
@@ -255,7 +293,7 @@ export function ModalFichaClimaticaPDF({ municipio, aberto, onFechar }: Props) {
             </button>
 
             <p className="text-center text-[11px] leading-relaxed text-[#65736D]">
-              Sem spam. Seus dados são tratados conforme nossa{" "}
+              Sem spam. Só chamamos no WhatsApp se você marcar a caixinha. Seus dados são tratados conforme nossa{" "}
               <Link to="/privacidade" className="underline hover:text-[#255841]">
                 Política de Privacidade (LGPD)
               </Link>
