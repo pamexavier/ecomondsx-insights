@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CloudRain, Droplets, Thermometer } from "lucide-react";
 import {
   avaliarRepresentatividadeEstacao,
+  distanciaDasTemperaturasKm,
   calcularDistanciaCoordenadasKm,
   formatarChuvaAnual,
   formatarChuvaMm,
@@ -23,6 +24,8 @@ interface ClimogramaInmetProps {
   altitudeLocalM?: number | null;
   /** Coordenadas do centro da cidade ou do imóvel para calcular e rotular a distância real de cada estação. */
   referenciaDistancia?: ReferenciaDistanciaClima | null;
+  /** Aviso extra, mostrado junto do aviso de distância e altitude. */
+  avisoExtra?: string | null;
   compactoPdf?: boolean;
 }
 
@@ -32,16 +35,18 @@ export default function ClimogramaInmet({
   cidadeNome,
   altitudeLocalM,
   referenciaDistancia = null,
+  avisoExtra = null,
   compactoPdf = false,
 }: ClimogramaInmetProps) {
   const [mesAtivoIdx, setMesAtivoIdx] = useState<number>(0);
   const meses = estacao.meses;
   const ativo = meses[mesAtivoIdx] ?? meses[0];
   const representatividade = avaliarRepresentatividadeEstacao(
-    distanciaKm,
+    distanciaDasTemperaturasKm(estacao, distanciaKm),
     altitudeLocalM,
     estacao.altitude,
   );
+  const aviso = [representatividade.aviso, avisoExtra].filter(Boolean).join(" ");
   const alvo = referenciaDistancia?.alvo ?? "cidade";
   // O nome em destaque é o da estação que mediu as temperaturas desenhadas; a fonte de cada
   // grandeza (a normal pode cobrir só a chuva) vem na descrição abaixo do gráfico.
@@ -149,9 +154,9 @@ export default function ClimogramaInmet({
               {textoAltitude}
               {complementoAutomatica}
             </p>
-            {representatividade.aviso && (
+            {aviso && (
               <p className="mt-0.5 text-[8.5px] font-semibold leading-snug text-amber-800">
-                Atenção: {representatividade.aviso}
+                Atenção: {aviso}
               </p>
             )}
           </div>
@@ -426,13 +431,13 @@ export default function ClimogramaInmet({
             {textoAltitude}
             {complementoAutomatica}
           </p>
-          {representatividade.aviso && (
+          {aviso && (
             <p
               role="note"
               className="mt-2 flex max-w-2xl items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11.5px] leading-snug text-amber-900"
             >
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
-              <span>{representatividade.aviso}</span>
+              <span>{aviso}</span>
             </p>
           )}
         </div>

@@ -5188,7 +5188,7 @@ function VectorZoneamento() {
                     <div>
                       <p className="text-2xl font-black text-[#18221F] leading-tight">
                         <abbr
-                          title="Zona Bioclimática oficial da norma ABNT NBR 15220-3, que define as diretrizes construtivas recomendadas para o clima deste município."
+                          title="Zona Bioclimática oficial da norma ABNT NBR 15220-3, usada para escolher as recomendações de projeto para o clima deste município."
                           className="no-underline underline decoration-dotted decoration-[#3A7D5E]/60 cursor-help"
                         >
                           ZB {dadosBioclimaticos.zona}

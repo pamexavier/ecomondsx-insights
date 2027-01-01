@@ -191,7 +191,10 @@ function EstadoClimaPage() {
 
       <main className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-10 space-y-8">
         {/* Breadcrumb */}
-        <nav aria-label="Navegação estrutural" className="flex flex-wrap items-center gap-2 text-xs text-[#55635D]">
+        <nav
+          aria-label="Navegação estrutural"
+          className="flex flex-wrap items-center gap-2 text-xs text-[#55635D]"
+        >
           <Link to="/clima" className="hover:text-[#255841] font-medium">
             Clima Brasil
           </Link>
@@ -304,7 +307,8 @@ function EstadoClimaPage() {
                 Todos os municípios de {nomeEstado} ({cidadesFiltradas.length})
               </h2>
               <p className="text-xs text-[#55635D]">
-                Clique em qualquer cidade para abrir o climograma INMET e as diretrizes da NBR 15220-3:2024.
+                Clique em qualquer cidade para abrir o climograma INMET, a zona da NBR 15220-3:2024
+                e as diretrizes de projeto.
               </p>
             </div>
             <div className="relative w-full sm:w-72">
@@ -364,9 +368,9 @@ function EstadoClimaPage() {
                 Leve o diagnóstico solar 3D e o relatório bioclimático para o seu terreno
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#4A5853]">
-                Além da zona bioclimática do município, analisamos a orientação solar real da fachada,
-                a sombra dos prédios vizinhos via satélite DSM e entregamos recomendações de conforto
-                térmico e valorização imobiliária.
+                Além da zona bioclimática do município, analisamos a orientação solar real da
+                fachada, a sombra dos prédios vizinhos via satélite DSM e entregamos recomendações
+                de conforto térmico e valorização imobiliária.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">

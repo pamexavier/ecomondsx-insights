@@ -1,10 +1,12 @@
 import { jsPDF } from "jspdf";
 import {
   avaliarRepresentatividadeEstacao,
+  avisoMedicaoDiferenteDaBase,
   calcularCaptacaoChuva,
   calcularDistanciaCoordenadasKm,
   calcularRiscoCondensacao,
   descreverFonteDados,
+  distanciaDasTemperaturasKm,
   extremosMediosDaCidade,
   formatarDistanciaComAlvo,
   formatarNumeroBr,
@@ -111,7 +113,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   const representatividade = avaliarRepresentatividadeEstacao(
-    m.distanciaEstacaoKm,
+    distanciaDasTemperaturasKm(est, m.distanciaEstacaoKm),
     m.altitude,
     est.altitude,
   );
@@ -351,15 +353,20 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     ...notasDadosEstimados(est),
   ];
   // Distância e diferença de altitude mudam a leitura do climograma: aviso em destaque.
-  if (representatividade.aviso) {
+  const avisoBase = avisoMedicaoDiferenteDaBase(est, m);
+  if (representatividade.aviso || avisoBase) {
     doc.setTextColor(...TERRA_HOT);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.5);
     const complemento = extremos.ajusteAltitudeC
-      ? " O quadro de mínima e máxima já traz essa correção; o climograma mostra os valores da estação. A chuva também é a da referência e pode ser diferente na cidade."
+      ? " O quadro de mínima e máxima já traz essa correção; o climograma mostra os valores da estação."
       : "";
     const linhas: string[] = doc.splitTextToSize(
-      pdfSafe(representatividade.aviso + complemento),
+      pdfSafe(
+        [representatividade.aviso && representatividade.aviso + complemento, avisoBase]
+          .filter(Boolean)
+          .join(" "),
+      ),
       CW - 4,
     );
     doc.text(linhas, M + 2, y - 1.6);
@@ -523,7 +530,7 @@ export function gerarFichaClimaticaPDF(m: MunicipioClima): void {
     [...soTitulo(diretrizes.resiliencia), ...(mofoNaEsquerda ? [] : [itemMofo])],
     M + colW + 3,
     GOLD,
-    "Fontes: Guia do Min. da Saúde (2025) e ABNT NBR 15220-3:2024",
+    "Fontes: Min. da Saúde (2025) e prática de projeto. A NBR define só a zona.",
   );
 
   // Rodapé comercial / institucional Vector-X

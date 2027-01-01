@@ -20,6 +20,7 @@ import { ModalFichaClimaticaPDF } from "@/components/clima/ModalFichaClimaticaPD
 import VentosDominantesInmet from "@/components/clima/VentosDominantesInmet";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
+  avisoMedicaoDiferenteDaBase,
   buscarMunicipioPorSlug,
   calcularCaptacaoChuva,
   calcularDistanciaCoordenadasKm,
@@ -370,7 +371,7 @@ function CidadeClimaPage() {
                   return `Estação ${nfChuva.codigo} · ${formatarDistanciaComAlvo(kmNf, "cidade")}`;
                 }
                 if (estacao.chuvaGrade) {
-                  return `Grade BR-DWGD · sede de ${estacao.chuvaGrade.municipio}`;
+                  return `Grade BR-DWGD · município de ${estacao.chuvaGrade.municipio}`;
                 }
                 return `Estação ${estacao.codigoWmo} · ${formatarDistanciaComAlvo(m.distanciaEstacaoKm, "cidade")}`;
               })()}
@@ -416,6 +417,7 @@ function CidadeClimaPage() {
           cidadeNome={m.nome}
           altitudeLocalM={m.altitude}
           referenciaDistancia={{ lat: m.latitude, lng: m.longitude, alvo: "cidade" }}
+          avisoExtra={avisoMedicaoDiferenteDaBase(estacao, m)}
         />
 
         <VentosDominantesInmet
