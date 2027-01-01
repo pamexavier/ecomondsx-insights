@@ -2272,6 +2272,10 @@ function LaboratorioInterativo() {
                       className="w-full accent-primary"
                       aria-label="Hora do dia"
                     />
+                    <span className="block text-[11px] leading-relaxed text-muted-foreground">
+                      Sol arredondado para um dia de céu limpo em março. Muda com o mês e a cidade: no alto verão, o
+                      Norte recebe menos, e o Leste e o Oeste, mais.
+                    </span>
                   </label>
 
                   {/* 4 indicadores limpos */}

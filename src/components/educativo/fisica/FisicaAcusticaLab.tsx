@@ -521,7 +521,8 @@ export default function FisicaAcusticaLab() {
       <p className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAEDE8] pt-3 text-xs text-[#55635D]">
         <span>
           Isolamento contra ruído de trânsito (Rw + Ctr, EN 12758), só do vidro: na obra, o caixilho costuma tirar mais
-          alguns dB. Cada −10 dB reduz pela metade o volume percebido.
+          alguns dB. Cada −10 dB reduz pela metade o volume percebido. Limites da NBR 10152
+          consultados em publicações sobre a norma.
         </span>
         <span className="font-mono text-[#255841]">ABNT NBR 10152 · NBR 15575</span>
       </p>

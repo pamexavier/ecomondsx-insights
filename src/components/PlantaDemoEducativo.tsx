@@ -804,7 +804,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <label className="block">Orientação deste ambiente: {direcao(azimuteSala)} · {azimuteSala}°{semNorte && " (suposta no cálculo)"}<input type="range" min="0" max="359" value={azimuteSala} onChange={(e) => editar({ azimute: girar(Number(e.currentTarget.value) - giro) })} className="w-full accent-[#255841]" /></label>
               <label className="block">Vidro na fachada: {premissa.percentualVidro}%<input type="range" min="0" max="80" value={premissa.percentualVidro} onChange={(e) => editar({ percentualVidro: Number(e.currentTarget.value) })} className="w-full accent-[#255841]" /></label>
               <label className="block">Proteção solar externa: {premissa.brise}%<input type="range" min="0" max="90" step="5" value={premissa.brise} onChange={(e) => editar({ brise: Number(e.currentTarget.value) })} className="w-full accent-[#255841]" /></label>
-              <p className="text-[10.5px] text-[#7A8883]">Modelo educativo simplificado para comparação de cenários.</p>
+              <p className="text-[10.5px] text-[#7A8883]">Modelo educativo simplificado para comparação de cenários. O sol é um valor arredondado de céu limpo, que muda com o mês e a cidade.</p>
             </div>
           </details>
 

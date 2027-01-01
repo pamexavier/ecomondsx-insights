@@ -80,3 +80,21 @@ test("vidro fumê tem valores de catálogo e o texto acompanha", () => {
     ),
   );
 });
+
+test("o que não deu para conferir tem aviso ao lado", () => {
+  const avisos = {
+    "src/routes/comparador-materiais.tsx": "{AVISO_FAIXA_CUSTO}",
+    "src/routes/educativo.tsx": "Sol arredondado para um dia de céu limpo em março",
+    "src/components/PlantaDemoEducativo.tsx": "O sol é um valor arredondado de céu limpo",
+    "src/components/wellness/SimuladoAr.tsx": "consultado em resumos publicados",
+    "src/routes/referencias.tsx": "Não conseguimos abrir a página da CAIXA",
+  };
+  for (const [arquivo, aviso] of Object.entries(avisos)) assert.ok(ler(arquivo).includes(aviso), arquivo);
+});
+
+test("certificações seguem as regras em vigor", () => {
+  const src = ler("src/routes/referencias.tsx");
+  assert.ok(!src.includes("14 categorias"), "AQUA-HQE residencial mudou na versão 2024");
+  assert.ok(src.includes("WELL Bronze · 40 a 49 pontos"));
+  assert.ok(src.includes("Produção Sustentável, Desenvolvimento Social e Inovação"));
+});

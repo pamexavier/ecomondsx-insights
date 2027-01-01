@@ -144,7 +144,7 @@ const REFERENCIAS_GLOBAIS = [
     ano: "2014",
     tipologia: "Residencial & Uso Misto",
     arquiteto: "Ateliers Jean Nouvel + PTW + Patrick Blanc",
-    certificacao: "Green Star 6★ (Design & As Built)",
+    certificacao: "Green Star 5★",
     metricaChave: "42 heliostatos + 320 refletores",
     destaque:
       "Duas torres cobertas por jardins hidropônicos verticais desenhados por Patrick Blanc e um sistema pioneiro de heliostatos no cantilever que devolve luz solar direta às áreas sombreadas.",
@@ -152,7 +152,7 @@ const REFERENCIAS_GLOBAIS = [
       "42 heliostatos motorizados no topo da torre menor redirecionam a luz solar para 320 refletores Fresnel sob o balanço (cantilever) da torre mais alta",
       "Fachada hidropônica viva com cerca de 35 mil a 38 mil plantas de 350 espécies diferentes adaptadas à orientação solar e ao vento de cada pavimento",
       "Central própria de trigeração (energia, aquecimento e resfriamento) e estação interna de reciclagem de águas negras para irrigação e bacias sanitárias",
-      "Eleito Melhor Edifício Alto do Mundo pelo CTBUH em 2014 e primeira torre residencial de Sydney a atingir 6 estrelas no sistema australiano Green Star",
+      "Eleito Melhor Edifício Alto do Mundo pelo CTBUH em 2014, com 5 estrelas no sistema australiano Green Star",
     ],
     imagem: "/images/wellness/ocp-1.webp",
     imagens: [
@@ -250,7 +250,7 @@ const REFERENCIAS_GLOBAIS = [
     caracteristicas: [
       "15.000 m² de skygardens em balanço a cada quatro andares, cascatas, espelhos d'água e paredes verdes que absorvem calor e sombreiam os quartos",
       "Corredores externos abertos e ventilados naturalmente reduzem drasticamente a área que exige ar-condicionado contínuo no clima equatorial de Singapura",
-      "Irrigação por gravidade abastecida por captação pluvial no topo e 260 painéis fotovoltaicos que alimentam 100% da iluminação paisagística",
+      "Irrigação por gravidade abastecida por captação pluvial no topo e 262 painéis fotovoltaicos que alimentam 100% da iluminação paisagística",
       "Certificado BCA Green Mark Platinum (nota máxima de Singapura) e vencedor do CTBUH Urban Habitat Award",
     ],
     imagem: "/images/wellness/parkroyal-1.webp",
@@ -277,11 +277,11 @@ const REFERENCIAS_GLOBAIS = [
     tipologia: "Espaço de Trabalho Biofílico",
     arquiteto: "NBBJ",
     certificacao: "LEED Platinum (Complexo) & Design Biofílico",
-    metricaChave: "40.000 plantas de 30 países",
+    metricaChave: "40.000 plantas de mais de 30 países",
     destaque:
       "Três domos geodésicos pentakis dodecaedros concebidos para substituir salas de reunião fechadas por trilhas, pontes suspensas e paredes vivas em clima de floresta nublada.",
     caracteristicas: [
-      "Abriga cerca de 40 mil plantas de mais de 400 espécies originárias de florestas nubladas de altitude (montane cloud forests) de 30 países",
+      "Abriga cerca de 40 mil plantas originárias de florestas nubladas de altitude (montane cloud forests) de mais de 30 países",
       "Clima diurno controlado em 22°C e 60% de umidade relativa (e 13°C com 85% de umidade à noite) para saúde simultânea de pessoas e plantas",
       "Parede viva ('The Canyon') de quatro andares com 25 mil plantas em tecido fibroso irrigado por gravidade e climatizado com calor residual de um data center vizinho",
       "Vidro laminado de baixa emissividade (Low-E) com película interlayer que bloqueia o infravermelho (calor) mantendo os comprimentos de onda exigidos pela fotossíntese",
@@ -315,7 +315,7 @@ const REFERENCIAS_GLOBAIS = [
       "Arranha-céu de 51 andares onde a fachada de alumínio se abre no meio da torre para revelar um oásis público espiralado de quatro pavimentos e a fazenda urbana mais alta de Singapura.",
     caracteristicas: [
       "'Green Oasis' entre os andares 17 e 20: um parque vertical aberto de 35 metros de altura com trilha botânica espiral que imita a hierarquia de luz da floresta tropical",
-      "Mais de 80 mil plantas distribuídas em 8.300 m² de paisagismo (140% da área do lote), sendo 63% espécies nativas para atrair biodiversidade local",
+      "Mais de 80 mil plantas distribuídas em 8.300 m² de paisagismo (140% da área do lote); no Green Oasis, mais de 63% das espécies são nativas, para atrair biodiversidade local",
       "Sky Garden no 51º andar (a 280 metros de altura) abriga uma fazenda urbana com 150 variedades de frutas, verduras e ervas que abastecem os restaurantes do prédio",
       "Certificado BCA Green Mark Platinum, com sensores IoT em toda a torre, reaproveitamento de água de condensação do ar-condicionado e ciclovia integrada com 165 vagas",
     ],
@@ -462,7 +462,7 @@ const CERTIFICACOES = [
     ganhoPrincipal:
       "Juros de 0,25% a 1% menores em financiamentos pelo SBPE, conforme o nível do selo.",
     regraFactual:
-      "Avalia cerca de 50 critérios em 6 categorias (Qualidade Urbana, Projeto e Conforto, Energia, Materiais, Água e Práticas Sociais).",
+      "Avalia cerca de 50 critérios em 6 categorias (Qualidade Urbana, Energia e Conforto, Água, Produção Sustentável, Desenvolvimento Social e Inovação).",
     perfilIdeal: "Incorporadoras Residenciais com Financiamento CAIXA (SBPE/SFI)",
     complexidade: "Engenharia CAIXA",
     auditoriaCampo: "Análise técnica de projeto + Vistorias nas medições de obra pela CAIXA",
@@ -483,13 +483,13 @@ const CERTIFICACOES = [
     ganhoPrincipal:
       "Forte reconhecimento no mercado nacional (mais de 1.000 edifícios), pontuação em leis de IPTU Verde e controle rigoroso da obra.",
     regraFactual:
-      "Avalia Sistema de Gestão (SGE) + 14 categorias de Qualidade Ambiental (exige mín. 3 em nível Excelente e 4 em nível Superior).",
+      "Residenciais, versão 2024: gestão do projeto e 20 temas, em 3 compromissos (qualidade de vida, meio ambiente e desempenho econômico).",
     perfilIdeal: "Construtoras Brasileiras, Edifícios Públicos, Comerciais e Residenciais",
     complexidade: "3 Auditorias Presenciais",
     auditoriaCampo: "Auditorias presenciais independentes nas fases de Pré-projeto, Projeto e Obra",
     categoriasFiltro: ["todos", "brasil", "saude"] as CategoriaSeloFiltro[],
     descricao:
-      "Desenvolvido a partir do francês HQE e adaptado pela Poli-USP às normas brasileiras (NBR 15575 e NBR 15220). Avalia 14 categorias do projeto à execução.",
+      "Desenvolvido a partir do francês HQE e adaptado pela Poli-USP às normas brasileiras (NBR 15575 e NBR 15220). Acompanha o projeto do início à obra pronta.",
     destaqueRotulo: "Adoção no Brasil",
     destaqueValor: "+1.000 edifícios",
     cor: "#047857",
@@ -556,6 +556,7 @@ const DETALHES_CERTIFICACAO: Record<
       "Nutrição, Movimento, Mente e Comunidade (acesso à natureza/biofilia, ergonomia e saúde mental)",
     ],
     niveis: [
+      "WELL Bronze · 40 a 49 pontos",
       "WELL Silver · 50 a 59 pontos",
       "WELL Gold · 60 a 79 pontos",
       "WELL Platinum · 80 a 110 pontos",
@@ -616,21 +617,21 @@ const DETALHES_CERTIFICACAO: Record<
   },
   "Selo Casa Azul": {
     comoFunciona:
-      "Classificação socioambiental oficial da CAIXA para empreendimentos habitacionais. A metodologia atual avalia cerca de 50 critérios em 6 categorias (Qualidade Urbana e Bem-Estar, Projeto e Conforto, Eficiência Energética, Conservação de Recursos Materiais, Gestão Eficiente da Água e Práticas Sociais/ASG), além de critérios de Finanças Sustentáveis.",
+      "Classificação socioambiental oficial da CAIXA para empreendimentos habitacionais. A metodologia atual avalia cerca de 50 critérios em 6 categorias: Qualidade Urbana e Bem-Estar, Eficiência Energética e Conforto Ambiental, Gestão Eficiente da Água, Produção Sustentável, Desenvolvimento Social e Inovação.",
     criterios: [
-      "Projeto e Conforto (desempenho térmico e lumínico conforme NBR 15220 e NBR 15575, ventilação cruzada e sombreamento)",
-      "Eficiência Energética e Gestão da Água (aquecimento solar, geração fotovoltaica, medição individualizada e aproveitamento pluvial)",
-      "Conservação de Recursos Materiais (gestão de resíduos de obra, fôrmas reutilizáveis e madeira rastreada)",
-      "Qualidade Urbana e Práticas Sociais (integração com entorno, áreas de convívio e educação ambiental de moradores e trabalhadores)",
+      "Eficiência Energética e Conforto Ambiental (desempenho térmico e lumínico conforme NBR 15220 e NBR 15575, ventilação cruzada e sombreamento)",
+      "Energia e Gestão Eficiente da Água (aquecimento solar, geração fotovoltaica, medição individualizada e aproveitamento pluvial)",
+      "Produção Sustentável (gestão de resíduos de obra, fôrmas reutilizáveis e madeira rastreada)",
+      "Qualidade Urbana e Desenvolvimento Social (integração com entorno, áreas de convívio e educação ambiental de moradores e trabalhadores)",
     ],
     niveis: [
       "Cristal · ≥ 50 pontos",
       "Topázio · ≥ 60 pontos",
       "Safira · ≥ 80 pontos",
-      "Diamante · ≥ 100 pontos (+ requisitos de finanças sustentáveis/inovação)",
+      "Diamante · ≥ 100 pontos (+ mais critérios obrigatórios e inovação)",
     ],
     valorizacao:
-      "Gera benefício financeiro imediato na planilha de viabilidade da incorporadora: juros de 0,25% a 1% menores nos financiamentos pelo SBPE, conforme o nível do selo. Confirme a condição vigente com a CAIXA.",
+      "Gera benefício financeiro imediato na planilha de viabilidade da incorporadora: juros de 0,25% a 1% menores nos financiamentos pelo SBPE, conforme o nível do selo. Não conseguimos abrir a página da CAIXA: os níveis vêm do guia de 2020 e de um resumo do Sienge. Confirme a condição vigente com a CAIXA.",
     impacto:
       "Auditoria realizada pela própria engenharia da CAIXA durante as medições de obra, garantindo que os itens sustentáveis não sejam cortados no meio da execução.",
     olharInvestidor:
@@ -640,18 +641,19 @@ const DETALHES_CERTIFICACAO: Record<
   },
   "AQUA-HQE": {
     comoFunciona:
-      "Adaptado do processo francês Démarche HQE pela Fundação Vanzolini e professores da Poli-USP, respeitando integralmente o clima e a normalização brasileira (NBR 15575 e NBR 15220). Divide-se em dois instrumentos auditados presencialmente em 3 fases (Pré-projeto, Projeto e Execução): o Sistema de Gestão do Empreendimento (SGE) e a Qualidade Ambiental do Edifício (QAE).",
+      "Adaptado do processo francês Démarche HQE pela Fundação Vanzolini e professores da Poli-USP, respeitando integralmente o clima e a normalização brasileira (NBR 15575 e NBR 15220). Divide-se em dois instrumentos auditados presencialmente em 3 fases (Pré-projeto, Projeto e Execução): a gestão do empreendimento e o desempenho do edifício. Desde outubro de 2026, novos processos residenciais seguem só a versão 2024.",
     criterios: [
-      "Eco-construção (relação harmônica do edifício com o entorno, escolha integrada de produtos/sistemas e canteiro de obras com baixo impacto)",
-      "Eco-gestão (gestão da energia, da água, dos resíduos de uso/operação e da manutenção/permanência do desempenho)",
-      "Conforto (conforto higrotérmico tropicalizado, acústico, visual com luz natural e olfativo)",
-      "Saúde (qualidade sanitária dos ambientes, qualidade do ar interno e qualidade sanitária da água)",
+      "Qualidade de vida, 10 temas (ar interno, água, conforto higrotérmico, acústico e visual, segurança, espaços e transporte)",
+      "Respeito ao meio ambiente, 8 temas (energia, água, resíduos, materiais, canteiro, mudanças climáticas, uso da terra e biodiversidade)",
+      "Desempenho econômico, 2 temas (serviço e manutenção, consumo e produção responsáveis)",
+      "Gestão e governança do empreendimento, auditadas em cada fase",
     ],
     niveis: [
-      "Para certificar, das 14 categorias de QAE o projeto deve atingir no mínimo:",
-      "3 categorias no nível EXCELENTE (Melhores Práticas)",
-      "4 categorias no nível SUPERIOR (Boas Práticas)",
-      "Máximo de 7 categorias no nível BOM (Prática Corrente / Pré-requisitos)",
+      "Residencial novo (versão 2024), de 0 a 4 estrelas em cada um dos 3 compromissos:",
+      "HQE Très Performant · 6 estrelas, o mínimo para certificar",
+      "HQE Excellent · 7 a 9 estrelas",
+      "HQE Exceptionnel · 10 a 12 estrelas",
+      "Edifícios não residenciais seguem outro referencial: confirme com a Fundação Vanzolini",
     ],
     valorizacao:
       "A Fundação Vanzolini informa mais de 1.000 edifícios certificados, com atuação em 24 estados (relatório de 2025). O selo pode ajudar no acesso a crédito verde e a descontos de IPTU, conforme o banco e a cidade.",
@@ -1593,6 +1595,10 @@ function ReferenciasPage() {
                       </li>
                     ))}
                   </ul>
+                  <p className="mt-3 text-xs leading-relaxed text-[#55635D]">
+                    Números divulgados pelos projetistas, donos do prédio e entidades do setor. Podem variar um
+                    pouco de uma publicação para outra.
+                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
