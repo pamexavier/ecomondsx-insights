@@ -138,7 +138,7 @@ export const GUIAS_SEO: GuiaSeo[] = [
         destaque: {
           titulo: "Atenção ao erro mais caro na compra de apartamentos",
           texto:
-            "Muitos compradores pagam mais caro por um imóvel 'face Norte' no 3º andar sem perceber que existe uma torre de 15 andares a 20 metros na frente bloqueando 100% do sol de inverno. Só uma leitura 3D do entorno (DSM) revela a sombra real dos vizinhos.",
+            "Muitos compradores pagam mais caro por um imóvel 'face Norte' no 3º andar sem perceber que existe uma torre de 15 andares a 20 metros na frente bloqueando quase todo o sol de inverno. Só uma leitura 3D do entorno (DSM) revela a sombra real dos vizinhos.",
         },
       },
       {

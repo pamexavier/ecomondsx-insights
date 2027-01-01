@@ -21,6 +21,17 @@ export const TOPICOS_NTFY_RS: Record<keyof typeof CANAIS_TELEGRAM_RS, string> = 
   "Sudeste Rio-grandense": "alerta-rs-sudeste-ecomindsx",
 };
 
+/** Cidades que o alarme de tempestade vigia (workers/nowcast_config.json). */
+export const CIDADES_ALARME_RS: Record<keyof typeof CANAIS_TELEGRAM_RS, string> = {
+  "Noroeste Rio-grandense": "Passo Fundo e Soledade",
+  "Nordeste Rio-grandense": "Caxias do Sul",
+  "Centro Ocidental Rio-grandense": "Santa Maria",
+  "Centro Oriental Rio-grandense": "Santa Cruz do Sul",
+  "Metropolitana de Porto Alegre": "Porto Alegre",
+  "Sudoeste Rio-grandense": "Uruguaiana",
+  "Sudeste Rio-grandense": "Pelotas",
+};
+
 const CANAIS_POR_REGIAO = new Map(
   Object.entries(CANAIS_TELEGRAM_RS).map(([regiao, url]) => [
     chaveArea(regiao),
