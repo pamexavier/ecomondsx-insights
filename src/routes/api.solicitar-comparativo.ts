@@ -1,18 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ERRO_LIMITE, extrairIp, limitePedidos } from "@/lib/limite-requisicoes";
+import { criarClienteSupabaseAdmin, runtimeEnv } from "@/lib/acesso-servidor";
 import {
-  criarClienteSupabaseAdmin,
-  limparEnv,
-  runtimeEnv,
-  type RuntimeEnv,
-} from "@/lib/acesso-servidor";
-
-interface EvolutionEnv extends RuntimeEnv {
-  EVOLUTION_API_URL?: string;
-  EVOLUTION_API_KEY?: string;
-  EVOLUTION_INSTANCE?: string;
-  ALERTA_WHATSAPP_DESTINO?: string;
-}
+  avisarEquipe,
+  linkWhatsappDoContato,
+  type EvolutionEnv,
+} from "@/lib/aviso-whatsapp";
 
 function jsonResponse(
   body: object,
@@ -136,67 +129,25 @@ export const Route = createFileRoute("/api/solicitar-comparativo")({
           );
         }
 
-        // Dispara alerta instantâneo no WhatsApp via Evolution API (falha no alerta não invalida o pedido salvo)
-        let notificado = false;
-        let motivoAviso: string | null = null;
-        const evoKey = limparEnv(env.EVOLUTION_API_KEY);
-        if (!evoKey) {
-          motivoAviso = "sem_chave";
-          console.error("[api/solicitar-comparativo] EVOLUTION_API_KEY ausente: aviso não enviado.");
-        } else {
-          const evoUrl =
-            limparEnv(env.EVOLUTION_API_URL) || "https://evo.ecomindsx.com.br";
-          const evoInstance = limparEnv(env.EVOLUTION_INSTANCE) || "vector";
-          const destino = limparEnv(env.ALERTA_WHATSAPP_DESTINO) || "5551980153991";
-
-          const linkPronto = `https://vector.ecomindsx.com.br/comparador-materiais?a=${encodeURIComponent(materialAId)}&b=${encodeURIComponent(materialBId)}`;
-          const foneLead = contato.split("·")[0].includes("@")
-            ? ""
-            : contato.split("·")[0].replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
-          const linhas = [
+        // A falha no aviso não invalida o pedido, que já está salvo.
+        const chamar = linkWhatsappDoContato(contato);
+        const { notificado, motivoAviso } = await avisarEquipe(
+          env,
+          [
             `🧱 *Novo contato — PDF gratuito do Comparador*`,
             inserted?.id ? `🆔 *Pedido:* #${inserted.id}` : null,
             `👤 *Cliente:* ${nome}`,
             `📱 *Contato:* ${contato}`,
-            foneLead.length >= 10 ? `💬 *Chamar:* https://wa.me/55${foneLead}` : null,
+            chamar ? `💬 *Chamar:* ${chamar}` : null,
             `⚖️ *Duelo:* ${materialANome} *vs* ${materialBNome}`,
             `📍 *Local:* ${cidadeNome}/${uf} (Zona ${zona}${subzona})${orientacaoFachada ? ` · Fachada ${orientacaoFachada}` : ""}`,
             endereco ? `🏠 *Endereço:* ${endereco}${cep ? ` (CEP ${cep})` : ""}` : null,
             ``,
             `📄 *Ver a comparação:*`,
-            linkPronto,
-          ].filter((l): l is string => l !== null);
-
-          try {
-            const respEvo = await fetch(
-              `${evoUrl.replace(/\/+$/, "")}/message/sendText/${encodeURIComponent(evoInstance)}`,
-              {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  apikey: evoKey,
-                },
-                body: JSON.stringify({
-                  number: destino,
-                  text: linhas.join("\n"),
-                }),
-              },
-            );
-            notificado = respEvo.ok;
-            if (!respEvo.ok) {
-              motivoAviso = `http_${respEvo.status}`;
-              const errTxt = await respEvo.text().catch(() => "");
-              console.error(
-                "[api/solicitar-comparativo] Evolution retornou",
-                respEvo.status,
-                errTxt.slice(0, 200),
-              );
-            }
-          } catch (evoErr) {
-            motivoAviso = "sem_conexao";
-            console.error("[api/solicitar-comparativo] Falha ao notificar WhatsApp:", evoErr);
-          }
-        }
+            `https://vector.ecomindsx.com.br/comparador-materiais?a=${encodeURIComponent(materialAId)}&b=${encodeURIComponent(materialBId)}`,
+          ],
+          "api/solicitar-comparativo",
+        );
 
         return jsonResponse({
           ok: true,

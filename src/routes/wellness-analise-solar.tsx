@@ -133,7 +133,9 @@ export const Route = createFileRoute("/wellness-analise-solar")({
         content:
           "Sol, sombra dos vizinhos, calor e risco de mofo no seu imóvel, em um relatório em PDF. Peça pelo WhatsApp com o endereço, o andar e a fachada.",
       },
+      { property: "og:url", content: "https://vector.ecomindsx.com.br/wellness-analise-solar" },
     ],
+    links: [{ rel: "canonical", href: "https://vector.ecomindsx.com.br/wellness-analise-solar" }],
   }),
   component: VectorZoneamentoComAcesso,
 });

@@ -19,7 +19,7 @@ import {
   textoVigencia,
   type AlertaInmet,
 } from "@/lib/inmet-alertas";
-import { CANAIS_TELEGRAM_RS, TOPICOS_NTFY_RS } from "@/lib/alertas-rs-telegram";
+import { CANAIS_TELEGRAM_RS, CIDADES_ALARME_RS, TOPICOS_NTFY_RS } from "@/lib/alertas-rs-telegram";
 
 interface RespostaAlertas {
   alerts: AlertaInmet[];
@@ -275,6 +275,10 @@ function AlertasRsPage() {
     ? TOPICOS_NTFY_RS[regiaoSelecionada as keyof typeof TOPICOS_NTFY_RS]
     : null;
 
+  const cidadesAlarme = regiaoSelecionada
+    ? CIDADES_ALARME_RS[regiaoSelecionada as keyof typeof CIDADES_ALARME_RS]
+    : null;
+
   function selecionarMunicipio(valor: string) {
     const municipioEncontrado = municipios.find(
       (item) => chaveArea(item.nome) === chaveArea(valor),
@@ -303,7 +307,7 @@ function AlertasRsPage() {
       <header className="border-b-2 border-ink pb-4 sm:pb-6">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-mono text-xs font-semibold uppercase tracking-[0.16em] text-brand-strong">
-            Rio Grande do Sul · Inmet
+            Rio Grande do Sul · Inmet e Defesa Civil
           </p>
           <span className="rounded-full border border-orange-300 bg-orange-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-orange-800">
             Serviço experimental
@@ -343,7 +347,7 @@ function AlertasRsPage() {
       </aside>
 
       <section className="mt-4 grid gap-5 lg:mt-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)]">
-        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <div className="min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <div className="flex items-center gap-2 text-brand-strong">
             <Search aria-hidden="true" className="size-5" />
             <h2 className="text-display text-xl font-medium text-ink">Buscar por município</h2>
@@ -401,7 +405,7 @@ function AlertasRsPage() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <div className="min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <div className="flex items-center gap-2 text-brand-strong">
             <Bell aria-hidden="true" className="size-5" />
             <h2 className="text-display text-xl font-medium text-ink">Receber alertas</h2>
@@ -419,9 +423,30 @@ function AlertasRsPage() {
             </a>
           ) : (
             <p className="mt-4 rounded-xl border border-line bg-surface-soft p-3 text-sm text-ink-soft">
-              Selecione um município para ver o canal da sua região.
+              Escolha seu município ou abra direto o canal da sua região, abaixo.
             </p>
           )}
+
+          <details className="mt-3 rounded-xl border border-line bg-background/60 p-3 text-sm text-ink-soft">
+            <summary className="cursor-pointer font-semibold text-brand-strong">
+              Ver os 7 canais do Telegram, por região
+            </summary>
+            <ul className="mt-2.5 space-y-1">
+              {Object.entries(CANAIS_TELEGRAM_RS).map(([regiao, url]) => (
+                <li key={regiao}>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-strong underline"
+                  >
+                    {regiao}
+                    <ExternalLink aria-hidden="true" className="size-3.5" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
 
           {/* Bloco ntfy - Alarme sonoro prioritário */}
           <div className="mt-5 border-t border-line pt-4">
@@ -439,7 +464,7 @@ function AlertasRsPage() {
             {topicoNtfy ? (
               <div className="mt-3 rounded-xl border border-line bg-surface-soft p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
-                  Código do tópico para {municipio}
+                  Código da região {regiaoSelecionada}
                 </p>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
                   <code className="truncate rounded bg-background px-2 py-1 text-xs font-semibold text-ink">
@@ -463,12 +488,21 @@ function AlertasRsPage() {
                     )}
                   </button>
                 </div>
+                {cidadesAlarme && (
+                  <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                    Nesta região, o alarme vigia o tempo a oeste de <strong>{cidadesAlarme}</strong>.
+                    Em outras cidades, ele pode não tocar.
+                  </p>
+                )}
               </div>
             ) : (
               <p className="mt-2.5 rounded-xl border border-dashed border-line bg-surface-soft/70 p-2.5 text-xs text-ink-soft">
-                Alarme sonoro em fase de testes para <strong>Porto Alegre</strong> e{" "}
-                <strong>Tupanciretã</strong>. Selecione uma dessas cidades para ver o código do
-                tópico.
+                Alarme sonoro em fase de testes. Ele vigia o tempo a oeste de oito cidades:{" "}
+                <strong>
+                  Porto Alegre, Caxias do Sul, Passo Fundo, Soledade, Santa Maria, Santa Cruz do Sul,
+                  Pelotas e Uruguaiana
+                </strong>
+                . Selecione seu município para ver o código da sua região.
               </p>
             )}
 
@@ -499,7 +533,7 @@ function AlertasRsPage() {
                   .
                 </li>
                 <li>
-                  <strong className="text-ink">Entre no canal da cidade:</strong> abra o app, toque
+                  <strong className="text-ink">Entre no canal da região:</strong> abra o app, toque
                   no botão <strong>+</strong> (Inscrever-se em tópico), cole o código acima e toque
                   em <strong>Inscrever-se</strong>.
                 </li>
@@ -573,7 +607,7 @@ function AlertasRsPage() {
 
       {carregando ? (
         <p className="mt-8 rounded-2xl border border-line bg-surface p-6 text-sm text-ink-soft">
-          Consultando os avisos do Inmet...
+          Consultando os avisos do Inmet e da Defesa Civil...
         </p>
       ) : semResposta ? (
         <div
@@ -623,7 +657,7 @@ function AlertasRsPage() {
         <div className="mt-3 space-y-3 text-sm leading-relaxed text-ink-soft">
           <p>
             Eventos extremos recentes no Rio Grande do Sul, como a tempestade severa na madrugada
-            de 20 de novembro, mostraram que avisos amplos demais ou atrasados muitas vezes não dão
+            de 20 de novembro de 2026, mostraram que avisos amplos demais ou atrasados muitas vezes não dão
             tempo hábil para que as pessoas se protejam e coloquem seus animais em segurança.
           </p>
           <p>
@@ -640,7 +674,7 @@ function AlertasRsPage() {
       </section>
 
       <p className="mt-8 text-xs text-ink-faint">
-        Fonte: Inmet. A informação pode ter atraso ou ficar indisponível.
+        Fontes: Inmet e Defesa Civil RS. A informação pode ter atraso ou ficar indisponível.
       </p>
     </main>
   );

@@ -429,8 +429,10 @@ function ComparadorMateriaisPage() {
               />
             )}
             <p className="mt-3 flex items-center gap-2 text-xs text-[#68756d]">
-              <ShieldCheck size={14} className="shrink-0 text-[#256a4a]" /> Base técnica com fonte (
-              {materials.length} soluções com documento de origem).
+              <ShieldCheck size={14} className="shrink-0 text-[#256a4a]" /> Base técnica com fonte
+              {materials.length > 0
+                ? ` (${materials.length} soluções com documento de origem).`
+                : ": cada solução traz o documento de origem."}
             </p>
           </div>
         </header>
