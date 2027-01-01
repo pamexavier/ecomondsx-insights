@@ -475,32 +475,6 @@ export function GateAcessoLaudo({
             </p>
           </div>
         </div>
-
-        {/* Formatos atendidos em colunas limpas separadas por filetes */}
-        <div className="grid grid-cols-1 gap-6 border-t border-[#DCE2DD] pt-8 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[#DCE2DD]">
-          {[
-            {
-              titulo: "Relatório avulso (comprador ou reforma)",
-              desc: "Dossiê A4 completo do imóvel com sol 3D, mofo ISO 13788 e checklist de vistoria.",
-            },
-            {
-              titulo: "Plano profissional White-Label",
-              desc: "Gere relatórios mensais com a logo do seu escritório e CAU/CREA/CRECI em todas as páginas.",
-            },
-            {
-              titulo: "Incorporadoras e imobiliárias",
-              desc: "Comparativo de torres e andares, cenário de obra vizinha e aderência a selos sustentáveis.",
-            },
-          ].map((c, idx) => (
-            <div
-              key={c.titulo}
-              className={idx === 0 ? "sm:pr-6" : idx === 1 ? "sm:px-6" : "sm:pl-6"}
-            >
-              <h3 className="text-display text-lg font-medium text-[#18221F]">{c.titulo}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#55635D]">{c.desc}</p>
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );

@@ -119,3 +119,10 @@ test("páginas de serviço estão no mapa do site e no llms.txt", () => {
     for (const rota of ["wellness-analise-solar", "comparador-materiais", "cases", "noticias"])
       assert.ok(ler(arquivo).includes(`ecomindsx.com.br/${rota}`), `${arquivo}: ${rota}`);
 });
+
+test("com a venda parada, a página do estudo só oferece pedir o Estudo Solar 3D", () => {
+  const gate = ler("src/components/GateAcessoLaudo.tsx");
+  assert.doesNotMatch(gate, /avulso|Plano profissional|White-Label|Incorporadoras/i);
+  assert.match(gate, /Peça seu Estudo Solar 3D/);
+  assert.match(gate, /Já tem um código\?/);
+});

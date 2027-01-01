@@ -107,7 +107,7 @@ function PrivacidadePage() {
               <li>
                 <strong>Estudo Solar 3D:</strong> tratamos o
                 endereço/coordenada informada para o estudo solar, parâmetros técnicos do imóvel
-                (andar, fachada, nome do projeto) e o código de acesso comercial contratado.
+                (andar, fachada, nome do projeto) e o código de acesso, quando houver.
               </li>
               <li>
                 <strong>Personalização White-Label (Logo, Nome do Escritório e CAU/CREA/CRECI):</strong>{" "}
