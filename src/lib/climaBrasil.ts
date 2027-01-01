@@ -375,7 +375,7 @@ export function descreverFonteDados(
   }
 
   const nomeAuto = est.nome ? ` ${est.nome}` : "";
-  const automatica = `estação automática INMET ${est.codigoWmo}${nomeAuto}${distAutoTxt}, média 2021–2025 (5 anos; não é normal de 30 anos)`;
+  const automatica = `estação automática INMET ${est.codigoWmo}${nomeAuto}${distAutoTxt}, média 2021–2025 (até 5 anos por mês; não é normal de 30 anos)`;
   const todos = ["temperatura", "umidade", "chuva"] as const;
   const grupos = todos.filter((g) => nf?.[g]);
   const resto = todos.filter((g) => !nf?.[g] && !(g === "chuva" && grade));
@@ -1104,6 +1104,23 @@ export function extremosMediosEstacao(est: EstacaoInmetResumo): ExtremosMediosCl
   return {
     minInvernoC: Math.min(...est.meses.map((m) => m.tempMin)),
     maxVeraoC: Math.max(...est.meses.map((m) => m.tempMax)),
+  };
+}
+
+/**
+ * Extremos médios na altitude da cidade: os da estação, corrigidos quando ela fica em altitude
+ * bem diferente (ex.: Castelo-ES, a 108 m, usa a estação de Venda Nova do Imigrante, a 722 m).
+ */
+export function extremosMediosDaCidade(
+  m: MunicipioClima,
+): ExtremosMediosClima & { ajusteAltitudeC: number } {
+  const est = obterEstacaoDoMunicipio(m);
+  const { minInvernoC, maxVeraoC } = extremosMediosEstacao(est);
+  const ajusteAltitudeC = ajusteAltitudeDaEstacao(est.altitude, m.altitude);
+  return {
+    minInvernoC: arred1(minInvernoC + ajusteAltitudeC),
+    maxVeraoC: arred1(maxVeraoC + ajusteAltitudeC),
+    ajusteAltitudeC,
   };
 }
 

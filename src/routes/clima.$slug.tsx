@@ -24,6 +24,7 @@ import {
   calcularCaptacaoChuva,
   calcularDistanciaCoordenadasKm,
   calcularRiscoCondensacao,
+  extremosMediosDaCidade,
   corBadgeZona,
   formatarDistanciaComAlvo,
   listarMesmaZonaOutrosEstados,
@@ -132,6 +133,7 @@ function CidadeClimaPage() {
   const estacao = obterEstacaoDoMunicipio(m);
   const diretrizes = obterDiretrizesDaSubzona(m.zonaCodigo, m.uf);
   const condensacao = calcularRiscoCondensacao(estacao, m.altitude);
+  const extremos = extremosMediosDaCidade(m);
   const textosZona = textosZonaNaCidade(m);
   const chuva = calcularCaptacaoChuva(estacao, areaTelhadoM2);
   const resumo = resumoCidade(m);
@@ -192,7 +194,7 @@ function CidadeClimaPage() {
             name: `Qual é a temperatura média anual e o volume de chuvas em ${m.nome} (${m.uf})?`,
             acceptedAnswer: {
               "@type": "Answer",
-              text: `${m.nome} (${m.uf}) apresenta ${m.tempMediaAnual != null ? `temperatura média anual de ${m.tempMediaAnual.toFixed(1).replace(".", ",")} °C` : "dados climáticos oficiais"} e acumulado médio real de ${formatarChuvaAnual(estacao)} mm/ano pela estação INMET ${estacao.nome} (${estacao.codigoWmo}).`,
+              text: `${m.nome} (${m.uf}) apresenta ${m.tempMediaAnual != null ? `temperatura média anual de ${m.tempMediaAnual.toFixed(1).replace(".", ",")} °C` : "dados climáticos oficiais"} e chuva média de ${formatarChuvaAnual(estacao)} mm/ano (${fonteDaGrandeza(estacao, "chuva")}).`,
             },
           },
         ],
@@ -314,13 +316,13 @@ function CidadeClimaPage() {
               <Flame className="size-4 text-[#C58B2B]" />
             </div>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#255841] tabular-nums">
-              {`${formatarNumeroBr(condensacao.mesMaisFrio.tempMin, 1)}° / ${formatarTempC(Math.max(...estacao.meses.map((x) => x.tempMax)))}`}
+              {`${formatarNumeroBr(extremos.minInvernoC, 1)}° / ${formatarTempC(extremos.maxVeraoC)}`}
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
               Umidade média anual: {formatarUmidade(m.umidadeMediaAnual)}
             </p>
             <FonteDado
-              texto={`Temperaturas: ${fonteDaGrandeza(estacao, "temperatura")} · UR: ${FONTE_LABEEE}`}
+              texto={`Temperaturas: ${fonteDaGrandeza(estacao, "temperatura")}${extremos.ajusteAltitudeC ? ", estimadas para a altitude da cidade" : ""} · UR: ${FONTE_LABEEE}`}
             />
           </div>
 
@@ -346,7 +348,7 @@ function CidadeClimaPage() {
 
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <div className="flex items-center justify-between text-[#55635D]">
-              <span className="font-mono text-[10.5px] font-medium">Chuva acumulada real</span>
+              <span className="font-mono text-[10.5px] font-medium">Chuva média anual</span>
               <CloudRain className="size-4 text-[#2E5A72]" />
             </div>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#2E5A72] tabular-nums">

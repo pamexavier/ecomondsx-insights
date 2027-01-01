@@ -43,11 +43,9 @@ export default function ClimogramaInmet({
     estacao.altitude,
   );
   const alvo = referenciaDistancia?.alvo ?? "cidade";
-  const nfPrincipal =
-    estacao.normal9120 &&
-    (estacao.normal9120.temperatura || estacao.normal9120.umidade || estacao.normal9120.chuva)
-      ? estacao.normal9120
-      : null;
+  // O nome em destaque é o da estação que mediu as temperaturas desenhadas; a fonte de cada
+  // grandeza (a normal pode cobrir só a chuva) vem na descrição abaixo do gráfico.
+  const nfPrincipal = estacao.normal9120?.temperatura ? estacao.normal9120 : null;
   const distanciaPrincipalKm =
     nfPrincipal &&
     referenciaDistancia &&
