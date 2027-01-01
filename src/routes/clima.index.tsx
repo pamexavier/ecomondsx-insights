@@ -8,6 +8,8 @@ import {
   CODIGOS_ZONA_ORDENADOS,
   corBadgeZona,
   ESTACOES_INMET,
+  calcularDistanciaCoordenadasKm,
+  distanciaDasTemperaturasKm,
   listarCapitais,
   listarPorSlugs,
   MUNICIPIOS_BRASIL,
@@ -419,8 +421,21 @@ function ExploradorClimaticoPage() {
 
                     <div className="mt-3 flex items-center justify-between border-t border-[#ECEFE9] pt-2.5 text-xs font-semibold text-[#255841]">
                       <span className="truncate font-mono text-[10.5px] font-normal text-[#55635D]">
-                        INMET {est.codigoWmo} · {formatarDistanciaKm(m.distanciaEstacaoKm, "local")}
-                        {m.distanciaEstacaoKm >= LIMITE_ESTACAO_DISTANTE_KM && (
+                        INMET {est.normal9120?.temperatura ? est.normal9120.codigo : est.codigoWmo}{" "}
+                        ·{" "}
+                        {formatarDistanciaKm(
+                          est.normal9120?.temperatura
+                            ? calcularDistanciaCoordenadasKm(
+                                m.latitude,
+                                m.longitude,
+                                est.normal9120.latitude ?? est.latitude,
+                                est.normal9120.longitude ?? est.longitude,
+                              )
+                            : m.distanciaEstacaoKm,
+                          "local",
+                        )}
+                        {distanciaDasTemperaturasKm(est, m.distanciaEstacaoKm) >=
+                          LIMITE_ESTACAO_DISTANTE_KM && (
                           <span
                             className="ml-1 text-amber-700"
                             title="Estação distante: dados de referência regional"

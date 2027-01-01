@@ -5,6 +5,7 @@
 import {
   ajusteAltitudeDaEstacao,
   avaliarRepresentatividadeEstacao,
+  distanciaDasTemperaturasKm,
   calcularCaptacaoChuva,
   calcularDistanciaCoordenadasKm,
   FONTE_BRDWGD,
@@ -305,7 +306,7 @@ export function resumoCidade(m: MunicipioClima): ResumoCidade {
   }
 
   const { aviso } = avaliarRepresentatividadeEstacao(
-    m.distanciaEstacaoKm,
+    distanciaDasTemperaturasKm(est, m.distanciaEstacaoKm),
     m.altitude,
     est.altitude,
   );
@@ -390,7 +391,7 @@ export function textosZonaNaCidade(m: MunicipioClima): TextosZonaNaCidade {
       mesesSecos === 0
         ? "nenhum mês tem menos de 40 mm de chuva"
         : `${mesesSecos} ${mesesSecos === 1 ? "mês tem" : "meses têm"} menos de 40 mm de chuva`;
-    textos.resumo = `Clima ${m.zonaCodigo === "3B" ? "misto" : "levemente quente"} e seco pela classificação da norma, com média anual de ${formatarTempC(m.tempMediaAnual)} e umidade relativa média de ${n(m.umidadeMediaAnual)}%. A variação média entre dia e noite é de ${formatarTempC(m.amplitudeTermicaC)}. Na estação de referência, ${chuva}.`;
+    textos.resumo = `Clima ${m.zonaCodigo === "3B" ? "misto" : "levemente quente"} e seco pela classificação da norma, com média anual de ${formatarTempC(m.tempMediaAnual)} e umidade relativa média de ${n(m.umidadeMediaAnual)}%. A variação média entre dia e noite é de ${formatarTempC(m.amplitudeTermicaC)}. Em média, ${chuva}.`;
     if (mesesSecos === 0) {
       const frio = est.meses.reduce((a, b) => (b.tempMin < a.tempMin ? b : a));
       const minima = `A mínima ${media} de ${frio.mesNome.toLowerCase()} é de ${formatarTempC(frio.tempMin + ajuste)}`;
@@ -409,7 +410,7 @@ export function textosZonaNaCidade(m: MunicipioClima): TextosZonaNaCidade {
   if (m.zonaCodigo === "6B" && m.tempMediaAnual != null && m.umidadeMediaAnual != null) {
     const { mesesSecos } = calcularCaptacaoChuva(est, 100);
     const chuva = chuvaCompleta
-      ? ` Na estação de referência, a chuva soma ${n(est.chuvaAnualMm)} mm por ano, com ${mesesSecos} ${mesesSecos === 1 ? "mês" : "meses"} abaixo de 40 mm.`
+      ? ` A chuva soma ${n(est.chuvaAnualMm)} mm por ano, com ${mesesSecos} ${mesesSecos === 1 ? "mês" : "meses"} abaixo de 40 mm.`
       : "";
     textos.resumo = `Clima muito quente e seco (Intervalo 3 da NBR 15575), com radiação solar intensa, média anual de ${formatarTempC(m.tempMediaAnual)} e umidade relativa média de ${n(m.umidadeMediaAnual)}%.${chuva}`;
   }
