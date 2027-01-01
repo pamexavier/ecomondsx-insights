@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { EcomindsLogo } from "@/components/EcomindsLogo";
 import { KeywordMarquee } from "@/components/KeywordMarquee";
-import { paginaCombinada, termoDeBusca } from "@/lib/noticiasLista";
+import { comCache, maisRecentes, termoDeBusca } from "@/lib/noticiasLista";
 import { supabase } from "@/lib/supabase";
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -13,8 +13,9 @@ import { supabase } from "@/lib/supabase";
 export type Aba = "Geral" | "Estratégia" | "Radar" | "Wellness";
 type Periodo = "recente" | "7dias" | "30dias" | "todos";
 
-const PAGE_SIZE = 20;
-const PERIODO_INICIAL: Periodo = "30dias";
+/** Quantas notícias o site pede ao banco por vez. */
+const PAGE_SIZE = 12;
+const PERIODO_INICIAL: Periodo = "recente";
 
 // Nome do bucket no Supabase Storage onde estão os arquivos da coluna `imagem_url`
 const STORAGE_BUCKET =
@@ -387,13 +388,8 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
   const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null);
   const [keywordFiltro, setKeywordFiltro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
-  // A busca consulta o acervo inteiro, não só as notícias já abertas na tela.
+  // Digitar só filtra o que está na tela. O banco é consultado quando a pessoa pede (Enter ou botão).
   const [buscaServidor, setBuscaServidor] = useState("");
-  useEffect(() => {
-    const termo = termoDeBusca(busca);
-    const espera = window.setTimeout(() => setBuscaServidor(termo), 400);
-    return () => window.clearTimeout(espera);
-  }, [busca]);
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
 
@@ -406,7 +402,9 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-  const [page, setPage] = useState(0);
+  // Quantas de cada tabela já estão na tela, e o total do recorte.
+  const mostradas = useRef({ noticias: 0, wellness_noticias: 0, total: 0 });
+  const pedidoAtual = useRef(0);
   const [totalRegistros, setTotalRegistros] = useState<number | null>(null);
 
   // Registro de IDs cuja imagem falhou no carregamento (evita ícone quebrado)
@@ -434,131 +432,106 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
     [imagensComErro],
   );
 
-  useEffect(() => {
+  /** Troca de aba e filtros de uma só vez, para não consultar o banco com filtros da aba anterior. */
+  const trocarAba = (nova: Aba) => {
+    if (nova === aba) return;
+    setAba(nova);
     setCategoriaFiltro(null);
     setKeywordFiltro(null);
     setBusca("");
+    setBuscaServidor("");
     setDataInicio("");
     setDataFim("");
     setPeriodo(PERIODO_INICIAL);
-    setPage(0);
     setNoticias([]);
+    setHasMore(false);
+    setLoading(true);
     setTotalRegistros(null);
     setDataMaisRecente(null);
-  }, [aba]);
+  };
 
   useEffect(() => {
-    async function fetchDataRecente() {
-      try {
-        if (aba === "Geral") {
-          const [noticiasGerais, wellness] = await Promise.all([
-            supabase
-              .from("noticias")
-              .select("atualizado_em")
-              .not("descartado", "is", true)
-              .in("tipo", ["aberto", "estrategia", "radar"])
-              .order("atualizado_em", { ascending: false })
-              .limit(1),
-            supabase
-              .from("wellness_noticias")
-              .select("atualizado_em")
-              .not("descartado", "is", true)
-              .order("atualizado_em", { ascending: false })
-              .limit(1),
-          ]);
-          const datas = [
-            noticiasGerais.data?.[0]?.atualizado_em,
-            wellness.data?.[0]?.atualizado_em,
-          ].filter((valor): valor is string => !!valor);
-          if (datas.length) {
-            datas.sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
-            setDataMaisRecente(datas[0]);
-          }
-          return;
-        }
+    let vigente = true;
+    const tabelas =
+      aba === "Geral" ? (["noticias", "wellness_noticias"] as const) : [ABA_CONFIG[aba].tabela];
 
-        const tabela = ABA_CONFIG[aba].tabela;
-        let query = supabase
-          .from(tabela)
-          .select("atualizado_em")
-          .not("descartado", "is", true)
-          .order("atualizado_em", { ascending: false })
-          .limit(1);
-        if (tabela === "noticias")
-          query = query.in("tipo", ABA_CONFIG[aba].tipos);
-        const { data } = await query;
-        if (data?.[0]?.atualizado_em) setDataMaisRecente(data[0].atualizado_em);
-      } catch {}
-    }
-    fetchDataRecente();
-  }, [aba]);
+    comCache(`data:${aba}`, 5, async () => {
+      const respostas = await Promise.all(
+        tabelas.map((tabela) => {
+          let q = supabase
+            .from(tabela)
+            .select("atualizado_em")
+            .not("descartado", "is", true)
+            .order("atualizado_em", { ascending: false })
+            .limit(1);
+          if (tabela === "noticias") q = q.in("tipo", ABA_CONFIG[aba].tipos);
+          return q;
+        }),
+      );
+      const erro = respostas.find((r) => r.error)?.error;
+      if (erro) throw erro;
+      return (
+        respostas
+          .map((r) => r.data?.[0]?.atualizado_em as string | undefined)
+          .filter((valor): valor is string => !!valor)
+          .sort((x, y) => new Date(y).getTime() - new Date(x).getTime())[0] ?? null
+      );
+    })
+      .then((data) => {
+        if (!vigente) return;
+        setDataMaisRecente(data);
+        if (!data) setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Erro ao buscar a data das notícias:", err);
+        if (vigente) setLoading(false);
+      });
 
-  useEffect(() => {
-    async function fetchCategorias() {
-      setLoadingCategorias(true);
-      try {
-        if (aba === "Geral") {
-          const [noticiasGerais, wellness] = await Promise.all([
-            supabase
-              .from("noticias")
-              .select("categoria")
-              .not("descartado", "is", true)
-              .not("categoria", "is", null)
-              .in("tipo", ["aberto", "estrategia", "radar"]),
-            supabase
-              .from("wellness_noticias")
-              .select("categoria")
-              .not("descartado", "is", true)
-              .not("categoria", "is", null),
-          ]);
-          const contagem: Record<string, number> = {};
-          [...(noticiasGerais.data ?? []), ...(wellness.data ?? [])].forEach(
-            (n: any) => {
-              const c = n.categoria?.trim();
-              if (c) contagem[c] = (contagem[c] || 0) + 1;
-            },
-          );
-          const lista = Object.entries(contagem)
-            .map(([nome, total]) => ({ nome, total }))
-            .sort((a, b) => b.total - a.total);
-          setCategorias(lista);
-          setKeywords(lista.slice(0, 12).map((c) => c.nome));
-          return;
-        }
-
-        const tabela = ABA_CONFIG[aba].tabela;
-        let query = supabase
-          .from(tabela)
-          .select("categoria")
-          .not("descartado", "is", true)
-          .not("categoria", "is", null);
-        if (tabela === "noticias")
-          query = query.in("tipo", ABA_CONFIG[aba].tipos);
-        const { data } = await query;
-        const contagem: Record<string, number> = {};
-        (data ?? []).forEach((n: any) => {
-          const c = n.categoria?.trim();
-          if (c) contagem[c] = (contagem[c] || 0) + 1;
-        });
-        const lista = Object.entries(contagem)
-          .map(([nome, total]) => ({ nome, total }))
-          .sort((a, b) => b.total - a.total);
+    setLoadingCategorias(true);
+    comCache(`cadernos:${aba}`, 60, async () => {
+      const respostas = await Promise.all(
+        tabelas.map((tabela) => {
+          let q = supabase
+            .from(tabela)
+            .select("categoria")
+            .not("descartado", "is", true)
+            .not("categoria", "is", null);
+          if (tabela === "noticias") q = q.in("tipo", ABA_CONFIG[aba].tipos);
+          return q;
+        }),
+      );
+      const erro = respostas.find((r) => r.error)?.error;
+      if (erro) throw erro;
+      const contagem: Record<string, number> = {};
+      for (const { categoria } of respostas.flatMap((r) => r.data ?? [])) {
+        const c = categoria?.trim();
+        if (c) contagem[c] = (contagem[c] || 0) + 1;
+      }
+      return Object.entries(contagem)
+        .map(([nome, total]) => ({ nome, total }))
+        .sort((x, y) => y.total - x.total);
+    })
+      .catch(() => [] as CategoriaInfo[])
+      .then((lista) => {
+        if (!vigente) return;
         setCategorias(lista);
         setKeywords(lista.slice(0, 12).map((c) => c.nome));
-      } finally {
         setLoadingCategorias(false);
-      }
-    }
-    fetchCategorias();
+      });
+
+    return () => {
+      vigente = false;
+    };
   }, [aba]);
 
   const fetchNoticias = useCallback(
-    async (pageNum: number, reset = false) => {
+    async (primeira: boolean) => {
+      const pedido = ++pedidoAtual.current;
+      if (primeira) mostradas.current = { noticias: 0, wellness_noticias: 0, total: 0 };
       try {
-        if (pageNum === 0) setLoading(true);
+        if (primeira) setLoading(true);
         else setLoadingMore(true);
 
-        const tabela = ABA_CONFIG[aba].tabela;
         const camposComImagem =
           "id, titulo, titulo_pt, resumo_executivo, resumo_pt, categoria, fonte, atualizado_em, pub_date, link, imagem_url, score_tecnico, metricas";
         const camposSemImagem =
@@ -570,7 +543,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         ) => {
           let q = supabase
             .from(tabelaConsulta)
-            .select(colunas, { count: "exact" })
+            .select(colunas, primeira ? { count: "exact" } : undefined)
             .not("descartado", "is", true)
             .order("atualizado_em", { ascending: false });
 
@@ -587,7 +560,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             q = q.lte("atualizado_em", new Date(`${dataFim}T23:59:59.999`).toISOString());
           if (buscaServidor)
             q = q.or(
-              ["titulo", "titulo_pt", "resumo_executivo", "resumo_pt", "categoria", "fonte"]
+              ["titulo", "titulo_pt", "categoria", "fonte"]
                 .map((campo) => `${campo}.ilike.%${buscaServidor}%`)
                 .join(","),
             );
@@ -622,51 +595,54 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             }
           }
 
-          // No Geral as duas tabelas são juntadas aqui: cada uma vem desde o começo.
-          const inicio = aba === "Geral" ? 0 : pageNum * PAGE_SIZE;
-          return q.range(inicio, (pageNum + 1) * PAGE_SIZE - 1);
+          // Cada tabela continua de onde parou: nada do que já está na tela é pedido de novo.
+          const inicio = mostradas.current[tabelaConsulta];
+          return q.range(inicio, inicio + PAGE_SIZE - 1);
         };
 
-        let formatadas: Noticia[] = [];
-        let totalCount = 0;
-
-        const executarConsulta = async (
-          tabelaConsulta: "noticias" | "wellness_noticias",
-        ) => {
-          let resposta = await montarQuery(tabelaConsulta, camposComImagem);
-          if (resposta.error) {
-            resposta = await montarQuery(tabelaConsulta, camposSemImagem);
-          }
-          if (resposta.error) throw resposta.error;
-          totalCount += resposta.count ?? 0;
-          return (resposta.data ?? []).map((item) =>
-            formatarNoticia(item, tabelaConsulta),
+        const executarConsulta = (tabelaConsulta: "noticias" | "wellness_noticias") =>
+          comCache(
+            `lista:${JSON.stringify([aba, tabelaConsulta, periodo, periodo === "recente" ? dataMaisRecente : null, categoriaAtiva, dataInicio, dataFim, buscaServidor, mostradas.current[tabelaConsulta]])}`,
+            5,
+            async () => {
+              let resposta = await montarQuery(tabelaConsulta, camposComImagem);
+              if (resposta.error) {
+                resposta = await montarQuery(tabelaConsulta, camposSemImagem);
+              }
+              if (resposta.error) throw resposta.error;
+              return {
+                total: resposta.count,
+                itens: (resposta.data ?? []).map((item) => formatarNoticia(item, tabelaConsulta)),
+              };
+            },
           );
-        };
 
-        if (aba === "Geral") {
-          const [noticiasGerais, wellness] = await Promise.all([
-            executarConsulta("noticias"),
-            executarConsulta("wellness_noticias"),
-          ]);
-          formatadas = paginaCombinada(noticiasGerais, wellness, pageNum, PAGE_SIZE);
+        const respostas = await Promise.all(
+          aba === "Geral"
+            ? [executarConsulta("noticias"), executarConsulta("wellness_noticias")]
+            : [executarConsulta(ABA_CONFIG[aba].tabela)],
+        );
+        if (pedido !== pedidoAtual.current) return;
+
+        const formatadas = maisRecentes(respostas.map((r) => r.itens), PAGE_SIZE);
+        for (const n of formatadas) mostradas.current[n.tabela_origem ?? "noticias"] += 1;
+        if (primeira) {
+          mostradas.current.total = respostas.reduce((soma, r) => soma + (r.total ?? 0), 0);
+          setNoticias(formatadas);
+          setTotalRegistros(mostradas.current.total);
         } else {
-          formatadas = await executarConsulta(
-            tabela as "noticias" | "wellness_noticias",
-          );
+          setNoticias((prev) => [...prev, ...formatadas]);
         }
-
-        if (reset || pageNum === 0) setNoticias(formatadas);
-        else setNoticias((prev) => [...prev, ...formatadas]);
-
-        setHasMore(totalCount > (pageNum + 1) * PAGE_SIZE);
-        setTotalRegistros(totalCount);
+        const { noticias: n, wellness_noticias: w, total } = mostradas.current;
+        setHasMore(formatadas.length > 0 && total > n + w);
       } catch (err) {
         console.error("Erro ao buscar notícias:", err);
-        if (pageNum === 0) setNoticias([]);
+        if (primeira && pedido === pedidoAtual.current) setNoticias([]);
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (pedido === pedidoAtual.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [
@@ -683,8 +659,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
 
   useEffect(() => {
     if (periodo === "recente" && dataMaisRecente === null) return;
-    setPage(0);
-    fetchNoticias(0, true);
+    fetchNoticias(true);
   }, [
     aba,
     periodo,
@@ -725,20 +700,20 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
     setCategoriaFiltro(null);
     setKeywordFiltro(null);
     setBusca("");
+    setBuscaServidor("");
     setDataInicio("");
     setDataFim("");
   };
 
-  const carregarMais = () => {
-    const next = page + 1;
-    setPage(next);
-    fetchNoticias(next);
-  };
+  const carregarMais = () => fetchNoticias(false);
+
+  const termoDigitado = termoDeBusca(busca);
+  const buscarNoAcervo = () => setBuscaServidor(termoDigitado);
 
   const noticiasFiltradas = useMemo(() => {
     return noticias.filter((n) => {
       if (keywordFiltro && n.category !== keywordFiltro) return false;
-      if (busca.trim()) {
+      if (busca.trim() && termoDigitado !== buscaServidor) {
         const q = busca.toLowerCase();
         const matchTitulo = n.title.toLowerCase().includes(q);
         const matchResumo = n.description.toLowerCase().includes(q);
@@ -748,7 +723,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
       }
       return true;
     });
-  }, [noticias, keywordFiltro, busca]);
+  }, [noticias, keywordFiltro, busca, termoDigitado, buscaServidor]);
 
   // Prioriza como Manchete de Capa a notícia mais recente que possua imagem no Storage
   const { manchete, colLateral, restantes } = useMemo(() => {
@@ -931,7 +906,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                   <Tooltip.Root key={a}>
                     <Tooltip.Trigger asChild>
                       <button
-                        onClick={() => setAba(a)}
+                        onClick={() => trocarAba(a)}
                         className={`relative py-1.5 text-sm font-semibold whitespace-nowrap transition-colors outline-none ${
                           ativo
                             ? "text-[#255841]"
@@ -979,19 +954,36 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
               <input
                 type="text"
                 value={busca}
-                onChange={(e) => setBusca(e.target.value)}
+                onChange={(e) => {
+                  setBusca(e.target.value);
+                  if (!e.target.value) setBuscaServidor("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") buscarNoAcervo();
+                }}
                 placeholder="Buscar tecnologia, norma, fonte..."
                 className="w-full sm:w-56 pl-8 pr-6 py-1.5 text-xs bg-white border border-[#DCE2DD] rounded-full text-[#18221F] placeholder:text-[#55635D]/80 focus:outline-none focus:border-[#255841]"
               />
               {busca && (
                 <button
-                  onClick={() => setBusca("")}
+                  onClick={() => {
+                    setBusca("");
+                    setBuscaServidor("");
+                  }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-[#6E7D77] hover:text-[#18221F]"
                 >
                   ✕
                 </button>
               )}
             </div>
+            {termoDigitado && termoDigitado !== buscaServidor && (
+              <button
+                onClick={buscarNoAcervo}
+                className="shrink-0 rounded-full bg-[#255841] px-3 py-1.5 text-[11px] font-semibold text-white"
+              >
+                Buscar em todas
+              </button>
+            )}
 
             <div className="flex items-center bg-[#EBF0EC] p-0.5 rounded-full border border-[#DCE2DD]">
               {(

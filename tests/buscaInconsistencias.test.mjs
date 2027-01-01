@@ -25,7 +25,7 @@ function carregar(rel) {
   return mod.exports;
 }
 
-const { paginaCombinada, termoDeBusca } = carregar("src/lib/noticiasLista.ts");
+const { comCache, maisRecentes, termoDeBusca } = carregar("src/lib/noticiasLista.ts");
 const { avisarEquipe, linkWhatsappDoContato } = carregar("src/lib/aviso-whatsapp.ts");
 
 const nota = (id, minuto) => ({ id, atualizado_em: new Date(minuto * 60000).toISOString() });
@@ -34,12 +34,33 @@ test("a lista geral de notícias não perde nem repete nenhuma ao passar de pág
   const a = Array.from({ length: 33 }, (_, i) => nota(`a${i}`, 1000 - i));
   const b = Array.from({ length: 12 }, (_, i) => nota(`b${i}`, 990.5 - i * 7));
   const vistos = [];
-  for (let p = 0; p < 3; p++) {
-    const ate = (p + 1) * 20;
-    vistos.push(...paginaCombinada(a.slice(0, ate), b.slice(0, ate), p, 20).map((n) => n.id));
+  const de = { a: 0, b: 0 };
+  for (let p = 0; p < 4; p++) {
+    // Como na página: cada tabela continua de onde parou, 12 por vez.
+    const pagina = maisRecentes([a.slice(de.a, de.a + 12), b.slice(de.b, de.b + 12)], 12);
+    for (const n of pagina) de[n.id[0]] += 1;
+    vistos.push(...pagina.map((n) => n.id));
   }
   assert.equal(vistos.length, 45);
   assert.equal(new Set(vistos).size, 45);
+});
+
+test("a mesma consulta de notícias não se repete no banco enquanto vale a resposta guardada", async () => {
+  const guardado = new Map();
+  globalThis.sessionStorage = {
+    getItem: (k) => guardado.get(k) ?? null,
+    setItem: (k, v) => guardado.set(k, v),
+  };
+  let pedidos = 0;
+  const consultar = async () => ++pedidos;
+  await comCache("x", 5, consultar, 0);
+  await comCache("x", 5, consultar, 4 * 60_000);
+  assert.equal(pedidos, 1);
+  await comCache("x", 5, consultar, 6 * 60_000);
+  assert.equal(pedidos, 2);
+  await assert.rejects(comCache("erro", 5, async () => { throw new Error("banco fora"); }));
+  assert.equal(guardado.size, 1);
+  delete globalThis.sessionStorage;
 });
 
 test("a busca de notícias não deixa passar sinais que mudam o filtro do banco", () => {
@@ -52,7 +73,7 @@ test("notícias descartadas ficam fora de todas as listas e contagens", () => {
   const codigo = ler("src/routes/-noticias.tsx");
   const consultas = codigo.match(/\.select\((colunas|"atualizado_em"|"categoria")/g) ?? [];
   const filtros = codigo.match(/\.not\("descartado", "is", true\)/g) ?? [];
-  assert.equal(consultas.length, 7);
+  assert.equal(consultas.length, 3);
   assert.equal(filtros.length, consultas.length);
 });
 
