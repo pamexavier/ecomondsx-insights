@@ -38,6 +38,7 @@ import {
 import type { EntornoMaquete } from "@/utils/entornoMaquete";
 import {
   avaliarRepresentatividadeEstacao,
+  distanciaDasTemperaturasKm,
   calcularRiscoCondensacaoRelatorio,
   descreverFonteDados,
   formatarChuvaAnual,
@@ -964,7 +965,7 @@ export default function RelatorioLaudo(p: RelatorioLaudoProps) {
       ? chuvosos.reduce((a, m) => ((m.chuvaMm ?? 0) > (a.chuvaMm ?? 0) ? m : a), chuvosos[0])
       : null;
     const aviso = avaliarRepresentatividadeEstacao(
-      p.clima.distanciaKm,
+      distanciaDasTemperaturasKm(est, p.clima.distanciaKm),
       p.altitudeMunicipioM,
       est.altitude,
     ).aviso;

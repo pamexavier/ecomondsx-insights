@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { buildWhatsAppUrl, WhatsAppIcon } from "@/components/FloatingContact";
 import {
+  AVISO_ZONA,
   CODIGOS_ZONA_ORDENADOS,
   corBadgeZona,
   formatarNumeroBr,
@@ -55,7 +56,7 @@ export const Route = createFileRoute("/clima/zona/$codigo")({
     }
     const { codigoUpper, zona, totalCidades } = loaderData;
     const canonicalUrl = `${SITE_ORIGIN}/clima/zona/${codigoUpper.toLowerCase()}`;
-    const title = `Zona Bioclimática ${zona.codigo} (${zona.nome}) — Diretrizes NBR 15220-3:2024 e ${totalCidades} Cidades | EcomindsX`;
+    const title = `Zona Bioclimática ${zona.codigo} (${zona.nome}) — NBR 15220-3:2024, diretrizes e ${totalCidades} Cidades | EcomindsX`;
     const description = `Guia completo da Zona Bioclimática ${zona.codigo} (${zona.nome}) pela ABNT NBR 15220-3:2024: estratégias de conforto térmico, desafios de verão e inverno, e lista dos ${totalCidades} municípios brasileiros nesta subzona.`;
     return {
       meta: [
@@ -84,8 +85,8 @@ function ZonaNaoEncontrada() {
       <section className="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
         <h1 className="text-display text-2xl font-medium">Subzona Bioclimática não encontrada</h1>
         <p className="text-sm text-[#4A5853]">
-          As subzonas oficiais da ABNT NBR 15220-3:2024 são 1R, 1M, 2R, 2M, 3A, 3B, 4A, 4B, 5A,
-          5B, 6A e 6B.
+          As subzonas oficiais da ABNT NBR 15220-3:2024 são 1R, 1M, 2R, 2M, 3A, 3B, 4A, 4B, 5A, 5B,
+          6A e 6B.
         </p>
         <Link
           to="/clima"
@@ -341,7 +342,7 @@ function ZonaBioclimaticaPage() {
           </div>
           <p className="text-xs leading-relaxed text-[#55635D]">
             {diretrizes.fontes.length > 1 ? "Fontes" : "Fonte"} das diretrizes:{" "}
-            {diretrizes.fontes.join("; ")}.
+            {diretrizes.fontes.join("; ")}. {AVISO_ZONA}
           </p>
         </section>
 

@@ -1,6 +1,7 @@
 import zonasDiretrizesRaw from "@/data/clima/zonasDiretrizes.json";
 import estacoesNormaisRaw from "@/data/clima/estacoesNormais.json";
 import municipiosBrasilRaw from "@/data/clima/municipiosBrasil.json";
+import climaPorCidadeRaw from "@/data/clima/climaPorCidade.json";
 
 export interface ZonaBioclimaticaInfo {
   zona: number;
@@ -89,13 +90,15 @@ export interface EstacaoInmetResumo {
     distanciaKm: number;
     latitude?: number;
     longitude?: number;
+    /** Distância até a sede, quando a estação convencional fica na própria cidade. */
+    distanciaCidadeKm?: number;
     temperatura: boolean;
     umidade: boolean;
     chuva: boolean;
   } | null;
   /**
-   * Sem normal oficial de chuva: chuva mensal = média 1991-2020 da grade BR-DWGD
-   * (Xavier et al., 2022) no município cuja sede está mais próxima da estação.
+   * Sem normal oficial de chuva na cidade: chuva mensal = média 1991-2020 da grade BR-DWGD
+   * (Xavier et al., 2022) na área do próprio município (ou, sem cidade, no da estação).
    */
   chuvaGrade: { municipio: string; distanciaKm: number } | null;
   ventosPorPeriodo: VentoDominanteResumo[];
@@ -306,9 +309,12 @@ function descreverChuvaGrade(
         ) * 10,
       ) / 10;
     const alvo = opcoes.referencia.alvo === "imovel" ? "do imóvel" : "do centro da cidade";
-    sufixoDist = d < 1 ? ` (sede a < 1 km ${alvo})` : ` (sede a ${formatarDistanciaKm(d)} ${alvo})`;
+    sufixoDist =
+      d < 1 || (alvo === "do centro da cidade" && d < 2)
+        ? ""
+        : ` (sede a ${formatarDistanciaKm(d)} ${alvo})`;
   }
-  return `Chuva: média 1991–2020 da grade BR-DWGD (Xavier et al., 2022) no município de ${g.municipio}${sufixoDist}; estimativa interpolada, não medição local.`;
+  return `Chuva: média 1991–2020 da grade BR-DWGD (Xavier et al., 2022), média da área do município de ${g.municipio}${sufixoDist}; estimativa interpolada, não medição local (até 18% de diferença em teste com 55 estações do INMET).`;
 }
 
 export interface ReferenciaDistanciaClima {
@@ -323,10 +329,7 @@ interface OpcoesFonteDados {
 }
 
 /** Formata distância calculada por coordenadas indicando explicitamente o ponto de referência. */
-export function formatarDistanciaComAlvo(
-  km: number,
-  alvo: "cidade" | "imovel" = "cidade",
-): string {
+export function formatarDistanciaComAlvo(km: number, alvo: "cidade" | "imovel" = "cidade"): string {
   const sufixo = alvo === "imovel" ? "do imóvel" : "do centro da cidade";
   return km < 1 ? `a < 1 km ${sufixo}` : `a ${formatarDistanciaKm(km)} ${sufixo}`;
 }
@@ -359,9 +362,7 @@ export function descreverFonteDados(
   const nf = est.normal9120;
   const grade = !nf?.chuva ? est.chuvaGrade : null;
   const temRef =
-    referencia != null &&
-    Number.isFinite(referencia.lat) &&
-    Number.isFinite(referencia.lng);
+    referencia != null && Number.isFinite(referencia.lat) && Number.isFinite(referencia.lng);
 
   let distAutoTxt = "";
   if (temRef && typeof est.latitude === "number" && typeof est.longitude === "number") {
@@ -375,7 +376,7 @@ export function descreverFonteDados(
   }
 
   const nomeAuto = est.nome ? ` ${est.nome}` : "";
-  const automatica = `estação automática INMET ${est.codigoWmo}${nomeAuto}${distAutoTxt}, média 2021–2025 (5 anos; não é normal de 30 anos)`;
+  const automatica = `estação automática INMET ${est.codigoWmo}${nomeAuto}${distAutoTxt}, média 2021–2025 (até 5 anos por mês; não é normal de 30 anos)`;
   const todos = ["temperatura", "umidade", "chuva"] as const;
   const grupos = todos.filter((g) => nf?.[g]);
   const resto = todos.filter((g) => !nf?.[g] && !(g === "chuva" && grade));
@@ -446,6 +447,53 @@ export function ajusteAltitudeDaEstacao(
 }
 
 /**
+ * Distância até a estação que mediu as temperaturas: a convencional da própria cidade,
+ * quando existe, ou a automática mais próxima.
+ */
+export function distanciaDasTemperaturasKm(
+  est: Pick<EstacaoInmetResumo, "normal9120">,
+  distanciaAutomaticaKm: number,
+): number {
+  const nf = est.normal9120;
+  return nf?.temperatura && nf.distanciaCidadeKm != null
+    ? nf.distanciaCidadeKm
+    : distanciaAutomaticaKm;
+}
+
+/** O texto final da norma é pago; a zona vem da base pública da universidade que a elaborou. */
+export const AVISO_ZONA =
+  "Zona obtida da base pública do LabEEE/UFSC; para projeto ou aprovação, confirme no texto da NBR 15220-3:2024.";
+
+/**
+ * Cidade com estação convencional própria: avisa quando a medição de 30 anos difere da média
+ * anual da base da norma (estimada por interpolação), que aparece nos quadros de resumo.
+ */
+export function avisoMedicaoDiferenteDaBase(
+  est: Pick<EstacaoInmetResumo, "normal9120" | "meses">,
+  m: { tempMediaAnual: number | null; umidadeMediaAnual: number | null },
+): string | null {
+  const nf = est.normal9120;
+  if (nf?.distanciaCidadeKm == null) return null;
+  const media = (valores: (number | null)[]) =>
+    valores.every((v): v is number => v != null)
+      ? valores.reduce((a, b) => a + b, 0) / valores.length
+      : null;
+  const t = nf.temperatura ? media(est.meses.map((x) => x.tempMedia)) : null;
+  const ur = nf.umidade ? media(est.meses.map((x) => x.umidadePct)) : null;
+  const partes: string[] = [];
+  if (t != null && m.tempMediaAnual != null && Math.abs(t - m.tempMediaAnual) >= 1) {
+    partes.push(`média anual de ${formatarTempC(t)}, e não ${formatarTempC(m.tempMediaAnual)}`);
+  }
+  if (ur != null && m.umidadeMediaAnual != null && Math.abs(ur - m.umidadeMediaAnual) >= 8) {
+    partes.push(
+      `umidade de ${formatarNumeroBr(ur, 0)}%, e não ${formatarNumeroBr(m.umidadeMediaAnual, 0)}%`,
+    );
+  }
+  if (!partes.length) return null;
+  return `A estação do INMET ${nf.nome} mediu ${partes.join("; ")}, que é a estimativa da base da norma. Para o clima real, prefira a medição.`;
+}
+
+/**
  * Avalia se a estação INMET representa bem o município (distância e altitude).
  * Retorna um aviso em texto quando os dados devem ser lidos como referência regional.
  */
@@ -464,7 +512,7 @@ export function avaliarRepresentatividadeEstacao(
   const partes: string[] = [];
   if (distante) {
     partes.push(
-      `A estação INMET mais próxima fica a ${formatarNumeroBr(distanciaKm, 0)} km: use estes dados como referência regional, não como medição do município.`,
+      `A estação INMET mais próxima fica a ${formatarNumeroBr(distanciaKm, 0)} km: use a temperatura e a umidade mensais como referência regional, não como medição do município.`,
     );
   }
   if (altitudeRelevante && difAltitudeM != null) {
@@ -537,13 +585,25 @@ const zonasData = zonasDiretrizesRaw as unknown as {
  * municípios de cada subzona. Ficam aqui para sobreviver à regeração de zonasDiretrizes.json.
  */
 const TEXTOS_ZONA_CORRIGIDOS: Record<string, Partial<ZonaBioclimaticaInfo>> = {
+  "1R": {
+    criterio_classificacao:
+      "Média anual de bulbo seco (TBSm) abaixo de 18,8 °C e inverno rigoroso: entre as latitudes 27,2° S e 30° S, TBSm abaixo de 17 °C; ao sul de 30° S, TBSm abaixo de 18,5 °C.",
+  },
   "1M": {
+    criterio_classificacao:
+      "Média anual de bulbo seco (TBSm) abaixo de 18,8 °C, fora dos limites de latitude e temperatura da subzona 1R.",
     desafio_inverno:
       "Elevado. Exige envoltória com boa resistência térmica (baixa transmitância U), inércia térmica moderada a alta e captação solar passiva através de aberturas orientadas ao sol de inverno, além de vedação contra infiltração de ar frio noturno.",
   },
   "2R": {
+    criterio_classificacao:
+      "Média anual de bulbo seco (TBSm) de 18,8 °C até menos de 20,9 °C, ao sul da latitude 24,2° S.",
     desafio_verao:
       "Quente e abafado, sobretudo nas áreas baixas, como Porto Alegre. A umidade alta exige sombreamento eficaz (brises que barrem o sol de verão sem bloquear o sol de inverno) e ventilação cruzada seletiva.",
+  },
+  "2M": {
+    criterio_classificacao:
+      "Média anual de bulbo seco (TBSm) de 18,8 °C até menos de 20,9 °C, nas demais latitudes (ao norte de 24,2° S).",
   },
   "3B": {
     resumo_climatico:
@@ -1081,8 +1141,117 @@ export function buscarMunicipioPorSlug(slug: string): MunicipioClima | null {
   return MUNICIPIO_POR_SLUG.get(slug.toLowerCase()) ?? null;
 }
 
+const climaPorCidade = climaPorCidadeRaw as unknown as {
+  normais: Record<
+    string,
+    {
+      n: string;
+      la: number;
+      lo: number;
+      al: number;
+      t: [number, number, number][] | null;
+      u: number[] | null;
+      p: number[] | null;
+    }
+  >;
+  normalDaCidade: Record<string, string>;
+  chuvaVizinha: Record<string, string>;
+  /** Na ordem de municipiosBrasil.json. */
+  chuva: (number[] | null)[];
+};
+const INDICE_MUNICIPIO = new Map(MUNICIPIOS_BRASIL.map((m, i) => [m.slug, i]));
+/** Até esta distância do imóvel, a estação convencional da cidade vale também para ele. */
+const RAIO_NORMAL_DO_IMOVEL_KM = 15;
+
+/**
+ * Troca, na estação de referência, o que a própria cidade tem de melhor: a Normal INMET
+ * 1991-2020 da estação convencional na cidade e a chuva média do município. Sem isso, a chuva
+ * vinha do lugar da estação (São Tomé-RN mostrava 1.691 mm; o município tem média de 542 mm).
+ */
+function aplicarClimaDaCidade(
+  est: EstacaoInmetResumo,
+  m: MunicipioClima,
+  local: { latitude: number; longitude: number } = m,
+): EstacaoInmetResumo {
+  const codigo = climaPorCidade.normalDaCidade[m.slug];
+  const candidata = codigo ? climaPorCidade.normais[codigo] : undefined;
+  const normal =
+    candidata &&
+    distanciaHaversineKm(local.latitude, local.longitude, candidata.la, candidata.lo) <=
+      RAIO_NORMAL_DO_IMOVEL_KM
+      ? candidata
+      : undefined;
+  // Uma só normal por cidade: a que só tem chuva não substitui outra que já traz as temperaturas.
+  const usar = normal && (normal.t || !est.normal9120?.temperatura) ? normal : undefined;
+  const mesmaNormal = est.normal9120?.codigo === codigo;
+
+  const indice = INDICE_MUNICIPIO.get(m.slug);
+  const grade = indice == null ? null : climaPorCidade.chuva[indice];
+  const chuva = usar?.p ?? grade;
+  if (!usar && !chuva) return est;
+
+  const meses = est.meses.map((mes, i) => {
+    const novo = { ...mes };
+    if (usar?.t) {
+      [novo.tempMedia, novo.tempMax, novo.tempMin] = usar.t[i];
+      novo.temperaturaEstimada = false;
+      novo.fonteTemperaturaEstimada = null;
+      if (novo.pontoOrvalhoMediaC != null && novo.pontoOrvalhoMediaC > novo.tempMedia) {
+        novo.pontoOrvalhoMediaC = null;
+        novo.pontoOrvalhoAnos = null;
+      }
+    }
+    if (usar?.u) novo.umidadePct = usar.u[i];
+    if (chuva) {
+      novo.chuvaMm = chuva[i];
+      novo.chuvaEstimada = false;
+      novo.fonteChuvaEstimada = null;
+      novo.pluviometroDescartado = false;
+    }
+    return novo;
+  });
+
+  let normal9120: EstacaoInmetResumo["normal9120"];
+  if (usar) {
+    normal9120 = {
+      codigo,
+      nome: normalizarNomeEstacaoExibicao(usar.n, m.uf),
+      distanciaKm: arred1(distanciaHaversineKm(est.latitude, est.longitude, usar.la, usar.lo)),
+      latitude: usar.la,
+      longitude: usar.lo,
+      distanciaCidadeKm: arred1(distanciaHaversineKm(m.latitude, m.longitude, usar.la, usar.lo)),
+      temperatura: usar.t != null,
+      umidade: usar.u != null,
+      chuva: usar.p != null,
+    };
+  } else {
+    const nf = est.normal9120;
+    normal9120 = nf && (nf.temperatura || nf.umidade) ? { ...nf, chuva: false } : null;
+  }
+
+  return {
+    ...est,
+    altitude: usar?.t && !mesmaNormal ? usar.al : est.altitude,
+    meses,
+    normal9120,
+    chuvaGrade: normal9120?.chuva
+      ? null
+      : { municipio: climaPorCidade.chuvaVizinha[m.slug] ?? m.nome, distanciaKm: 0 },
+    chuvaAnualMm: arred1(meses.reduce((acc, x) => acc + (x.chuvaMm ?? 0), 0)),
+    chuvaMesesSemDado: meses.filter((x) => x.chuvaMm == null).length,
+  };
+}
+
+const cacheEstacaoDoMunicipio = new Map<string, EstacaoInmetResumo>();
+
+/** Estação de referência da cidade, já com a normal e a chuva do próprio município. */
 export function obterEstacaoDoMunicipio(m: MunicipioClima): EstacaoInmetResumo {
-  return ESTACOES_INMET[m.estacaoIdx] ?? ESTACOES_INMET[0];
+  let est = cacheEstacaoDoMunicipio.get(m.slug);
+  if (!est) {
+    est = aplicarClimaDaCidade(ESTACOES_INMET[m.estacaoIdx] ?? ESTACOES_INMET[0], m);
+    cacheEstacaoDoMunicipio.set(m.slug, est);
+  }
+  return est;
 }
 
 export function obterZonaDoMunicipio(m: MunicipioClima): ZonaBioclimaticaInfo | null {
@@ -1104,6 +1273,23 @@ export function extremosMediosEstacao(est: EstacaoInmetResumo): ExtremosMediosCl
   return {
     minInvernoC: Math.min(...est.meses.map((m) => m.tempMin)),
     maxVeraoC: Math.max(...est.meses.map((m) => m.tempMax)),
+  };
+}
+
+/**
+ * Extremos médios na altitude da cidade: os da estação, corrigidos quando ela fica em altitude
+ * bem diferente (ex.: Castelo-ES, a 108 m, usa a estação de Venda Nova do Imigrante, a 722 m).
+ */
+export function extremosMediosDaCidade(
+  m: MunicipioClima,
+): ExtremosMediosClima & { ajusteAltitudeC: number } {
+  const est = obterEstacaoDoMunicipio(m);
+  const { minInvernoC, maxVeraoC } = extremosMediosEstacao(est);
+  const ajusteAltitudeC = ajusteAltitudeDaEstacao(est.altitude, m.altitude);
+  return {
+    minInvernoC: arred1(minInvernoC + ajusteAltitudeC),
+    maxVeraoC: arred1(maxVeraoC + ajusteAltitudeC),
+    ajusteAltitudeC,
   };
 }
 
@@ -1138,6 +1324,13 @@ export function referenciaClimaticaDaZona(zonaCodigo: string): ExtremosMediosCli
   return cacheReferenciaZona.get(zonaCodigo.toUpperCase()) ?? null;
 }
 
+/**
+ * A NBR 15220-3:2024 define as zonas, mas não traz diretrizes construtivas (elas saíram na
+ * consulta pública, segundo o LabEEE/UFSC). A base as creditava à norma.
+ */
+const FONTE_GUIA_SAUDE =
+  "Guia de Referência Técnico para Unidades de Saúde Resilientes a Eventos Extremos (Ministério da Saúde, 2025), por zona bioclimática";
+const FONTE_PRATICA = "prática de projeto bioclimático (elaboração Vector-X)";
 const UFS_DO_SUL = new Set(["PR", "SC", "RS"]);
 /** Granizo e tornado: a base os descreve como riscos da região Sul. */
 const DIRETRIZES_SO_DO_SUL = new Set([
@@ -1162,6 +1355,7 @@ export function obterDiretrizesDaSubzona(
   // A 6B inclui o cerrado do Tocantins, que não é semiárido.
   const ajustarTexto = (d: DiretrizItem): DiretrizItem => ({
     ...d,
+    fonte: d.fonte?.includes("Ministério da Saúde") ? FONTE_GUIA_SAUDE : FONTE_PRATICA,
     detalhamento:
       d.detalhamento?.replace("do semiárido muito quente", "do clima muito quente") ?? null,
   });
@@ -1170,7 +1364,7 @@ export function obterDiretrizesDaSubzona(
     (d.subzona === "TODAS" || d.subzona === codigo.slice(1)) &&
     !(foraDoSul && DIRETRIZES_SO_DO_SUL.has(d.diretriz));
   const conforto = (bucket?.conforto_termico ?? []).filter(daSubzona).map(ajustarTexto);
-  const resiliencia = (bucket?.estrutural_resiliencia ?? []).filter(daSubzona);
+  const resiliencia = (bucket?.estrutural_resiliencia ?? []).filter(daSubzona).map(ajustarTexto);
   const fontes = [...new Set([...conforto, ...resiliencia].flatMap((d) => d.fonte ?? []))];
   return { conforto, resiliencia, fontes };
 }
@@ -1637,7 +1831,12 @@ export function resolverClimaParaEndereco(params: {
     const maisProxima = encontrarEstacaoMaisProxima(params.lat, params.lng);
     if (maisProxima) {
       return {
-        estacao: maisProxima.estacao,
+        estacao: municipioMatch
+          ? aplicarClimaDaCidade(maisProxima.estacao, municipioMatch, {
+              latitude: params.lat,
+              longitude: params.lng,
+            })
+          : maisProxima.estacao,
         distanciaKm: maisProxima.distanciaKm,
         municipioMatch,
       };
