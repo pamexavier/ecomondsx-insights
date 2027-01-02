@@ -7,6 +7,7 @@ import {
   type EstacaoInmetResumo,
   type MunicipioClima,
 } from "@/lib/climaBrasil";
+import { PICO_SOL_FACHADA_MARCO } from "@/data/solFachadaMarco";
 import type { Material } from "@/components/SeletorMateriais";
 
 export type MunicipioSelecionado = {
@@ -500,9 +501,12 @@ export function gerarDossieComparativo(
       : 10;
 
   if (categoria === "Vidros" && fsA !== null && fsB !== null) {
-    // Pico de sol na fachada em céu limpo, 4 m² de janela típica. O Leste de manhã espelha o Oeste à tarde.
+    // Pico de sol na fachada em céu limpo de março (o mesmo do simulador educativo), 4 m² de janela típica.
     const areaJanela = 4;
-    const radIncidente = orientacao === "Sul" ? 200 : orientacao === "Oeste" || orientacao === "Leste" ? 680 : 560;
+    const radIncidente =
+      PICO_SOL_FACHADA_MARCO[
+        orientacao === "Sul" ? "S" : orientacao === "Oeste" ? "O" : orientacao === "Leste" ? "L" : "N"
+      ].wm2;
     const wattsA = Math.round(fsA * radIncidente * areaJanela);
     const wattsB = Math.round(fsB * radIncidente * areaJanela);
     const btuDiff = Math.round(Math.abs(wattsA - wattsB) * 3.412);
