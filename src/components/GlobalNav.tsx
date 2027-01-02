@@ -86,7 +86,7 @@ export function GlobalNav() {
               <span className="font-sans text-sm font-semibold leading-none tracking-tight sm:text-lg">
                 Vector-X
               </span>
-              <span className="mt-0.5 text-[11px] font-medium text-ink-soft opacity-70 sm:text-xs">
+              <span className="mt-0.5 text-[11px] font-medium text-ink-soft sm:text-xs">
                 By EcomindsX
               </span>
             </span>

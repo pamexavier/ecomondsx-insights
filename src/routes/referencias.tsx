@@ -1071,7 +1071,7 @@ function ReferenciasPage() {
               <div className="flex flex-col justify-between rounded-xl border border-[#DCE2DD] bg-white p-5 sm:p-6 lg:col-span-5">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#C86D51]">
+                    <span className="text-xs font-semibold text-[#A14A30]">
                       Indicação principal
                     </span>
                     {certComplementar && (
@@ -1369,7 +1369,7 @@ function ReferenciasPage() {
 
                     <div className="p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#C86D51]">{ref.certificacao}</span>
+                        <span className="font-semibold text-[#A14A30]">{ref.certificacao}</span>
                         <span className="text-[#55635D]">
                           {ref.local} ({ref.ano})
                         </span>
@@ -1565,7 +1565,7 @@ function ReferenciasPage() {
               <div className="space-y-5 p-6 sm:p-8">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-semibold text-[#C86D51]">
+                    <span className="font-semibold text-[#A14A30]">
                       {refSelecionada.certificacao}
                     </span>
                     <span className="text-[#55635D]">
@@ -1654,7 +1654,7 @@ function ReferenciasPage() {
                 </div>
 
                 <div className="p-6 sm:p-8">
-                  <span className="text-xs font-semibold text-[#C86D51]">
+                  <span className="text-xs font-semibold text-[#A14A30]">
                     Certificação de desempenho
                   </span>
                   <h2 className="mt-1.5 text-display text-4xl font-medium tracking-tight text-[#18221F] sm:text-5xl">

@@ -208,7 +208,7 @@ function CidadeClimaPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
+    <main className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -345,7 +345,7 @@ function CidadeClimaPage() {
               {formatarRadiacaoDiaria(m.radiacaoDiariaWhM2, "kWh/m²")}
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
-              Vento médio:{" "}
+              Vento médio estimado:{" "}
               {m.ventoMedioMs != null ? `${formatarNumeroBr(m.ventoMedioMs, 1)} m/s` : "—"}
             </p>
             <FonteDado texto={FONTE_LABEEE} />
@@ -436,6 +436,7 @@ function CidadeClimaPage() {
           estacao={estacao}
           distanciaKm={m.distanciaEstacaoKm}
           alvoDistancia="cidade"
+          ventoEstimadoMs={m.ventoMedioMs}
         />
 
         {/* 2 Ferramentas Práticas Aplicadas à Cidade: Mofo (ISO 13788) + Cisterna */}
@@ -708,7 +709,7 @@ function CidadeClimaPage() {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#178A44]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#177F41] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#136936]"
               >
                 <WhatsAppIcon className="size-4 shrink-0" />
                 <span>Solicitar análise no WhatsApp</span>
@@ -809,14 +810,14 @@ function CidadeClimaPage() {
         aberto={modalFichaAberto}
         onFechar={() => setModalFichaAberto(false)}
       />
-    </div>
+    </main>
   );
 }
 
 /** Micro-etiqueta de origem do dado exibido no card (LabEEE × INMET) */
 function FonteDado({ texto }: { texto: string }) {
   return (
-    <span className="mt-2 block border-t border-[#F0EEE7] pt-1.5 font-mono text-[9.5px] leading-snug text-[#7A857F]">
+    <span className="mt-2 block border-t border-[#F0EEE7] pt-1.5 font-mono text-[9.5px] leading-snug text-[#5E6B65]">
       Fonte: {texto}
     </span>
   );

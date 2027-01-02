@@ -312,7 +312,7 @@ function PadroesWellnessPage() {
               className="flex flex-col justify-between rounded-2xl border border-[#DCE2DD] bg-white p-6 sm:p-8 lg:col-span-7"
             >
               <div>
-                <span className="text-xs font-semibold text-[#C86D51]">Dimensão Wellness</span>
+                <span className="text-xs font-semibold text-[#A14A30]">Dimensão Wellness</span>
                 <h3 className="mt-1.5 text-display text-3xl font-medium text-[#18221F]">
                   {dimensaoAtual.titulo}
                 </h3>
@@ -382,7 +382,7 @@ function PadroesWellnessPage() {
         {/* ── 4. Ensaios de Aprofundamento: Rigor Técnico, Luz Circadiana e Biofilia ── */}
         <section className="border-t border-[#DCE2DD] py-14">
           <div className="mb-10 max-w-3xl">
-            <span className="text-xs font-semibold text-[#C86D51]">
+            <span className="text-xs font-semibold text-[#A14A30]">
               Entenda antes de escolher soluções
             </span>
             <h2 className="mt-1.5 text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
@@ -406,7 +406,7 @@ function PadroesWellnessPage() {
 
           <div className="grid grid-cols-1 gap-10 border-t border-[#DCE2DD] pt-10 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-[#DCE2DD]">
             <article className="lg:pr-10">
-              <span className="text-xs font-semibold text-[#C86D51]">Luz e ritmos diários</span>
+              <span className="text-xs font-semibold text-[#A14A30]">Luz e ritmos diários</span>
               <h3 className="mt-1.5 text-display text-2xl font-medium text-[#18221F]">
                 Iluminação, ciclo circadiano e conforto visual
               </h3>
@@ -432,7 +432,7 @@ function PadroesWellnessPage() {
             </article>
 
             <article className="lg:pl-10">
-              <span className="text-xs font-semibold text-[#C86D51]">Natureza e experiência</span>
+              <span className="text-xs font-semibold text-[#A14A30]">Natureza e experiência</span>
               <h3 className="mt-1.5 text-display text-2xl font-medium text-[#18221F]">
                 Biofilia: mais do que colocar plantas
               </h3>
@@ -473,7 +473,7 @@ function PadroesWellnessPage() {
               {ETAPAS_PROJETO.map((etapa) => (
                 <li key={etapa.numero} className="py-4 first:pt-3.5 last:pb-3.5">
                   <div className="flex items-baseline gap-3">
-                    <span className="font-mono text-xs font-semibold text-[#C86D51]">
+                    <span className="font-mono text-xs font-semibold text-[#A14A30]">
                       {etapa.numero}
                     </span>
                     <h3 className="text-display text-lg font-medium text-[#18221F]">

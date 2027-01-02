@@ -46,7 +46,7 @@ function PrivacidadePage() {
             (plataforma <strong className="text-[#18221F]">Vector-X</strong>) trata dados pessoais e
             quais são as condições de uso dos diagnósticos bioclimáticos e relatórios técnicos.
           </p>
-          <p className="mt-2 font-mono text-[11px] text-[#7A8883]">
+          <p className="mt-2 font-mono text-[11px] text-[#5E6B65]">
             Última atualização: janeiro de 2027
           </p>
         </header>
@@ -138,7 +138,8 @@ function PrivacidadePage() {
               <strong>coordenadas geográficas do imóvel</strong> são consultadas em serviços
               técnicos de mapas e clima (Google Maps/Solar/3D Tiles e séries do INMET), e os
               registros de análises/códigos são mantidos em infraestrutura segura (Cloudflare e
-              Supabase). Nunca vendemos ou cedemos dados para listas de terceiros.
+              Supabase). As letras do site são carregadas do Google Fonts: ao abrir uma página, seu
+              navegador informa seu endereço IP ao Google. Nunca vendemos ou cedemos dados para listas de terceiros.
             </p>
           </section>
 
@@ -211,7 +212,7 @@ function PrivacidadePage() {
               href={CONTACT_WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1EBE5D]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#177F41] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#136936]"
             >
               <WhatsAppIcon className="size-3.5" />
               Falar no WhatsApp

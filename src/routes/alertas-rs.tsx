@@ -427,6 +427,10 @@ function AlertasRsPage() {
             </p>
           )}
 
+          <p className="mt-3 text-xs leading-relaxed text-ink-soft">
+            O Telegram recebe só os avisos laranja e vermelhos. Os amarelos aparecem nesta página.
+          </p>
+
           <details className="mt-3 rounded-xl border border-line bg-background/60 p-3 text-sm text-ink-soft">
             <summary className="cursor-pointer font-semibold text-brand-strong">
               Ver os 7 canais do Telegram, por região

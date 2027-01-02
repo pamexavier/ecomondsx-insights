@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { EcomindsLogo } from "@/components/EcomindsLogo";
 import { KeywordMarquee } from "@/components/KeywordMarquee";
-import { comCache, maisRecentes, termoDeBusca } from "@/lib/noticiasLista";
+import { comCache, maisRecentes, notaDe0a100, termoDeBusca } from "@/lib/noticiasLista";
 import { supabase } from "@/lib/supabase";
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -135,7 +135,7 @@ function formatarNoticia(
       "Análise técnica em processamento...",
     category: n.categoria || "Geral",
     trend: "up",
-    relevance: n.score_tecnico ?? 0,
+    relevance: notaDe0a100(n.score_tecnico),
     imageUrl: resolverUrlImagem(n.imagem_url),
   };
 }
@@ -834,7 +834,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                 <span className="font-bold text-lg tracking-tight text-[#18221F]">
                   VECTOR<span className="text-[#3A7D5E]">-X</span>
                 </span>
-                <span className="hidden md:inline-block text-xs text-[#6E7D77] border-l border-[#DCE2DD] pl-2.5">
+                <span className="hidden md:inline-block text-xs text-[#5E6B65] border-l border-[#DCE2DD] pl-2.5">
                   Jornal Técnico do Ambiente Construído
                 </span>
               </div>
@@ -910,7 +910,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                         className={`relative py-1.5 text-sm font-semibold whitespace-nowrap transition-colors outline-none ${
                           ativo
                             ? "text-[#255841]"
-                            : "text-[#6E7D77] hover:text-[#18221F]"
+                            : "text-[#5E6B65] hover:text-[#18221F]"
                         }`}
                       >
                         {a}
@@ -942,7 +942,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative flex-1 sm:flex-initial">
               <svg
-                className="w-3.5 h-3.5 text-[#6E7D77] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-[#5E6B65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -970,7 +970,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                     setBusca("");
                     setBuscaServidor("");
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-[#6E7D77] hover:text-[#18221F]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-[#5E6B65] hover:text-[#18221F]"
                 >
                   ✕
                 </button>
@@ -1035,7 +1035,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                       setDataInicio("");
                       setDataFim("");
                     }}
-                    className="text-[11px] text-[#C86D51] hover:opacity-80 pl-1"
+                    className="text-[11px] text-[#A14A30] hover:opacity-80 pl-1"
                     title="Limpar datas"
                   >
                     ✕
@@ -1049,7 +1049,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         {/* ── Tópicos / Clusters em Linha Editorial ── */}
         {!loadingCategorias && categorias.length > 0 && (
           <section className="py-3 border-b border-[#DCE2DD] flex items-center gap-2 overflow-x-auto custom-scrollbar">
-            <span className="text-[10px] font-mono-tech uppercase tracking-widest text-[#6E7D77] shrink-0 mr-1">
+            <span className="text-[10px] font-mono-tech uppercase tracking-widest text-[#5E6B65] shrink-0 mr-1">
               Cadernos:
             </span>
             <button
@@ -1081,7 +1081,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                   <span>{cat.nome}</span>
                   <span
                     className={`text-[10px] font-mono-tech ${
-                      ativo ? "text-[#EBF0EC]" : "text-[#6E7D77]"
+                      ativo ? "text-[#EBF0EC]" : "text-[#5E6B65]"
                     }`}
                   >
                     {cat.total}
@@ -1130,7 +1130,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             </div>
             <button
               onClick={limparFiltros}
-              className="text-xs font-semibold text-[#C86D51] hover:underline"
+              className="text-xs font-semibold text-[#A14A30] hover:underline"
             >
               Limpar filtros ✕
             </button>
@@ -1146,7 +1146,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
               <p className="font-editorial text-2xl text-[#18221F] mb-2">
                 Nenhum sinal encontrado para este recorte.
               </p>
-              <p className="text-sm text-[#6E7D77] max-w-md mx-auto mb-5">
+              <p className="text-sm text-[#5E6B65] max-w-md mx-auto mb-5">
                 Não há registros correspondentes à combinação atual de categoria,
                 palavra-chave ou janela de tempo.
               </p>
@@ -1201,14 +1201,14 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                           </div>
                           {manchete.relevance > 0 && (
                             <span className="px-3 py-1 rounded-full text-xs font-mono-tech font-bold bg-[#EBF0EC] text-[#255841] border border-[#CFE0D6]">
-                              Score {manchete.relevance}/100
+                              Nota {manchete.relevance}/100
                             </span>
                           )}
                         </div>
                       )}
 
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#55635D] mb-2.5">
-                        <span className="font-semibold text-[#C86D51] uppercase tracking-wider text-[11px]">
+                        <span className="font-semibold text-[#A14A30] uppercase tracking-wider text-[11px]">
                           {manchete.fonte || "Fonte Verificada"}
                         </span>
                         {temImagemValida(manchete) && (
@@ -1233,7 +1233,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                           <>
                             <span>•</span>
                             <span className="font-mono-tech text-[11px] font-semibold text-[#255841]">
-                              Score {manchete.relevance}/100
+                              Nota {manchete.relevance}/100
                             </span>
                           </>
                         )}
@@ -1260,7 +1260,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                               key={idx}
                               className="bg-[#EFECE4]/75 rounded-lg px-3.5 py-2.5 border border-[#E2DDD2]"
                             >
-                              <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-[#6E7D77] truncate">
+                              <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-[#5E6B65] truncate">
                                 {m.rotulo}
                               </span>
                               <span className="font-editorial text-lg font-semibold text-[#255841]">
@@ -1315,7 +1315,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                                   )}
                                   <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 mb-1">
-                                      <span className="text-[10px] font-mono-tech uppercase tracking-wider font-semibold text-[#C86D51] truncate">
+                                      <span className="text-[10px] font-mono-tech uppercase tracking-wider font-semibold text-[#A14A30] truncate">
                                         {item.category}
                                       </span>
                                       {item.relevance > 0 && (
@@ -1335,7 +1335,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                                     <p className="text-xs text-[#5A6862] line-clamp-2 leading-relaxed mb-2">
                                       {item.description}
                                     </p>
-                                    <span className="text-[11px] text-[#6E7D77]">
+                                    <span className="text-[11px] text-[#5E6B65]">
                                       {item.fonte || "Vector-X"} •{" "}
                                       {formatShortDate(
                                         item.pub_date || item.atualizado_em,
@@ -1430,8 +1430,8 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                                 </div>
                               )}
 
-                              <div className="flex items-center justify-between text-[11px] text-[#6E7D77] mb-2">
-                                <span className="font-semibold text-[#C86D51] truncate max-w-[190px]">
+                              <div className="flex items-center justify-between text-[11px] text-[#5E6B65] mb-2">
+                                <span className="font-semibold text-[#A14A30] truncate max-w-[190px]">
                                   {item.fonte || "Fonte Técnica"}
                                 </span>
                                 <span className="font-mono-tech">
@@ -1454,7 +1454,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                           <div className="px-5 py-3.5 bg-[#F9FAF7] border-t border-[#EAEDE8] flex items-center justify-between">
                             {metricasCard[0] ? (
                               <div className="text-xs truncate pr-2">
-                                <span className="text-[#6E7D77]">
+                                <span className="text-[#5E6B65]">
                                   {metricasCard[0].rotulo}:{" "}
                                 </span>
                                 <strong className="font-semibold text-[#255841]">
@@ -1462,7 +1462,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                                 </strong>
                               </div>
                             ) : (
-                              <span className="text-[11px] font-mono-tech text-[#6E7D77]">
+                              <span className="text-[11px] font-mono-tech text-[#5E6B65]">
                                 Leitura {estimarTempoLeitura(item)}
                               </span>
                             )}
@@ -1516,14 +1516,13 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                 <span className="px-2.5 py-0.5 rounded text-[10px] font-mono-tech uppercase tracking-wider font-semibold bg-[#255841] text-white truncate">
                   {selectedNews.categoria || selectedNews.category}
                 </span>
-                {selectedNews.score_tecnico !== undefined &&
-                  selectedNews.score_tecnico > 0 && (
+                {selectedNews.relevance > 0 && (
                     <span className="px-2.5 py-0.5 rounded text-[10px] font-mono-tech font-semibold bg-[#EBF0EC] text-[#255841] border border-[#CFE0D6]">
-                      Score {selectedNews.score_tecnico}/100
+                      Nota {selectedNews.relevance}/100
                     </span>
                   )}
                 {selectedNews.fonte && (
-                  <span className="text-xs text-[#6E7D77] truncate hidden sm:inline border-l border-[#DCE2DD] pl-2.5">
+                  <span className="text-xs text-[#5E6B65] truncate hidden sm:inline border-l border-[#DCE2DD] pl-2.5">
                     {selectedNews.fonte}
                   </span>
                 )}
@@ -1541,7 +1540,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                 >
                   ←
                 </button>
-                <span className="text-[11px] font-mono-tech text-[#6E7D77] px-1">
+                <span className="text-[11px] font-mono-tech text-[#5E6B65] px-1">
                   {indiceModal + 1}/{noticiasFiltradas.length}
                 </span>
                 <button
@@ -1580,8 +1579,8 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
 
               <div className="p-6 sm:p-10 space-y-6">
                 <div className="border-b border-[#DCE2DD] pb-5">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#6E7D77] mb-2.5">
-                    <span className="font-semibold text-[#C86D51] uppercase tracking-wider">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E6B65] mb-2.5">
+                    <span className="font-semibold text-[#A14A30] uppercase tracking-wider">
                       {selectedNews.fonte || "Vector-X Intelligence"}
                     </span>
                     <span>•</span>
@@ -1609,7 +1608,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#EFECE4] p-4 rounded-xl border border-[#E2DDD2]">
                         {metricasModal.map((m, i) => (
                           <div key={i}>
-                            <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-[#6E7D77]">
+                            <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-[#5E6B65]">
                               {m.rotulo}
                             </span>
                             <span className="font-editorial text-xl font-semibold text-[#255841]">
@@ -1649,7 +1648,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                   <div className="space-y-5">
                     {selectedNews.o_que_e && (
                       <div className="bg-white p-5 rounded-xl border border-[#DCE2DD]">
-                        <h4 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#6E7D77] font-semibold mb-1.5">
+                        <h4 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#5E6B65] font-semibold mb-1.5">
                           O que é na prática
                         </h4>
                         <p className="text-sm text-[#35423E] leading-relaxed">
@@ -1673,7 +1672,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
 
                         {selectedNews.contras && (
                           <div className="bg-[#FDF4F1] p-5 rounded-xl border border-[#F2D5CC]">
-                            <h4 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#C86D51] font-semibold mb-1.5">
+                            <h4 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#A14A30] font-semibold mb-1.5">
                               Limitações, Gargalos & Riscos
                             </h4>
                             <p className="text-sm text-[#4A352F] leading-relaxed">
@@ -1699,7 +1698,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {selectedNews.quando_usar && (
                           <div className="bg-white p-5 rounded-xl border border-[#DCE2DD]">
-                            <h4 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#6E7D77] font-semibold mb-1.5">
+                            <h4 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#5E6B65] font-semibold mb-1.5">
                               Timing & Contexto de Uso
                             </h4>
                             <p className="text-sm text-[#35423E] leading-relaxed">
@@ -1709,7 +1708,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                         )}
                         {selectedNews.motivo && (
                           <div className="bg-white p-5 rounded-xl border border-[#DCE2DD]">
-                            <h4 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#6E7D77] font-semibold mb-1.5">
+                            <h4 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#5E6B65] font-semibold mb-1.5">
                               Relevância Estratégica
                             </h4>
                             <p className="text-sm text-[#35423E] leading-relaxed">

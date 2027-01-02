@@ -229,7 +229,7 @@ function ExploradorClimaticoPage() {
           aria-label="Buscar município e filtrar por estado ou subzona"
           className="rounded-2xl border border-[#DFDCD2] bg-[#EFECE4] p-4 sm:p-6"
         >
-          <div className="grid gap-2.5 md:grid-cols-[1fr_190px_220px]">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[1fr_190px_220px]">
             <label className="relative block">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#55635D]" />
               <input
@@ -237,7 +237,7 @@ function ExploradorClimaticoPage() {
                 value={termo}
                 onChange={(e) => setTermo(e.target.value)}
                 placeholder="Buscar cidade ou estado (ex: Curitiba, Gramado, Recife, SP...)"
-                className="w-full rounded-xl border border-[#D4D2C7] bg-white py-3 pr-4 pl-10 text-sm text-[#18221F] placeholder:text-[#7A8883] focus:border-[#255841] focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
+                className="w-full rounded-xl border border-[#D4D2C7] bg-white py-3 pr-4 pl-10 text-sm text-[#18221F] placeholder:text-[#5E6B65] focus:border-[#255841] focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
               />
             </label>
 
@@ -658,7 +658,7 @@ function ExploradorClimaticoPage() {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#178A44]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#177F41] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#136936]"
               >
                 <WhatsAppIcon className="size-4 shrink-0" />
                 <span>Falar no WhatsApp</span>

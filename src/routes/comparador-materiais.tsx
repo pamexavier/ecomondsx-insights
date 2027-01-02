@@ -390,7 +390,7 @@ function ComparadorMateriaisPage() {
             <h1 className="font-display text-3xl leading-tight text-[#1b4332] sm:text-5xl">
               Compare materiais.
               <br />
-              <span className="italic text-[#749c82]">Decida com critério.</span>
+              <span className="italic text-[#4F7A5E]">Decida com critério.</span>
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-[#526157]">
               Escolha dois materiais e a cidade da obra. A comparação completa aparece na hora, de
@@ -406,7 +406,7 @@ function ComparadorMateriaisPage() {
                 {loadError}
               </div>
             ) : loading ? (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="Carregando materiais">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2" role="status" aria-label="Carregando materiais">
                 <div className="h-12 animate-pulse rounded-xl bg-[#edf1eb]" />
                 <div className="h-12 animate-pulse rounded-xl bg-[#edf1eb]" />
               </div>
@@ -486,7 +486,7 @@ function ComparadorMateriaisPage() {
                 </p>
                 <h2 className="mt-1 font-display text-3xl text-[#1b4332]">
                   {nomeMaterial(materialA)}{" "}
-                  <span className="italic text-[#749c82]">vs</span> {nomeMaterial(materialB)}
+                  <span className="italic text-[#4F7A5E]">vs</span> {nomeMaterial(materialB)}
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -727,7 +727,7 @@ function ComparadorMateriaisPage() {
                 {dossieCompleto.impactosFisicos.length > 0 && (
                   <div className="rounded-2xl border border-[#dce5dd] bg-white p-5 sm:p-6">
                     <div className="flex items-center gap-2 border-b border-[#e8eee8] pb-3.5">
-                      <span className="inline-flex size-7 items-center justify-center rounded-lg bg-[#FBF2EF] text-[#C86D51]">
+                      <span className="inline-flex size-7 items-center justify-center rounded-lg bg-[#FBF2EF] text-[#A14A30]">
                         <Flame size={15} />
                       </span>
                       <div>

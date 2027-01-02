@@ -115,7 +115,7 @@ function GuiaDetalhePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
+    <main className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -263,7 +263,7 @@ function GuiaDetalhePage() {
               href={buildWhatsAppUrl(guia.whatsappMensagem)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#178A44]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#177F41] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#136936]"
             >
               <WhatsAppIcon className="size-4 shrink-0" />
               <span>Solicitar análise no WhatsApp</span>
@@ -297,6 +297,6 @@ function GuiaDetalhePage() {
           </div>
         </section>
       </article>
-    </div>
+    </main>
   );
 }

@@ -257,12 +257,38 @@ export function parsearFeedInmet(xml: string, agora = new Date()): AlertaInmet[]
   return alertas;
 }
 
-function detectarMunicipiosNoTexto(texto: string): MunicipioRs[] {
-  const norm = ` ${chaveArea(texto).replace(/[^a-z0-9\s]/g, " ")} `;
-  return MUNICIPIOS_RS.filter((m) => {
-    const alvo = ` ${chaveArea(m.nome).replace(/[^a-z0-9\s]/g, " ")} `;
-    return alvo.length > 4 && norm.includes(alvo);
-  });
+const semPontuacao = (texto: string) => chaveArea(texto).replace(/[^a-z0-9\s]/g, " ");
+
+/** Nomes mais longos primeiro: "Santa Maria do Herval" não conta também como "Santa Maria". */
+let municipiosParaBusca: Array<{ municipio: MunicipioRs; alvo: string }> | null = null;
+function listarMunicipiosParaBusca() {
+  municipiosParaBusca ??= MUNICIPIOS_RS.map((municipio) => ({
+    municipio,
+    alvo: semPontuacao(municipio.nome).replace(/\s+/g, " ").trim(),
+  }))
+    .filter(({ alvo }) => alvo.length > 2)
+    .sort((a, b) => b.alvo.length - a.alvo.length);
+  return municipiosParaBusca;
+}
+
+/**
+ * Cidades citadas no aviso. O nome do estado e os nomes de rios não contam: o rio Santa Maria
+ * passa em Rosário do Sul, em outra região, e não na cidade de Santa Maria.
+ */
+export function detectarMunicipiosNoTexto(texto: string): MunicipioRs[] {
+  let resto = ` ${semPontuacao(texto).replace(/\s+/g, " ").trim()} `
+    .replace(/ rio grande do sul(?= )/g, " # ")
+    // "rios Taquari e Caí: risco alto em Lajeado" — a lista de rios vai até a próxima indicação de lugar.
+    .replace(/(?<! entre) rios .*?(?= (?:em|entre|risco|nas?|nos?|proximo|proxima|$))/g, " # ");
+  const encontrados: MunicipioRs[] = [];
+  for (const { municipio, alvo } of listarMunicipiosParaBusca()) {
+    const rio = alvo.startsWith("rio ") ? `(?:do|no|o) ${alvo}` : `(?:rio|arroio) (?:d[aeo]s? )?${alvo}`;
+    resto = resto.replace(new RegExp(` ${rio}(?= )`, "g"), " # ");
+    if (!resto.includes(` ${alvo} `)) continue;
+    encontrados.push(municipio);
+    resto = resto.replaceAll(` ${alvo} `, " # ");
+  }
+  return encontrados;
 }
 
 function classificarSeveridadeDefesaCivil(texto: string): { severidade: string; nivel: number } {

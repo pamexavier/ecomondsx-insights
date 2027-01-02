@@ -362,7 +362,7 @@ function ListaOrientacoesPraticas({
               className="group flex w-full flex-col justify-between rounded-xl border border-[#DCE2DD] bg-[#F5F6F2] px-4 py-3.5 text-left transition-colors hover:border-[#255841] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] cursor-pointer"
             >
               <div className="min-w-0">
-                <span className="block font-mono text-[11px] font-medium text-[#C86D51]">
+                <span className="block font-mono text-[11px] font-medium text-[#A14A30]">
                   {item.selo}
                 </span>
                 <span className="mt-1 block text-sm font-medium leading-snug text-[#18221F] group-hover:text-[#255841]">
@@ -1693,7 +1693,7 @@ function LaboratorioInterativo() {
           <button
             type="button"
             onClick={() => iniciarMissao("quarto-oeste")}
-            className="font-semibold text-[#C86D51] underline decoration-[#C86D51]/40 underline-offset-4 transition-colors hover:decoration-[#C86D51] cursor-pointer sm:!min-h-0"
+            className="font-semibold text-[#A14A30] underline decoration-[#C86D51]/40 underline-offset-4 transition-colors hover:decoration-[#C86D51] cursor-pointer sm:!min-h-0"
           >
             Modo desafio ({missoesConcluidas.length}/3)
           </button>
@@ -2428,7 +2428,7 @@ function LaboratorioInterativo() {
 
                         <div className="grid grid-cols-3 gap-1.5 text-center">
                           <div className="rounded-lg bg-white/90 border border-[#DCE4DF] px-2 py-1.5">
-                            <span className="block text-[9px] text-[#7A8883]">Diferença (W)</span>
+                            <span className="block text-[9px] text-[#5E6B65]">Diferença (W)</span>
                             <strong
                               className={`font-mono text-xs font-black tabular-nums ${
                                 melhorou ? "text-[#255841]" : piorou ? "text-rose-700" : "text-[#18221F]"
@@ -2439,13 +2439,13 @@ function LaboratorioInterativo() {
                             </strong>
                           </div>
                           <div className="rounded-lg bg-white/90 border border-[#DCE4DF] px-2 py-1.5">
-                            <span className="block text-[9px] text-[#7A8883]">BTU/h (A → B)</span>
+                            <span className="block text-[9px] text-[#5E6B65]">BTU/h (A → B)</span>
                             <strong className="font-mono text-[10.5px] font-black text-[#18221F] tabular-nums">
                               {Math.round(cenarioBase.btuH / 1000)}k → {Math.round(simulacao.capacidadeTermicaBtuH / 1000)}k
                             </strong>
                           </div>
                           <div className="rounded-lg bg-white/90 border border-[#DCE4DF] px-2 py-1.5">
-                            <span className="block text-[9px] text-[#7A8883]">Impacto/ano*</span>
+                            <span className="block text-[9px] text-[#5E6B65]">Impacto/ano*</span>
                             <strong
                               className={`font-mono text-[11px] font-black tabular-nums ${
                                 economiaReaisAno > 5
@@ -2462,7 +2462,7 @@ function LaboratorioInterativo() {
                           </div>
                         </div>
 
-                        <p className="text-[9px] text-[#7A8883]">
+                        <p className="text-[9px] text-[#5E6B65]">
                           *Estimativa educativa ({diffKwhMes > 0 ? "+" : ""}
                           {diffKwhMes.toFixed(1).replace(".", ",")} kWh/mês × tarifa de exemplo R${" "}
                           {TARIFA_KWH_RS.toFixed(2).replace(".", ",")}/kWh).
@@ -3358,7 +3358,7 @@ function LaboratorioInterativo() {
                         />
                       </div>
                       <div className="p-5">
-                        <span className="font-mono text-xs text-[#C86D51]">{tema.etiqueta}</span>
+                        <span className="font-mono text-xs text-[#A14A30]">{tema.etiqueta}</span>
                         <h3 className="mt-1 text-display text-xl font-medium text-[#18221F] transition-colors group-hover:text-[#255841]">
                           {tema.titulo}
                         </h3>
