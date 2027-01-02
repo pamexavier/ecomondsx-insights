@@ -13,7 +13,7 @@ import {
   type TipoComodoKey,
   type TipoVidroKey,
 } from "@/data/wellness";
-import CenaBioclimatica from "@/components/CenaBioclimatica";
+import CenaComodo3D from "@/components/educativo/comodo3d/CenaComodo3D";
 import GaleriaCasosReais from "@/components/educativo/GaleriaCasosReais";
 import EstudioIluminacaoVisual from "@/components/educativo/EstudioIluminacaoVisual";
 import FisicaCondensacaoLab from "@/components/educativo/fisica/FisicaCondensacaoLab";
@@ -2191,7 +2191,7 @@ function LaboratorioInterativo() {
               className="order-2 scroll-mt-24 lg:order-1 lg:sticky lg:top-20 lg:self-start"
             >
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                <CenaBioclimatica
+                <CenaComodo3D
                   hora={hora}
                   orientacao={orientacao}
                   tipoComodo={tipoComodo}
@@ -2201,28 +2201,11 @@ function LaboratorioInterativo() {
                   reducaoSolarBrise={reducaoSolarBrise}
                   intensidadeSolar={Math.min(1, irradianciaModelo / 700)}
                   calor={Math.min(1, Math.max(0, (densidadeCargaWm2 - 40) / 120))}
+                  posicaoJanelas={posicaoJanelas}
+                  larguraFachadaM={larguraFachadaM}
+                  profundidadeM={profundidadeComodoM}
+                  peDireitoM={peDireitoM}
                 />
-
-                <div className="space-y-2 px-3 pt-3 sm:px-4">
-                  <div className="flex flex-wrap gap-1.5" aria-label="Legenda do desenho">
-                    {[
-                      { label: "Sol e horário", color: "bg-amber-400" },
-                      { label: "Parede e isolamento", color: "bg-orange-400" },
-                      { label: "Janela e brise", color: "bg-sky-400" },
-                    ].map((item) => (
-                      <span
-                        key={item.label}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted-foreground"
-                      >
-                        <span className={`size-1.5 rounded-full ${item.color}`} aria-hidden="true" />
-                        {item.label}
-                      </span>
-                    ))}
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    As cores indicam incidência solar e carga térmica estimada; o esquema é ilustrativo e não está em escala.
-                  </p>
-                </div>
 
                 <div className="space-y-3 p-3.5 sm:p-4">
                   {/* Cabeçalho do resultado + atalho no mobile para ir editar */}
