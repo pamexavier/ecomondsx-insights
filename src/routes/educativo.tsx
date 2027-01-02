@@ -2287,7 +2287,7 @@ function LaboratorioInterativo() {
                         sub: simulacao
                           ? `${Math.round(capacidadeTermicaBtuH).toLocaleString("pt-BR")} BTU/h`
                           : "",
-                        color: "text-orange-600",
+                        color: "text-orange-800",
                       },
                       {
                         label: "Carga por área",
@@ -2301,7 +2301,7 @@ function LaboratorioInterativo() {
                         label: "Calor vindo só do sol",
                         value: simulacao ? `${Math.round(ganhoSolarTotalW)} W` : "—",
                         sub: `Fachada ${dadosOri.nome}`,
-                        color: "text-amber-600",
+                        color: "text-amber-800",
                       },
                       {
                         label: "Energia estimada (AC)",
@@ -3412,9 +3412,9 @@ function LaboratorioInterativo() {
               </div>
 
               <div className="mx-auto w-full max-w-5xl">
-                <h3 className="text-display text-2xl font-medium leading-snug text-[#18221F] sm:text-3xl">
+                <h2 className="text-display text-2xl font-medium leading-snug text-[#18221F] sm:text-3xl">
                   {temaFisicaSelecionado.headline}
-                </h3>
+                </h2>
                 <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-[#55635D]">
                   {temaFisicaSelecionado.intro}
                 </p>

@@ -3042,12 +3042,12 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
       <div className="flex flex-col gap-4 border-b border-[#E2EAE3] pb-4 print:hidden">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E]">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#2F6B4F]">
               Trilha Wellness · Ar, materiais e iluminação
             </span>
-            <h3 className="mt-1 text-display text-xl sm:text-2xl font-extrabold text-[#18221F]">
+            <h2 className="mt-1 text-display text-xl sm:text-2xl font-extrabold text-[#18221F]">
               Qualidade ambiental do espaço interno
-            </h3>
+            </h2>
             <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[#52605B]">
               Cada tema combina um guia visual interativo e um simulador dedicado, sincronizados com o cômodo em análise.
             </p>

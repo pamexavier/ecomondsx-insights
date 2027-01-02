@@ -35,7 +35,7 @@ function PrivacidadePage() {
       <article className="mx-auto max-w-4xl py-10 sm:py-16 space-y-8">
         <header className="rounded-3xl border border-[#DCE4DF] bg-gradient-to-br from-[#F7FAF8] via-white to-[#EEF5EF] p-6 sm:p-8 shadow-2xs">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-            <ShieldCheck className="size-3.5 text-[#3A7D5E]" />
+            <ShieldCheck className="size-3.5 text-[#2F6B4F]" />
             Conformidade LGPD · Lei nº 13.709/2018
           </span>
           <h1 className="mt-3 text-display text-3xl font-semibold leading-tight text-[#18221F] sm:text-4xl">

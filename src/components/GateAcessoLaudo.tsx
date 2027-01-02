@@ -439,7 +439,7 @@ export function GateAcessoLaudo({
                     placeholder="EX: ECOMINDS-2026"
                     autoComplete="off"
                     spellCheck={false}
-                    className="w-full rounded-xl border border-[#C6D3C9] bg-[#FAFBF8] px-4 py-3 font-mono text-sm font-semibold uppercase tracking-wider text-[#18221F] placeholder:text-[#7A8883] focus:border-[#255841] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
+                    className="w-full rounded-xl border border-[#C6D3C9] bg-[#FAFBF8] px-4 py-3 font-mono text-sm font-semibold uppercase tracking-wider text-[#18221F] placeholder:text-[#5A655F] focus:border-[#255841] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
                   />
                 </label>
 

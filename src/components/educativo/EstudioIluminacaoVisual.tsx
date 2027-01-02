@@ -1041,7 +1041,7 @@ export default function EstudioIluminacaoVisual() {
         {/* CABEÇALHO EDITORIAL */}
         <div className="border-b border-[#E2EAE3] bg-gradient-to-br from-[#F7FAF8] via-white to-[#EEF5EF]/60 px-3.5 py-4 sm:px-8 sm:py-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE4DF] bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#255841] sm:gap-2 sm:px-3 sm:py-1 sm:text-[10px]">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE4DF] bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#255841] sm:gap-2 sm:px-3 sm:py-1 sm:text-[11px]">
               <Lightbulb className="size-3 shrink-0 text-amber-600" />
               <span className="sm:hidden">Estudo · Iluminação & Cor</span>
               <span className="hidden sm:inline">
@@ -1112,7 +1112,7 @@ export default function EstudioIluminacaoVisual() {
                     }`}
                   >
                     <span
-                      className={`grid size-5 shrink-0 place-items-center rounded-md font-mono text-[11px] font-bold sm:mt-0.5 sm:size-6 sm:rounded-lg sm:text-[10px] ${
+                      className={`grid size-5 shrink-0 place-items-center rounded-md font-mono text-[11px] font-bold sm:mt-0.5 sm:size-6 sm:rounded-lg sm:text-[11px] ${
                         ativo
                           ? id === "camadas"
                             ? "bg-[#255841] text-white"
@@ -1133,7 +1133,7 @@ export default function EstudioIluminacaoVisual() {
                         <span className="sm:hidden">{item.tituloCurto}</span>
                         <span className="hidden sm:inline">{item.titulo}</span>
                       </span>
-                      <span className="mt-0.5 hidden text-[11px] leading-tight text-[#6B7570] sm:block">
+                      <span className="mt-0.5 hidden text-[11px] leading-tight text-[#5A655F] sm:block">
                         {item.subtitulo}
                       </span>
                     </span>
@@ -1291,7 +1291,7 @@ export default function EstudioIluminacaoVisual() {
                   )}
                   <div className="pointer-events-none absolute top-2 left-2 z-30 sm:top-3 sm:left-3">
                     <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide backdrop-blur-md shadow-2xs sm:px-2.5 sm:py-1 sm:text-[10px] ${
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide backdrop-blur-md shadow-2xs sm:px-2.5 sm:py-1 sm:text-[11px] ${
                         idx === 0
                           ? "border-rose-200/90 bg-white/88 text-rose-800"
                           : "border-[#3A7D5E]/30 bg-white/88 text-[#255841]"
@@ -1419,14 +1419,14 @@ export default function EstudioIluminacaoVisual() {
                     </div>
                   </div>
 
-                  <div className="pointer-events-none absolute top-2 left-2 z-30 rounded-full border border-rose-200/90 bg-white/88 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-rose-800 backdrop-blur-md shadow-2xs sm:top-3.5 sm:left-3.5 sm:px-2.5 sm:py-1 sm:text-[10px]">
+                  <div className="pointer-events-none absolute top-2 left-2 z-30 rounded-full border border-rose-200/90 bg-white/88 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-rose-800 backdrop-blur-md shadow-2xs sm:top-3.5 sm:left-3.5 sm:px-2.5 sm:py-1 sm:text-[11px]">
                     Antes
                     <span className="hidden sm:inline">
                       {" "}
                       · {TEXTOS_POR_AMBIENTE[ambiente].spots.titulo}
                     </span>
                   </div>
-                  <div className="pointer-events-none absolute top-2 right-2 z-30 rounded-full border border-[#3A7D5E]/30 bg-white/88 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-[#255841] backdrop-blur-md shadow-2xs sm:top-3.5 sm:right-3.5 sm:px-2.5 sm:py-1 sm:text-[10px]">
+                  <div className="pointer-events-none absolute top-2 right-2 z-30 rounded-full border border-[#3A7D5E]/30 bg-white/88 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-[#255841] backdrop-blur-md shadow-2xs sm:top-3.5 sm:right-3.5 sm:px-2.5 sm:py-1 sm:text-[11px]">
                     Depois
                     <span className="hidden sm:inline">
                       {" "}
@@ -1483,7 +1483,7 @@ export default function EstudioIluminacaoVisual() {
                   {/* Pílulas discretas translúcidas no canto superior */}
                   <div className="pointer-events-none absolute top-2 left-2 z-30 flex flex-wrap items-center gap-1.5 sm:top-3.5 sm:left-3.5">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide backdrop-blur-md shadow-2xs sm:px-2.5 sm:py-1 sm:text-[10px] ${est.tagClasse}`}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide backdrop-blur-md shadow-2xs sm:px-2.5 sm:py-1 sm:text-[11px] ${est.tagClasse}`}
                     >
                       {estrategia === "camadas" ? (
                         <CheckCircle2 className="size-3 shrink-0" />
@@ -1492,7 +1492,7 @@ export default function EstudioIluminacaoVisual() {
                       )}
                       {est.tagStatus}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE4DF]/90 bg-white/86 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#18221F] backdrop-blur-md shadow-2xs sm:px-2.5 sm:py-1 sm:text-[10px]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE4DF]/90 bg-white/86 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#18221F] backdrop-blur-md shadow-2xs sm:px-2.5 sm:py-1 sm:text-[11px]">
                       <span
                         className="size-2 rounded-full border border-black/15"
                         style={{ backgroundColor: corInfo.beamColor }}
@@ -1537,7 +1537,7 @@ export default function EstudioIluminacaoVisual() {
                 </span>
               </span>
             ) : (
-              <span className="font-mono text-[11px] leading-snug text-[#52605B] sm:text-[10.5px]">
+              <span className="font-mono text-[11px] leading-snug text-[#52605B] sm:text-[11px]">
                 {est.luminarias}
               </span>
             )}
@@ -1666,7 +1666,7 @@ export default function EstudioIluminacaoVisual() {
                             : "border-[#DCE4DF] bg-white text-[#18221F] hover:border-[#3A7D5E]/35"
                         }`}
                       >
-                        <span className="flex items-center justify-center gap-1 font-mono text-[11px] font-semibold sm:text-[10px]">
+                        <span className="flex items-center justify-center gap-1 font-mono text-[11px] font-semibold sm:text-[11px]">
                           <span
                             className="hidden size-2 rounded-full border border-black/15 sm:inline-block"
                             style={{ backgroundColor: opt.cor }}
@@ -1674,8 +1674,8 @@ export default function EstudioIluminacaoVisual() {
                           {opt.label}
                         </span>
                         <span
-                          className={`mt-0.5 block truncate text-[11px] sm:text-[9.5px] ${
-                            ativo ? "text-[#255841]/80" : "text-[#6B7570]"
+                          className={`mt-0.5 block truncate text-[11px] sm:text-[11px] ${
+                            ativo ? "text-[#255841]" : "text-[#5A655F]"
                           }`}
                         >
                           {opt.fase}
@@ -1697,7 +1697,7 @@ export default function EstudioIluminacaoVisual() {
                       O efeito no sono depende da intensidade, do tempo de exposição e do horário,
                       não só do Kelvin. À noite, prefira luz mais fraca e quente.
                     </p>
-                    <p className="mt-1 text-[11px] text-[#6B7570]">{corInfo.notaUso}</p>
+                    <p className="mt-1 text-[11px] text-[#5A655F]">{corInfo.notaUso}</p>
                   </div>
                 </div>
               </div>
@@ -1707,7 +1707,7 @@ export default function EstudioIluminacaoVisual() {
             <div className="space-y-3.5 rounded-2xl border border-[#DCE4DF] bg-[#F7FAF8] p-3.5 sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#255841]">
-                  <Palette className="size-3.5 text-[#3A7D5E]" />
+                  <Palette className="size-3.5 text-[#2F6B4F]" />
                   <span>Fidelidade de Cor (IRC / CRI)</span>
                 </span>
                 <span className="font-mono text-[11px] font-semibold text-[#18221F]">
@@ -1736,8 +1736,8 @@ export default function EstudioIluminacaoVisual() {
                   >
                     <span className="block font-mono text-[11px] font-bold">{opt.label}</span>
                     <span
-                      className={`mt-0.5 block text-[11px] leading-tight sm:text-[10px] ${
-                        irc === opt.v ? "text-[#255841]/80" : "text-[#6B7570]"
+                      className={`mt-0.5 block text-[11px] leading-tight sm:text-[11px] ${
+                        irc === opt.v ? "text-[#255841]" : "text-[#5A655F]"
                       }`}
                     >
                       {opt.sub}
@@ -1759,7 +1759,7 @@ export default function EstudioIluminacaoVisual() {
                   <p className="text-[11px] font-medium text-[#52605B]">
                     Acabamentos sob IRC {irc}:
                   </p>
-                  <span className="text-[11px] italic text-[#6B7570]">simulação ilustrativa</span>
+                  <span className="text-[11px] italic text-[#5A655F]">simulação ilustrativa</span>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                   {[
@@ -1779,7 +1779,7 @@ export default function EstudioIluminacaoVisual() {
                           filter: filtroIrcAmostra,
                         }}
                       />
-                      <span className="mt-1 block truncate text-[11px] font-medium text-[#2E3532] sm:text-[10px]">
+                      <span className="mt-1 block truncate text-[11px] font-medium text-[#2E3532] sm:text-[11px]">
                         {mat.nome}
                       </span>
                     </div>
@@ -1830,8 +1830,8 @@ export default function EstudioIluminacaoVisual() {
           {metrica ? (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
               <div className="rounded-2xl border border-[#DCE4DF] bg-white p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-1 text-[#6B7570]">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider sm:text-[10px]">
+                <div className="flex items-center justify-between gap-1 text-[#5A655F]">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider sm:text-[11px]">
                     Potência
                   </span>
                   <Zap
@@ -1857,7 +1857,7 @@ export default function EstudioIluminacaoVisual() {
                     {metrica.potenciaW} W
                   </p>
                   <span
-                    className={`rounded-full border px-1.5 py-0.5 font-mono text-[11px] font-medium sm:px-2 sm:text-[9.5px] ${
+                    className={`rounded-full border px-1.5 py-0.5 font-mono text-[11px] font-medium sm:px-2 sm:text-[11px] ${
                       estrategia === "camadas"
                         ? "border-[#3A7D5E]/25 bg-[#EBF3EE] text-[#255841]"
                         : estrategia === "plafon"
@@ -1889,8 +1889,8 @@ export default function EstudioIluminacaoVisual() {
               </div>
 
               <div className="rounded-2xl border border-[#DCE4DF] bg-white p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-1 text-[#6B7570]">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider sm:text-[10px]">
+                <div className="flex items-center justify-between gap-1 text-[#5A655F]">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider sm:text-[11px]">
                     Lux médio (est.)
                   </span>
                   <Sun className="size-4 shrink-0 text-amber-500" />
@@ -1921,11 +1921,11 @@ export default function EstudioIluminacaoVisual() {
               </div>
 
               <div className="rounded-2xl border border-[#DCE4DF] bg-white p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-1 text-[#6B7570]">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider sm:text-[10px]">
+                <div className="flex items-center justify-between gap-1 text-[#5A655F]">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider sm:text-[11px]">
                     Eficácia ref.
                   </span>
-                  <Layers className="size-4 shrink-0 text-[#3A7D5E]" />
+                  <Layers className="size-4 shrink-0 text-[#2F6B4F]" />
                 </div>
                 <p className="mt-1.5 font-mono text-base font-bold tabular-nums text-[#18221F] sm:mt-2 sm:text-lg">
                   {metrica.eficaciaRefLmW} lm/W
@@ -1936,8 +1936,8 @@ export default function EstudioIluminacaoVisual() {
               </div>
 
               <div className="rounded-2xl border border-[#DCE4DF] bg-white p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-1 text-[#6B7570]">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider sm:text-[10px]">
+                <div className="flex items-center justify-between gap-1 text-[#5A655F]">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider sm:text-[11px]">
                     Ofuscamento
                   </span>
                   <Eye className="size-4 shrink-0 text-sky-600" />
@@ -1966,7 +1966,7 @@ export default function EstudioIluminacaoVisual() {
           )}
 
           {/* RODAPÉ */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2EAE3] pt-3 text-[11px] text-[#6B7570] sm:text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2EAE3] pt-3 text-[11px] text-[#5A655F] sm:text-[11px]">
             <span>
               *Estudo ilustrativo do Living pelo Método dos Lúmens (16 m², ~4,0 × 4,0 m, plano útil
               0,75 m, MF 0,80; UF estimado 0,60 / 0,55 / 0,32; eficácias de referência 65 / 92 / 110

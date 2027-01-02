@@ -44,7 +44,7 @@ function renderIconeMetrica(icone: IconeMetrica, nivel: NivelMetrica) {
     case "termometro":
       return <Thermometer className={`size-4 ${corPorNivel}`} />;
     case "olho":
-      return <Eye className={`size-4 ${nivel === "ideal" ? "text-[#3A7D5E]" : corPorNivel}`} />;
+      return <Eye className={`size-4 ${nivel === "ideal" ? "text-[#2F6B4F]" : corPorNivel}`} />;
     case "sol":
       return <Sun className="size-4 text-amber-600" />;
     case "vento":
@@ -125,10 +125,10 @@ export default function CenaEducativaInterativa({
       <div className="border-b border-[#E2EAE3] bg-gradient-to-br from-[#F7FAF8] via-white to-[#EEF5EF]/70 px-5 py-6 sm:px-8 sm:py-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#255841]">
-            <Sparkles className="size-3.5 text-[#3A7D5E]" />
+            <Sparkles className="size-3.5 text-[#2F6B4F]" />
             <span>{caso.badge}</span>
           </div>
-          <span className="font-mono text-[11px] font-medium text-[#6B7570]">
+          <span className="font-mono text-[11px] font-medium text-[#5A655F]">
             {caso.subtituloTecnico}
           </span>
         </div>
@@ -191,7 +191,7 @@ export default function CenaEducativaInterativa({
                     </span>
                     <span
                       className={`mt-0.5 block text-[11px] leading-tight ${
-                        ativo && id === "solucao" ? "text-emerald-100" : "text-[#6B7570]"
+                        ativo && id === "solucao" ? "text-emerald-100" : "text-[#5A655F]"
                       }`}
                     >
                       {item.subtituloCurto}
@@ -313,11 +313,11 @@ export default function CenaEducativaInterativa({
                 className="sr-only"
               />
 
-              <div className="pointer-events-none absolute top-2 left-2 z-20 rounded-full bg-rose-700/88 px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-4 sm:left-4 sm:px-3 sm:py-1 sm:text-[10px]">
+              <div className="pointer-events-none absolute top-2 left-2 z-20 rounded-full bg-rose-700/88 px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-4 sm:left-4 sm:px-3 sm:py-1 sm:text-[11px]">
                 Antes<span className="hidden sm:inline"> · {caso.cenarios.base.tituloCurto}</span>
               </div>
               <div
-                className={`pointer-events-none absolute top-2 right-2 z-20 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-4 sm:right-4 sm:px-3 sm:py-1 sm:text-[10px] ${
+                className={`pointer-events-none absolute top-2 right-2 z-20 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-xs sm:top-4 sm:right-4 sm:px-3 sm:py-1 sm:text-[11px] ${
                   cenarioDepoisComparador === "solucao" ? "bg-[#255841]/90" : "bg-amber-600/90"
                 }`}
               >
@@ -345,7 +345,7 @@ export default function CenaEducativaInterativa({
 
               <div className="pointer-events-none absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 sm:top-4 sm:left-4 sm:gap-2">
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider shadow-sm sm:gap-1.5 sm:px-3 sm:py-1 sm:text-[10px] ${atual.tagCor}`}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider shadow-sm sm:gap-1.5 sm:px-3 sm:py-1 sm:text-[11px] ${atual.tagCor}`}
                 >
                   {cenario === "solucao" ? (
                     <CheckCircle2 className="size-3 sm:size-3.5" />
@@ -355,7 +355,7 @@ export default function CenaEducativaInterativa({
                   {atual.tagStatus}
                 </span>
                 {raioX && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-200 backdrop-blur-xs sm:px-2.5 sm:py-1 sm:text-[10px]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-200 backdrop-blur-xs sm:px-2.5 sm:py-1 sm:text-[11px]">
                     {caso.labelRaioX}
                   </span>
                 )}
@@ -510,7 +510,7 @@ export default function CenaEducativaInterativa({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {atual.metricas.map((metrica, idx) => (
             <div key={idx} className="rounded-2xl border border-[#DCE4DF] bg-white p-4">
-              <div className="flex items-center justify-between gap-2 text-[#6B7570]">
+              <div className="flex items-center justify-between gap-2 text-[#5A655F]">
                 <span className="font-mono text-[11px] font-bold uppercase tracking-wider">
                   {metrica.label}
                 </span>
@@ -566,7 +566,7 @@ export default function CenaEducativaInterativa({
           ))}
         </div>
 
-        <p className="text-[11px] leading-relaxed text-[#6B7570]">
+        <p className="text-[11px] leading-relaxed text-[#5A655F]">
           <strong className="font-semibold text-[#52605B]">Nota de transparência:</strong> estudo de
           caso ilustrativo modelado com premissas físicas de referência (detalhadas na Camada
           Técnica abaixo). Não substitui medição in loco nem projeto executivo específico.
@@ -605,7 +605,7 @@ export default function CenaEducativaInterativa({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[600px] border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#DCE4DF] font-mono text-[11px] uppercase tracking-wider text-[#6B7570]">
+                    <tr className="border-b border-[#DCE4DF] font-mono text-[11px] uppercase tracking-wider text-[#5A655F]">
                       {caso.fichaTecnica.colunasTabela.map((col, idx) => (
                         <th
                           key={col}
@@ -695,7 +695,7 @@ export default function CenaEducativaInterativa({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2EAE3] pt-3 text-[11px] text-[#6B7570]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2EAE3] pt-3 text-[11px] text-[#5A655F]">
                 <span>{caso.fichaTecnica.premissas}</span>
                 <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#255841]">
                   <Sparkles className="size-3" />

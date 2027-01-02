@@ -832,7 +832,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
               </div>
               <div className="flex items-baseline gap-2.5">
                 <span className="font-bold text-lg tracking-tight text-[#18221F]">
-                  VECTOR<span className="text-[#3A7D5E]">-X</span>
+                  VECTOR<span className="text-[#2F6B4F]">-X</span>
                 </span>
                 <span className="hidden md:inline-block text-xs text-[#5E6B65] border-l border-[#DCE2DD] pl-2.5">
                   Jornal Técnico do Ambiente Construído
@@ -871,7 +871,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         <section className="pb-6 border-b-2 border-[#18221F]">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
-              <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono-tech uppercase tracking-[0.18em] text-[#3A7D5E] mb-2">
+              <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono-tech uppercase tracking-[0.18em] text-[#2F6B4F] mb-2">
                 <span className="inline-block w-2 h-2 rounded-full bg-[#C86D51]" />
                 <span>Curadoria Diária • {config.badge}</span>
                 {totalSinaisCategorias > 0 && (
@@ -1109,7 +1109,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         {(temFiltroAtivo || keywordFiltro || busca) && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 bg-[#EFECE4] border border-[#DCE2DD] rounded-xl px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#18221F]">
-              <span className="font-mono-tech uppercase text-[11px] tracking-wider text-[#3A7D5E] font-semibold">
+              <span className="font-mono-tech uppercase text-[11px] tracking-wider text-[#2F6B4F] font-semibold">
                 Filtro ativo:
               </span>
               {categoriaFiltro && (
@@ -1291,7 +1291,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                           <h3 className="text-xs font-mono-tech uppercase tracking-[0.16em] font-semibold text-[#18221F]">
                             Em Pauta • {aba}
                           </h3>
-                          <span className="text-[11px] font-mono-tech text-[#3A7D5E]">
+                          <span className="text-[11px] font-mono-tech text-[#2F6B4F]">
                             {totalRegistros !== null
                               ? `${totalRegistros} sinais`
                               : "Destaques"}
@@ -1309,7 +1309,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                               >
                                 <div className="flex items-start gap-3.5">
                                   {!mostrarFoto && (
-                                    <span className="font-editorial text-2xl font-medium text-[#3A7D5E]/60 group-hover:text-[#255841] transition-colors leading-none pt-0.5 select-none">
+                                    <span className="font-editorial text-2xl font-medium text-[#2F6B4F]/60 group-hover:text-[#255841] transition-colors leading-none pt-0.5 select-none">
                                       0{idx + 2}
                                     </span>
                                   )}
@@ -1323,7 +1323,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                                           <span className="text-[#DCE2DD]">
                                             •
                                           </span>
-                                          <span className="text-[11px] font-mono-tech text-[#3A7D5E] font-medium shrink-0">
+                                          <span className="text-[11px] font-mono-tech text-[#2F6B4F] font-medium shrink-0">
                                             {item.relevance} pts
                                           </span>
                                         </>
@@ -1489,7 +1489,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                       ? "Sincronizando mais sinais..."
                       : "Carregar mais matérias da edição"}
                     {!loadingMore && (
-                      <span className="text-[#3A7D5E] group-hover:text-white group-hover:translate-y-0.5 transition-transform">
+                      <span className="text-[#2F6B4F] group-hover:text-white group-hover:translate-y-0.5 transition-transform">
                         ↓
                       </span>
                     )}

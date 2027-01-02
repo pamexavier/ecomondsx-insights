@@ -463,7 +463,7 @@ export default function ClimogramaInmet({
       {/* Painel do mês selecionado (interativo por toque/hover) */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 rounded-2xl border border-[#E2EAE3] bg-[#F7FAF8] p-3">
         <div>
-          <span className="block font-mono text-[11px] uppercase text-[#6B7570]">
+          <span className="block font-mono text-[11px] uppercase text-[#5A655F]">
             Mês selecionado
           </span>
           <strong className="mt-0.5 block text-sm font-extrabold text-[#255841]">
@@ -471,7 +471,7 @@ export default function ClimogramaInmet({
           </strong>
         </div>
         <div>
-          <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-[#6B7570]">
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-[#5A655F]">
             <Thermometer className="size-3 text-rose-500" /> Máx / Mín diária
           </span>
           <strong className="mt-0.5 block font-mono text-sm font-extrabold text-[#18221F] tabular-nums">
@@ -483,13 +483,13 @@ export default function ClimogramaInmet({
           </strong>
         </div>
         <div>
-          <span className="block font-mono text-[11px] uppercase text-[#6B7570]">Temp. média</span>
+          <span className="block font-mono text-[11px] uppercase text-[#5A655F]">Temp. média</span>
           <strong className="mt-0.5 block font-mono text-sm font-extrabold text-[#18221F] tabular-nums">
             {ativo.tempMedia.toFixed(1).replace(".", ",")} °C
           </strong>
         </div>
         <div>
-          <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-[#6B7570]">
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-[#5A655F]">
             <Droplets className="size-3 text-sky-600" /> Umidade média
           </span>
           <strong className="mt-0.5 block font-mono text-sm font-extrabold text-[#18221F] tabular-nums">
@@ -497,7 +497,7 @@ export default function ClimogramaInmet({
           </strong>
         </div>
         <div className="col-span-2 sm:col-span-1">
-          <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-[#6B7570]">
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-[#5A655F]">
             <CloudRain className="size-3 text-cyan-700" /> Chuva média
           </span>
           <strong className="mt-0.5 block font-mono text-sm font-extrabold text-cyan-800 tabular-nums">
@@ -648,7 +648,7 @@ export default function ClimogramaInmet({
         </svg>
       </div>
 
-      <p className="text-[11px] text-[#6B7570]">
+      <p className="text-[11px] text-[#5A655F]">
         Toque ou passe o mouse sobre qualquer mês para inspecionar as médias mensais.
       </p>
       <p className="text-[11px] leading-snug text-[#52605B]">{fonteDados}</p>
