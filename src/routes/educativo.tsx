@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeft, Award, CheckCircle2, Images, TrendingDown } from "lucide-react";
 import { TARIFA_KWH_RS } from "@/data/estudoLiving";
+import { fatorInicioDaManha } from "@/utils/nascerDoSolMarco";
 import { formatarMoeda } from "@/utils/calculosBioclimaticos";
 import {
   TIPOS_COMODO,
@@ -1208,7 +1209,12 @@ function LaboratorioInterativo() {
   function irradianciaNaHora(horaAtual: number, o: OrientacaoKey, fator = 1) {
     if (horaAtual < 6 || horaAtual > 18) return 0;
     const { irradianciaReferenciaWm2: ref, horaPico } = ORIENTACOES[o];
-    return ref * fator * Math.exp(-(((horaAtual - horaPico) / 3) ** 2));
+    return (
+      ref *
+      fator *
+      fatorInicioDaManha(horaAtual) *
+      Math.exp(-(((horaAtual - horaPico) / 3) ** 2))
+    );
   }
 
   function selecionarTipoComodo(novoTipo: TipoComodoKey) {
