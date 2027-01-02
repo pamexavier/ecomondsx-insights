@@ -123,7 +123,7 @@ export function WellnessCard({ noticia, index, onClick }: WellnessCardProps) {
       {/* Categoria */}
       <div
         className={[
-          "font-mono mb-3 flex items-center gap-2 text-[9px] uppercase tracking-[0.2em]",
+          "font-mono mb-3 flex items-center gap-2 text-[11px] uppercase tracking-[0.2em]",
           categoryColor
         ].join(" ")}
       >
@@ -147,7 +147,7 @@ export function WellnessCard({ noticia, index, onClick }: WellnessCardProps) {
           {noticia.certificacoes!.map((c) => (
             <span
               key={c}
-              className="font-mono text-[8px] uppercase tracking-[0.15em] text-wh-primary border border-wh-primary/30 px-2 py-0.5"
+              className="font-mono text-[11px] uppercase tracking-[0.15em] text-wh-primary border border-wh-primary/30 px-2 py-0.5"
             >
               {c}
             </span>
@@ -158,7 +158,7 @@ export function WellnessCard({ noticia, index, onClick }: WellnessCardProps) {
       {/* Stakeholders & Maturidade */}
       <div className="mt-3 flex flex-wrap gap-1.5">
         {noticia.nivel_maturidade && (
-          <span className="font-mono text-[8px] uppercase tracking-[0.15em] text-wh-primary bg-wh-primary/10 border border-wh-primary/20 px-1.5 py-0.5">
+          <span className="font-mono text-[11px] uppercase tracking-[0.15em] text-wh-primary bg-wh-primary/10 border border-wh-primary/20 px-1.5 py-0.5">
             {noticia.nivel_maturidade}
           </span>
         )}
@@ -168,13 +168,13 @@ export function WellnessCard({ noticia, index, onClick }: WellnessCardProps) {
             {noticia.stakeholders!.slice(0, 2).map((s) => (
               <span
                 key={s}
-                className="font-mono text-[8px] uppercase tracking-[0.15em] text-wh-muted border border-wh-border-soft px-1.5 py-0.5 bg-wh-surface/50"
+                className="font-mono text-[11px] uppercase tracking-[0.15em] text-wh-muted border border-wh-border-soft px-1.5 py-0.5 bg-wh-surface/50"
               >
                 {s}
               </span>
             ))}
             {(noticia.stakeholders?.length ?? 0) > 2 && (
-              <span className="font-mono text-[8px] text-wh-muted py-0.5">
+              <span className="font-mono text-[11px] text-wh-muted py-0.5">
                 +{noticia.stakeholders!.length - 2}
               </span>
             )}
@@ -194,7 +194,7 @@ export function WellnessCard({ noticia, index, onClick }: WellnessCardProps) {
               <p className="text-wh-primary text-sm font-bold leading-none mb-1">
                 {m.valor}
               </p>
-              <p className="font-mono text-[9px] text-wh-muted leading-tight uppercase tracking-wide">
+              <p className="font-mono text-[11px] text-wh-muted leading-tight uppercase tracking-wide">
                 {m.label}
               </p>
             </div>
@@ -205,7 +205,7 @@ export function WellnessCard({ noticia, index, onClick }: WellnessCardProps) {
       {/* Score / curadoria */}
       {noticia.score_tecnico != null && (
         <div className="mt-5">
-          <div className="font-mono mb-1.5 flex items-center justify-between text-[9px] uppercase tracking-[0.15em] text-wh-muted">
+          <div className="font-mono mb-1.5 flex items-center justify-between text-[11px] uppercase tracking-[0.15em] text-wh-muted">
             <span>Curadoria</span>
             <span style={{ color: "rgba(94,234,212,0.7)" }}>
               {noticia.score_tecnico}%
@@ -224,7 +224,7 @@ export function WellnessCard({ noticia, index, onClick }: WellnessCardProps) {
       )}
 
       {/* Footer */}
-      <div className="font-mono mt-4 flex items-center justify-between text-[9px] text-wh-muted/50">
+      <div className="font-mono mt-4 flex items-center justify-between text-[11px] text-wh-muted/50">
         <span>{noticia.fonte}</span>
         <span>{formatTime(data)}</span>
       </div>

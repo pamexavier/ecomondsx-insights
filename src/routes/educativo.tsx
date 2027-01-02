@@ -286,7 +286,7 @@ function NumberControl({
     <label className="block space-y-1.5">
       <span className="flex items-center justify-between gap-3 text-xs">
         <span className="text-muted-foreground">{label}</span>
-        <span className="shrink-0 text-[10px] text-muted-foreground">{unit}</span>
+        <span className="shrink-0 text-[11px] text-muted-foreground">{unit}</span>
       </span>
       <input
         type="number"
@@ -303,7 +303,7 @@ function NumberControl({
         className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm tabular-nums text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         aria-label={label}
       />
-      {hint && <span className="block text-[10px] leading-snug text-muted-foreground">{hint}</span>}
+      {hint && <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>}
     </label>
   );
 }
@@ -422,7 +422,7 @@ function ListaOrientacoesPraticas({
                         }`}
                       >
                         <span
-                          className={`block font-mono text-[10.5px] ${
+                          className={`block font-mono text-[11px] ${
                             ativa ? "text-[#DCECE2]" : "text-[#55635D]"
                           }`}
                         >
@@ -457,7 +457,7 @@ function ListaOrientacoesPraticas({
                       className="rounded-xl border border-border bg-background/60 p-3.5"
                     >
                       <div className="flex items-start gap-2.5">
-                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-primary/12 font-mono text-[10px] font-bold text-primary">
+                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-primary/12 font-mono text-[11px] font-bold text-primary">
                           {String(index + 1).padStart(2, "0")}
                         </span>
                         <div className="min-w-0">
@@ -474,7 +474,7 @@ function ListaOrientacoesPraticas({
                 </div>
 
                 <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 text-xs leading-relaxed text-foreground">
-                  <span className="mb-1 block font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-primary">
+                  <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                     Síntese prática
                   </span>
                   {itemAtivo.dicaOuro}
@@ -487,7 +487,7 @@ function ListaOrientacoesPraticas({
 
       <div className="hidden print:grid print:grid-cols-2 print:gap-2">
         {itens.map((item) => (
-          <div key={item.id} className="rounded-xl border border-border p-2.5 text-[10px]">
+          <div key={item.id} className="rounded-xl border border-border p-2.5 text-[11px]">
             <p className="font-bold">{item.titulo}</p>
             <p className="mt-1">{item.resumo}</p>
           </div>
@@ -2159,7 +2159,7 @@ function LaboratorioInterativo() {
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-muted-foreground sm:text-right">
+              <p className="text-[11px] text-muted-foreground sm:text-right">
                 {modoSimulador === "simples"
                   ? "Parâmetros padrão para uma primeira análise."
                   : "Parâmetros térmicos e de operação editáveis."}
@@ -2212,7 +2212,7 @@ function LaboratorioInterativo() {
                     ].map((item) => (
                       <span
                         key={item.label}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted-foreground"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
                       >
                         <span className={`size-1.5 rounded-full ${item.color}`} aria-hidden="true" />
                         {item.label}
@@ -2228,7 +2228,7 @@ function LaboratorioInterativo() {
                   {/* Cabeçalho do resultado + atalho no mobile para ir editar */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                         Resultado ao vivo · {dadosComodo.nome}
                       </p>
                       <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -2314,7 +2314,7 @@ function LaboratorioInterativo() {
                         key={item.label}
                         className="rounded-xl border border-border bg-background/60 px-2.5 py-2"
                       >
-                        <span className="block text-[10px] text-muted-foreground">
+                        <span className="block text-[11px] text-muted-foreground">
                           {item.label}
                         </span>
                         <span
@@ -2323,7 +2323,7 @@ function LaboratorioInterativo() {
                           {item.value}
                         </span>
                         {item.sub && (
-                          <span className="block font-mono text-[9.5px] text-muted-foreground">
+                          <span className="block font-mono text-[11px] text-muted-foreground">
                             {item.sub}
                           </span>
                         )}
@@ -2342,7 +2342,7 @@ function LaboratorioInterativo() {
 
                   {diagnosticoVilao && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] leading-snug text-amber-950">
-                      <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-amber-800">
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-800">
                         Principal contribuição estimada ({diagnosticoVilao.percentual}%)
                       </p>
                       <p className="mt-0.5 font-semibold">{diagnosticoVilao.titulo}</p>
@@ -2406,11 +2406,11 @@ function LaboratorioInterativo() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#255841]">
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#255841]">
                             <TrendingDown className="size-3" /> Comparativo Antes (A) × Agora (B)
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-black ${
+                            className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-black ${
                               melhorou
                                 ? "bg-[#255841] text-white"
                                 : piorou
@@ -2422,13 +2422,13 @@ function LaboratorioInterativo() {
                           </span>
                         </div>
 
-                        <p className="text-[10.5px] text-[#52605B] truncate">
+                        <p className="text-[11px] text-[#52605B] truncate">
                           Base A: <strong className="text-[#18221F]">{cenarioBase.descricao}</strong>
                         </p>
 
                         <div className="grid grid-cols-3 gap-1.5 text-center">
                           <div className="rounded-lg bg-white/90 border border-[#DCE4DF] px-2 py-1.5">
-                            <span className="block text-[9px] text-[#5E6B65]">Diferença (W)</span>
+                            <span className="block text-[11px] text-[#5E6B65]">Diferença (W)</span>
                             <strong
                               className={`font-mono text-xs font-black tabular-nums ${
                                 melhorou ? "text-[#255841]" : piorou ? "text-rose-700" : "text-[#18221F]"
@@ -2439,13 +2439,13 @@ function LaboratorioInterativo() {
                             </strong>
                           </div>
                           <div className="rounded-lg bg-white/90 border border-[#DCE4DF] px-2 py-1.5">
-                            <span className="block text-[9px] text-[#5E6B65]">BTU/h (A → B)</span>
-                            <strong className="font-mono text-[10.5px] font-black text-[#18221F] tabular-nums">
+                            <span className="block text-[11px] text-[#5E6B65]">BTU/h (A → B)</span>
+                            <strong className="font-mono text-[11px] font-black text-[#18221F] tabular-nums">
                               {Math.round(cenarioBase.btuH / 1000)}k → {Math.round(simulacao.capacidadeTermicaBtuH / 1000)}k
                             </strong>
                           </div>
                           <div className="rounded-lg bg-white/90 border border-[#DCE4DF] px-2 py-1.5">
-                            <span className="block text-[9px] text-[#5E6B65]">Impacto/ano*</span>
+                            <span className="block text-[11px] text-[#5E6B65]">Impacto/ano*</span>
                             <strong
                               className={`font-mono text-[11px] font-black tabular-nums ${
                                 economiaReaisAno > 5
@@ -2462,7 +2462,7 @@ function LaboratorioInterativo() {
                           </div>
                         </div>
 
-                        <p className="text-[9px] text-[#5E6B65]">
+                        <p className="text-[11px] text-[#5E6B65]">
                           *Estimativa educativa ({diffKwhMes > 0 ? "+" : ""}
                           {diffKwhMes.toFixed(1).replace(".", ",")} kWh/mês × tarifa de exemplo R${" "}
                           {TARIFA_KWH_RS.toFixed(2).replace(".", ",")}/kWh).
@@ -2516,7 +2516,7 @@ function LaboratorioInterativo() {
             >
 
               <div>
-                <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                   Etapas da análise
                 </p>
                 <div
@@ -2548,7 +2548,7 @@ function LaboratorioInterativo() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <span className="mr-1.5 font-mono text-[9px] text-primary">{aba.ordem}</span>
+                      <span className="mr-1.5 font-mono text-[11px] text-primary">{aba.ordem}</span>
                       {aba.titulo}
                     </button>
                   ))}
@@ -2661,7 +2661,7 @@ function LaboratorioInterativo() {
                               <span className="block text-xs font-semibold text-foreground">
                                 {item.label}
                               </span>
-                              <span className="mt-0.5 block font-mono text-[10px] text-muted-foreground">
+                              <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">
                                 {item.detail}
                               </span>
                             </button>
@@ -2817,14 +2817,14 @@ function LaboratorioInterativo() {
                                 <span className="text-xs font-bold text-foreground">
                                   {item.nome}
                                 </span>
-                                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary">
                                   {item.transmitancia}
                                 </span>
                               </div>
-                              <span className="mt-0.5 block text-[10.5px] text-muted-foreground">
+                              <span className="mt-0.5 block text-[11px] text-muted-foreground">
                                 {item.detalhe}
                               </span>
-                              <span className="mt-1 block text-[10.5px] font-medium text-foreground/85">
+                              <span className="mt-1 block text-[11px] font-medium text-foreground/85">
                                 → {item.explicacaoPratica}
                               </span>
                             </button>
@@ -2857,10 +2857,10 @@ function LaboratorioInterativo() {
                                   style={{ backgroundColor: item.hex }}
                                 />
                                 <span className="min-w-0">
-                                  <span className="block truncate text-[10px] font-semibold text-foreground">
+                                  <span className="block truncate text-[11px] font-semibold text-foreground">
                                     {item.nome}
                                   </span>
-                                  <span className="block font-mono text-[9px] text-muted-foreground">
+                                  <span className="block font-mono text-[11px] text-muted-foreground">
                                     {Math.round(item.alpha * 100)}% sol
                                   </span>
                                 </span>
@@ -2947,7 +2947,7 @@ function LaboratorioInterativo() {
                                 }`}
                               >
                                 <span className="block text-xs font-bold">{item.label}</span>
-                                <span className="block font-mono text-[10px] opacity-80">
+                                <span className="block font-mono text-[11px] opacity-80">
                                   {item.sub}
                                 </span>
                               </button>
@@ -2976,10 +2976,10 @@ function LaboratorioInterativo() {
                                   }`}
                                 >
                                   <span className="block font-bold">{vidro.nome}</span>
-                                  <span className="mt-0.5 block text-[10px]">
+                                  <span className="mt-0.5 block text-[11px]">
                                     Entra <strong>{Math.round(vidro.fs * 100)}%</strong> do sol
                                   </span>
-                                  <span className="mt-0.5 block font-mono text-[9.5px] opacity-75">
+                                  <span className="mt-0.5 block font-mono text-[11px] opacity-75">
                                     U={vidro.u} · FS={vidro.fs}
                                   </span>
                                 </button>
@@ -3139,7 +3139,7 @@ function LaboratorioInterativo() {
                 <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
                   <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
                     <div>
-                      <p className="text-mono text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+                      <p className="text-mono text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
                         Decomposição térmica · Regime estacionário
                       </p>
                       <h3 className="mt-1 text-display text-lg font-bold text-foreground">
@@ -3205,7 +3205,7 @@ function LaboratorioInterativo() {
                                   ? rotulosSimples[parcela.label]
                                   : parcela.label}
                               </p>
-                              <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                              <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary">
                                 {percentualTotal}%
                               </span>
                             </div>
@@ -3222,7 +3222,7 @@ function LaboratorioInterativo() {
                               {parcela.explicacao}
                             </p>
                             {modoSimulador === "especialista" && (
-                              <p className="mt-1 font-mono text-[9.5px] leading-relaxed text-muted-foreground/80">
+                              <p className="mt-1 font-mono text-[11px] leading-relaxed text-muted-foreground/80">
                                 {parcela.formula}
                               </p>
                             )}
@@ -3264,7 +3264,7 @@ function LaboratorioInterativo() {
           <details className="group rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
             <summary className="flex cursor-pointer list-none items-start justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <span>
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+                <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                   Guia de decisão
                 </span>
                 <span className="mt-1 block text-sm font-bold text-foreground sm:text-base">
@@ -3302,7 +3302,7 @@ function LaboratorioInterativo() {
                 },
               ].map((item, index) => (
                 <article key={item.erro} className="rounded-xl border border-border bg-background/60 p-3.5">
-                  <p className="font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-primary">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
                     Verificação {String(index + 1).padStart(2, "0")}
                   </p>
                   <h3 className="mt-1 text-xs font-bold leading-snug text-foreground sm:text-sm">{item.erro}</h3>

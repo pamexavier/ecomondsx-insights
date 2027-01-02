@@ -207,7 +207,7 @@ function SecaoGuiasPraticos({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-2 text-muted-foreground">
             <IconeLivro className="size-3.5 text-primary" />
-            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
               {tituloSecao}
             </span>
           </div>
@@ -231,7 +231,7 @@ function SecaoGuiasPraticos({
               >
                 <IconeSliders className="size-3.5" />
                 <span>{ctaSimulador.label}</span>
-                <span className="hidden sm:inline border-l border-white/25 pl-2 font-mono text-[10px] opacity-90">
+                <span className="hidden sm:inline border-l border-white/25 pl-2 font-mono text-[11px] opacity-90">
                   {ctaSimulador.detalhe}
                 </span>
                 <IconeSeta className="size-3.5" />
@@ -250,7 +250,7 @@ function SecaoGuiasPraticos({
               className="group flex flex-col justify-between rounded-xl border border-border bg-card p-3.5 text-left transition-all hover:border-primary/50 hover:bg-primary/[0.03] hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
             >
               <div>
-                <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-primary">
+                <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
                   {item.categoria}
                 </span>
                 <span className="mt-1 block text-xs font-bold leading-snug text-foreground group-hover:text-primary">
@@ -285,7 +285,7 @@ function SecaoGuiasPraticos({
             {/* Cabeçalho limpo */}
             <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/25 px-4 py-3 sm:px-6">
               <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
                   Guia Prático · {itemAtivo.categoria}
                 </span>
               </div>
@@ -304,7 +304,7 @@ function SecaoGuiasPraticos({
             <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[230px_1fr] md:overflow-hidden">
               {/* Índice lateral — NUNCA tem scroll horizontal */}
               <aside className="border-b border-border bg-muted/20 p-3 md:overflow-y-auto md:border-r md:border-b-0">
-                <p className="mb-2 px-1.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="mb-2 px-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                   Tópicos deste tema
                 </p>
                 <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 md:grid-cols-1">
@@ -322,7 +322,7 @@ function SecaoGuiasPraticos({
                         }`}
                       >
                         <span
-                          className={`block font-mono text-[9px] uppercase tracking-wider ${
+                          className={`block font-mono text-[11px] uppercase tracking-wider ${
                             ativa ? "text-primary-foreground/80" : "text-muted-foreground"
                           }`}
                         >
@@ -358,7 +358,7 @@ function SecaoGuiasPraticos({
                       className="rounded-xl border border-border bg-background/60 p-3.5"
                     >
                       <div className="flex items-start gap-2.5">
-                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-primary/12 font-mono text-[10px] font-bold text-primary">
+                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-primary/12 font-mono text-[11px] font-bold text-primary">
                           {String(index + 1).padStart(2, "0")}
                         </span>
                         <div className="min-w-0">
@@ -375,7 +375,7 @@ function SecaoGuiasPraticos({
                 </div>
 
                 <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 text-xs leading-relaxed text-foreground">
-                  <span className="mb-1 block font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-primary">
+                  <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                     Síntese prática
                   </span>
                   {itemAtivo.dicaOuro}
@@ -388,7 +388,7 @@ function SecaoGuiasPraticos({
 
       <div className="hidden print:grid print:grid-cols-3 print:gap-2">
         {itens.map((item) => (
-          <div key={item.id} className="rounded-xl border border-border p-2.5 text-[10px]">
+          <div key={item.id} className="rounded-xl border border-border p-2.5 text-[11px]">
             <p className="font-bold">{item.titulo}</p>
             <p className="mt-1">{item.resumo}</p>
           </div>
@@ -1015,7 +1015,7 @@ function CenaCo2Animada({
                 {[dados.efeito1, dados.efeito2, dados.efeito3].map((ef) => (
                   <div
                     key={ef}
-                    className="flex items-center rounded-lg px-2.5 py-1.5 text-[9.5px] font-bold leading-tight text-slate-800"
+                    className="flex items-center rounded-lg px-2.5 py-1.5 text-[11px] font-bold leading-tight text-slate-800"
                     style={{ backgroundColor: dados.bg }}
                   >
                     <span>• {ef}</span>
@@ -1744,7 +1744,7 @@ function SimuladorVoc({
     <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
             Simulador de diluição de VOCs · {TIPOS_COMODO[tipoComodo].nome}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -1752,7 +1752,7 @@ function SimuladorVoc({
             {(ach * volumeM3).toFixed(0)} m³/h
           </p>
         </div>
-        <span className="rounded-lg border border-border bg-muted/40 px-2.5 py-1 font-mono text-[10px] font-semibold text-foreground">
+        <span className="rounded-lg border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px] font-semibold text-foreground">
           Índice relativo: {Math.round(picoAtual)} pts
         </span>
       </div>
@@ -1808,11 +1808,11 @@ function SimuladorVoc({
                 }`}
               >
                 <span className="block text-xs font-bold">{opt.l}</span>
-                <span className="block text-[9.5px] opacity-80">{opt.sub}</span>
+                <span className="block text-[11px] opacity-80">{opt.sub}</span>
               </button>
             ))}
           </div>
-          <p className="text-[10.5px] leading-snug text-muted-foreground">
+          <p className="text-[11px] leading-snug text-muted-foreground">
             {FONTES_VOC[fonteVoc].descricao}
           </p>
         </div>
@@ -1821,7 +1821,7 @@ function SimuladorVoc({
           <label className="block space-y-1">
             <span className="flex items-center justify-between text-xs font-medium text-foreground">
               <span>3. Ventilação (ACH)</span>
-              <span className="font-mono text-[10px] text-muted-foreground">trocas/h</span>
+              <span className="font-mono text-[11px] text-muted-foreground">trocas/h</span>
             </span>
             <input
               type="number"
@@ -1847,7 +1847,7 @@ function SimuladorVoc({
                 key={at.label}
                 type="button"
                 onClick={() => onChangeAch(at.v)}
-                className={`rounded-md border px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                   Math.abs(ach - at.v) < 0.05
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-background text-muted-foreground hover:border-primary/40"
@@ -1873,7 +1873,7 @@ function SimuladorVoc({
             onChange={(e) => setHorizonteHoras(Number(e.currentTarget.value))}
             className="w-full accent-primary"
           />
-          <span className="block text-[10.5px] leading-snug text-muted-foreground">
+          <span className="block text-[11px] leading-snug text-muted-foreground">
             Arraste até 48h para observar o efeito do flush-out pós-reforma.
           </span>
         </label>
@@ -1887,36 +1887,36 @@ function SimuladorVoc({
       {/* Métricas */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">Pico do índice relativo</span>
+          <span className="block text-[11px] text-muted-foreground">Pico do índice relativo</span>
           <span className="mt-0.5 block font-mono text-base font-bold text-foreground">
             {Math.round(picoAtual)} pts
           </span>
-          <span className="block text-[10px] text-muted-foreground">Escala relativa (ref. 100)</span>
+          <span className="block text-[11px] text-muted-foreground">Escala relativa (ref. 100)</span>
         </div>
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">Variação vs. referência</span>
+          <span className="block text-[11px] text-muted-foreground">Variação vs. referência</span>
           <span className="mt-0.5 block font-mono text-base font-bold text-primary">
             {reducaoVsFechado >= 0 ? `-${reducaoVsFechado}%` : `+${Math.abs(reducaoVsFechado)}%`}
           </span>
-          <span className="block text-[10px] text-muted-foreground">
+          <span className="block text-[11px] text-muted-foreground">
             Base: 0,5 ACH ({Math.round(picoFechado)} pts)
           </span>
         </div>
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">Índice após 6 horas</span>
+          <span className="block text-[11px] text-muted-foreground">Índice após 6 horas</span>
           <span className="mt-0.5 block font-mono text-base font-bold text-foreground">
             {Math.round(valEm6h)} pts
           </span>
-          <span className="block text-[10px] text-muted-foreground">Com {ach.toFixed(1).replace(".", ",")} trocas/h</span>
+          <span className="block text-[11px] text-muted-foreground">Com {ach.toFixed(1).replace(".", ",")} trocas/h</span>
         </div>
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">
+          <span className="block text-[11px] text-muted-foreground">
             Índice ao final ({horizonteHoras}h)
           </span>
           <span className="mt-0.5 block font-mono text-base font-bold text-primary">
             {Math.round(valFinal)} pts
           </span>
-          <span className="block text-[10px] text-muted-foreground">Tendência de decaimento</span>
+          <span className="block text-[11px] text-muted-foreground">Tendência de decaimento</span>
         </div>
       </div>
 
@@ -2014,7 +2014,7 @@ function SimuladorVoc({
 
         </svg>
       </div>
-      <p className="text-[10px] text-muted-foreground">Eixo vertical: índice relativo · eixo horizontal: tempo (horas).</p>
+      <p className="text-[11px] text-muted-foreground">Eixo vertical: índice relativo · eixo horizontal: tempo (horas).</p>
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         <strong className="text-foreground">Premissas:</strong> modelo didático normalizado (índice 100 =
@@ -2597,17 +2597,17 @@ function CenaLuzGuia({
               <line x1="18" y1="148" x2="258" y2="148" stroke="#e2e8f0" strokeWidth="1.2" />
               <foreignObject x="18" y="156" width="240" height="126">
                 <div className="flex h-full flex-col justify-between gap-1.5">
-                  <div className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[9.5px] font-bold leading-snug text-slate-900">
+                  <div className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold leading-snug text-slate-900">
                     Conforto visual: {cfgCirc.olhosLabel}
                   </div>
                   <div
-                    className="rounded-lg px-2.5 py-1.5 text-[9.5px] font-bold leading-snug text-slate-800"
+                    className="rounded-lg px-2.5 py-1.5 text-[11px] font-bold leading-snug text-slate-800"
                     style={{ backgroundColor: cfgCirc.badgeBg }}
                   >
                     • {cfgCirc.resumo1}
                   </div>
                   <div
-                    className="rounded-lg px-2.5 py-1.5 text-[9.5px] font-bold leading-snug text-slate-800"
+                    className="rounded-lg px-2.5 py-1.5 text-[11px] font-bold leading-snug text-slate-800"
                     style={{ backgroundColor: cfgCirc.badgeBg }}
                   >
                     • {cfgCirc.resumo2}
@@ -2978,7 +2978,7 @@ function CenaLuzGuia({
                   {[cfgMesa.item1, cfgMesa.item2, cfgMesa.item3].map((txt) => (
                     <div
                       key={txt}
-                      className="flex items-center rounded-lg px-2.5 py-1.5 text-[9.5px] font-bold leading-snug text-slate-800"
+                      className="flex items-center rounded-lg px-2.5 py-1.5 text-[11px] font-bold leading-snug text-slate-800"
                       style={{ backgroundColor: cfgMesa.bg }}
                     >
                       <span>• {txt}</span>
@@ -2989,9 +2989,9 @@ function CenaLuzGuia({
               <line x1="16" y1="194" x2="256" y2="194" stroke="#e2e8f0" strokeWidth="1.2" />
               <foreignObject x="16" y="202" width="240" height="68">
                 <div className="flex h-full flex-col items-center justify-center rounded-[10px] border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-center leading-snug">
-                  <p className="text-[9.5px] font-bold text-slate-900">{cfgMesa.rodape1}</p>
-                  <p className="mt-0.5 text-[9px] text-slate-600">{cfgMesa.rodape2}</p>
-                  <p className="mt-0.5 font-mono text-[8.5px] font-semibold text-emerald-700">
+                  <p className="text-[11px] font-bold text-slate-900">{cfgMesa.rodape1}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">{cfgMesa.rodape2}</p>
+                  <p className="mt-0.5 font-mono text-[11px] font-semibold text-emerald-700">
                     Defina cor e IRC conforme a tarefa
                   </p>
                 </div>
@@ -3042,7 +3042,7 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
       <div className="flex flex-col gap-4 border-b border-[#E2EAE3] pb-4 print:hidden">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E]">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#3A7D5E]">
               Trilha Wellness · Ar, materiais e iluminação
             </span>
             <h3 className="mt-1 text-display text-xl sm:text-2xl font-extrabold text-[#18221F]">
@@ -3052,7 +3052,7 @@ export default function TrilhaWellness(props: TrilhaWellnessProps) {
               Cada tema combina um guia visual interativo e um simulador dedicado, sincronizados com o cômodo em análise.
             </p>
           </div>
-          <span className="inline-flex w-fit items-center rounded-full border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1 font-mono text-[10px] font-semibold text-[#255841]">
+          <span className="inline-flex w-fit items-center rounded-full border border-[#DCE4DF] bg-[#F7FAF8] px-3 py-1 font-mono text-[11px] font-semibold text-[#255841]">
             Base: {resumoComodoCurto}
           </span>
         </div>

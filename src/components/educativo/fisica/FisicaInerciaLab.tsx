@@ -427,9 +427,9 @@ export default function FisicaInerciaLab() {
       {/* Nota normativa */}
       <p className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAEDE8] pt-3 text-xs text-[#55635D]">
         <span>
-          Conta didática camada por camada, com o ar do quarto mantido a {TEMP_QUARTO_C} °C e o sol de um
-          dia limpo de janeiro em Porto Alegre.
-          Transmitâncias iguais às do comparador de materiais.
+          Conta didática camada por camada, com o ar do quarto mantido a {TEMP_QUARTO_C} °C e o sol
+          de um dia limpo de janeiro em Porto Alegre. Transmitâncias iguais às do comparador de
+          materiais.
         </span>
         <span className="font-mono text-[#255841]">ABNT NBR 15220-2</span>
       </p>

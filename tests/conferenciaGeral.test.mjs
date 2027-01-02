@@ -19,9 +19,8 @@ function carregar(rel) {
 const perto = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} longe de ${b}`);
 
 test("a página inicial repete o resultado do caso da parede à noite", () => {
-  assert.ok(ler("src/data/casosEducativo.ts").includes("−86%"));
-  const home = ler("src/components/VitrineEstudosHome.tsx");
-  assert.ok(home.includes("−86% calor noturno") && !home.includes("−82%"));
+  const queda = ler("src/data/casosEducativo.ts").match(/"(−\d+%) de calor noturno"/)[1];
+  assert.ok(ler("src/components/VitrineEstudosHome.tsx").includes(`${queda} calor noturno`));
 });
 
 test("trocas de ar saem da equação de vazão, com as premissas da tela", () => {
