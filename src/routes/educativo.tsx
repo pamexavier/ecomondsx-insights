@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeft, Award, CheckCircle2, Images, TrendingDown } from "lucide-react";
 import { TARIFA_KWH_RS } from "@/data/estudoLiving";
+import { PICO_SOL_FACHADA_MARCO, solNaFachadaMarcoWm2 } from "@/data/solFachadaMarco";
 import { formatarMoeda } from "@/utils/calculosBioclimaticos";
 import {
   TIPOS_COMODO,
@@ -13,7 +14,7 @@ import {
   type TipoComodoKey,
   type TipoVidroKey,
 } from "@/data/wellness";
-import CenaBioclimatica from "@/components/CenaBioclimatica";
+import CenaComodo3D from "@/components/educativo/comodo3d/CenaComodo3D";
 import GaleriaCasosReais from "@/components/educativo/GaleriaCasosReais";
 import EstudioIluminacaoVisual from "@/components/educativo/EstudioIluminacaoVisual";
 import FisicaCondensacaoLab from "@/components/educativo/fisica/FisicaCondensacaoLab";
@@ -31,43 +32,32 @@ const TrilhaWellness = lazy(() => import("@/components/wellness/TrilhaWellness")
 
 const FATOR_CARGA_PADRAO = 0.5;
 
-/** Pico de sol na parede em céu limpo, valores arredondados para março (pvlib, Porto Alegre e São Paulo). */
 const ORIENTACOES: Record<
   OrientacaoKey,
   {
     nome: string;
-    irradianciaReferenciaWm2: number;
-    horaPico: number;
     anguloSolarRelativo: string;
     dicaPratica: string;
   }
 > = {
   N: {
     nome: "Norte",
-    irradianciaReferenciaWm2: 550,
-    horaPico: 12,
     anguloSolarRelativo: "Sol alto no céu ao longo do dia (Hemisfério Sul)",
     dicaPratica: "Um beiral simples acima da janela já bloqueia grande parte do sol do meio-dia.",
   },
   L: {
     nome: "Leste",
-    irradianciaReferenciaWm2: 680,
-    horaPico: 8,
     anguloSolarRelativo: "Sol tão forte quanto o do Oeste, mas pela manhã, com o ar externo mais ameno",
     dicaPratica: "Recebe de manhã o mesmo sol que o Oeste recebe à tarde, mas com o ar da rua ainda fresco — boa face para quartos.",
   },
   O: {
     nome: "Oeste",
-    irradianciaReferenciaWm2: 680,
-    horaPico: 16,
     anguloSolarRelativo: "Sol baixo e forte da tarde somado ao ar externo no pico de calor",
     dicaPratica:
       "É a fachada mais crítica no verão: pede proteção solar externa (brise, toldo ou vegetação).",
   },
   S: {
     nome: "Sul",
-    irradianciaReferenciaWm2: 220,
-    horaPico: 12,
     anguloSolarRelativo: "Predomínio de luz difusa e quase sem sol direto",
     dicaPratica:
       "Esquenta pouco no verão, mas no inverno fica mais fria e exige atenção à umidade e mofo.",
@@ -1183,7 +1173,7 @@ function LaboratorioInterativo() {
   const [uParede, setUParede] = useState(3.7);
   const [temperaturaExternaC, setTemperaturaExternaC] = useState(33);
   const [irradianciaVerticalWm2, setIrradianciaVerticalWm2] = useState(
-    ORIENTACOES.O.irradianciaReferenciaWm2,
+    PICO_SOL_FACHADA_MARCO.O.wm2,
   );
   const [areaVidroInformadaM2, setAreaVidroInformadaM2] = useState(5.0);
   const [uVidro, setUVidro] = useState<number>(VIDROS.comum.u);
@@ -1206,9 +1196,7 @@ function LaboratorioInterativo() {
   } | null>(null);
 
   function irradianciaNaHora(horaAtual: number, o: OrientacaoKey, fator = 1) {
-    if (horaAtual < 6 || horaAtual > 18) return 0;
-    const { irradianciaReferenciaWm2: ref, horaPico } = ORIENTACOES[o];
-    return ref * fator * Math.exp(-(((horaAtual - horaPico) / 3) ** 2));
+    return fator * solNaFachadaMarcoWm2(horaAtual, o);
   }
 
   function selecionarTipoComodo(novoTipo: TipoComodoKey) {
@@ -2191,7 +2179,7 @@ function LaboratorioInterativo() {
               className="order-2 scroll-mt-24 lg:order-1 lg:sticky lg:top-20 lg:self-start"
             >
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                <CenaBioclimatica
+                <CenaComodo3D
                   hora={hora}
                   orientacao={orientacao}
                   tipoComodo={tipoComodo}
@@ -2201,28 +2189,11 @@ function LaboratorioInterativo() {
                   reducaoSolarBrise={reducaoSolarBrise}
                   intensidadeSolar={Math.min(1, irradianciaModelo / 700)}
                   calor={Math.min(1, Math.max(0, (densidadeCargaWm2 - 40) / 120))}
+                  posicaoJanelas={posicaoJanelas}
+                  larguraFachadaM={larguraFachadaM}
+                  profundidadeM={profundidadeComodoM}
+                  peDireitoM={peDireitoM}
                 />
-
-                <div className="space-y-2 px-3 pt-3 sm:px-4">
-                  <div className="flex flex-wrap gap-1.5" aria-label="Legenda do desenho">
-                    {[
-                      { label: "Sol e horário", color: "bg-amber-400" },
-                      { label: "Parede e isolamento", color: "bg-orange-400" },
-                      { label: "Janela e brise", color: "bg-sky-400" },
-                    ].map((item) => (
-                      <span
-                        key={item.label}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted-foreground"
-                      >
-                        <span className={`size-1.5 rounded-full ${item.color}`} aria-hidden="true" />
-                        {item.label}
-                      </span>
-                    ))}
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    As cores indicam incidência solar e carga térmica estimada; o esquema é ilustrativo e não está em escala.
-                  </p>
-                </div>
 
                 <div className="space-y-3 p-3.5 sm:p-4">
                   {/* Cabeçalho do resultado + atalho no mobile para ir editar */}
@@ -2273,8 +2244,8 @@ function LaboratorioInterativo() {
                       aria-label="Hora do dia"
                     />
                     <span className="block text-[11px] leading-relaxed text-muted-foreground">
-                      Sol arredondado para um dia de céu limpo em março. Muda com o mês e a cidade: no alto verão, o
-                      Norte recebe menos, e o Leste e o Oeste, mais.
+                      Sol calculado para Porto Alegre em 20 de março, com céu limpo e nada na frente. Muda com o mês e a
+                      cidade: no alto verão, o Norte recebe menos, e o Leste e o Oeste, mais.
                     </span>
                   </label>
 
@@ -2639,12 +2610,12 @@ function LaboratorioInterativo() {
                             {
                               key: "amena" as const,
                               label: "Dia ameno (29 °C)",
-                              detail: `Pico ~${temperaturaArNaHora(dadosOri.horaPico, 21, 29).toFixed(1).replace(".", ",")} °C`,
+                              detail: `Pico ~${temperaturaArNaHora(PICO_SOL_FACHADA_MARCO[orientacao].hora, 21, 29).toFixed(1).replace(".", ",")} °C`,
                             },
                             {
                               key: "quente" as const,
                               label: "Dia quente (34 °C)",
-                              detail: `Pico ~${temperaturaArNaHora(dadosOri.horaPico, 24, 34).toFixed(1).replace(".", ",")} °C`,
+                              detail: `Pico ~${temperaturaArNaHora(PICO_SOL_FACHADA_MARCO[orientacao].hora, 24, 34).toFixed(1).replace(".", ",")} °C`,
                             },
                           ].map((item) => (
                             <button
@@ -2763,7 +2734,7 @@ function LaboratorioInterativo() {
                             type="button"
                             onClick={() => {
                               setOrientacao(key);
-                              setIrradianciaVerticalWm2(ORIENTACOES[key].irradianciaReferenciaWm2);
+                              setIrradianciaVerticalWm2(PICO_SOL_FACHADA_MARCO[key].wm2);
                             }}
                             aria-pressed={orientacao === key}
                             className={`min-h-10 rounded-lg border px-1.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
