@@ -379,13 +379,13 @@ function SobrePage() {
           ].map((stat, idx) => (
             <div
               key={stat.rotulo}
-              className={idx > 0 ? "lg:border-l lg:border-[#DCE2DD] lg:pl-6" : ""}
+              className={`flex flex-col ${idx > 0 ? "lg:border-l lg:border-[#DCE2DD] lg:pl-6" : ""}`}
             >
+              <dt className="order-2 mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
               <dd className="text-display text-2xl font-medium tabular-nums text-[#255841] sm:text-3xl">
                 {stat.valor}
               </dd>
-              <dt className="mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
-              <span className="mt-0.5 block font-mono text-xs text-[#55635D]">{stat.detalhe}</span>
+              <dd className="order-last mt-0.5 font-mono text-xs text-[#55635D]">{stat.detalhe}</dd>
             </div>
           ))}
         </dl>
@@ -431,7 +431,7 @@ function SobrePage() {
                 }`}
               >
                 <div>
-                  <p className="text-xs font-semibold text-[#C86D51]">{pilar.subtitulo}</p>
+                  <p className="text-xs font-semibold text-[#A14A30]">{pilar.subtitulo}</p>
                   <h3 className="mt-1.5 text-display text-2xl font-medium leading-snug text-[#18221F]">
                     {pilar.titulo}
                   </h3>
@@ -464,7 +464,7 @@ function SobrePage() {
                 <li key={etapa.passo} className="py-5 first:pt-4 last:pb-4">
                   <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                     <div className="flex items-baseline gap-3">
-                      <span className="font-mono text-xs font-semibold text-[#C86D51]">
+                      <span className="font-mono text-xs font-semibold text-[#A14A30]">
                         {etapa.passo}
                       </span>
                       <h3 className="text-display text-xl font-medium text-[#18221F]">
@@ -495,7 +495,7 @@ function SobrePage() {
                 className="flex flex-col justify-between rounded-xl border border-[#DCE2DD] bg-white p-6"
               >
                 <div>
-                  <span className="text-xs font-semibold text-[#C86D51]">{perfil.tag}</span>
+                  <span className="text-xs font-semibold text-[#A14A30]">{perfil.tag}</span>
                   <h3 className="mt-2 text-display text-xl font-medium leading-snug text-[#18221F]">
                     {perfil.titulo}
                   </h3>

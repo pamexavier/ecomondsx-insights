@@ -148,6 +148,51 @@ function textoSeguroTelegram(valor: string): string {
   return valor.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+/**
+ * O que fazer, conforme o perigo. Enchente pede o contrário de tempestade: sair da área de risco.
+ * Base: orientações do governo do RS para inundações e para temporais (estado.rs.gov.br).
+ */
+// Fontes: enchente e temporal, estado.rs.gov.br ("Saiba como agir"); deslizamento, Defesa Civil RJ;
+// calor e frio, notas técnicas do Ministério da Saúde (2023 e 5/2025); aquecedor, Defesa Civil de Curitiba.
+export function orientacoesDoAviso(alerta: Pick<AlertaInmet, "evento" | "descricao">): string[] {
+  const evento = chaveArea(alerta.evento);
+  const orientacoes: string[] = [];
+  const inundacao = /inunda|enchente|alagament|enxurrada|\bcheia|elevacao d/.test(evento);
+  const deslizamento = /desliza|movimentos? de massa/.test(evento);
+  const calorOuSeca = /calor|baixa umidade/.test(evento);
+  const frio = /\bfrio\b|geada|friagem|declinio de temperatura|queda de temperatura|\bneve\b/.test(evento);
+
+  if (inundacao) {
+    orientacoes.push(
+      "Se você está em área que alaga, prepare-se para sair e vá para um lugar seguro. Siga a Defesa Civil da sua cidade.",
+      "Não atravesse áreas alagadas, nem a pé nem de carro. Só volte para casa quando a Defesa Civil liberar.",
+    );
+  }
+  if (deslizamento) {
+    orientacoes.push(
+      "Se você está em encosta ou perto de barranco, saia e vá para um lugar seguro. Siga a Defesa Civil da sua cidade.",
+      "Rachaduras no chão ou em muros e árvores ou postes inclinados são sinais de perigo. Só volte quando a área for liberada.",
+    );
+  }
+  if (calorOuSeca) {
+    orientacoes.push("Beba água mesmo sem sede. Evite sol e esforço físico, principalmente entre 10h e 15h.");
+  }
+  if (frio) {
+    orientacoes.push(
+      "Agasalhe-se e proteja do frio crianças, idosos e animais. Troque logo roupas molhadas.",
+      "Ao usar aquecedor ou lareira, deixe uma fresta na janela ou na porta.",
+    );
+  }
+  // Tempestade, vento, granizo, chuva forte e qualquer perigo que a lista acima não conheça.
+  const tempestade = /tempestade|temporal|vendaval|vento|granizo|tornado|ciclone|chuva|raio/.test(evento);
+  if (tempestade || orientacoes.length === 0) {
+    orientacoes.push(
+      "Procure abrigo em construção sólida. Evite janelas, árvores, postes e áreas alagáveis.",
+    );
+  }
+  return orientacoes;
+}
+
 export function formatarMensagemAlerta(
   alerta: AlertaInmet,
   regiao: string,
@@ -158,9 +203,13 @@ export function formatarMensagemAlerta(
     alerta.inicio && new Date(alerta.inicio).getTime() > agora.getTime()
       ? "PREVISTO"
       : "EM VIGOR";
+  const daDefesaCivil = alerta.id.startsWith("dcrs-");
+  const enderecoOficial = daDefesaCivil
+    ? /^https:\/\/www\.defesacivil\.rs\.gov\.br\//i
+    : /^https:\/\/avisos\.inmet\.gov\.br\//i;
   const link =
-    alerta.link && /^https:\/\/avisos\.inmet\.gov\.br\//i.test(alerta.link)
-      ? `\n<a href="${textoSeguroTelegram(alerta.link)}">Ver gráfico do Inmet</a>`
+    alerta.link && enderecoOficial.test(alerta.link)
+      ? `\n<a href="${textoSeguroTelegram(alerta.link)}">${daDefesaCivil ? "Ver aviso na Defesa Civil RS" : "Ver gráfico do Inmet"}</a>`
       : "";
 
   const datas = textoVigencia(alerta, dataMensagem);
@@ -173,8 +222,10 @@ export function formatarMensagemAlerta(
     "",
     textoSeguroTelegram(alerta.descricao.slice(0, 1200)),
     "",
-    "O Inmet emite o aviso para a região inteira, não para um ponto exato.",
-    "Procure abrigo em construção sólida. Evite janelas, árvores, postes e áreas alagáveis.",
+    daDefesaCivil
+      ? "Aviso da Defesa Civil RS. Este canal recebe os avisos de toda a região."
+      : "O Inmet emite o aviso para a região inteira, não para um ponto exato.",
+    ...orientacoesDoAviso(alerta),
     "ANIMAIS: não deixe animais acorrentados ou presos ao ar livre — solte-os e coloque-os em abrigo seguro.",
     "Emergência: Defesa Civil 199 · Bombeiros 193.",
     "Serviço informativo e experimental: não substitui a Defesa Civil (SMS 40199).",

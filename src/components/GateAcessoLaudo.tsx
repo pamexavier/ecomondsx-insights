@@ -87,8 +87,9 @@ export function GateAcessoLaudo({
   children: ReactNode;
   onSessaoChange?: (sessao: SessaoAcesso | null) => void;
 }) {
-  const [verificando, setVerificando] = useState(true);
-  const [gateAtivo, setGateAtivo] = useState(false);
+  // Só quem já tem código espera: os demais (e os buscadores) veem logo como pedir o estudo.
+  const [verificando, setVerificando] = useState(false);
+  const [gateAtivo, setGateAtivo] = useState(true);
   const [sessao, setSessao] = useState<SessaoAcesso | null>(null);
   const [runtimeConfig, setRuntimeConfig] = useState<SimulacaoRuntimeConfig>(
     DEFAULT_RUNTIME_CONFIG,
@@ -188,6 +189,15 @@ export function GateAcessoLaudo({
           window.history.replaceState({}, "", novaUrl);
         }
 
+        let salvo = "";
+        try {
+          salvo = window.localStorage.getItem(STORAGE_KEY) || "";
+        } catch {
+          // ignore
+        }
+        const candidato = codigoUrl || salvo;
+        if (candidato) setVerificando(true);
+
         // 2. Verifica se o controle por código está ativo no ambiente (fail-closed)
         const statusResp = await fetch("/api/validar-acesso");
         if (!statusResp.ok) {
@@ -218,14 +228,6 @@ export function GateAcessoLaudo({
         setGateAtivo(true);
 
         // 3. Tenta validar código da URL ou código já salvo no navegador
-        let salvo = "";
-        try {
-          salvo = window.localStorage.getItem(STORAGE_KEY) || "";
-        } catch {
-          // ignore
-        }
-
-        const candidato = codigoUrl || salvo;
         if (candidato) {
           const ok = await validarCodigoServidor(candidato, !codigoUrl);
           if (!ok && codigoUrl) {
@@ -329,7 +331,7 @@ export function GateAcessoLaudo({
   )}`;
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F] px-4 py-10 sm:px-8 sm:py-14">
+    <main className="min-h-screen bg-[#F5F6F2] text-[#18221F] px-4 py-10 sm:px-8 sm:py-14">
       <div className="mx-auto max-w-6xl space-y-12">
         <header className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
           <div className="lg:col-span-6">
@@ -437,7 +439,7 @@ export function GateAcessoLaudo({
                     placeholder="EX: ECOMINDS-2026"
                     autoComplete="off"
                     spellCheck={false}
-                    className="w-full rounded-xl border border-[#C6D3C9] bg-[#FAFBF8] px-4 py-3 font-mono text-sm font-semibold uppercase tracking-wider text-[#18221F] placeholder:text-[#7A8883] focus:border-[#255841] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
+                    className="w-full rounded-xl border border-[#C6D3C9] bg-[#FAFBF8] px-4 py-3 font-mono text-sm font-semibold uppercase tracking-wider text-[#18221F] placeholder:text-[#5A655F] focus:border-[#255841] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#255841]/20"
                   />
                 </label>
 
@@ -476,6 +478,6 @@ export function GateAcessoLaudo({
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

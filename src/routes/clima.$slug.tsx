@@ -208,7 +208,7 @@ function CidadeClimaPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
+    <main className="min-h-screen bg-[#F5F6F2] text-[#18221F]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -248,7 +248,7 @@ function CidadeClimaPage() {
                 Zona Bioclimática {m.zonaCodigo} · NBR 15220-3:2024
               </Link>
               {m.isCapital && (
-                <span className="rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 font-mono text-[10.5px] font-medium text-[#255841]">
+                <span className="rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-[#255841]">
                   Capital Estadual
                 </span>
               )}
@@ -295,7 +295,7 @@ function CidadeClimaPage() {
         >
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <div className="flex items-center justify-between text-[#55635D]">
-              <span className="font-mono text-[10.5px] font-medium">Temp. média anual</span>
+              <span className="font-mono text-[11px] font-medium">Temp. média anual</span>
               <Thermometer className="size-4 text-[#A84432]" />
             </div>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#18221F] tabular-nums">
@@ -313,7 +313,7 @@ function CidadeClimaPage() {
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <div className="flex items-center justify-between text-[#55635D]">
               <span
-                className="font-mono text-[10.5px] font-medium"
+                className="font-mono text-[11px] font-medium"
                 title="Mínima média do mês mais frio / máxima média do mês mais quente, medidas na estação INMET"
               >
                 Mín. inverno × Máx. verão
@@ -334,7 +334,7 @@ function CidadeClimaPage() {
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <div className="flex items-center justify-between text-[#55635D]">
               <span
-                className="font-mono text-[10.5px] font-medium"
+                className="font-mono text-[11px] font-medium"
                 title="Irradiação global horizontal média por dia (kWh/m²·dia)"
               >
                 Radiação solar diária
@@ -345,7 +345,7 @@ function CidadeClimaPage() {
               {formatarRadiacaoDiaria(m.radiacaoDiariaWhM2, "kWh/m²")}
             </p>
             <p className="mt-1 text-xs text-[#55635D]">
-              Vento médio:{" "}
+              Vento médio estimado:{" "}
               {m.ventoMedioMs != null ? `${formatarNumeroBr(m.ventoMedioMs, 1)} m/s` : "—"}
             </p>
             <FonteDado texto={FONTE_LABEEE} />
@@ -353,7 +353,7 @@ function CidadeClimaPage() {
 
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
             <div className="flex items-center justify-between text-[#55635D]">
-              <span className="font-mono text-[10.5px] font-medium">Chuva média anual</span>
+              <span className="font-mono text-[11px] font-medium">Chuva média anual</span>
               <CloudRain className="size-4 text-[#2E5A72]" />
             </div>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#2E5A72] tabular-nums">
@@ -436,6 +436,7 @@ function CidadeClimaPage() {
           estacao={estacao}
           distanciaKm={m.distanciaEstacaoKm}
           alvoDistancia="cidade"
+          ventoEstimadoMs={m.ventoMedioMs}
         />
 
         {/* 2 Ferramentas Práticas Aplicadas à Cidade: Mofo (ISO 13788) + Cisterna */}
@@ -449,7 +450,7 @@ function CidadeClimaPage() {
                   Condensação e mofo · cenário simplificado
                 </span>
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase ${
+                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${
                     condensacao.nivel === "alto"
                       ? "border-[#EABAC3] bg-[#FDF2F4] text-[#882236]"
                       : condensacao.nivel === "moderado"
@@ -480,14 +481,14 @@ function CidadeClimaPage() {
 
               <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] p-3 text-center sm:grid-cols-4">
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">Mês mais frio</span>
+                  <span className="block font-mono text-[11px] text-[#55635D]">Mês mais frio</span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F]">
                     {condensacao.mesMaisFrio.mesCurto} (
                     {condensacao.mesMaisFrio.tempMin.toFixed(1).replace(".", ",")}°)
                   </strong>
                 </div>
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">
+                  <span className="block font-mono text-[11px] text-[#55635D]">
                     Canto s/ isolante
                   </span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#2E5A72]">
@@ -495,7 +496,7 @@ function CidadeClimaPage() {
                   </strong>
                 </div>
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">
+                  <span className="block font-mono text-[11px] text-[#55635D]">
                     Meses com risco de bolor
                   </span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F]">
@@ -503,7 +504,7 @@ function CidadeClimaPage() {
                   </strong>
                 </div>
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">
+                  <span className="block font-mono text-[11px] text-[#55635D]">
                     Orvalho externo
                     {condensacao.mesMaisFrio.pontoOrvalhoAnos != null &&
                     condensacao.mesMaisFrio.pontoOrvalhoAnos > 0
@@ -548,7 +549,7 @@ function CidadeClimaPage() {
                   <CloudRain className="size-3.5 text-[#2E5A72]" />
                   Captação de chuva · NBR 15527
                 </span>
-                <span className="rounded-full border border-[#C8D9E2] bg-[#EDF3F6] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#2E5A72]">
+                <span className="rounded-full border border-[#C8D9E2] bg-[#EDF3F6] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#2E5A72]">
                   Telhado: {areaTelhadoM2} m²
                 </span>
               </div>
@@ -576,20 +577,20 @@ function CidadeClimaPage() {
 
               <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] p-3 text-center">
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">Potencial/ano</span>
+                  <span className="block font-mono text-[11px] text-[#55635D]">Potencial/ano</span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#255841] tabular-nums">
                     {(chuva.litrosAno / 1000).toFixed(0)} mil L
                   </strong>
                 </div>
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">Mês pico</span>
+                  <span className="block font-mono text-[11px] text-[#55635D]">Mês pico</span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#2E5A72]">
                     {chuva.mesMaisChuvoso.mesCurto} ({formatarChuvaMm(chuva.mesMaisChuvoso.chuvaMm)}
                     )
                   </strong>
                 </div>
                 <div>
-                  <span className="block font-mono text-[10px] text-[#55635D]">Meses secos</span>
+                  <span className="block font-mono text-[11px] text-[#55635D]">Meses secos</span>
                   <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F]">
                     {chuva.mesesSecos} (&lt;40 mm)
                   </strong>
@@ -708,7 +709,7 @@ function CidadeClimaPage() {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#178A44]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#177F41] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#136936]"
               >
                 <WhatsAppIcon className="size-4 shrink-0" />
                 <span>Solicitar análise no WhatsApp</span>
@@ -766,7 +767,7 @@ function CidadeClimaPage() {
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-medium text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841]"
                 >
                   <span>{v.nome}</span>
-                  <span className="font-mono text-[10px] text-[#55635D]">({v.zonaCodigo})</span>
+                  <span className="font-mono text-[11px] text-[#55635D]">({v.zonaCodigo})</span>
                 </Link>
               ))}
             </div>
@@ -797,7 +798,7 @@ function CidadeClimaPage() {
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-medium text-[#18221F] transition-colors hover:border-[#255841] hover:text-[#255841]"
                 >
                   <span>{v.nome}</span>
-                  <span className="font-mono text-[10px] text-[#55635D]">({v.uf})</span>
+                  <span className="font-mono text-[11px] text-[#55635D]">({v.uf})</span>
                 </Link>
               ))}
             </div>
@@ -809,14 +810,14 @@ function CidadeClimaPage() {
         aberto={modalFichaAberto}
         onFechar={() => setModalFichaAberto(false)}
       />
-    </div>
+    </main>
   );
 }
 
 /** Micro-etiqueta de origem do dado exibido no card (LabEEE × INMET) */
 function FonteDado({ texto }: { texto: string }) {
   return (
-    <span className="mt-2 block border-t border-[#F0EEE7] pt-1.5 font-mono text-[9.5px] leading-snug text-[#7A857F]">
+    <span className="mt-2 block border-t border-[#F0EEE7] pt-1.5 font-mono text-[11px] leading-snug text-[#5E6B65]">
       Fonte: {texto}
     </span>
   );

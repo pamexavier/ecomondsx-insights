@@ -64,7 +64,7 @@ export default function FisicaInerciaLab() {
   const corAtual = CORES_FACHADA[cor];
   const tExt = tempExternaHora(hora);
   const tExtSup = tempSolAr(hora, corAtual.alpha);
-  const ehNoite = hora >= 19 || hora < 6;
+  const ehNoite = hora >= 20 || hora < 6;
 
   const faces = {
     concreto: faceInternaPorHora("concreto", corAtual.alpha),
@@ -80,20 +80,20 @@ export default function FisicaInerciaLab() {
       : cor === "branca"
         ? "A cor clara devolve a maior parte do sol antes que ele entre na parede."
         : cor === "grafite"
-          ? "A cor escura absorve quase todo o sol, e esse calor vai chegar ao quarto no fim da tarde."
+          ? "A cor escura absorve quase todo o sol, e esse calor vai chegar ao quarto no começo da noite."
           : "A cor intermediária absorve cerca de metade do sol da tarde.";
 
   // Coordenadas do gráfico (viewBox 640 × 210)
   const horasEixo = Array.from({ length: 18 }, (_, i) => i + 6);
   const xForHora = (h: number) => 46 + ((h - 6) / 17) * 568;
-  const yForTemp = (t: number) => 172 - ((Math.max(20, Math.min(58, t)) - 20) / 38) * 144;
+  const yForTemp = (t: number) => 172 - ((Math.max(20, Math.min(62, t)) - 20) / 42) * 144;
 
   const polylineFor = (fn: (h: number) => number) =>
     horasEixo.map((h) => `${xForHora(h).toFixed(1)},${yForTemp(fn(h)).toFixed(1)}`).join(" ");
 
   const horariosAtalho = [
     { h: 9, label: "09h Manhã" },
-    { h: 16, label: "16h Pico Oeste" },
+    { h: 17, label: "17h Pico Oeste" },
     { h: 19, label: "19h Entardecer" },
     { h: 22, label: "22h Dormir" },
   ];
@@ -160,17 +160,17 @@ export default function FisicaInerciaLab() {
                 role="img"
                 aria-label="Curvas de temperatura da fachada externa e da face interna de três tipos de parede ao longo do dia"
               >
-                {/* Faixa noturna sóbria (19h–23h) */}
+                {/* Faixa noturna sóbria (20h–23h) */}
                 <rect
-                  x={xForHora(19)}
+                  x={xForHora(20)}
                   y="24"
-                  width={xForHora(23) - xForHora(19)}
+                  width={xForHora(23) - xForHora(20)}
                   height="148"
                   fill="#EFECE4"
                   opacity="0.7"
                 />
                 <text
-                  x={xForHora(21)}
+                  x={xForHora(21.5)}
                   y="39"
                   textAnchor="middle"
                   fill="#55635D"
@@ -253,7 +253,7 @@ export default function FisicaInerciaLab() {
                 })}
 
                 {/* Eixo de horas */}
-                {[6, 9, 12, 16, 19, 22].map((h) => (
+                {[6, 9, 12, 17, 19, 22].map((h) => (
                   <text
                     key={h}
                     x={xForHora(h)}
@@ -280,9 +280,9 @@ export default function FisicaInerciaLab() {
                   >
                     {fmt(faces[p.id][hora])} °C
                   </dd>
-                  <span className="font-mono text-[10.5px] text-[#55635D]">
+                  <dd className="font-mono text-[11px] text-[#55635D]">
                     pico às {horaDoPico(faces[p.id])}h
-                  </span>
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -334,7 +334,7 @@ export default function FisicaInerciaLab() {
                 {String(hora).padStart(2, "0")}:00
               </span>
               <span className="text-xs text-[#55635D]">
-                {hora >= 14 && hora <= 17
+                {hora >= 15 && hora <= 18
                   ? "Pico de sol a Oeste"
                   : ehNoite
                     ? "Noite — liberação de calor"
@@ -357,7 +357,7 @@ export default function FisicaInerciaLab() {
             />
             <div className="mt-1 flex justify-between text-[11px] text-[#55635D]">
               <span>06h</span>
-              <span>16h (pico)</span>
+              <span>17h (pico)</span>
               <span>23h</span>
             </div>
           </div>
@@ -427,8 +427,9 @@ export default function FisicaInerciaLab() {
       {/* Nota normativa */}
       <p className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAEDE8] pt-3 text-xs text-[#55635D]">
         <span>
-          Conta didática camada por camada, com o ar do quarto mantido a {TEMP_QUARTO_C} °C.
-          Transmitâncias iguais às do comparador de materiais.
+          Conta didática camada por camada, com o ar do quarto mantido a {TEMP_QUARTO_C} °C e o sol
+          de um dia limpo de janeiro em Porto Alegre. Transmitâncias iguais às do comparador de
+          materiais.
         </span>
         <span className="font-mono text-[#255841]">ABNT NBR 15220-2</span>
       </p>

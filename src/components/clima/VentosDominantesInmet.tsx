@@ -37,12 +37,15 @@ interface VentosDominantesInmetProps {
   estacao: EstacaoInmetResumo;
   distanciaKm: number;
   alvoDistancia?: "cidade" | "imovel";
+  /** Vento médio anual da base da norma, quando a página também mostra esse número. */
+  ventoEstimadoMs?: number | null;
 }
 
 export default function VentosDominantesInmet({
   estacao,
   distanciaKm,
   alvoDistancia = "cidade",
+  ventoEstimadoMs = null,
 }: VentosDominantesInmetProps) {
   const [periodoAtivo, setPeriodoAtivo] = useState<(typeof PERIODOS)[number]["id"]>("anual");
   const periodo = PERIODOS.find((item) => item.id === periodoAtivo) ?? PERIODOS[0];
@@ -178,6 +181,8 @@ export default function VentosDominantesInmet({
             <p className="text-xs leading-relaxed text-[#55635D]">
               {`Dados da estação automática ${estacao.nome} (${estacao.codigoWmo}), ${formatarDistanciaComAlvo(distanciaKm, alvoDistancia)}.`}{" "}
               Série INMET 2021–2025. Horas com velocidade até 0,5 m/s não entram no cálculo.
+              {ventoEstimadoMs != null &&
+                ` A média anual pode ser diferente dos ${formatarNumeroBr(ventoEstimadoMs, 1)} m/s do resumo da cidade: aquele número é uma estimativa da base do LabEEE/UFSC; este foi medido na estação.`}
             </p>
           </div>
         </div>

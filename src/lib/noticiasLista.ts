@@ -43,3 +43,10 @@ export function termoDeBusca(texto: string): string {
     .slice(0, 60);
   return limpo.length >= 3 ? limpo : "";
 }
+
+/** Parte do acervo foi avaliada de 0 a 10 e parte de 0 a 100; na tela, tudo sai de 0 a 100. */
+export function notaDe0a100(nota: number | string | null | undefined): number {
+  const valor = Number(nota ?? 0);
+  if (!Number.isFinite(valor) || valor <= 0) return 0;
+  return Math.round(Math.min(100, valor <= 10 ? valor * 10 : valor));
+}

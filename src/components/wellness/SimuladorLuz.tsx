@@ -174,7 +174,7 @@ export default function SimuladorLuz({
       <div>
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EAE3] pb-2.5">
           <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#255841]">
               1. Luz natural pela janela · {TIPOS_COMODO[tipoComodo].nome}
             </p>
             <p className="text-xs text-[#52605B]">
@@ -182,7 +182,7 @@ export default function SimuladorLuz({
               {profundidadeComodoM.toFixed(1).replace(".", ",")} m
             </p>
           </div>
-          <span className="rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#255841]">
+          <span className="rounded-full border border-[#3A7D5E]/25 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#255841]">
             Sincronizado com o Simulador Térmico
           </span>
         </div>
@@ -211,7 +211,7 @@ export default function SimuladorLuz({
                   Entra <strong>{Math.round(v.tv * 100)}%</strong> da luz ·{" "}
                   <strong>{Math.round(v.fs * 100)}%</strong> do calor
                 </span>
-                <span className="mt-0.5 block font-mono text-[9.5px] text-[#52605B]">
+                <span className="mt-0.5 block font-mono text-[11px] text-[#52605B]">
                   U = {v.u.toFixed(1).replace(".", ",")} · TL = {v.tv.toFixed(2).replace(".", ",")} · FS = {v.fs.toFixed(2).replace(".", ",")}
                 </span>
               </button>
@@ -226,7 +226,7 @@ export default function SimuladorLuz({
           <label className="block space-y-1">
             <span className="flex items-center justify-between text-xs font-semibold text-[#18221F]">
               <span>Quanto de céu se vê?</span>
-              <span className="font-mono text-[10px] font-bold text-[#255841]">{anguloCeuGraus}°</span>
+              <span className="font-mono text-[11px] font-bold text-[#255841]">{anguloCeuGraus}°</span>
             </span>
             <input
               type="range"
@@ -248,7 +248,7 @@ export default function SimuladorLuz({
                 key={opt.l}
                 type="button"
                 onClick={() => setAnguloCeuGraus(opt.v)}
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${
                   Math.abs(anguloCeuGraus - opt.v) <= 5
                     ? "border-[#255841] bg-[#255841] text-white"
                     : "border-[#DCE4DF] bg-white text-[#52605B]"
@@ -264,7 +264,7 @@ export default function SimuladorLuz({
           <label className="block space-y-1">
             <span className="flex items-center justify-between text-xs font-medium text-foreground">
               <span>Cor das paredes internas</span>
-              <span className="font-mono text-[10px] text-muted-foreground">
+              <span className="font-mono text-[11px] text-muted-foreground">
                 R = {refletanciaMedia.toFixed(2).replace(".", ",")}
               </span>
             </span>
@@ -288,7 +288,7 @@ export default function SimuladorLuz({
                 key={opt.l}
                 type="button"
                 onClick={() => setRefletanciaMedia(opt.v)}
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${
                   Math.abs(refletanciaMedia - opt.v) <= 0.05
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground"
@@ -304,7 +304,7 @@ export default function SimuladorLuz({
           <label className="block space-y-1">
             <span className="flex items-center justify-between text-xs font-medium text-foreground">
               <span>Luz do céu lá fora</span>
-              <span className="font-mono text-[10px] text-muted-foreground">
+              <span className="font-mono text-[11px] text-muted-foreground">
                 {eExtLux.toLocaleString("pt-BR")} lux
               </span>
             </span>
@@ -328,7 +328,7 @@ export default function SimuladorLuz({
                 key={opt.l}
                 type="button"
                 onClick={() => setEExtLux(opt.v)}
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${
                   Math.abs(eExtLux - opt.v) <= 1000
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground"
@@ -344,11 +344,11 @@ export default function SimuladorLuz({
       {/* Cards de resultado em linguagem simples */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">Iluminância média estimada</span>
+          <span className="block text-[11px] text-muted-foreground">Iluminância média estimada</span>
           <span className="mt-0.5 block font-mono text-base font-bold text-primary">
             {Math.round(eMediaInternaLux)} lux
           </span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-[11px] text-muted-foreground">
             {eMediaInternaLux >= 300
               ? "Pode atender algumas tarefas; confira no plano de trabalho"
               : eMediaInternaLux >= 120
@@ -358,14 +358,14 @@ export default function SimuladorLuz({
         </div>
 
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">
+          <span className="block text-[11px] text-muted-foreground">
             Alcance geométrico estimado
           </span>
           <span className="mt-0.5 block font-mono text-base font-bold text-foreground">
             {alcanceUtil.alcanceMinM.toFixed(1).replace(".", ",")} a{" "}
             {alcanceUtil.alcanceMaxM.toFixed(1).replace(".", ",")} m
           </span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-[11px] text-muted-foreground">
             {alcanceUtil.alcanceMaxM >= profundidadeComodoM
               ? "Alcança a profundidade do cômodo; não indica uniformidade"
               : `A distribuição pode cair após ${alcanceUtil.alcanceMaxM.toFixed(1).replace(".", ",")} m.`}
@@ -373,7 +373,7 @@ export default function SimuladorLuz({
         </div>
 
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">
+          <span className="block text-[11px] text-muted-foreground">
             Avaliação qualitativa de ofuscamento
           </span>
           <span
@@ -387,19 +387,19 @@ export default function SimuladorLuz({
           >
             {ofuscamento.nivel}
           </span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-[11px] text-muted-foreground">
             Fachada {orientacao} · {Math.round(percentualVidro)}% vidro · Brise -{reducaoSolarBrise}%
           </span>
         </div>
 
         <div className="rounded-xl border border-border bg-background/60 p-3">
-          <span className="block text-[10.5px] text-muted-foreground">
+          <span className="block text-[11px] text-muted-foreground">
             Fator de Luz do Dia (FLD)
           </span>
           <span className="mt-0.5 block font-mono text-base font-bold text-foreground">
             {fldPercent.toFixed(2).replace(".", ",")}%
           </span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-[11px] text-muted-foreground">
             relação estimada entre iluminância interna e externa
           </span>
         </div>
@@ -632,10 +632,10 @@ export default function SimuladorLuz({
       {/* 2. Luz Artificial (Lâmpadas LED) e conexão com o calor */}
       <div className="rounded-xl border border-border bg-background/50 p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+          <p className="text-mono text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
             2. Apoio de luz artificial (lâmpadas LED) e impacto no calor
           </p>
-          <span className="text-[10.5px] text-muted-foreground">
+          <span className="text-[11px] text-muted-foreground">
             Área do piso: {areaPisoM2.toFixed(1).replace(".", ",")} m²
           </span>
         </div>
@@ -654,7 +654,7 @@ export default function SimuladorLuz({
               <option value={300}>Uso geral / sala / cozinha (300 lux)</option>
               <option value={500}>Leitura intensa / home office (500 lux)</option>
             </select>
-            <span className="block text-[10px] leading-snug text-muted-foreground">
+            <span className="block text-[11px] leading-snug text-muted-foreground">
               Valores de referência didáticos; não substituem critérios de projeto aplicáveis.
             </span>
           </label>
@@ -662,7 +662,7 @@ export default function SimuladorLuz({
           <label className="block space-y-1">
             <span className="flex items-center justify-between text-xs font-medium text-foreground">
               <span>Eficiência da lâmpada LED</span>
-              <span className="font-mono text-[10px] text-muted-foreground">lm/W</span>
+              <span className="font-mono text-[11px] text-muted-foreground">lm/W</span>
             </span>
             <input
               type="number"
@@ -677,20 +677,20 @@ export default function SimuladorLuz({
               }}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground"
             />
-            <span className="block text-[10px] text-muted-foreground">
+            <span className="block text-[11px] text-muted-foreground">
               LED comum: ~90–100 lm/W · LED premium: 120+ lm/W
             </span>
           </label>
 
           <div className="flex flex-col justify-center rounded-xl border border-primary/25 bg-card p-3">
-            <span className="text-[10.5px] text-muted-foreground">
+            <span className="text-[11px] text-muted-foreground">
               Estimativa global de fluxo luminoso:
             </span>
             <span className="mt-0.5 font-mono text-sm font-bold text-primary">
               Fluxo equivalente a ~{lampadasLed9w} {lampadasLed9w === 1 ? "lâmpada" : "lâmpadas"} LED de 9 W (
               {artificial.potenciaTotalW.toFixed(0)} W)
             </span>
-            <span className="mt-0.5 text-[10px] text-muted-foreground">
+            <span className="mt-0.5 text-[11px] text-muted-foreground">
               Calor gerado pelas luzes: <strong>{apenasLuzWm2.toFixed(1).replace(".", ",")} W/m²</strong> (
               {Math.round(artificial.fluxoLumens).toLocaleString("pt-BR")} lúmens)
             </span>

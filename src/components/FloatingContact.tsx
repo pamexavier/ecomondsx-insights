@@ -26,7 +26,7 @@ export function WhatsAppIcon({ className = "size-5" }: { className?: string }) {
 
 export function FloatingContact() {
   return (
-    <div
+    <aside
       className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2 sm:right-5 sm:bottom-5 print:hidden [body[data-ocultar-contato]_&]:hidden [body:has([role=dialog][aria-modal=true],[role=dialog][data-state=open])_&]:hidden"
       aria-label="Canais de contato rápido"
     >
@@ -46,13 +46,13 @@ export function FloatingContact() {
         rel="noopener noreferrer"
         title={`Conversar no WhatsApp ${CONTACT_WHATSAPP_DISPLAY}`}
         aria-label={`Conversar no WhatsApp ${CONTACT_WHATSAPP_DISPLAY}`}
-        className="group inline-flex items-center gap-2 rounded-full bg-[#25D366] p-3 text-white shadow-lg ring-1 ring-[#1B9E4B]/30 transition-all hover:-translate-y-0.5 hover:bg-[#1EBE5D] hover:shadow-xl sm:px-4 sm:py-2.5"
+        className="group inline-flex items-center gap-2 rounded-full bg-[#177F41] p-3 text-white shadow-lg ring-1 ring-[#1B9E4B]/30 transition-all hover:-translate-y-0.5 hover:bg-[#136936] hover:shadow-xl sm:px-4 sm:py-2.5"
       >
         <WhatsAppIcon className="size-5 shrink-0" />
         <span className="hidden text-xs font-bold tracking-tight sm:inline">
           Fale no WhatsApp
         </span>
       </a>
-    </div>
+    </aside>
   );
 }

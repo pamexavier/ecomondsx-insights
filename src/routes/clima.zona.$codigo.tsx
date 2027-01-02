@@ -228,7 +228,7 @@ function ZonaBioclimaticaPage() {
         {/* Indicadores técnicos da subzona */}
         <section className="grid gap-3 rounded-2xl border border-[#DFDCD2] bg-[#EFECE4] p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
-            <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#55635D]">
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#55635D]">
               <Thermometer className="size-3.5 text-[#255841]" /> Temperatura média anual
             </span>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#18221F] tabular-nums">
@@ -245,7 +245,7 @@ function ZonaBioclimaticaPage() {
             </p>
           </div>
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
-            <span className="font-mono text-[10.5px] text-[#55635D]">Cidade representativa</span>
+            <span className="font-mono text-[11px] text-[#55635D]">Cidade representativa</span>
             <p className="mt-1.5 text-lg font-semibold text-[#18221F]">
               {zona.cidade_representativa
                 ? `${zona.cidade_representativa} (${zona.estado_representativo ?? ""})`
@@ -254,14 +254,14 @@ function ZonaBioclimaticaPage() {
             <p className="mt-1 text-xs text-[#55635D]">Referência NBR 15220-3</p>
           </div>
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
-            <span className="font-mono text-[10.5px] text-[#55635D]">Abrangência nacional</span>
+            <span className="font-mono text-[11px] text-[#55635D]">Abrangência nacional</span>
             <p className="mt-1.5 font-mono text-2xl font-semibold text-[#255841] tabular-nums">
               {cidades.length.toLocaleString("pt-BR")}
             </p>
             <p className="mt-1 text-xs text-[#55635D]">municípios em {ufsPresentes.length} UFs</p>
           </div>
           <div className="rounded-xl border border-[#E5E2D8] bg-white p-4">
-            <span className="font-mono text-[10.5px] text-[#55635D]">Critério normativo</span>
+            <span className="font-mono text-[11px] text-[#55635D]">Critério normativo</span>
             <p className="mt-1.5 text-xs leading-relaxed text-[#18221F]">
               {zona.criterio_classificacao ||
                 "Classificação térmica e higrométrica NBR 15220-3:2024"}
@@ -435,7 +435,7 @@ function ZonaBioclimaticaPage() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#178A44]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#177F41] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#136936]"
               >
                 <WhatsAppIcon className="size-4 shrink-0" />
                 <span>Solicitar no WhatsApp</span>

@@ -427,6 +427,10 @@ function AlertasRsPage() {
             </p>
           )}
 
+          <p className="mt-3 text-xs leading-relaxed text-ink-soft">
+            O Telegram recebe só os avisos laranja e vermelhos. Os amarelos aparecem nesta página.
+          </p>
+
           <details className="mt-3 rounded-xl border border-line bg-background/60 p-3 text-sm text-ink-soft">
             <summary className="cursor-pointer font-semibold text-brand-strong">
               Ver os 7 canais do Telegram, por região
@@ -559,7 +563,7 @@ function AlertasRsPage() {
       <section className="mt-8" aria-labelledby="titulo-regioes">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
           <div>
-            <p className="text-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-brand-strong">
+            <p className="text-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-brand-strong">
               Monitoramento regional
             </p>
             <h2 id="titulo-regioes" className="text-display mt-1 text-2xl font-medium text-ink">
@@ -648,7 +652,7 @@ function AlertasRsPage() {
         aria-labelledby="titulo-motivacao"
         className="mt-10 rounded-2xl border border-line bg-surface p-5 sm:p-6"
       >
-        <p className="text-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-brand-strong">
+        <p className="text-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-brand-strong">
           Sobre a iniciativa
         </p>
         <h2 id="titulo-motivacao" className="text-display mt-1 text-xl font-medium text-ink sm:text-2xl">

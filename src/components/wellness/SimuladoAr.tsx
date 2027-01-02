@@ -168,7 +168,7 @@ export default function SimuladorAr({
       {/* Cabeçalho claro */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EAE3] pb-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#255841]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#255841]">
             Simulador de renovação de ar · {TIPOS_COMODO[tipoComodo].nome}
           </p>
           <p className="text-xs text-[#52605B]">
@@ -178,7 +178,7 @@ export default function SimuladorAr({
           </p>
         </div>
         <span
-          className={`rounded-full border px-3 py-1 font-mono text-[10px] font-bold ${statusFinal.badgeClass}`}
+          className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold ${statusFinal.badgeClass}`}
         >
           Em {duracaoHoras}h: {Math.round(co2Final).toLocaleString("pt-BR")} ppm · {statusFinal.rotulo}
         </span>
@@ -211,7 +211,7 @@ export default function SimuladorAr({
           <label className="block space-y-1.5">
             <span className="flex items-center justify-between text-xs font-medium text-foreground">
               <span>2. Quantas pessoas?</span>
-              <span className="font-mono text-[10px] text-muted-foreground">ocupantes</span>
+              <span className="font-mono text-[11px] text-muted-foreground">ocupantes</span>
             </span>
             <input
               type="number"
@@ -229,7 +229,7 @@ export default function SimuladorAr({
           </label>
           {modoSimulador === "especialista" && (
             <label className="block space-y-1">
-              <span className="flex items-center justify-between text-[10px] text-muted-foreground">
+              <span className="flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Geração CO₂/pessoa</span>
                 <span className="font-mono">L/h</span>
               </span>
@@ -254,7 +254,7 @@ export default function SimuladorAr({
           <label className="block space-y-1.5">
             <span className="flex items-center justify-between text-xs font-medium text-foreground">
               <span>3. Troca de ar (ACH)</span>
-              <span className="font-mono text-[10px] text-muted-foreground">trocas/h</span>
+              <span className="font-mono text-[11px] text-muted-foreground">trocas/h</span>
             </span>
             <input
               type="number"
@@ -276,7 +276,7 @@ export default function SimuladorAr({
                 key={item.rotulo}
                 type="button"
                 onClick={() => onChangeAch(item.ach)}
-                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                   Math.abs(ach - item.ach) < 0.05
                     ? "border-[#255841] bg-[#255841] text-white"
                     : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B] hover:border-[#3A7D5E]/40"
@@ -286,7 +286,7 @@ export default function SimuladorAr({
               </button>
             ))}
           </div>
-          <span className="block text-[10px] leading-snug text-muted-foreground">
+          <span className="block text-[11px] leading-snug text-muted-foreground">
             ACH é uma premissa de entrada; o simulador não mede a renovação real do cômodo.
           </span>
         </div>
@@ -305,7 +305,7 @@ export default function SimuladorAr({
             onChange={(e) => setDuracaoHoras(Number(e.currentTarget.value))}
             className="w-full accent-primary"
           />
-          <span className="block text-[10.5px] leading-snug text-muted-foreground">
+          <span className="block text-[11px] leading-snug text-muted-foreground">
             Arraste de 1h (reunião rápida) até 8–12h (noite de sono ou expediente).
           </span>
         </label>
@@ -334,12 +334,12 @@ export default function SimuladorAr({
               key={card.rotulo}
               className="rounded-xl border border-border bg-background/60 px-3 py-2.5"
             >
-              <span className="block text-[10.5px] text-muted-foreground">{card.rotulo}</span>
+              <span className="block text-[11px] text-muted-foreground">{card.rotulo}</span>
               <span className={`mt-0.5 block font-mono text-base font-bold ${st.corTexto}`}>
                 {Math.round(card.valor).toLocaleString("pt-BR")} ppm
               </span>
               <span
-                className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[9.5px] font-bold ${st.badgeClass}`}
+                className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-bold ${st.badgeClass}`}
               >
                 {st.rotulo}
               </span>
@@ -348,19 +348,19 @@ export default function SimuladorAr({
         })}
 
         <div className="col-span-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2.5 sm:col-span-1">
-          <span className="block text-[10.5px] font-semibold text-amber-900">
+          <span className="block text-[11px] font-semibold text-amber-900">
             Carga sensível da renovação
           </span>
           <span className="mt-0.5 block font-mono text-base font-bold text-amber-700">
             {Math.round(cargaRenovacaoAtualW)} W
             {deltaT > 0 && (
-              <span className="ml-1 text-[10px] font-normal text-amber-900/80">
+              <span className="ml-1 text-[11px] font-normal text-amber-900/80">
                 ({diferencaCargaW >= 0 ? "+" : ""}
                 {Math.round(diferencaCargaW)} W vs. ref. 0,6 ACH)
               </span>
             )}
           </span>
-          <span className="mt-0.5 block text-[10px] leading-snug text-amber-950/80">
+          <span className="mt-0.5 block text-[11px] leading-snug text-amber-950/80">
             {deltaT > 0
               ? `O ar externo está ${deltaT.toFixed(1).replace(".", ",")} °C acima do setpoint. A renovação aumenta esta parcela sensível da carga; a qualidade do ar externo não é avaliada.`
               : `Nesta estimativa, o ar externo não está acima do setpoint. A carga sensível calculada é baixa; umidade e consumo de ventiladores não estão incluídos.`}
@@ -540,7 +540,7 @@ export default function SimuladorAr({
 
         </svg>
       </div>
-      <p className="text-[10px] text-muted-foreground">Eixo vertical: concentração estimada (ppm) · eixo horizontal: tempo (horas).</p>
+      <p className="text-[11px] text-muted-foreground">Eixo vertical: concentração estimada (ppm) · eixo horizontal: tempo (horas).</p>
 
       {/* Memória técnica e fórmula recolhível (sem poluir o gráfico) */}
       <details className="rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-[11px] text-muted-foreground">
@@ -548,7 +548,7 @@ export default function SimuladorAr({
           Ver fórmula matemática e premissas técnicas do cálculo
         </summary>
         <div className="mt-2 space-y-1.5 leading-relaxed">
-          <p className="font-mono text-[10.5px] text-foreground">
+          <p className="font-mono text-[11px] text-foreground">
             C(t) = C_ext + G/Q + (C₀ − C_ext − G/Q) · e^(−ACH · t)
           </p>
           <p>

@@ -983,12 +983,13 @@ function ReferenciasPage() {
           ].map((stat, idx) => (
             <div
               key={stat.rotulo}
-              className={idx > 0 ? "sm:border-l sm:border-[#DCE2DD] sm:pl-6" : ""}
+              className={`flex flex-col ${idx > 0 ? "sm:border-l sm:border-[#DCE2DD] sm:pl-6" : ""}`}
             >
+              <dt className="order-2 mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
               <dd className="text-display text-2xl font-medium text-[#255841] sm:text-3xl">
                 {stat.valor}
               </dd>
-              <dt className="mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
+              <dd className="order-last">
               <a
                 href={stat.url}
                 target="_blank"
@@ -997,6 +998,7 @@ function ReferenciasPage() {
               >
                 {stat.fonte}
               </a>
+              </dd>
             </div>
           ))}
         </dl>
@@ -1071,7 +1073,7 @@ function ReferenciasPage() {
               <div className="flex flex-col justify-between rounded-xl border border-[#DCE2DD] bg-white p-5 sm:p-6 lg:col-span-5">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#C86D51]">
+                    <span className="text-xs font-semibold text-[#A14A30]">
                       Indicação principal
                     </span>
                     {certComplementar && (
@@ -1314,16 +1316,7 @@ function ReferenciasPage() {
               return (
                 <article
                   key={ref.nome}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setRefSelecionada(ref)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setRefSelecionada(ref);
-                    }
-                  }}
-                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#DCE2DD] bg-white text-left transition-colors hover:border-[#255841] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] cursor-pointer"
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[#DCE2DD] bg-white text-left transition-colors hover:border-[#255841] has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-[#255841]"
                 >
                   <div>
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E5EAE6]">
@@ -1345,7 +1338,7 @@ function ReferenciasPage() {
                           <span className="rounded-md bg-[#18221F]/75 px-2 py-0.5 font-mono text-[11px] text-white backdrop-blur-xs">
                             {idxAtivo + 1}/{ref.imagens.length}
                           </span>
-                          <div className="flex items-center gap-1">
+                          <div className="relative z-10 flex items-center gap-1">
                             <button
                               type="button"
                               aria-label="Foto anterior"
@@ -1369,14 +1362,22 @@ function ReferenciasPage() {
 
                     <div className="p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#C86D51]">{ref.certificacao}</span>
+                        <span className="font-semibold text-[#A14A30]">{ref.certificacao}</span>
                         <span className="text-[#55635D]">
                           {ref.local} ({ref.ano})
                         </span>
                       </div>
 
                       <h3 className="mt-2 text-display text-xl font-medium leading-snug text-[#18221F] transition-colors group-hover:text-[#255841]">
-                        {ref.nome}
+                        {/* O botão cobre o cartão inteiro; as setas das fotos ficam por cima. */}
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={() => setRefSelecionada(ref)}
+                          className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-['']"
+                        >
+                          {ref.nome}
+                        </button>
                       </h3>
 
                       <p className="mt-1 text-xs text-[#55635D]">
@@ -1565,7 +1566,7 @@ function ReferenciasPage() {
               <div className="space-y-5 p-6 sm:p-8">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-semibold text-[#C86D51]">
+                    <span className="font-semibold text-[#A14A30]">
                       {refSelecionada.certificacao}
                     </span>
                     <span className="text-[#55635D]">
@@ -1654,7 +1655,7 @@ function ReferenciasPage() {
                 </div>
 
                 <div className="p-6 sm:p-8">
-                  <span className="text-xs font-semibold text-[#C86D51]">
+                  <span className="text-xs font-semibold text-[#A14A30]">
                     Certificação de desempenho
                   </span>
                   <h2 className="mt-1.5 text-display text-4xl font-medium tracking-tight text-[#18221F] sm:text-5xl">

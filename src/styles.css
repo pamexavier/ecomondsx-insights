@@ -1,7 +1,37 @@
-@import url("https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+
+/* Fontes servidas pelo próprio site (SIL OFL): o navegador do visitante não chama o Google. */
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fontes/newsreader-normal-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Newsreader";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fontes/newsreader-italic-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fontes/plus-jakarta-sans-normal-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fontes/jetbrains-mono-normal-latin.woff2") format("woff2");
+}
+
 
 @custom-variant dark (&:is(.dark *));
 
@@ -23,8 +53,8 @@
   --color-surface-soft: #EEF5EF;
   --color-line: #E2EAE3;
   --color-ink: #2E3532;
-  --color-ink-soft: #6B7570;
-  --color-ink-faint: #8D9690;
+  --color-ink-soft: #5F6A64;
+  --color-ink-faint: #66706B;
   --color-brand: #4C9A74;
   --color-brand-strong: #3A7D5E;
   --color-brand-soft: #DCEFE3;
@@ -93,7 +123,7 @@
   --popover: #FFFFFF;
   --popover-foreground: #2E3532;
 
-  --primary: #3A7D5E;
+  --primary: #357355;
   --primary-foreground: #FFFFFF;
   --primary-glow: #8CC9A8;
 
@@ -101,7 +131,7 @@
   --secondary-foreground: #2E3532;
 
   --muted: #EEF5EF;
-  --muted-foreground: #6B7570;
+  --muted-foreground: #5A655F;
 
   --accent: #DCEFE3;
   --accent-foreground: #2F6F51;

@@ -338,7 +338,7 @@ function EstadoClimaPage() {
                   {c.isCapital ? " ★" : ""}
                 </span>
                 <span
-                  className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${corBadgeZona(c.zonaNumero)}`}
+                  className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${corBadgeZona(c.zonaNumero)}`}
                 >
                   {c.zonaCodigo}
                 </span>
@@ -378,7 +378,7 @@ function EstadoClimaPage() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#178A44]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#177F41] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#136936]"
               >
                 <WhatsAppIcon className="size-4 shrink-0" />
                 <span>Falar no WhatsApp</span>

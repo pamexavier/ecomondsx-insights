@@ -140,11 +140,6 @@ export default function DiaTipico({
                   type="button"
                   disabled={!d}
                   aria-pressed={ativo}
-                  aria-label={
-                    d
-                      ? `${MESES_NOMES[i]}: ${d.horas.conforto} horas confortáveis`
-                      : `${MESES_NOMES[i]}: ${dias ? "sem leituras suficientes" : "carregando"}`
-                  }
                   onClick={() => setMes(i)}
                   className={`min-h-11 rounded-xl border px-1 py-1.5 text-center transition-colors disabled:cursor-not-allowed ${
                     ativo
@@ -157,6 +152,9 @@ export default function DiaTipico({
                   <span className="block text-xs">{nome}</span>
                   <span className="block text-sm font-semibold">
                     {d ? `${d.horas.conforto} h` : "—"}
+                    <span className="sr-only">
+                      {d ? " de conforto" : dias ? " sem leituras suficientes" : " carregando"}
+                    </span>
                   </span>
                 </button>
               );

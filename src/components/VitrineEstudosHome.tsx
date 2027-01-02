@@ -42,7 +42,7 @@ const ESTUDOS_DESTAQUE: ReadonlyArray<{
       "Lajes e paredes escuras acumulam radiação ao longo da tarde e devolvem calor à noite. Pintura refletiva e isolamento cortam o estoque térmico.",
     imagem: "/images/educativo/suite-noite-solucao.webp",
     alt: "Quarto à noite com conforto térmico após pintura externa clara e isolamento da cobertura",
-    resultado: "−86% calor noturno",
+    resultado: "−89% calor noturno",
     educativoSearch: { trilha: "inicio", caso: "suite-noite" },
   },
   {

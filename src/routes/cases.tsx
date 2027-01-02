@@ -426,7 +426,7 @@ function CasesPortfolioPage() {
         <header className="border-b-2 border-[#18221F] pb-6">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="max-w-3xl">
-              <p className="text-xs font-semibold text-[#C86D51]">
+              <p className="text-xs font-semibold text-[#A14A30]">
                 Estudo de caso 01 — Subzona {dadosCaso.municipio?.zonaCodigo ?? "1R"} (NBR
                 15220-3:2024) · Estação INMET {dadosCaso.estacao?.codigoWmo ?? "A879"}
               </p>
@@ -520,7 +520,7 @@ function CasesPortfolioPage() {
         <section className="mt-8 rounded-2xl border border-[#DCE2DD] bg-[#EFECE4] p-5 sm:p-7 print:break-inside-avoid">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-[#D7D2C6]">
             <div className="lg:pr-6">
-              <p className="text-xs font-semibold text-[#C86D51]">Envoltória envidraçada</p>
+              <p className="text-xs font-semibold text-[#A14A30]">Envoltória envidraçada</p>
               <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#18221F]">
                 −{reducaoVidroPct}%
               </p>
@@ -531,7 +531,7 @@ function CasesPortfolioPage() {
             </div>
 
             <div className="lg:px-6">
-              <p className="text-xs font-semibold text-[#C86D51]">Higrotermia (ISO 13788)</p>
+              <p className="text-xs font-semibold text-[#A14A30]">Higrotermia (ISO 13788)</p>
               <p className="mt-1.5 text-sm font-semibold leading-snug text-[#7A5414]">
                 0/12 no cenário simulado, no limite e sem margem de segurança
               </p>
@@ -546,7 +546,7 @@ function CasesPortfolioPage() {
             </div>
 
             <div className="lg:px-6">
-              <p className="text-xs font-semibold text-[#C86D51]">Qualidade do ar (CO₂)</p>
+              <p className="text-xs font-semibold text-[#A14A30]">Qualidade do ar (CO₂)</p>
               <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#255841]">
                 {dadosCaso.resumoCo2.suiteComErv8h} ppm
               </p>
@@ -557,7 +557,7 @@ function CasesPortfolioPage() {
             </div>
 
             <div className="lg:pl-6">
-              <p className="text-xs font-semibold text-[#C86D51]">Luz natural e circadiana</p>
+              <p className="text-xs font-semibold text-[#A14A30]">Luz natural e circadiana</p>
               <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#255841]">
                 +{dadosCaso.luz.ganhoLuzPct}%
               </p>
@@ -576,7 +576,7 @@ function CasesPortfolioPage() {
         >
           <div className="mb-6 flex flex-col justify-between gap-3 md:flex-row md:items-end">
             <div className="max-w-3xl">
-              <span className="text-xs font-semibold text-[#C86D51]">
+              <span className="text-xs font-semibold text-[#A14A30]">
                 Higrotermia · ISO 13788:2012
               </span>
               <h2 className="mt-1.5 text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
@@ -724,7 +724,7 @@ function CasesPortfolioPage() {
         >
           <div className="mb-6 flex flex-col justify-between gap-3 md:flex-row md:items-end">
             <div className="max-w-3xl">
-              <span className="text-xs font-semibold text-[#C86D51]">
+              <span className="text-xs font-semibold text-[#A14A30]">
                 Envoltória envidraçada · EN 410 / EN 673
               </span>
               <h2 className="mt-1.5 text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
@@ -793,7 +793,7 @@ function CasesPortfolioPage() {
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-semibold text-[#18221F]">{v.nome}</p>
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                        className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ${
                           v.acimaOrvalho
                             ? "bg-[#DCECE2] text-[#255841]"
                             : "bg-[#FBF2EF] text-[#8C3122]"
@@ -835,7 +835,7 @@ function CasesPortfolioPage() {
         >
           <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
             <div className="max-w-3xl">
-              <span className="text-xs font-semibold text-[#C86D51]">
+              <span className="text-xs font-semibold text-[#A14A30]">
                 Qualidade do ar interior · NBR 17037:2023 &amp; WELL
               </span>
               <h2 className="mt-1.5 text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
@@ -1011,7 +1011,7 @@ function CasesPortfolioPage() {
         >
           <div className="mb-6 flex flex-col justify-between gap-3 md:flex-row md:items-end">
             <div className="max-w-3xl">
-              <span className="text-xs font-semibold text-[#C86D51]">
+              <span className="text-xs font-semibold text-[#A14A30]">
                 Iluminação natural e circadiana · BRE/Lynes &amp; WELL v2 L03
               </span>
               <h2 className="mt-1.5 text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
@@ -1170,7 +1170,7 @@ function CasesPortfolioPage() {
 
             {/* Comissionamento em campo (sequência real 01–04) */}
             <div className="lg:col-span-8">
-              <span className="text-xs font-semibold text-[#C86D51]">
+              <span className="text-xs font-semibold text-[#A14A30]">
                 Validação pós-obra · Comissionamento
               </span>
               <h2 className="mt-1.5 text-display text-2xl font-medium leading-tight text-[#18221F] sm:text-3xl">
@@ -1182,7 +1182,7 @@ function CasesPortfolioPage() {
                   <li key={item.numero} className="py-4 first:pt-4 last:pb-4">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                       <div className="flex items-baseline gap-3">
-                        <span className="font-mono text-xs font-semibold text-[#C86D51]">
+                        <span className="font-mono text-xs font-semibold text-[#A14A30]">
                           {item.numero}
                         </span>
                         <h3 className="text-display text-lg font-medium text-[#18221F]">
@@ -1212,7 +1212,7 @@ function CasesPortfolioPage() {
           className="mt-14 scroll-mt-24 border-t border-[#DCE2DD] pt-12 print:break-inside-avoid"
         >
           <div className="mb-6 max-w-2xl">
-            <span className="text-xs font-semibold text-[#C86D51]">Rastreabilidade técnica</span>
+            <span className="text-xs font-semibold text-[#A14A30]">Rastreabilidade técnica</span>
             <h2 className="mt-1.5 text-display text-2xl font-medium text-[#18221F] sm:text-3xl">
               Fontes, normas e literatura revisada por pares
             </h2>

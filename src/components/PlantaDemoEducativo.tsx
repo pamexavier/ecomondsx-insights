@@ -283,7 +283,7 @@ const direcao = (graus: number) => DIRECOES[Math.round(girar(graus) / 45) % 8];
 
 const n = (v: number, c = 0) => v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
 const CARTAO = "rounded-2xl border border-[#DCE4DF] bg-white shadow-2xs";
-const ROTULO = "font-mono text-[10px] font-bold uppercase tracking-[0.14em]";
+const ROTULO = "font-mono text-[11px] font-bold uppercase tracking-[0.14em]";
 
 function Grupo<T extends string>({ rotulo, valor, opcoes, onChange }: { rotulo: string; valor: T; opcoes: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -298,7 +298,7 @@ function Grupo<T extends string>({ rotulo, valor, opcoes, onChange }: { rotulo: 
 function Dado({ t, v, cor = "text-[#18221F]" }: { t: string; v: string; cor?: string }) {
   return (
     <div className="rounded-xl border border-[#E2EAE3] bg-[#F7FAF8] p-2.5 text-center">
-      <div className="text-[10px] font-medium text-[#52605B]">{t}</div>
+      <div className="text-[11px] font-medium text-[#52605B]">{t}</div>
       <div className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${cor}`}>{v}</div>
     </div>
   );
@@ -395,15 +395,15 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
       <header className={`${CARTAO} flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between`}>
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-[#255841] leading-none text-white shadow-xs">
-            <span className="font-mono text-[8.5px] tracking-wider text-emerald-200">APT</span>
+            <span className="font-mono text-[11px] tracking-wider text-emerald-200">APT</span>
             <span className="text-sm font-extrabold">1402</span>
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-display text-base font-bold leading-tight sm:text-lg text-[#18221F]">
+              <h2 className="text-display text-base font-bold leading-tight sm:text-lg text-[#18221F]">
                 Explore a planta do apartamento
-              </h3>
-              <span className="rounded-full border border-[#DCE4DF] bg-[#F7FAF8] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#52605B]">
+              </h2>
+              <span className="rounded-full border border-[#DCE4DF] bg-[#F7FAF8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#52605B]">
                 Exemplo editável
               </span>
             </div>
@@ -431,7 +431,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
         <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
           {kpis.map(([t, v, s, cor]) => (
             <div key={t} className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] p-3">
-              <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#7A8883]">{t}</div>
+              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#5A655F]">{t}</div>
               <div className={`mt-1 font-mono text-[15px] font-bold tabular-nums ${cor}`}>{v}</div>
               <div className="mt-0.5 text-[11px] text-[#52605B]">{s}</div>
             </div>
@@ -473,7 +473,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
                   </select>
                   <input type="range" min="0" max="359" value={fachada ?? 270} onChange={(e) => setNorte(Number(e.currentTarget.value))} aria-label="Ajuste fino da orientação em graus" className="w-full accent-[#255841]" />
                 </label>
-                <span className="text-[10.5px] font-mono text-[#7A8883]">Lado direito da planta</span>
+                <span className="text-[11px] font-mono text-[#5A655F]">Lado direito da planta</span>
               </div>
             </details>
           </div>
@@ -754,14 +754,14 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
             </div>
           </div>
           <div className="flex flex-wrap justify-between gap-2 border-t border-[#E2EAE3] bg-[#F7FAF8] px-4 py-2.5 text-xs text-[#52605B]">
-            <span>{PINS[camada].legenda}</span><span className="font-mono text-[#7A8883]">{PINS[camada].refs}</span>
+            <span>{PINS[camada].legenda}</span><span className="font-mono text-[#5A655F]">{PINS[camada].refs}</span>
           </div>
         </div>
 
         <aside className={`${CARTAO} min-w-0 space-y-3 p-4 lg:col-span-4`}>
           <div className="flex items-start justify-between gap-2 border-b border-[#E2EAE3] pb-3">
-            <div><span className={`${ROTULO} text-[#3A7D5E]`}>Inspetor Técnico</span><h4 className="text-display mt-0.5 text-lg font-bold text-[#18221F]">{sala.name}</h4></div>
-            <div className="shrink-0 text-right font-mono"><div className="text-sm font-bold text-[#18221F]">{n(areaDe(sel), 2)} m²</div><span className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${selo}`}>{base ? "Alerta no Base" : "Otimizado"}</span></div>
+            <div><span className={`${ROTULO} text-[#2F6B4F]`}>Inspetor Técnico</span><h4 className="text-display mt-0.5 text-lg font-bold text-[#18221F]">{sala.name}</h4></div>
+            <div className="shrink-0 text-right font-mono"><div className="text-sm font-bold text-[#18221F]">{n(areaDe(sel), 2)} m²</div><span className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[11px] font-semibold ${selo}`}>{base ? "Alerta no Base" : "Otimizado"}</span></div>
           </div>
           <div className="rounded-xl border border-amber-200/90 border-l-4 border-l-amber-500 bg-amber-50/70 p-3 text-xs leading-relaxed"><strong className="text-amber-900">Diagnóstico — Projeto Base (R00)</strong><p className="mt-1 text-[#2E3532]">{sala.base}</p></div>
           <details className="rounded-xl border border-[#DCE4DF] bg-white p-3">
@@ -775,7 +775,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
           <details className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8]/60 p-3">
             <summary className="cursor-pointer text-xs font-bold text-[#255841] flex items-center justify-between">
               <span>Editar especificações térmicas deste ambiente</span>
-              <span className="font-mono text-[10px] font-semibold text-[#52605B]">{n(carga.cargaSensibleTotalW)} W</span>
+              <span className="font-mono text-[11px] font-semibold text-[#52605B]">{n(carga.cargaSensibleTotalW)} W</span>
             </summary>
             <div key={`${sel}-${editado}`} className="mt-3 space-y-3 text-xs">
               {ambienteEditado(sel) && <p className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-[11px] text-amber-900">Valores alterados — os cards de texto acima mantêm a descrição do exemplo original.</p>}
@@ -804,12 +804,12 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <label className="block">Orientação deste ambiente: {direcao(azimuteSala)} · {azimuteSala}°{semNorte && " (suposta no cálculo)"}<input type="range" min="0" max="359" value={azimuteSala} onChange={(e) => editar({ azimute: girar(Number(e.currentTarget.value) - giro) })} className="w-full accent-[#255841]" /></label>
               <label className="block">Vidro na fachada: {premissa.percentualVidro}%<input type="range" min="0" max="80" value={premissa.percentualVidro} onChange={(e) => editar({ percentualVidro: Number(e.currentTarget.value) })} className="w-full accent-[#255841]" /></label>
               <label className="block">Proteção solar externa: {premissa.brise}%<input type="range" min="0" max="90" step="5" value={premissa.brise} onChange={(e) => editar({ brise: Number(e.currentTarget.value) })} className="w-full accent-[#255841]" /></label>
-              <p className="text-[10.5px] text-[#7A8883]">Modelo educativo simplificado para comparação de cenários. O sol é um valor arredondado de céu limpo, que muda com o mês e a cidade.</p>
+              <p className="text-[11px] text-[#5A655F]">Modelo educativo simplificado para comparação de cenários. O sol é um valor arredondado de céu limpo, que muda com o mês e a cidade.</p>
             </div>
           </details>
 
           <div className="hidden border-t border-[#E2EAE3] pt-3 lg:block">
-            <div className={`${ROTULO} mb-2 text-[#7A8883]`}>Ambientes (11)</div>
+            <div className={`${ROTULO} mb-2 text-[#5A655F]`}>Ambientes (11)</div>
             <div className="flex flex-wrap gap-1.5">
               {IDS.map((id) => <button key={id} type="button" aria-pressed={sel === id} onClick={() => setSel(id)} className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${sel === id ? "border-[#255841] bg-[#255841] text-white shadow-2xs" : "border-[#DCE4DF] bg-[#F7FAF8] text-[#52605B] hover:border-[#3A7D5E]/40 hover:text-[#18221F]"}`}>{ROOMS[id].name.split(" (")[0]}</button>)}
             </div>
@@ -828,7 +828,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               <h4 className="text-display mt-0.5 text-base font-bold text-[#18221F]">{n(sim.areaVidro, 1)} m² de vidro · I = {n(sim.radiacao)} W/m² · ΔT = {n(sim.deltaT)} K</h4>
             </div>
             {reducaoVidroPct > 0 && (
-              <span className="rounded-full border border-[#3A7D5E]/30 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[10.5px] font-bold text-[#255841]">
+              <span className="rounded-full border border-[#3A7D5E]/30 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[11px] font-bold text-[#255841]">
                 −{reducaoVidroPct}% vs. incolor
               </span>
             )}
@@ -841,7 +841,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(Object.keys(GLASS_DATA) as (keyof typeof GLASS_DATA)[]).map((k) => (
               <button key={k} type="button" aria-pressed={vidro === k} onClick={() => setVidro(k)} className={`rounded-xl border-2 p-2.5 text-left text-xs transition-all cursor-pointer ${vidro === k ? "border-[#255841] bg-[#EBF3EE] shadow-2xs" : "border-[#E2EAE3] bg-[#F7FAF8] hover:border-[#3A7D5E]/40"}`}>
-                <span className="block font-bold text-[#18221F]">{GLASS_DATA[k].name}</span><span className="font-mono text-[10px] text-[#52605B]">FS {n(GLASS_DATA[k].fs, 2)} · U {n(GLASS_DATA[k].u, 1)}</span>
+                <span className="block font-bold text-[#18221F]">{GLASS_DATA[k].name}</span><span className="font-mono text-[11px] text-[#52605B]">FS {n(GLASS_DATA[k].fs, 2)} · U {n(GLASS_DATA[k].u, 1)}</span>
               </button>
             ))}
           </div>
@@ -854,10 +854,10 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
         <div className={`${CARTAO} p-4 sm:p-5`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <span className={`${ROTULO} text-[#3A7D5E]`}>Simulador 2 · Eficiência luminosa</span>
+              <span className={`${ROTULO} text-[#2F6B4F]`}>Simulador 2 · Eficiência luminosa</span>
               <h4 className="text-display mt-0.5 text-base font-bold text-[#18221F]">Sala Integrada ({n(areaDe("sala"), 2)} m² · {sim.spotsSala} spots × {n(sim.lumens)} lm)</h4>
             </div>
-            <span className="rounded-full border border-[#3A7D5E]/30 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[10.5px] font-bold text-[#255841]">
+            <span className="rounded-full border border-[#3A7D5E]/30 bg-[#EBF3EE] px-2.5 py-1 font-mono text-[11px] font-bold text-[#255841]">
               {reducao >= 0.5 ? `−${n(Math.abs(reducao))}%` : reducao <= -0.5 ? `+${n(Math.abs(reducao))}%` : "0%"} nos spots
             </span>
           </div>
@@ -884,14 +884,14 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
         </div>
       </details>
 
-      <p className="text-center text-[11px] text-[#7A8883]"><strong>EcomindsX · Estudo Demonstrativo</strong> · Planta fictícia para aprendizado interativo; não substitui projeto executivo nem medição local.</p>
+      <p className="text-center text-[11px] text-[#5A655F]"><strong>EcomindsX · Estudo Demonstrativo</strong> · Planta fictícia para aprendizado interativo; não substitui projeto executivo nem medição local.</p>
 
       {rfi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/55 backdrop-blur-xs p-4" onClick={() => setRfi(false)}>
           <div role="dialog" aria-modal="true" aria-label="RFI e checklist de auditoria" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setRfi(false)} className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#DCE4DF] bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E2EAE3] bg-[#F7FAF8] px-5 py-4">
               <div>
-                <span className={`${ROTULO} text-[#3A7D5E]`}>Auditoria Pré-Obra · Apt. 1402</span>
+                <span className={`${ROTULO} text-[#2F6B4F]`}>Auditoria Pré-Obra · Apt. 1402</span>
                 <h4 className="text-display text-lg font-bold text-[#18221F]">RFI & Checklist Técnico (7 itens)</h4>
               </div>
               <button type="button" autoFocus aria-label="Fechar" onClick={() => setRfi(false)} className="h-8 w-8 rounded-lg font-bold text-[#52605B] hover:bg-[#E2EAE3] cursor-pointer">✕</button>
@@ -900,7 +900,7 @@ export default function PlantaDemoEducativo({ estimar, hora, onChangeHora, clima
               {RFI_ITEMS.map((item) => (
                 <div key={item.id} className={`flex flex-col gap-2 rounded-xl border p-3.5 sm:flex-row sm:justify-between ${base ? "border-amber-200 bg-amber-50/70" : "border-[#3A7D5E]/25 bg-[#EBF3EE]/70"}`}>
                   <div><div className="text-sm font-bold text-[#18221F]"><span className="mr-1.5 font-mono text-xs">{item.id}</span>{item.title}</div><p className="mt-1 text-xs leading-relaxed text-[#52605B]">{base ? item.baseDesc : item.propDesc}</p></div>
-                  <span className={`shrink-0 self-start rounded-full px-2.5 py-1 font-mono text-[10px] font-bold text-white ${base ? "bg-amber-700" : "bg-[#255841]"}`}>{base ? "PENDENTE" : "ENDEREÇADO"}</span>
+                  <span className={`shrink-0 self-start rounded-full px-2.5 py-1 font-mono text-[11px] font-bold text-white ${base ? "bg-amber-700" : "bg-[#255841]"}`}>{base ? "PENDENTE" : "ENDEREÇADO"}</span>
                 </div>
               ))}
             </div>
