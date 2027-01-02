@@ -36,21 +36,13 @@ test("trocas de ar saem da equação de vazão, com as premissas da tela", () =>
 });
 
 test("o Leste de manhã recebe o mesmo sol que o Oeste à tarde", () => {
-  const src = ler("src/routes/educativo.tsx");
-  const sol = (nome) => {
-    const m = src.match(
-      new RegExp(`nome: "${nome}",\\s+irradianciaReferenciaWm2: (\\d+),\\s+horaPico: (\\d+)`),
-    );
-    return [Number(m[1]), Number(m[2])];
-  };
-  const [leste, horaL] = sol("Leste");
-  const [oeste, horaO] = sol("Oeste");
-  assert.equal(leste, oeste);
-  assert.equal(horaL + horaO, 24);
-  assert.match(
-    ler("src/utils/analiseComparativaMateriais.ts"),
-    /orientacao === "Oeste" \|\| orientacao === "Leste" \? 680/,
-  );
+  const { PICO_SOL_FACHADA_MARCO: pico } = carregar("src/data/solFachadaMarco.ts");
+  assert.equal(pico.L.wm2, pico.O.wm2);
+  // As duas horas ficam à mesma distância do meio-dia do sol, perto de 12h30 em março
+  perto((pico.L.hora + pico.O.hora) / 2, 12.5, 0.01);
+  for (const rel of ["src/routes/educativo.tsx", "src/utils/analiseComparativaMateriais.ts"]) {
+    assert.match(ler(rel), /from "@\/data\/solFachadaMarco"/);
+  }
 });
 
 test("acústica usa o valor contra trânsito e os limites da NBR 10152", () => {
@@ -84,7 +76,7 @@ test("vidro fumê tem valores de catálogo e o texto acompanha", () => {
 test("o que não deu para conferir tem aviso ao lado", () => {
   const avisos = {
     "src/routes/comparador-materiais.tsx": "{AVISO_FAIXA_CUSTO}",
-    "src/routes/educativo.tsx": "Sol arredondado para um dia de céu limpo em março",
+    "src/routes/educativo.tsx": "Sol calculado para Porto Alegre em 20 de março, com céu limpo",
     "src/components/PlantaDemoEducativo.tsx": "O sol é um valor arredondado de céu limpo",
     "src/components/wellness/SimuladoAr.tsx": "consultado em resumos publicados",
     "src/routes/referencias.tsx": "Não conseguimos abrir a página da CAIXA",
