@@ -793,7 +793,7 @@ function CasesPortfolioPage() {
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-semibold text-[#18221F]">{v.nome}</p>
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                        className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ${
                           v.acimaOrvalho
                             ? "bg-[#DCECE2] text-[#255841]"
                             : "bg-[#FBF2EF] text-[#8C3122]"

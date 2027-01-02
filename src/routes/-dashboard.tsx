@@ -174,19 +174,19 @@ export default function Home() {
             <div className="flex items-baseline gap-2">
               <dt className="sr-only">Norma de referência</dt>
               <dd className="font-mono font-medium text-[#18221F]">ABNT NBR 15220-3:2024</dd>
-              <span>zoneamento bioclimático</span>
+              <dd>zoneamento bioclimático</dd>
             </div>
             <div className="flex items-baseline gap-2">
               <dt className="sr-only">Estações meteorológicas</dt>
               <dd className="font-mono font-medium text-[#18221F]">{TOTAL_ESTACOES_INMET}</dd>
-              <span>estações oficiais do INMET</span>
+              <dd>estações oficiais do INMET</dd>
             </div>
             <div className="flex items-baseline gap-2">
               <dt className="sr-only">Municípios cobertos</dt>
               <dd className="font-mono font-medium text-[#18221F]">
                 {TOTAL_MUNICIPIOS.toLocaleString("pt-BR")}
               </dd>
-              <span>municípios brasileiros cobertos</span>
+              <dd>municípios brasileiros cobertos</dd>
             </div>
           </dl>
 

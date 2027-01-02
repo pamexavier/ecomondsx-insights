@@ -970,7 +970,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                     setBusca("");
                     setBuscaServidor("");
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-[#5E6B65] hover:text-[#18221F]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#5E6B65] hover:text-[#18221F]"
                 >
                   ✕
                 </button>
@@ -1049,7 +1049,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         {/* ── Tópicos / Clusters em Linha Editorial ── */}
         {!loadingCategorias && categorias.length > 0 && (
           <section className="py-3 border-b border-[#DCE2DD] flex items-center gap-2 overflow-x-auto custom-scrollbar">
-            <span className="text-[10px] font-mono-tech uppercase tracking-widest text-[#5E6B65] shrink-0 mr-1">
+            <span className="text-[11px] font-mono-tech uppercase tracking-widest text-[#5E6B65] shrink-0 mr-1">
               Cadernos:
             </span>
             <button
@@ -1080,7 +1080,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                 >
                   <span>{cat.nome}</span>
                   <span
-                    className={`text-[10px] font-mono-tech ${
+                    className={`text-[11px] font-mono-tech ${
                       ativo ? "text-[#EBF0EC]" : "text-[#5E6B65]"
                     }`}
                   >
@@ -1109,7 +1109,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
         {(temFiltroAtivo || keywordFiltro || busca) && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 bg-[#EFECE4] border border-[#DCE2DD] rounded-xl px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#18221F]">
-              <span className="font-mono-tech uppercase text-[10px] tracking-wider text-[#3A7D5E] font-semibold">
+              <span className="font-mono-tech uppercase text-[11px] tracking-wider text-[#3A7D5E] font-semibold">
                 Filtro ativo:
               </span>
               {categoriaFiltro && (
@@ -1192,10 +1192,10 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                       ) : (
                         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#EAEDE8]">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-3 py-1 rounded-full text-[10px] font-mono-tech uppercase tracking-wider font-semibold bg-[#255841] text-white">
+                            <span className="px-3 py-1 rounded-full text-[11px] font-mono-tech uppercase tracking-wider font-semibold bg-[#255841] text-white">
                               Destaque da Edição
                             </span>
-                            <span className="px-3 py-1 rounded-full text-[10px] font-mono-tech uppercase tracking-wider font-semibold bg-[#EFECE4] text-[#18221F]">
+                            <span className="px-3 py-1 rounded-full text-[11px] font-mono-tech uppercase tracking-wider font-semibold bg-[#EFECE4] text-[#18221F]">
                               {manchete.category}
                             </span>
                           </div>
@@ -1260,7 +1260,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                               key={idx}
                               className="bg-[#EFECE4]/75 rounded-lg px-3.5 py-2.5 border border-[#E2DDD2]"
                             >
-                              <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-[#5E6B65] truncate">
+                              <span className="block text-[11px] font-mono-tech uppercase tracking-wider text-[#5E6B65] truncate">
                                 {m.rotulo}
                               </span>
                               <span className="font-editorial text-lg font-semibold text-[#255841]">
@@ -1315,7 +1315,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                                   )}
                                   <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 mb-1">
-                                      <span className="text-[10px] font-mono-tech uppercase tracking-wider font-semibold text-[#A14A30] truncate">
+                                      <span className="text-[11px] font-mono-tech uppercase tracking-wider font-semibold text-[#A14A30] truncate">
                                         {item.category}
                                       </span>
                                       {item.relevance > 0 && (
@@ -1323,7 +1323,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                                           <span className="text-[#DCE2DD]">
                                             •
                                           </span>
-                                          <span className="text-[10px] font-mono-tech text-[#3A7D5E] font-medium shrink-0">
+                                          <span className="text-[11px] font-mono-tech text-[#3A7D5E] font-medium shrink-0">
                                             {item.relevance} pts
                                           </span>
                                         </>
@@ -1360,7 +1360,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                       </div>
 
                       <div className="mt-6 p-4 rounded-xl bg-[#EBF0EC] border border-[#CFE0D6]">
-                        <p className="text-[10px] font-mono-tech uppercase tracking-wider text-[#255841] font-semibold mb-1">
+                        <p className="text-[11px] font-mono-tech uppercase tracking-wider text-[#255841] font-semibold mb-1">
                           Dossiê Técnico Vector-X
                         </p>
                         <p className="text-xs text-[#35473F] leading-relaxed">
@@ -1405,11 +1405,11 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                                   className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                                   loading="lazy"
                                 />
-                                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md text-[10px] font-mono-tech uppercase tracking-wider font-semibold bg-[#F5F6F2]/95 text-[#18221F] backdrop-blur-xs">
+                                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md text-[11px] font-mono-tech uppercase tracking-wider font-semibold bg-[#F5F6F2]/95 text-[#18221F] backdrop-blur-xs">
                                   {item.category}
                                 </span>
                                 {item.relevance > 0 && (
-                                  <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#18221F]/80 text-white font-mono-tech text-[10px]">
+                                  <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#18221F]/80 text-white font-mono-tech text-[11px]">
                                     {item.relevance} pts
                                   </span>
                                 )}
@@ -1419,11 +1419,11 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                             <div className="p-5 sm:p-6">
                               {!mostrarFoto && (
                                 <div className="flex items-center justify-between gap-2 pb-3 mb-3.5 border-b border-[#EAEDE8]">
-                                  <span className="px-2.5 py-0.5 rounded text-[10px] font-mono-tech uppercase tracking-wider font-semibold bg-[#EFECE4] text-[#18221F] truncate">
+                                  <span className="px-2.5 py-0.5 rounded text-[11px] font-mono-tech uppercase tracking-wider font-semibold bg-[#EFECE4] text-[#18221F] truncate">
                                     {item.category}
                                   </span>
                                   {item.relevance > 0 && (
-                                    <span className="px-2 py-0.5 rounded bg-[#EBF0EC] text-[#255841] font-mono-tech text-[10px] font-semibold shrink-0">
+                                    <span className="px-2 py-0.5 rounded bg-[#EBF0EC] text-[#255841] font-mono-tech text-[11px] font-semibold shrink-0">
                                       {item.relevance} pts
                                     </span>
                                   )}
@@ -1513,11 +1513,11 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
             {/* Barra Superior da Folha de Leitura */}
             <div className="px-6 py-3.5 bg-white border-b border-[#DCE2DD] flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="px-2.5 py-0.5 rounded text-[10px] font-mono-tech uppercase tracking-wider font-semibold bg-[#255841] text-white truncate">
+                <span className="px-2.5 py-0.5 rounded text-[11px] font-mono-tech uppercase tracking-wider font-semibold bg-[#255841] text-white truncate">
                   {selectedNews.categoria || selectedNews.category}
                 </span>
                 {selectedNews.relevance > 0 && (
-                    <span className="px-2.5 py-0.5 rounded text-[10px] font-mono-tech font-semibold bg-[#EBF0EC] text-[#255841] border border-[#CFE0D6]">
+                    <span className="px-2.5 py-0.5 rounded text-[11px] font-mono-tech font-semibold bg-[#EBF0EC] text-[#255841] border border-[#CFE0D6]">
                       Nota {selectedNews.relevance}/100
                     </span>
                   )}
@@ -1608,7 +1608,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#EFECE4] p-4 rounded-xl border border-[#E2DDD2]">
                         {metricasModal.map((m, i) => (
                           <div key={i}>
-                            <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-[#5E6B65]">
+                            <span className="block text-[11px] font-mono-tech uppercase tracking-wider text-[#5E6B65]">
                               {m.rotulo}
                             </span>
                             <span className="font-editorial text-xl font-semibold text-[#255841]">
@@ -1623,7 +1623,7 @@ export default function Noticias({ abaInicial = "Geral" }: Props) {
 
                 {/* Lide / Síntese Executiva */}
                 <div className="border-l-[3px] border-[#255841] pl-4 py-1">
-                  <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-[#255841] font-semibold mb-1">
+                  <span className="block text-[11px] font-mono-tech uppercase tracking-widest text-[#255841] font-semibold mb-1">
                     Síntese Executiva
                   </span>
                   <p className="font-editorial text-lg text-[#18221F] leading-relaxed">

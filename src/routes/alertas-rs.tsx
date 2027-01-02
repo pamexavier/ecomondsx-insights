@@ -563,7 +563,7 @@ function AlertasRsPage() {
       <section className="mt-8" aria-labelledby="titulo-regioes">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
           <div>
-            <p className="text-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-brand-strong">
+            <p className="text-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-brand-strong">
               Monitoramento regional
             </p>
             <h2 id="titulo-regioes" className="text-display mt-1 text-2xl font-medium text-ink">
@@ -652,7 +652,7 @@ function AlertasRsPage() {
         aria-labelledby="titulo-motivacao"
         className="mt-10 rounded-2xl border border-line bg-surface p-5 sm:p-6"
       >
-        <p className="text-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-brand-strong">
+        <p className="text-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-brand-strong">
           Sobre a iniciativa
         </p>
         <h2 id="titulo-motivacao" className="text-display mt-1 text-xl font-medium text-ink sm:text-2xl">

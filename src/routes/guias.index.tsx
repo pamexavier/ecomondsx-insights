@@ -81,7 +81,7 @@ function GuiasIndexPage() {
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="rounded-full bg-[#EBF3EE] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#255841]">
+                  <span className="rounded-full bg-[#EBF3EE] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#255841]">
                     {g.categoria}
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#55635D]">

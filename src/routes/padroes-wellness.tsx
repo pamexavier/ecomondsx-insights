@@ -284,6 +284,7 @@ function PadroesWellnessPage() {
                     key={dim.id}
                     type="button"
                     role="tab"
+                    aria-controls="painel-dimensao"
                     aria-selected={ativo}
                     onClick={() => setDimensaoAtivaIdx(idx)}
                     className={`rounded-xl border px-3.5 py-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] ${
@@ -306,7 +307,8 @@ function PadroesWellnessPage() {
             </div>
 
             {/* Folha de leitura da dimensão selecionada */}
-            <article
+            <div
+              id="painel-dimensao"
               role="tabpanel"
               aria-label={dimensaoAtual.titulo}
               className="flex flex-col justify-between rounded-2xl border border-[#DCE2DD] bg-white p-6 sm:p-8 lg:col-span-7"
@@ -375,7 +377,7 @@ function PadroesWellnessPage() {
                   </button>
                 </div>
               </div>
-            </article>
+            </div>
           </div>
         </section>
 

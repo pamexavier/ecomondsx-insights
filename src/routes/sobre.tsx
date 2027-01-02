@@ -379,13 +379,13 @@ function SobrePage() {
           ].map((stat, idx) => (
             <div
               key={stat.rotulo}
-              className={idx > 0 ? "lg:border-l lg:border-[#DCE2DD] lg:pl-6" : ""}
+              className={`flex flex-col ${idx > 0 ? "lg:border-l lg:border-[#DCE2DD] lg:pl-6" : ""}`}
             >
+              <dt className="order-2 mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
               <dd className="text-display text-2xl font-medium tabular-nums text-[#255841] sm:text-3xl">
                 {stat.valor}
               </dd>
-              <dt className="mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
-              <span className="mt-0.5 block font-mono text-xs text-[#55635D]">{stat.detalhe}</span>
+              <dd className="order-last mt-0.5 font-mono text-xs text-[#55635D]">{stat.detalhe}</dd>
             </div>
           ))}
         </dl>

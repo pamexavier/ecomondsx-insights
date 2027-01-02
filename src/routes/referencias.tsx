@@ -983,12 +983,13 @@ function ReferenciasPage() {
           ].map((stat, idx) => (
             <div
               key={stat.rotulo}
-              className={idx > 0 ? "sm:border-l sm:border-[#DCE2DD] sm:pl-6" : ""}
+              className={`flex flex-col ${idx > 0 ? "sm:border-l sm:border-[#DCE2DD] sm:pl-6" : ""}`}
             >
+              <dt className="order-2 mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
               <dd className="text-display text-2xl font-medium text-[#255841] sm:text-3xl">
                 {stat.valor}
               </dd>
-              <dt className="mt-1 text-sm font-medium text-[#18221F]">{stat.rotulo}</dt>
+              <dd className="order-last">
               <a
                 href={stat.url}
                 target="_blank"
@@ -997,6 +998,7 @@ function ReferenciasPage() {
               >
                 {stat.fonte}
               </a>
+              </dd>
             </div>
           ))}
         </dl>
@@ -1314,16 +1316,7 @@ function ReferenciasPage() {
               return (
                 <article
                   key={ref.nome}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setRefSelecionada(ref)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setRefSelecionada(ref);
-                    }
-                  }}
-                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#DCE2DD] bg-white text-left transition-colors hover:border-[#255841] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#255841] cursor-pointer"
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[#DCE2DD] bg-white text-left transition-colors hover:border-[#255841] has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-[#255841]"
                 >
                   <div>
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E5EAE6]">
@@ -1345,7 +1338,7 @@ function ReferenciasPage() {
                           <span className="rounded-md bg-[#18221F]/75 px-2 py-0.5 font-mono text-[11px] text-white backdrop-blur-xs">
                             {idxAtivo + 1}/{ref.imagens.length}
                           </span>
-                          <div className="flex items-center gap-1">
+                          <div className="relative z-10 flex items-center gap-1">
                             <button
                               type="button"
                               aria-label="Foto anterior"
@@ -1376,7 +1369,15 @@ function ReferenciasPage() {
                       </div>
 
                       <h3 className="mt-2 text-display text-xl font-medium leading-snug text-[#18221F] transition-colors group-hover:text-[#255841]">
-                        {ref.nome}
+                        {/* O botão cobre o cartão inteiro; as setas das fotos ficam por cima. */}
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={() => setRefSelecionada(ref)}
+                          className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-['']"
+                        >
+                          {ref.nome}
+                        </button>
                       </h3>
 
                       <p className="mt-1 text-xs text-[#55635D]">

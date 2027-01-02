@@ -152,6 +152,8 @@ function textoSeguroTelegram(valor: string): string {
  * O que fazer, conforme o perigo. Enchente pede o contrário de tempestade: sair da área de risco.
  * Base: orientações do governo do RS para inundações e para temporais (estado.rs.gov.br).
  */
+// Fontes: enchente e temporal, estado.rs.gov.br ("Saiba como agir"); deslizamento, Defesa Civil RJ;
+// calor e frio, notas técnicas do Ministério da Saúde (2023 e 5/2025); aquecedor, Defesa Civil de Curitiba.
 export function orientacoesDoAviso(alerta: Pick<AlertaInmet, "evento" | "descricao">): string[] {
   const evento = chaveArea(alerta.evento);
   const orientacoes: string[] = [];
@@ -169,13 +171,17 @@ export function orientacoesDoAviso(alerta: Pick<AlertaInmet, "evento" | "descric
   if (deslizamento) {
     orientacoes.push(
       "Se você está em encosta ou perto de barranco, saia e vá para um lugar seguro. Siga a Defesa Civil da sua cidade.",
+      "Rachaduras no chão ou em muros e árvores ou postes inclinados são sinais de perigo. Só volte quando a área for liberada.",
     );
   }
   if (calorOuSeca) {
-    orientacoes.push("Beba bastante água. Evite sol e esforço físico nas horas mais quentes.");
+    orientacoes.push("Beba água mesmo sem sede. Evite sol e esforço físico, principalmente entre 10h e 15h.");
   }
   if (frio) {
-    orientacoes.push("Agasalhe-se e proteja do frio crianças, idosos e animais.");
+    orientacoes.push(
+      "Agasalhe-se e proteja do frio crianças, idosos e animais. Troque logo roupas molhadas.",
+      "Ao usar aquecedor ou lareira, deixe uma fresta na janela ou na porta.",
+    );
   }
   // Tempestade, vento, granizo, chuva forte e qualquer perigo que a lista acima não conheça.
   const tempestade = /tempestade|temporal|vendaval|vento|granizo|tornado|ciclone|chuva|raio/.test(evento);

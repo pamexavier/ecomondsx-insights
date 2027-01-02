@@ -338,7 +338,7 @@ function EstadoClimaPage() {
                   {c.isCapital ? " ★" : ""}
                 </span>
                 <span
-                  className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${corBadgeZona(c.zonaNumero)}`}
+                  className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${corBadgeZona(c.zonaNumero)}`}
                 >
                   {c.zonaCodigo}
                 </span>

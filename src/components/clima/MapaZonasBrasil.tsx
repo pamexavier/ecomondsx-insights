@@ -411,7 +411,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
 
         <div className="relative z-10 mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#255841]">
               <Compass className="size-3.5 text-[#3A7D5E]" />
               Mapa Interativo · ABNT NBR 15220-3:2024
             </span>
@@ -427,7 +427,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
 
         {/* Seletor das 12 Zonas */}
         <div className="relative z-10 mb-5 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#6B7570]">
+          <span className="mr-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#6B7570]">
             Selecione a Zona:
           </span>
           {ZONE_ORDER.map((zb) => (
@@ -460,7 +460,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
               <button
                 type="button"
                 onClick={handleResetZoom}
-                className="rounded-lg bg-[#18221F] px-2.5 py-1 font-mono text-[10px] font-semibold text-white transition hover:opacity-90 cursor-pointer"
+                className="rounded-lg bg-[#18221F] px-2.5 py-1 font-mono text-[11px] font-semibold text-white transition hover:opacity-90 cursor-pointer"
               >
                 Ver Brasil 100% ⟲
               </button>
@@ -486,7 +486,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                         type="button"
                         title={`${p.name} · capital ${p.capital}: ZB ${p.zone}`}
                         onClick={() => handleStateSelect(p.uf)}
-                        className={`alvo-compacto pointer-events-auto absolute select-none rounded px-1 py-0.5 font-mono text-[9px] font-bold transition-all duration-300 cursor-pointer ${
+                        className={`alvo-compacto pointer-events-auto absolute select-none rounded px-1 py-0.5 font-mono text-[11px] font-bold transition-all duration-300 cursor-pointer ${
                           isSelected
                             ? "z-30 border border-white bg-[#255841] text-white shadow-[0_0_0_3px_rgba(37,88,65,0.45),0_2px_6px_rgba(0,0,0,0.3)]"
                             : isPinActive
@@ -582,7 +582,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                           <span className="text-[11px] opacity-80">{s.name}</span>
                         </span>
                         <span
-                          className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white"
+                          className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white"
                           style={{ backgroundColor: ZONE_DOT[s.zone] }}
                         >
                           {s.zone}
@@ -597,7 +597,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
             {/* Capitais na zona */}
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE4DF] bg-white px-3 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-mono text-[10.5px] uppercase text-[#6B7570]">
+                <span className="font-mono text-[11px] uppercase text-[#6B7570]">
                   Capitais na zona:
                 </span>
                 {zoneCapitals.length > 0 ? (
@@ -634,10 +634,10 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
             <div className="flex flex-1 flex-col justify-between rounded-2xl border-2 border-[#3A7D5E]/30 bg-[#F7FAF8] p-5 shadow-2xs">
               <div>
                 <div className="mb-3.5 flex items-center justify-between gap-2">
-                  <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#6B7570]">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#6B7570]">
                     Referência · {currentZone.repCity}
                   </span>
-                  <span className="rounded-md border border-[#3A7D5E]/30 bg-white px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#255841]">
+                  <span className="rounded-md border border-[#3A7D5E]/30 bg-white px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-[#255841]">
                     NBR 15220-3:2024
                   </span>
                 </div>
@@ -647,7 +647,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                     <div className="text-display text-3xl font-extrabold text-[#255841]">
                       ZB {activeZone}
                     </div>
-                    <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[#255841]/80">
+                    <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#255841]/80">
                       {currentZone.name}
                     </div>
                   </div>
@@ -655,7 +655,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                     <div className="text-display text-3xl font-extrabold text-[#18221F]">
                       {currentZone.az}
                     </div>
-                    <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[#6B7570]">
+                    <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#6B7570]">
                       {currentZone.azSub}
                     </div>
                   </div>
@@ -688,7 +688,7 @@ export function MapaZonasBrasil({ onFiltrarZona, onFiltrarUf }: MapaZonasBrasilP
                     {municipiosNaZona}
                   </span>
                 </div>
-                <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#6B7570]">
+                <p className="mt-2 font-mono text-[11px] leading-relaxed text-[#6B7570]">
                   Critério: {currentZone.criterio}. TBSm ref.: {refTbsm} °C (LabEEE/UFSC).
                 </p>
               </div>
@@ -725,7 +725,7 @@ export function TabelaComparativaZonas() {
   return (
     <section className="rounded-3xl border border-[#DCE4DF] bg-white p-5 sm:p-7 shadow-xs">
         <div className="mb-5">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#255841]">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#255841]">
             O contexto muda a estratégia · ABNT NBR 15220-3:2024
           </span>
           <h2 className="mt-1 text-display text-xl font-semibold text-[#18221F] sm:text-2xl">

@@ -369,7 +369,7 @@ function ExploradorClimaticoPage() {
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-medium text-[#55635D]">
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#55635D]">
                             <MapPin className="size-3 text-[#255841]" />
                             {m.uf} · {NOMES_UFS[m.uf]}
                           </span>
@@ -378,7 +378,7 @@ function ExploradorClimaticoPage() {
                           </h3>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${corBadgeZona(m.zonaNumero)}`}
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${corBadgeZona(m.zonaNumero)}`}
                         >
                           Zona {m.zonaCodigo}
                         </span>
@@ -390,7 +390,7 @@ function ExploradorClimaticoPage() {
 
                       <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border border-[#ECEFE9] bg-[#F8F9F6] p-2.5 text-center">
                         <div>
-                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9.5px] text-[#55635D]">
+                          <span className="flex items-center justify-center gap-0.5 font-mono text-[11px] text-[#55635D]">
                             <Thermometer className="size-2.5 text-[#A84432]" /> Média
                           </span>
                           <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums">
@@ -398,7 +398,7 @@ function ExploradorClimaticoPage() {
                           </strong>
                         </div>
                         <div>
-                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9.5px] text-[#55635D]">
+                          <span className="flex items-center justify-center gap-0.5 font-mono text-[11px] text-[#55635D]">
                             <Sun className="size-2.5 text-[#C58B2B]" /> Sol/dia
                           </span>
                           <strong
@@ -409,7 +409,7 @@ function ExploradorClimaticoPage() {
                           </strong>
                         </div>
                         <div>
-                          <span className="flex items-center justify-center gap-0.5 font-mono text-[9.5px] text-[#55635D]">
+                          <span className="flex items-center justify-center gap-0.5 font-mono text-[11px] text-[#55635D]">
                             <CloudRain className="size-2.5 text-[#2E5A72]" /> Chuva
                           </span>
                           <strong className="mt-0.5 block font-mono text-xs font-semibold text-[#18221F] tabular-nums">
@@ -420,7 +420,7 @@ function ExploradorClimaticoPage() {
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-[#ECEFE9] pt-2.5 text-xs font-semibold text-[#255841]">
-                      <span className="truncate font-mono text-[10.5px] font-normal text-[#55635D]">
+                      <span className="truncate font-mono text-[11px] font-normal text-[#55635D]">
                         INMET {est.normal9120?.temperatura ? est.normal9120.codigo : est.codigoWmo}{" "}
                         ·{" "}
                         {formatarDistanciaKm(

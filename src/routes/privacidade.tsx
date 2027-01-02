@@ -138,8 +138,7 @@ function PrivacidadePage() {
               <strong>coordenadas geográficas do imóvel</strong> são consultadas em serviços
               técnicos de mapas e clima (Google Maps/Solar/3D Tiles e séries do INMET), e os
               registros de análises/códigos são mantidos em infraestrutura segura (Cloudflare e
-              Supabase). As letras do site são carregadas do Google Fonts: ao abrir uma página, seu
-              navegador informa seu endereço IP ao Google. Nunca vendemos ou cedemos dados para listas de terceiros.
+              Supabase). Nunca vendemos ou cedemos dados para listas de terceiros.
             </p>
           </section>
 
