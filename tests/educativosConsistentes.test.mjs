@@ -93,3 +93,14 @@ test("CO₂ do estudo de caso 04 sai do balanço de massa da premissa", () => {
     perto(co2(ach), valor, 20);
   }
 });
+
+test("o laboratório da parede usa o sol de verão do dia que descreve", () => {
+  const horas = Array.from({ length: 48 }, (_, i) => i / 2);
+  const pico = horas.reduce((a, h) =>
+    parede.irradianciaOesteHora(h) > parede.irradianciaOesteHora(a) ? h : a,
+  );
+  assert.equal(parede.irradianciaOesteHora(pico), 820);
+  assert.equal(pico, 16.5);
+  assert.equal(parede.irradianciaOesteHora(5), 0);
+  assert.equal(parede.irradianciaOesteHora(21), 0);
+});

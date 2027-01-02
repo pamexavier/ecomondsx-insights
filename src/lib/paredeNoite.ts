@@ -44,20 +44,40 @@ export function tempExternaHora(hora: number): number {
   return 27 + 6 * Math.sin(((hora - 9) * Math.PI) / 12);
 }
 
-/** Sol na fachada Oeste (W/m²), pico de 680. */
+/**
+ * Sol total (W/m²) a cada meia hora, das 6h às 19h30: 21 de janeiro, céu limpo, Porto Alegre, hora do relógio.
+ * Fonte: pvlib 0.16, céu limpo de Ineichen-Perez, céu isotrópico e chão com 20% de reflexão,
+ * arredondado de 20 em 20. Para refazer: scripts/sol-parede-verao.py.
+ */
+const PRIMEIRA_HORA_SOL = 6;
+const SOL_OESTE = [
+  0, 20, 40, 60, 80, 100, 100, 120, 140, 140, 140, 160, 160, 160, 260, 380, 480, 580, 680, 740, 800,
+  820, 820, 800, 700, 540, 240, 0,
+];
+const SOL_LAJE = [
+  20, 100, 220, 340, 460, 560, 680, 780, 860, 940, 1000, 1040, 1080, 1080, 1080, 1060, 1020, 960,
+  900, 820, 720, 620, 500, 380, 260, 140, 40, 0,
+];
+
+function lerCurva(curva: number[], hora: number): number {
+  const i = (hora - PRIMEIRA_HORA_SOL) * 2;
+  if (i < 0 || i >= curva.length - 1) return 0;
+  const a = Math.floor(i);
+  return curva[a] + (curva[a + 1] - curva[a]) * (i - a);
+}
+
+/** Sol na fachada Oeste (W/m²), pico de 820 entre 16h30 e 17h. */
 export function irradianciaOesteHora(hora: number): number {
-  if (hora < 12 || hora > 18.5) return 0;
-  return 680 * Math.sin(((hora - 12) / 6.5) * Math.PI);
+  return lerCurva(SOL_OESTE, hora);
 }
 
 export function tempSolAr(hora: number, alpha: number): number {
   return tempExternaHora(hora) + (alpha * irradianciaOesteHora(hora)) / H_EXT;
 }
 
-/** Sol-ar sobre a laje: pico de 900 W/m² ao meio-dia, menos 4 °C que a cobertura perde para o céu. */
+/** Sol-ar sobre a laje: pico de 1.080 W/m² perto das 12h30, menos 4 °C que a cobertura perde para o céu. */
 function tempSolArLaje(hora: number, alpha: number): number {
-  const sol = hora > 6 && hora < 18 ? 900 * Math.sin(((hora - 6) / 12) * Math.PI) : 0;
-  return tempExternaHora(hora) + (alpha * sol) / H_EXT - 4;
+  return tempExternaHora(hora) + (alpha * lerCurva(SOL_LAJE, hora)) / H_EXT - 4;
 }
 
 const memoria = new Map<string, number[]>();

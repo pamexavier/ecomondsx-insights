@@ -816,19 +816,19 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         resumoMorador:
           "Lá fora faz 25 °C e sopra uma brisa agradável, mas dentro do quarto parece um forno: encostar a mão na parede Oeste às 22h dá para sentir ela morna, e o quarto fica abafado até de madrugada.",
         explicacaoFisica:
-          "Fachadas escuras (absortância α = 0,85) e lajes sem isolante chegam a 56 °C sob o sol da tarde. A massa do concreto atrasa a passagem do calor em cerca de 3 horas: a face interna atinge o pico entre 18h e 19h e às 22h ainda está quase 5 °C mais quente que o ar do quarto.",
+          "Fachadas escuras (absortância α = 0,85) e lajes sem isolante chegam a 60 °C sob o sol da tarde. A massa do concreto atrasa a passagem do calor em 2 a 3 horas: a face interna atinge o pico por volta das 19h e às 22h ainda está mais de 7 °C mais quente que o ar do quarto.",
         metricas: [
           {
             label: "Face interna da parede",
-            valor: "30,9 °C às 22h",
+            valor: "33,4 °C às 22h",
             detalhe: "Irradiando calor contínuo para quem dorme",
             nivel: "critico",
             icone: "termometro",
           },
           {
             label: "Parede × ar do quarto",
-            valor: "+4,9 °C",
-            detalhe: "Parede a 30,9 °C com o ar do quarto a 26 °C",
+            valor: "+7,4 °C",
+            detalhe: "Parede a 33,4 °C com o ar do quarto a 26 °C",
             badge: "Sono prejudicado",
             barraPct: 95,
             nivel: "critico",
@@ -836,10 +836,10 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
           },
           {
             label: "Fluxo térmico noturno",
-            valor: "940 W",
+            valor: "1.440 W",
             detalhe: "Parede Oeste + laje liberando energia estocada",
             badge: "Referência",
-            barraPct: 49,
+            barraPct: 59,
             nivel: "critico",
             icone: "sol",
           },
@@ -854,23 +854,23 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         hotspots: {
           parede: {
             titulo: "Parede Oeste escura (α = 0,85 · U = 3,7)",
-            valor: "Face interna a 30,9 °C",
+            valor: "Face interna a 33,4 °C",
             texto:
               "A tinta grafite absorveu 85% da radiação solar da tarde. Como o concreto de 10 cm rebocado isola pouco, o calor atravessa e irradia dentro do quarto às 22h.",
             severidade: "critico",
           },
           laje: {
             titulo: "Laje de cobertura sem isolamento térmico",
-            valor: "Teto a ~29,5 °C às 22h",
+            valor: "Teto a ~31,3 °C às 22h",
             texto:
-              "O teto recebe sol o dia inteiro (até 900 W/m²) e passa de 36 °C no meio da tarde. Sem manta refletiva ou isolante sobre a laje, às 22h ele ainda aquece a cama.",
+              "O teto recebe sol o dia inteiro (até 1.080 W/m²) e chega a 39 °C por volta das 17h. Sem manta refletiva ou isolante sobre a laje, às 22h ele ainda aquece a cama.",
             severidade: "critico",
           },
           cama: {
             titulo: "Sensação térmica real na cama",
             valor: "Mais quente que o ar",
             texto:
-              "A sensação humana é a média entre a temperatura do ar e a das paredes ao redor. Parede e teto perto de 30 °C atrapalham a qualidade do sono profundo.",
+              "A sensação humana é a média entre a temperatura do ar e a das paredes ao redor. Parede e teto acima de 31 °C atrapalham a qualidade do sono profundo.",
             severidade: "critico",
           },
           ac: {
@@ -895,18 +895,18 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         resumoMorador:
           "Você liga o ar em 18 °C no turbo para compensar o abafamento. O vento gelado resseca a garganta e faz barulho a noite toda, mas assim que o compressor desliga, o quarto esquenta de novo em minutos.",
         explicacaoFisica:
-          "O ar-condicionado resfria apenas o AR, não bloqueia o infravermelho vindo da parede e da laje quentes (que seguem a 26 e 27 °C, até 9 °C acima do ar). Para baixar a sensação térmica, o morador despenca o setpoint para 18 °C — gerando assimetria térmica, ar seco e desperdício de energia.",
+          "O ar-condicionado resfria apenas o AR, não bloqueia o infravermelho vindo da parede e da laje quentes (que seguem perto de 28 e 29 °C, até 11 °C acima do ar). Para baixar a sensação térmica, o morador despenca o setpoint para 18 °C — gerando assimetria térmica, ar seco e desperdício de energia.",
         metricas: [
           {
             label: "Face interna da parede",
-            valor: "26,7 °C às 22h",
+            valor: "29,3 °C às 22h",
             detalhe: "Ainda quente apesar do ar a 18 °C",
             nivel: "alerta",
             icone: "termometro",
           },
           {
             label: "Assimetria térmica",
-            valor: "Ar 18° × Parede 27°",
+            valor: "Ar 18° × Parede 29°",
             detalhe: "Jato frio + garganta seca + ruído contínuo",
             badge: "Desconforto radiante",
             barraPct: 70,
@@ -915,17 +915,17 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
           },
           {
             label: "Fluxo térmico noturno",
-            valor: "1.930 W",
+            valor: "2.430 W",
             detalhe: "Quanto mais frio o ar, mais calor a parede e a laje soltam",
-            badge: "2× a referência",
+            badge: "1,7× a referência",
             barraPct: 100,
             nivel: "alerta",
             icone: "sol",
           },
           {
             label: "Custo & ruído (AC)",
-            valor: "44 dB · ~R$ 132/mês*",
-            detalhe: "Compressor em alta rotação (~144 kWh/mês)",
+            valor: "44 dB · ~R$ 166/mês*",
+            detalhe: "Compressor em alta rotação (~180 kWh/mês)",
             nivel: "alerta",
             icone: "vento",
           },
@@ -933,7 +933,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         hotspots: {
           parede: {
             titulo: "Parede continua irradiando calor",
-            valor: "26,7 °C sob AC a 18 °C",
+            valor: "29,3 °C sob AC a 18 °C",
             texto:
               "O calor acumulado na massa de concreto continua fluindo para dentro, forçando o ar-condicionado a operar no pico por horas seguidas.",
             severidade: "alerta",
@@ -954,7 +954,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
           },
           ac: {
             titulo: "Split sobrecarregado a noite toda",
-            valor: "~144 kWh/mês só 1 quarto",
+            valor: "~180 kWh/mês só 1 quarto",
             texto:
               "Aumenta ruído acústico no sono, resseca a umidade relativa abaixo de 35% e multiplica a conta de energia ao longo do verão.",
             severidade: "alerta",
@@ -972,20 +972,20 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         altImagem:
           "Mesma suíte às 22h em pleno conforto térmico: parede Oeste com isolamento térmico e acabamento arquitetônico neutro, teto isolado, janela entreaberta para ventilação noturna suave e clima sereno para dormir.",
         resumoMorador:
-          "Às 22h as paredes estão neutras e frescas (24,8 °C). Em muitas noites basta a ventilação cruzada suave — e nos dias extremos, o ar-condicionado em 24 °C no modo silêncio mantém o sono perfeito gastando quase nada.",
+          "Às 22h as paredes estão neutras e frescas (24,9 °C). Em muitas noites basta a ventilação cruzada suave — e nos dias extremos, o ar-condicionado em 24 °C no modo silêncio mantém o sono perfeito gastando quase nada.",
         explicacaoFisica:
-          "Fachada externa clara (α = 0,25) reflete 75% do sol da tarde, e 5 cm de isolamento térmico na parede Oeste e na laje (U 0,78 e 0,64) seguram quase todo o restante. O fluxo de calor noturno cai 86% e a parede fica a menos de 1 °C do ar do quarto.",
+          "Fachada externa clara (α = 0,25) reflete 75% do sol da tarde, e 5 cm de isolamento térmico na parede Oeste e na laje (U 0,78 e 0,64) seguram quase todo o restante. O fluxo de calor noturno cai 89% e a parede fica a menos de 1 °C do ar do quarto.",
         metricas: [
           {
             label: "Face interna da parede",
-            valor: "24,8 °C às 22h",
+            valor: "24,9 °C às 22h",
             detalhe: "Equilíbrio térmico total com o ambiente",
             nivel: "ideal",
             icone: "termometro",
           },
           {
             label: "Parede × ar do quarto",
-            valor: "+0,8 °C",
+            valor: "+0,9 °C",
             detalhe: "Ar a 24 °C, sem choque frio",
             badge: "Conforto natural",
             barraPct: 24,
@@ -994,17 +994,17 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
           },
           {
             label: "Fluxo térmico noturno",
-            valor: "130 W",
+            valor: "160 W",
             detalhe: "Parede clara + isolante na envoltória e laje",
-            badge: "−86% frente à referência",
+            badge: "−89% frente à referência",
             barraPct: 7,
             nivel: "ideal",
             icone: "sol",
           },
           {
             label: "Custo & ruído (AC)",
-            valor: "22 dB · ~R$ 31/mês*",
-            detalhe: "Dispensa AC em noites amenas · ~34 kWh/mês",
+            valor: "22 dB · ~R$ 33/mês*",
+            detalhe: "Dispensa AC em noites amenas · ~36 kWh/mês",
             nivel: "ideal",
             icone: "vento",
           },
@@ -1012,28 +1012,28 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         hotspots: {
           parede: {
             titulo: "Fachada clara (α 0,25) + Isolante 5 cm",
-            valor: "−86% de calor noturno",
+            valor: "−89% de calor noturno",
             texto:
               "Pintura/revestimento claro externo evita que a parede aqueça à tarde; o isolante térmico impede que qualquer calor residual alcance o quarto à noite.",
             severidade: "ideal",
           },
           laje: {
             titulo: "Laje isolada (EPS/XPS ou cobertura fria)",
-            valor: "Forro estável a ~24 °C",
+            valor: "Forro estável a ~24,5 °C",
             texto:
               "Isolar a cobertura (ou aplicar manta refletiva + lã mineral sobre o forro) elimina o 'efeito estufa de cima para baixo' em coberturas e casas.",
             severidade: "ideal",
           },
           cama: {
             titulo: "Temperatura radiante neutra para sono REM",
-            valor: "Ar a 24 °C, parede a 24,8 °C",
+            valor: "Ar a 24 °C, parede a 24,9 °C",
             texto:
               "Sem superfícies quentes irradiando nem vento gelado na cara, o corpo entra em sono profundo mais rápido e acorda descansado.",
             severidade: "ideal",
           },
           ac: {
             titulo: "Ventilação noturna + AC em modo eco/silêncio",
-            valor: "−76% consumo elétrico",
+            valor: "−80% consumo elétrico",
             texto:
               "Quando a noite está fresca lá fora, a ventilação natural resfria o quarto de graça; em ondas de calor, um split inverter pequeno em 24 °C sobra.",
             severidade: "ideal",
@@ -1059,8 +1059,8 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
             { texto: "01. Concreto/alvenaria escuro, sem isolante", destaque: true },
             { texto: "0,85 (grafite)", destaque: true },
             { texto: "3,70 / 3,31" },
-            { texto: "30,9 °C", destaque: true },
-            { texto: "940 W" },
+            { texto: "33,4 °C", destaque: true },
+            { texto: "1.440 W" },
             { texto: "Sem AC" },
           ],
         },
@@ -1070,9 +1070,9 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
             { texto: "02. Mesma envoltória + AC a 18 °C", destaque: true },
             { texto: "0,85 (grafite)" },
             { texto: "3,70 / 3,31" },
-            { texto: "26,7 °C", destaque: true },
-            { texto: "1.930 W" },
-            { texto: "~R$ 132/mês", destaque: true },
+            { texto: "29,3 °C", destaque: true },
+            { texto: "2.430 W" },
+            { texto: "~R$ 166/mês", destaque: true },
           ],
         },
         {
@@ -1081,9 +1081,9 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
             { texto: "03. Acabamento claro + isolante 5 cm", destaque: true },
             { texto: "0,25 (claro)", destaque: true },
             { texto: "0,78 / 0,64", destaque: true },
-            { texto: "24,8 °C", destaque: true },
-            { texto: "130 W (−86%)", destaque: true },
-            { texto: "~R$ 31/mês", destaque: true },
+            { texto: "24,9 °C", destaque: true },
+            { texto: "160 W (−89%)", destaque: true },
+            { texto: "~R$ 33/mês", destaque: true },
           ],
         },
       ],
@@ -1092,7 +1092,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         {
           titulo: "1. Pintar fachada Oeste em cinza grafite ou preto sem isolante:",
           texto:
-            "eleva a temperatura superficial externa em cerca de 18 °C frente ao branco no pico da tarde (efeito temperatura sol-ar).",
+            "eleva a temperatura superficial externa em cerca de 21 °C frente ao branco no pico da tarde (efeito temperatura sol-ar).",
         },
         {
           titulo: "2. Esquecer o isolamento da laje de cobertura:",
@@ -1124,7 +1124,7 @@ export const CASOS_EDUCATIVOS: CasoEducativoConfig[] = [
         },
       ],
       premissas:
-        "*Estudo de caso ilustrativo: suíte cobertura 24 m², 12 m² de parede Oeste + 24 m² de laje exposta, sol da tarde 680 W/m² na parede e até 900 W/m² na laje (α 0,70), ar externo de 21 a 33 °C no dia e 25 °C às 22h, ar do quarto a 26, 18 e 24 °C nos três cenários; mesma conta do laboratório de física, 8 h/noite (240 h/mês, COP 3,2 · carga média noturna 1,9 kW no paliativo vs 0,45 kW na solução; R$ 0,92/kWh, tarifa de exemplo; o relatório da casa usa a tarifa local quando ela está cadastrada).",
+        "*Estudo de caso ilustrativo: suíte cobertura 24 m², 12 m² de parede Oeste + 24 m² de laje exposta, sol de um dia limpo de janeiro em Porto Alegre, até 820 W/m² na parede e 1.080 W/m² na laje (α 0,70), ar externo de 21 a 33 °C no dia e 25 °C às 22h, ar do quarto a 26, 18 e 24 °C nos três cenários; mesma conta do laboratório de física, 8 h/noite (240 h/mês, COP 3,2 · carga média noturna 2,4 kW no paliativo vs 0,48 kW na solução; R$ 0,92/kWh, tarifa de exemplo; o relatório da casa usa a tarifa local quando ela está cadastrada).",
       normas: "Ref.: ABNT NBR 15220-2 · NBR 15575 · ASHRAE 55 (Conforto Radiante)",
     },
     ponteLab: {
